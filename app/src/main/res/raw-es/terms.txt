@@ -6,7 +6,7 @@ Al instalar y utilizar la aplicación **GeoTower**, usted acepta las presentes c
 
 GeoTower es una aplicación desarrollada y editada a título personal y no comercial por **Julien**.
 
-Contacto: **support@geotower.fr**.
+Contacto: **contactjulien.m@proton.me**.
 
 GeoTower es una aplicación **gratuita**, sin publicidad y sin compras integradas.
 
@@ -99,7 +99,7 @@ Los tratamientos se basan en su **consentimiento** (permiso de ubicación, enví
 De conformidad con el RGPD, dispone de los derechos de acceso, rectificación, supresión, limitación, oposición y portabilidad.
 - Datos presentes en su dispositivo: usted los controla directamente (permisos de Android, borrado del historial, desinstalación).
 - Fotos alojadas por SignalQuest: dirija su solicitud directamente a SignalQuest (véase la sección 4.2).
-- Cualquier otra cuestión relativa a las presentes condiciones: **support@geotower.fr**.
+- Cualquier otra cuestión relativa a las presentes condiciones: **contactjulien.m@proton.me**.
 
 También puede presentar una reclamación ante la CNIL (www.cnil.fr), la autoridad francesa de protección de datos.
 

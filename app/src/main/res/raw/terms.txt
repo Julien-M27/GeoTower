@@ -6,7 +6,7 @@ By installing and using the **GeoTower** application, you accept these terms. If
 
 GeoTower is an application developed and published, on a personal and non-commercial basis, by **Julien**.
 
-Contact: **support@geotower.fr**.
+Contact: **contactjulien.m@proton.me**.
 
 GeoTower is a **free** application, with no advertising and no in-app purchases.
 
@@ -99,7 +99,7 @@ Processing is based on your **consent** (location permission, voluntary photo up
 Under the GDPR, you have the rights of access, rectification, erasure, restriction, objection and portability.
 - Data present on your device: you control it directly (Android permissions, clearing the history, uninstalling).
 - Photos hosted by SignalQuest: send your request directly to SignalQuest (see section 4.2).
-- Any other question regarding these terms: **support@geotower.fr**.
+- Any other question regarding these terms: **contactjulien.m@proton.me**.
 
 You may also lodge a complaint with the CNIL (www.cnil.fr), the French data protection authority.
 

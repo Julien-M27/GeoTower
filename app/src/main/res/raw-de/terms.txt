@@ -6,7 +6,7 @@ Mit der Installation und Nutzung der App **GeoTower** akzeptieren Sie diese Bedi
 
 GeoTower ist eine App, die privat und nicht gewerblich von **Julien** entwickelt und herausgegeben wird.
 
-Kontakt: **support@geotower.fr**.
+Kontakt: **contactjulien.m@proton.me**.
 
 GeoTower ist eine **kostenlose** App, ohne Werbung und ohne In-App-Käufe.
 
@@ -99,7 +99,7 @@ Die Verarbeitung beruht auf Ihrer **Einwilligung** (Standortberechtigung, freiwi
 Nach der DSGVO haben Sie das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung, Widerspruch und Datenübertragbarkeit.
 - Auf Ihrem Gerät vorhandene Daten: Sie kontrollieren sie direkt (Android-Berechtigungen, Löschen des Verlaufs, Deinstallation).
 - Von SignalQuest gehostete Fotos: Richten Sie Ihre Anfrage direkt an SignalQuest (siehe Abschnitt 4.2).
-- Jede andere Frage zu diesen Bedingungen: **support@geotower.fr**.
+- Jede andere Frage zu diesen Bedingungen: **contactjulien.m@proton.me**.
 
 Sie können auch Beschwerde bei der CNIL (www.cnil.fr), der französischen Datenschutzbehörde, einlegen.
 
