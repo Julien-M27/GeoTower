@@ -27,10 +27,16 @@ data class ChangelogMilestone(
 object AppChangelogRepository {
     val milestones: List<ChangelogMilestone> = listOf(
         ChangelogMilestone(
-            versionName = "2.1.55",
-            releaseDate = "2026-11-29",
+            versionName = "2.1.56",
+            releaseDate = "2026-11-30",
             isCurrent = true,
             badge = MilestoneBadge.CURRENT,
+            summary = "Partage d'images carte sous MapLibre 2D et améliorations des trajets planifiés",
+            itemResIds = listOf(R.string.appstrings_release_v2156_summary_maplibre_share_and_trips)
+        ),
+        ChangelogMilestone(
+            versionName = "2.1.55",
+            releaseDate = "2026-11-29",
             summary = "Flèche d'orientation de position sur la carte des changements sous MapLibre 2D",
             itemResIds = listOf(R.string.appstrings_release_v2155_summary_changes_map_location_arrow)
         ),

@@ -1104,6 +1104,7 @@ fun SignalQuestUploadScreen(
                                     clusterStrength = AppConfig.mapClusterStrength.intValue,
                                     satelliteMarkerContrast = MapUtils.isSatelliteBasemap(effectiveProvider, ignStyle) || miniStyleUri.contains("dark"),
                                     styleUri = miniStyleUri,
+                                    gesturesEnabled = false,
                                     rotationEnabled = false,
                                     isFlat2D = true,
                                     miniMapZoomScaling = true,

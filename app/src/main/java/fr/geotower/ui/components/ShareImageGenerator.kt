@@ -658,6 +658,7 @@ fun RadioShareMenu(
     useOneUi: Boolean,
     buttonShape: Shape,
     globalMapRef: org.osmdroid.views.MapView?,
+    globalMapLibreRef: org.maplibre.android.maps.MapLibreMap? = null,
     modifier: Modifier = Modifier,
     outlinedButton: Boolean = false
 ) {
@@ -667,6 +668,7 @@ fun RadioShareMenu(
     val prefs = context.getSharedPreferences("GeoTowerPrefs", Context.MODE_PRIVATE)
     val safeClick = rememberSafeClick()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val shareCaptureScope = rememberCoroutineScope()
     val themeMode by AppConfig.themeMode
     val isOledMode by AppConfig.isOledMode
     val isDark = (themeMode == 2) || (themeMode == 0 && isSystemInDarkTheme())
@@ -939,7 +941,13 @@ fun RadioShareMenu(
                         ),
                         darkTheme = selectedShareTheme
                     )
-                    currentView.postDelayed({
+                    shareCaptureScope.launch {
+                        kotlinx.coroutines.delay(250L)
+                        val preCapturedMap = if (RADIO_SHARE_MAP in selectedBlockIds) {
+                            fr.geotower.utils.MapEngineConfig.captureMapBitmap(globalMapRef, globalMapLibreRef)
+                        } else {
+                            null
+                        }
                         if (isSupportShare) {
                             shareRadioSupportCapture(
                                 context = context,
@@ -952,6 +960,7 @@ fun RadioShareMenu(
                                 txtGeneratedBy = txtGeneratedBy,
                                 txtInitError = txtInitError,
                                 mapView = globalMapRef,
+                                preCapturedMapBitmap = preCapturedMap,
                                 useOneUi = useOneUi,
                                 shareOrder = shareOrder,
                                 includedBlocks = selectedBlockIds,
@@ -973,6 +982,7 @@ fun RadioShareMenu(
                                 txtGeneratedBy = txtGeneratedBy,
                                 txtInitError = txtInitError,
                                 mapView = globalMapRef,
+                                preCapturedMapBitmap = preCapturedMap,
                                 useOneUi = useOneUi,
                                 shareOrder = shareOrder,
                                 includedBlocks = selectedBlockIds,
@@ -983,7 +993,7 @@ fun RadioShareMenu(
                                 onComplete = { isGeneratingShare = false }
                             )
                         }
-                    }, 250)
+                    }
                 }
 
                 ShareImageActionButtons(
@@ -1022,6 +1032,7 @@ fun shareRadioSiteCapture(
     txtGeneratedBy: String,
     txtInitError: String,
     mapView: org.osmdroid.views.MapView?,
+    preCapturedMapBitmap: Bitmap? = null,
     useOneUi: Boolean = AppConfig.useOneUiDesign,
     shareOrder: List<String> = DEFAULT_RADIO_SITE_SHARE_ORDER,
     includedBlocks: Set<String> = shareOrder.toSet(),
@@ -1044,6 +1055,7 @@ fun shareRadioSiteCapture(
         txtGeneratedBy = txtGeneratedBy,
         txtInitError = txtInitError,
         mapView = mapView,
+        preCapturedMapBitmap = preCapturedMapBitmap,
         useOneUi = useOneUi,
         isSupportShare = false,
         shareOrder = shareOrder,
@@ -1068,6 +1080,7 @@ fun shareRadioSupportCapture(
     txtGeneratedBy: String,
     txtInitError: String,
     mapView: org.osmdroid.views.MapView?,
+    preCapturedMapBitmap: Bitmap? = null,
     useOneUi: Boolean = AppConfig.useOneUiDesign,
     shareOrder: List<String> = DEFAULT_RADIO_SUPPORT_SHARE_ORDER,
     includedBlocks: Set<String> = shareOrder.toSet(),
@@ -1094,6 +1107,7 @@ fun shareRadioSupportCapture(
         txtGeneratedBy = txtGeneratedBy,
         txtInitError = txtInitError,
         mapView = mapView,
+        preCapturedMapBitmap = preCapturedMapBitmap,
         useOneUi = useOneUi,
         isSupportShare = true,
         shareOrder = shareOrder,
@@ -1129,9 +1143,14 @@ private fun shareRadioCapture(
     filePrefix: String,
     destination: ShareImageDestination,
     txtCopiedToClipboard: String,
+    preCapturedMapBitmap: Bitmap? = null,
     onComplete: (() -> Unit)?
 ) {
-    val mapBitmap = if (RADIO_SHARE_MAP in includedBlocks) captureShareMapBitmap(mapView) else null
+    val mapBitmap = if (RADIO_SHARE_MAP in includedBlocks) {
+        preCapturedMapBitmap ?: captureShareMapBitmap(mapView)
+    } else {
+        null
+    }
     val visibleMarkers = markers.ifEmpty { listOf(mainMarker) }
     try {
         val composeView = ComposeView(context).apply {
@@ -5979,7 +5998,8 @@ fun AntennaShareMenu(
     buttonShape: Shape,
     globalMapRef: org.osmdroid.views.MapView?,
     communityPhotos: List<CommunityPhoto>,
-    speedtestData: fr.geotower.data.api.SqSpeedtestData? // 🚨 NEW
+    speedtestData: fr.geotower.data.api.SqSpeedtestData?, // 🚨 NEW
+    globalMapLibreRef: org.maplibre.android.maps.MapLibreMap? = null
 ) {
     val context = LocalContext.current
     val currentView = LocalView.current
@@ -6266,8 +6286,8 @@ fun AntennaShareMenu(
             }
 
             generationMessage = txtShareImagePreparingInProgress
-            currentView.postDelayed({
-                try {
+            kotlinx.coroutines.delay(300L)
+            try {
                     if (shareOnlyElevationProfile && elevationProfileBitmap != null) {
                         CoroutineScope(Dispatchers.Main).launch {
                             try {
@@ -6284,7 +6304,9 @@ fun AntennaShareMenu(
                             }
                         }
                     } else {
-                        val mapBmp = if (incMap) { globalMapRef?.let { map -> try { val bmp = Bitmap.createBitmap(map.width, map.height, Bitmap.Config.ARGB_8888); map.draw(Canvas(bmp)); bmp } catch (e: Exception) { null } } } else null
+                        val mapBmp = if (incMap) {
+                            fr.geotower.utils.MapEngineConfig.captureMapBitmap(globalMapRef, globalMapLibreRef)
+                        } else null
                         shareFullAntennaCapture(
                             context, currentView, info,
                             physique, technique,
@@ -6307,7 +6329,6 @@ fun AntennaShareMenu(
                     AppLogger.w(TAG_SHARE_IMAGE, "Site share generation failed", e)
                     isGeneratingShare = false
                 }
-            }, 300)
         }
     }
 
@@ -6524,7 +6545,8 @@ fun SupportShareMenu(
     radioMarkers: List<RadioMapMarker> = emptyList(),
     // Compteur incrémenté par l'hôte pour lancer directement l'export PDF multi-opérateurs, sans
     // ouvrir les feuilles de partage (bouton « Partager tous les opérateurs » du mode simplifié).
-    pdfExportRequest: Int = 0
+    pdfExportRequest: Int = 0,
+    globalMapLibreRef: org.maplibre.android.maps.MapLibreMap? = null
 ) {
     val context = LocalContext.current
     val currentView = LocalView.current
@@ -6720,10 +6742,12 @@ fun SupportShareMenu(
             } else {
                 emptyMap()
             }
-            currentView.postDelayed({
-                try {
-                    val mapBmp = if (incMap) { try { globalMapRef?.let { map -> val bmp = Bitmap.createBitmap(map.width, map.height, Bitmap.Config.ARGB_8888); map.draw(Canvas(bmp)); bmp } } catch (e: Exception) { null } } else null
-                    shareSupportMultiOperatorPdf(
+            kotlinx.coroutines.delay(250L)
+            try {
+                val mapBmp = if (incMap) {
+                    fr.geotower.utils.MapEngineConfig.captureMapBitmap(globalMapRef, globalMapLibreRef)
+                } else null
+                shareSupportMultiOperatorPdf(
                         context = context,
                         currentView = currentView,
                         siteId = siteId,
@@ -6754,7 +6778,6 @@ fun SupportShareMenu(
                     PdfReportNotifier.cancelProgress(context)
                     isGeneratingShare = false
                 }
-            }, 300)
         }
     }
 
@@ -6903,10 +6926,12 @@ fun SupportShareMenu(
                     } else {
                         emptyList()
                     }
-                    currentView.postDelayed({
-                        try {
-                            val mapBmp = if (incMap) { try { globalMapRef?.let { map -> val bmp = Bitmap.createBitmap(map.width, map.height, Bitmap.Config.ARGB_8888); map.draw(Canvas(bmp)); bmp } } catch (e: Exception) { null } } else null
-                            shareFullSiteCapture(
+                    kotlinx.coroutines.delay(250L)
+                    try {
+                        val mapBmp = if (incMap) {
+                            fr.geotower.utils.MapEngineConfig.captureMapBitmap(globalMapRef, globalMapLibreRef)
+                        } else null
+                        shareFullSiteCapture(
                                 context, currentView, siteId, antennas.first(), antennas,
                                 physique, techniquesMap,
                                 hsDataMap,
@@ -6925,7 +6950,6 @@ fun SupportShareMenu(
                             AppLogger.w(TAG_SHARE_IMAGE, "Support share generation failed", e)
                             isGeneratingShare = false
                         }
-                    }, 300)
                 }
             }
 
@@ -6993,6 +7017,7 @@ fun ThroughputShareMenu(
     technique: TechniqueEntity?,
     useOneUi: Boolean,
     coneMapView: org.osmdroid.views.MapView? = null,
+    coneMapLibreView: org.maplibre.android.maps.MapLibreMap? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -7001,6 +7026,7 @@ fun ThroughputShareMenu(
     val prefs = context.getSharedPreferences("GeoTowerPrefs", Context.MODE_PRIVATE)
     val safeClick = rememberSafeClick()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val shareCaptureScope = rememberCoroutineScope()
     val themeMode by AppConfig.themeMode
     val isOledMode by AppConfig.isOledMode
     val isDark = (themeMode == 2) || (themeMode == 0 && isSystemInDarkTheme())
@@ -7086,7 +7112,12 @@ fun ThroughputShareMenu(
                         contents = ShareHistoryStore.CONTENT_THROUGHPUT,
                         darkTheme = selectedShareTheme
                     )
-                    currentView.postDelayed({
+                    shareCaptureScope.launch {
+                        kotlinx.coroutines.delay(250L)
+                        val preCapturedConeMap = fr.geotower.utils.MapEngineConfig.captureMapBitmap(
+                            coneMapView,
+                            coneMapLibreView
+                        )
                         shareThroughputCapture(
                             context = context,
                             currentView = currentView,
@@ -7100,11 +7131,12 @@ fun ThroughputShareMenu(
                             txtShareSiteVia = txtShareSiteVia,
                             txtInitError = txtInitError,
                             mapView = coneMapView,
+                            preCapturedMapBitmap = preCapturedConeMap,
                             destination = destination,
                             txtCopiedToClipboard = txtCopiedToClipboard,
                             onComplete = { isGeneratingShare = false }
                         )
-                    }, 250)
+                    }
                 }
 
                 ShareImageActionButtons(
@@ -7136,13 +7168,14 @@ fun shareThroughputCapture(
     txtShareSiteVia: String,
     txtInitError: String,
     mapView: org.osmdroid.views.MapView? = null,
+    preCapturedMapBitmap: Bitmap? = null,
     destination: ShareImageDestination = ShareImageDestination.Share,
     txtCopiedToClipboard: String = "",
     onComplete: (() -> Unit)? = null
 ) {
     try {
         val deepLink = "geotower://throughput/${Uri.encode(info.idAnfr)}?cfg=${Uri.encode(encodeThroughputShareConfig(prefs))}"
-        val coneMapBitmap = captureShareMapBitmap(mapView)
+        val coneMapBitmap = preCapturedMapBitmap ?: captureShareMapBitmap(mapView)
         val composeView = ComposeView(context).apply {
             setViewTreeLifecycleOwner(currentView.findViewTreeLifecycleOwner())
             setViewTreeSavedStateRegistryOwner(currentView.findViewTreeSavedStateRegistryOwner())

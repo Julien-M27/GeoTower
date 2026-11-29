@@ -453,6 +453,9 @@ fun MapShareMenu(
      * peint au-dessus de la carte), donc map.draw() rendrait une image sans point de localisation.
      */
     drawLocationMarker: ((Canvas) -> Unit)? = null,
+    globalMapLibreRef: org.maplibre.android.maps.MapLibreMap? = null,
+    centerLat: Double? = null,
+    centerLon: Double? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -460,6 +463,7 @@ fun MapShareMenu(
     val sizing = LocalGeoTowerUiStyle.current.sizing
     val prefs = context.getSharedPreferences("GeoTowerPrefs", Context.MODE_PRIVATE)
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val shareCaptureScope = rememberCoroutineScope()
 
     val themeMode by AppConfig.themeMode
     val isOledMode by AppConfig.isOledMode
@@ -624,8 +628,16 @@ fun MapShareMenu(
                         MapShareDestination.Clipboard -> ShareHistoryStore.DEST_CLIPBOARD
                         MapShareDestination.Share -> ShareHistoryStore.DEST_SHARE
                     },
-                    latitude = globalMapRef?.mapCenter?.latitude,
-                    longitude = globalMapRef?.mapCenter?.longitude,
+                    latitude = if (globalMapLibreRef != null) {
+                        centerLat ?: globalMapLibreRef.cameraPosition.target?.latitude ?: currentLat
+                    } else {
+                        globalMapRef?.mapCenter?.latitude
+                    },
+                    longitude = if (globalMapLibreRef != null) {
+                        centerLon ?: globalMapLibreRef.cameraPosition.target?.longitude
+                    } else {
+                        globalMapRef?.mapCenter?.longitude
+                    },
                     contents = ShareHistoryStore.contentsOf(
                         incAzimuths to ShareHistoryStore.CONTENT_AZIMUTHS,
                         incSpeedometer to ShareHistoryStore.CONTENT_SPEEDOMETER,
@@ -635,7 +647,7 @@ fun MapShareMenu(
                         incConfidential to ShareHistoryStore.CONTENT_CONFIDENTIAL
                     ),
                     darkTheme = selectedShareTheme,
-                    mapZoom = globalMapRef?.zoomLevelDouble
+                    mapZoom = if (globalMapLibreRef != null) currentZoom else globalMapRef?.zoomLevelDouble
                 )
 
                 val originalStates = mutableMapOf<org.osmdroid.views.overlay.Overlay, Boolean>()
@@ -657,25 +669,37 @@ fun MapShareMenu(
                 }
                 globalMapRef?.invalidate()
 
-                currentView.postDelayed({
-                    val mapBmp = try {
+                shareCaptureScope.launch {
+                    kotlinx.coroutines.delay(150L)
+                    val mapBmp = if (globalMapLibreRef != null) {
+                        fr.geotower.utils.MapEngineConfig.captureMapBitmap(null, globalMapLibreRef)
+                    } else {
+                        try {
+                            globalMapRef?.let { map ->
+                                val bmp = Bitmap.createBitmap(map.width, map.height, Bitmap.Config.ARGB_8888)
+                                val mapCanvas = Canvas(bmp)
+                                map.draw(mapCanvas)
+                                // Le repère de position est peint par-dessus la carte en rendu fluide :
+                                // il faut le rejouer ici, avec le même respect du mode confidentiel que
+                                // le calque osmdroid désactivé juste au-dessus.
+                                if (!incConfidential) drawLocationMarker?.invoke(mapCanvas)
+                                bmp
+                            }
+                        } catch (e: Exception) { null }
+                    }
+                    val mapDeepLink = if (globalMapLibreRef != null) {
+                        val target = globalMapLibreRef.cameraPosition.target
+                        val lat = centerLat ?: target?.latitude ?: currentLat
+                        val lon = centerLon ?: target?.longitude
+                        if (lon != null) buildMapDeepLink(lat = lat, lon = lon, zoom = currentZoom) else null
+                    } else {
                         globalMapRef?.let { map ->
-                            val bmp = Bitmap.createBitmap(map.width, map.height, Bitmap.Config.ARGB_8888)
-                            val mapCanvas = Canvas(bmp)
-                            map.draw(mapCanvas)
-                            // Le repère de position est peint par-dessus la carte en rendu fluide :
-                            // il faut le rejouer ici, avec le même respect du mode confidentiel que
-                            // le calque osmdroid désactivé juste au-dessus.
-                            if (!incConfidential) drawLocationMarker?.invoke(mapCanvas)
-                            bmp
+                            buildMapDeepLink(
+                                lat = map.mapCenter.latitude,
+                                lon = map.mapCenter.longitude,
+                                zoom = map.zoomLevelDouble
+                            )
                         }
-                    } catch (e: Exception) { null }
-                    val mapDeepLink = globalMapRef?.let { map ->
-                        buildMapDeepLink(
-                            lat = map.mapCenter.latitude,
-                            lon = map.mapCenter.longitude,
-                            zoom = map.zoomLevelDouble
-                        )
                     }
 
                     if (!incAzimuths) {
@@ -709,7 +733,7 @@ fun MapShareMenu(
                         txtTimeSliderDate = timeSliderDateLabel,
                         txtMeasureDistance = if (incConfidential) null else measureDistanceLabel
                     )
-                }, 300)
+                }
             }
 
             MapShareActionButtons(
@@ -755,20 +779,32 @@ fun MapShareMenu(
                             }
                             globalMapRef?.invalidate()
 
-                            currentView.postDelayed({
-                                val mapBmp = try {
+                            shareCaptureScope.launch {
+                                kotlinx.coroutines.delay(150L)
+                                val mapBmp = if (globalMapLibreRef != null) {
+                                    fr.geotower.utils.MapEngineConfig.captureMapBitmap(null, globalMapLibreRef)
+                                } else {
+                                    try {
+                                        globalMapRef?.let { map ->
+                                            val bmp = Bitmap.createBitmap(map.width, map.height, Bitmap.Config.ARGB_8888)
+                                            map.draw(Canvas(bmp))
+                                            bmp
+                                        }
+                                    } catch (e: Exception) { null }
+                                }
+                                val mapDeepLink = if (globalMapLibreRef != null) {
+                                    val target = globalMapLibreRef.cameraPosition.target
+                                    val lat = centerLat ?: target?.latitude ?: currentLat
+                                    val lon = centerLon ?: target?.longitude
+                                    if (lon != null) buildMapDeepLink(lat = lat, lon = lon, zoom = currentZoom) else null
+                                } else {
                                     globalMapRef?.let { map ->
-                                        val bmp = Bitmap.createBitmap(map.width, map.height, Bitmap.Config.ARGB_8888)
-                                        map.draw(Canvas(bmp))
-                                        bmp
+                                        buildMapDeepLink(
+                                            lat = map.mapCenter.latitude,
+                                            lon = map.mapCenter.longitude,
+                                            zoom = map.zoomLevelDouble
+                                        )
                                     }
-                                } catch (e: Exception) { null }
-                                val mapDeepLink = globalMapRef?.let { map ->
-                                    buildMapDeepLink(
-                                        lat = map.mapCenter.latitude,
-                                        lon = map.mapCenter.longitude,
-                                        zoom = map.zoomLevelDouble
-                                    )
                                 }
 
                                 // ✅ 3. RESTAURATION : On remet les azimuts et les calques comme avant !
@@ -800,7 +836,7 @@ fun MapShareMenu(
                                     txtInitError = txtInitError,
                                     txtMeasureDistance = if (incConfidential) null else measureDistanceLabel
                                 )
-                            }, 300)
+                            }
                         },
                         modifier = Modifier
                             .align(Alignment.BottomCenter)

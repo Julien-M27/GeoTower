@@ -401,6 +401,7 @@ fun SiteDetailScreen(
     val buttonShape = oneUiActionButtonShape(useOneUi)
 
     var globalMapRef by remember { mutableStateOf<org.osmdroid.views.MapView?>(null) }
+    var globalMapLibreRef by remember { mutableStateOf<org.maplibre.android.maps.MapLibreMap?>(null) }
     val cardBorder = if (useOneUi) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
 
     val safeClick = rememberSafeClick()
@@ -1835,6 +1836,7 @@ fun SiteDetailScreen(
                                     blockShape = blockShape,
                                     cardBorder = cardBorder,
                                     onMapReady = { globalMapRef = it },
+                                    onMapLibreReady = { globalMapLibreRef = it },
                                     focusOperator = info.operateur,
                                     userLocation = userLocation,
                                     defaultViewMode = miniMapDefaultMode,
@@ -2033,7 +2035,8 @@ fun SiteDetailScreen(
                                     buttonShape = buttonShape,
                                     globalMapRef = globalMapRef,
                                     communityPhotos = communityPhotos,
-                                    speedtestData = speedtestData // 🚨 NEW
+                                    speedtestData = speedtestData, // 🚨 NEW
+                                    globalMapLibreRef = globalMapLibreRef
                                 )
                             }
                         }
@@ -2555,6 +2558,7 @@ fun RadioSiteDetailScreen(
     var userLocation by remember { mutableStateOf<Location?>(null) }
     var showNavigationSheet by remember { mutableStateOf(false) }
     var globalMapRef by remember { mutableStateOf<org.osmdroid.views.MapView?>(null) }
+    var globalMapLibreRef by remember { mutableStateOf<org.maplibre.android.maps.MapLibreMap?>(null) }
 
     LaunchedEffect(stationId, supportId) {
         isLoading = true
@@ -2704,6 +2708,7 @@ fun RadioSiteDetailScreen(
                             blockShape = blockShape,
                             cardBorder = cardBorder,
                             onMapReady = { globalMapRef = it },
+                            onMapLibreReady = { globalMapLibreRef = it },
                             focusOperator = null,
                             userLocation = userLocation,
                             defaultViewMode = MiniMapViewMode.AntennaCentered,
@@ -2731,6 +2736,7 @@ fun RadioSiteDetailScreen(
                                 useOneUi = useOneUi,
                                 buttonShape = buttonShape,
                                 globalMapRef = globalMapRef,
+                                globalMapLibreRef = globalMapLibreRef,
                                 outlinedButton = true
                             )
                         }

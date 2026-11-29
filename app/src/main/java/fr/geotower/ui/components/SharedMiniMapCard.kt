@@ -102,6 +102,7 @@ fun SharedMiniMapCard(
     blockShape: Shape,
     cardBorder: BorderStroke?,
     onMapReady: (MapView) -> Unit,
+    onMapLibreReady: ((org.maplibre.android.maps.MapLibreMap) -> Unit)? = null,
     focusOperator: String? = null,
     userLocation: Location? = null,
     defaultViewMode: MiniMapViewMode = MiniMapViewMode.AntennaCentered,
@@ -255,6 +256,7 @@ fun SharedMiniMapCard(
                 radioMarkers = radioMarkers,
                 recenterTrigger = miniMapRecenterTrigger,
                 styleUri = miniStyleUri,
+                gesturesEnabled = allowGestures,
                 rotationEnabled = false,
                 isFlat2D = true,
                 miniMapZoomScaling = true,
@@ -263,6 +265,7 @@ fun SharedMiniMapCard(
                 onCameraChange = { _, _, _, _ -> },
                 onViewportChanged = { _, _, _, _, _ -> },
                 onSiteClick = { site -> currentOnMapTap?.invoke(site.latitude, site.longitude) },
+                onMapLibreReady = onMapLibreReady,
                 modifier = Modifier.fillMaxSize()
             )
         } else {

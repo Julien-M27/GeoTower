@@ -910,6 +910,7 @@ fun Map3DView(
     tripMode: String = TRIP_MODE_VIEW,
     navCameraLocked: Boolean = false,
     followUserLocation: Boolean = false,
+    gesturesEnabled: Boolean = true,
     rotationEnabled: Boolean = true,
     followOrientation: Boolean = false,
     isFlat2D: Boolean = false,
@@ -932,6 +933,7 @@ fun Map3DView(
     onViewportChanged: (zoom: Double, latNorth: Double, lonEast: Double, latSouth: Double, lonWest: Double) -> Unit,
     onSiteClick: (LocalisationEntity) -> Unit,
     onSiteLongClick: ((LocalisationEntity) -> Unit)? = null,
+    onMapLibreReady: ((MapLibreMap) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -2251,6 +2253,7 @@ fun Map3DView(
     val currentOnMapClick by rememberUpdatedState(onMapClick)
     val currentOnSiteClick by rememberUpdatedState(onSiteClick)
     val currentOnSiteLongClick by rememberUpdatedState(onSiteLongClick)
+    val currentOnMapLibreReady by rememberUpdatedState(onMapLibreReady)
     val currentOnMeasurePointClick by rememberUpdatedState(onMeasurePointClick)
     val currentOnMeasureSegmentClick by rememberUpdatedState(onMeasureSegmentClick)
     val currentIsMeasuringMode by rememberUpdatedState(isMeasuringMode)
@@ -2319,13 +2322,18 @@ fun Map3DView(
                 mapView.apply {
                     getMapAsync { map ->
                         mapLibreMapInstance = map
+                        currentOnMapLibreReady?.invoke(map)
 
                         // Désactive les widgets natifs MapLibre (logo, attribution & boussole)
                         map.uiSettings.isLogoEnabled = false
                         map.uiSettings.isAttributionEnabled = false
                         map.uiSettings.isCompassEnabled = false
-                        map.uiSettings.isTiltGesturesEnabled = !isFlat2D
-                        map.uiSettings.isRotateGesturesEnabled = rotationEnabled
+                        map.uiSettings.isScrollGesturesEnabled = gesturesEnabled
+                        map.uiSettings.isZoomGesturesEnabled = gesturesEnabled
+                        map.uiSettings.isDoubleTapGesturesEnabled = gesturesEnabled
+                        map.uiSettings.isQuickZoomGesturesEnabled = gesturesEnabled
+                        map.uiSettings.isTiltGesturesEnabled = gesturesEnabled && !isFlat2D
+                        map.uiSettings.isRotateGesturesEnabled = gesturesEnabled && rotationEnabled
 
                         val initialPosition = CameraPosition.Builder()
                             .target(LatLng(centerLat, centerLon))
