@@ -181,6 +181,7 @@ fun FhMapScreen(
     var viewportVersion by remember { mutableIntStateOf(0) }
     val lastFetchedViewport = remember { doubleArrayOf(Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN) }
     val mapLibreViewport = remember { doubleArrayOf(Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN) }
+    var mapLibreViewportTick by remember { mutableIntStateOf(0) }
     val mapProvider by AppConfig.mapProvider
     val ignStyle by AppConfig.ignStyle
     var effectiveProvider by remember { mutableIntStateOf(MapProviderRules.sanitize(AppConfig.mapProvider.intValue)) }
@@ -399,7 +400,29 @@ fun FhMapScreen(
                     effectiveProvider = effectiveProvider,
                     ignStyle = ignStyle
                 )
-                val mappedFhLinks = remember(filteredLinks) { filteredLinks.map { it.link } }
+                val mappedFhLinks = remember(
+                    filteredLinks,
+                    mapLibreViewportTick
+                ) {
+                    val hasBox = !mapLibreViewport[0].isNaN()
+                    val visible = if (hasBox) {
+                        val n = mapLibreViewport[0]
+                        val e = mapLibreViewport[1]
+                        val s = mapLibreViewport[2]
+                        val w = mapLibreViewport[3]
+                        filteredLinks.asSequence()
+                            .map { it.link }
+                            .filter { link ->
+                                (link.latA in s..n && link.lonA in w..e) ||
+                                    (link.latB in s..n && link.lonB in w..e)
+                            }
+                            .take(5000)
+                            .toList()
+                    } else {
+                        filteredLinks.asSequence().map { it.link }.take(5000).toList()
+                    }
+                    visible
+                }
                 fr.geotower.ui.screens.map.Map3DView(
                     centerLat = fhMapLat,
                     centerLon = fhMapLon,
@@ -418,6 +441,7 @@ fun FhMapScreen(
                     styleUri = fhStyleUri,
                     rotationEnabled = false,
                     isFlat2D = true,
+                    alwaysShowFhLinks = true,
                     onFhLinkClick = { clicked ->
                         selectedLink = filteredLinks.firstOrNull { it.link == clicked }
                     },
@@ -440,6 +464,7 @@ fun FhMapScreen(
                         mapLibreViewport[2] = south
                         mapLibreViewport[3] = west
                         mapLibreViewport[4] = zoom
+                        mapLibreViewportTick++
                         if (isViewportScoped) {
                             val prevN = lastFetchedViewport[0]
                             val prevE = lastFetchedViewport[1]
