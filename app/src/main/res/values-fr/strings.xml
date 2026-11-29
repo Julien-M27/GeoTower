@@ -3013,6 +3013,7 @@
     <string name="appstrings_release_v2142_summary_speedtests_ocr_max_priority_and_raw_text">Priorité aux débits principaux sur les valeurs MAX en OCR et affichage du texte OCR détecté dans les détails</string>
     <string name="appstrings_release_v2143_summary_speedtests_ocr_dual_pass_and_decimals">Double passe OCR à échelle réduite pour les grands chiffres et normalisation des décimales espacées dans les speedtests</string>
     <string name="appstrings_release_v2144_summary_speedtests_map_thumbnails_and_translations">Miniatures des speedtests géolocalisés sur la carte, partage et copie OCR, et traductions complètes de l\'interface</string>
+    <string name="appstrings_release_v2153_summary_maplibre_secondary_maps">Extension du moteur MapLibre 2D aux cartes Changements, FH, Speedtests et SignalQuest</string>
     <string name="appstrings_release_v2152_summary_maplibre_2d_and_pane_dialogs">Moteur MapLibre 2D (bêta), styles vectoriels OpenFreeMap et améliorations d\'affichage multi-volets</string>
     <string name="appstrings_release_v2151_summary_map_3d_clustering_and_perf">Optimisation des performances (carte 2D/3D, clustering, requêtes et suivi en direct)</string>
     <string name="appstrings_release_v2150_summary_rust_canada_and_local_build">Génération locale Rust pour le Canada, améliorations du suivi de génération et des diagnostics</string>

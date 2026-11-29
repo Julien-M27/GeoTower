@@ -171,6 +171,9 @@ fun ChangesMapScreen(
     val shouldInvertColors = ((mapProvider == 0 || mapProvider == 1) && ignStyle == 1)
     val lastTilesColorFilterMap = remember { arrayOfNulls<MapView>(1) }
     val lastTilesColorFilterInverted = remember { arrayOfNulls<Boolean>(1) }
+    val useMapLibre = fr.geotower.utils.MapEngineConfig.isMapLibre2DActive(effectiveProvider)
+    var mapLibreMapRef by remember { mutableStateOf<org.maplibre.android.maps.MapLibreMap?>(null) }
+    var mapLibreUserLocation by remember { mutableStateOf<android.location.Location?>(null) }
 
     fun getTargetTileSource(provider: Int, style: Int): ITileSource {
         return when (provider) {
@@ -336,6 +339,38 @@ fun ChangesMapScreen(
         Box(
             modifier = Modifier.fillMaxSize().padding(innerPadding)
         ) {
+            if (useMapLibre) {
+                val changesStyleUri = fr.geotower.utils.MapEngineConfig.resolveMapLibreStyleUri(
+                    prefs = context.getSharedPreferences(PreferenceStores.APP, Context.MODE_PRIVATE),
+                    effectiveProvider = effectiveProvider,
+                    ignStyle = ignStyle
+                )
+                ChangesMapLibreView(
+                    initialLat = if (!savedLat.isNaN()) savedLat else 46.5,
+                    initialLon = if (!savedLon.isNaN()) savedLon else 2.4,
+                    initialOsmZoom = effectiveZoom,
+                    styleUri = changesStyleUri,
+                    filteredPoints = filteredPoints,
+                    clusterZoomBucket = clusterZoomBucket,
+                    effectiveZoom = effectiveZoom,
+                    isSatellite = ignStyle == 2 || changesStyleUri.contains("dark"),
+                    primaryColorArgb = primaryColorArgb,
+                    onMapReady = { mapLibreMapRef = it },
+                    onUserLocationChanged = { mapLibreUserLocation = it },
+                    onCameraChanged = { lat, lon, osmZoom ->
+                        savedLat = lat
+                        savedLon = lon
+                        savedZoom = osmZoom
+                    },
+                    onPointSelected = { pt ->
+                        selectedPoint = pt
+                        savedLat = pt.latitude
+                        savedLon = pt.longitude
+                        savedSelectedSupportId = pt.supportId ?: pt.changes.firstOrNull()?.stationId
+                    },
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
             // Vue Carte OSMDroid pleine page
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
@@ -470,6 +505,7 @@ fun ChangesMapScreen(
                     }
                 }
             )
+            }
 
             // Barre du haut flottante à 2 rangées :
             // Rangée 1 : [Retour] --- [Changements / Semaine du ...] --- [Actualiser]
@@ -700,7 +736,15 @@ fun ChangesMapScreen(
                             .clip(zoomControlShape)
                     ) {
                         Surface(
-                            onClick = { mapViewRef?.controller?.zoomIn() },
+                            onClick = {
+                                if (useMapLibre) {
+                                    mapLibreMapRef?.let { m ->
+                                        m.animateCamera(org.maplibre.android.camera.CameraUpdateFactory.zoomIn())
+                                    }
+                                } else {
+                                    mapViewRef?.controller?.zoomIn()
+                                }
+                            },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(mapControlButtonDiameter)
@@ -734,7 +778,15 @@ fun ChangesMapScreen(
                             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
                         )
                         Surface(
-                            onClick = { mapViewRef?.controller?.zoomOut() },
+                            onClick = {
+                                if (useMapLibre) {
+                                    mapLibreMapRef?.let { m ->
+                                        m.animateCamera(org.maplibre.android.camera.CameraUpdateFactory.zoomOut())
+                                    }
+                                } else {
+                                    mapViewRef?.controller?.zoomOut()
+                                }
+                            },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(mapControlButtonDiameter)
@@ -769,17 +821,42 @@ fun ChangesMapScreen(
                 // 2. Bouton de localisation identique à la carte normale (en BAS, fond primaryContainer)
                 Surface(
                     onClick = {
-                        mapViewRef?.let { map ->
-                            val myLoc = locationOverlayRef?.myLocation
-                            if (myLoc != null) {
-                                map.controller.animateTo(myLoc)
-                                map.controller.setZoom(14.0)
-                            } else {
-                                val prefs = context.getSharedPreferences(PreferenceStores.APP, Context.MODE_PRIVATE)
-                                val lat = prefs.getFloat("last_map_lat", 46.603354f).toDouble()
-                                val lon = prefs.getFloat("last_map_lon", 1.888334f).toDouble()
-                                map.controller.animateTo(GeoPoint(lat, lon))
-                                map.controller.setZoom(11.0)
+                        if (useMapLibre) {
+                            mapLibreMapRef?.let { m ->
+                                val loc = mapLibreUserLocation
+                                val targetLat: Double
+                                val targetLon: Double
+                                val targetOsmZoom: Double
+                                if (loc != null) {
+                                    targetLat = loc.latitude
+                                    targetLon = loc.longitude
+                                    targetOsmZoom = 14.0
+                                } else {
+                                    val prefs = context.getSharedPreferences(PreferenceStores.APP, Context.MODE_PRIVATE)
+                                    targetLat = prefs.getFloat("last_map_lat", 46.603354f).toDouble()
+                                    targetLon = prefs.getFloat("last_map_lon", 1.888334f).toDouble()
+                                    targetOsmZoom = 11.0
+                                }
+                                m.animateCamera(
+                                    org.maplibre.android.camera.CameraUpdateFactory.newLatLngZoom(
+                                        org.maplibre.android.geometry.LatLng(targetLat, targetLon),
+                                        fr.geotower.utils.MapEngineConfig.osmZoomToMapLibre(targetOsmZoom, context)
+                                    )
+                                )
+                            }
+                        } else {
+                            mapViewRef?.let { map ->
+                                val myLoc = locationOverlayRef?.myLocation
+                                if (myLoc != null) {
+                                    map.controller.animateTo(myLoc)
+                                    map.controller.setZoom(14.0)
+                                } else {
+                                    val prefs = context.getSharedPreferences(PreferenceStores.APP, Context.MODE_PRIVATE)
+                                    val lat = prefs.getFloat("last_map_lat", 46.603354f).toDouble()
+                                    val lon = prefs.getFloat("last_map_lon", 1.888334f).toDouble()
+                                    map.controller.animateTo(GeoPoint(lat, lon))
+                                    map.controller.setZoom(11.0)
+                                }
                             }
                         }
                     },
@@ -1338,4 +1415,326 @@ private fun ChangesMapScaleBar(zoom: Double, latitude: Double) {
             }
         }
     }
+}
+
+private const val CHANGES_MARKERS_SOURCE_ID = "geotower-changes-markers-source"
+private const val CHANGES_MARKERS_LAYER_ID = "geotower-changes-markers-layer"
+private const val CHANGES_USER_SOURCE_ID = "geotower-changes-user-source"
+private const val CHANGES_USER_HALO_LAYER_ID = "geotower-changes-user-halo-layer"
+private const val CHANGES_USER_DOT_LAYER_ID = "geotower-changes-user-dot-layer"
+
+@Composable
+private fun ChangesMapLibreView(
+    initialLat: Double,
+    initialLon: Double,
+    initialOsmZoom: Double,
+    styleUri: String,
+    filteredPoints: List<ChangeMapPoint>,
+    clusterZoomBucket: Int,
+    effectiveZoom: Double,
+    isSatellite: Boolean,
+    primaryColorArgb: Int,
+    onMapReady: (org.maplibre.android.maps.MapLibreMap) -> Unit,
+    onUserLocationChanged: (android.location.Location?) -> Unit,
+    onCameraChanged: (lat: Double, lon: Double, osmZoom: Double) -> Unit,
+    onPointSelected: (ChangeMapPoint) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+
+    remember {
+        org.maplibre.android.MapLibre.getInstance(context)
+        true
+    }
+
+    val mapView = remember {
+        org.maplibre.android.maps.MapView(context).apply {
+            onCreate(null)
+        }
+    }
+
+    var mapLibreMapInstance by remember { mutableStateOf<org.maplibre.android.maps.MapLibreMap?>(null) }
+    var isStyleLoaded by remember { mutableStateOf(false) }
+    var styleGeneration by remember { mutableIntStateOf(0) }
+    var currentLoadedStyleUri by remember { mutableStateOf<String?>(null) }
+    var itemsLookup by remember { mutableStateOf<Map<String, ChangeClusterItem>>(emptyMap()) }
+    var userLocation by remember { mutableStateOf<android.location.Location?>(null) }
+
+    val currentFilteredPoints by rememberUpdatedState(filteredPoints)
+    val currentEffectiveZoom by rememberUpdatedState(effectiveZoom)
+    val currentOnCameraChanged by rememberUpdatedState(onCameraChanged)
+    val currentOnPointSelected by rememberUpdatedState(onPointSelected)
+    val currentOnMapReady by rememberUpdatedState(onMapReady)
+    val currentOnUserLocationChanged by rememberUpdatedState(onUserLocationChanged)
+
+    DisposableEffect(context) {
+        val provider = FusedMyLocationProvider(context)
+        val started = runCatching {
+            provider.startLocationProvider { location, _ ->
+                userLocation = location
+                currentOnUserLocationChanged(location)
+            }
+        }.getOrDefault(false)
+        if (started) {
+            provider.lastKnownLocation?.let { loc ->
+                userLocation = loc
+                currentOnUserLocationChanged(loc)
+            }
+        }
+        onDispose {
+            runCatching { provider.stopLocationProvider() }
+        }
+    }
+
+    DisposableEffect(lifecycleOwner, mapView) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_START -> mapView.onStart()
+                androidx.lifecycle.Lifecycle.Event.ON_RESUME -> mapView.onResume()
+                androidx.lifecycle.Lifecycle.Event.ON_PAUSE -> mapView.onPause()
+                androidx.lifecycle.Lifecycle.Event.ON_STOP -> mapView.onStop()
+                androidx.lifecycle.Lifecycle.Event.ON_DESTROY -> mapView.onDestroy()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            runCatching {
+                mapView.onPause()
+                mapView.onStop()
+                mapView.onDestroy()
+            }
+        }
+    }
+
+    LaunchedEffect(styleUri, mapLibreMapInstance) {
+        val map = mapLibreMapInstance ?: return@LaunchedEffect
+        if (currentLoadedStyleUri == styleUri && isStyleLoaded) return@LaunchedEffect
+        isStyleLoaded = false
+        currentLoadedStyleUri = styleUri
+        map.setStyle(fr.geotower.utils.MapEngineConfig.buildStyleBuilder(styleUri)) { style ->
+            style.getLayer("building-3d")?.setProperties(
+                org.maplibre.android.style.layers.PropertyFactory.visibility(
+                    org.maplibre.android.style.layers.Property.NONE
+                )
+            )
+            style.addSource(org.maplibre.android.style.sources.GeoJsonSource(CHANGES_MARKERS_SOURCE_ID))
+            style.addLayer(
+                org.maplibre.android.style.layers.SymbolLayer(CHANGES_MARKERS_LAYER_ID, CHANGES_MARKERS_SOURCE_ID).apply {
+                    setProperties(
+                        org.maplibre.android.style.layers.PropertyFactory.iconImage(
+                            org.maplibre.android.style.expressions.Expression.get("icon")
+                        ),
+                        org.maplibre.android.style.layers.PropertyFactory.iconAllowOverlap(true),
+                        org.maplibre.android.style.layers.PropertyFactory.iconIgnorePlacement(true),
+                        org.maplibre.android.style.layers.PropertyFactory.iconAnchor(
+                            org.maplibre.android.style.layers.Property.ICON_ANCHOR_CENTER
+                        )
+                    )
+                }
+            )
+            style.addSource(org.maplibre.android.style.sources.GeoJsonSource(CHANGES_USER_SOURCE_ID))
+            style.addLayer(
+                org.maplibre.android.style.layers.CircleLayer(CHANGES_USER_HALO_LAYER_ID, CHANGES_USER_SOURCE_ID).apply {
+                    setProperties(
+                        org.maplibre.android.style.layers.PropertyFactory.circleRadius(12f),
+                        org.maplibre.android.style.layers.PropertyFactory.circleColor(primaryColorArgb),
+                        org.maplibre.android.style.layers.PropertyFactory.circleOpacity(72f / 255f)
+                    )
+                }
+            )
+            style.addLayer(
+                org.maplibre.android.style.layers.CircleLayer(CHANGES_USER_DOT_LAYER_ID, CHANGES_USER_SOURCE_ID).apply {
+                    setProperties(
+                        org.maplibre.android.style.layers.PropertyFactory.circleRadius(6.5f),
+                        org.maplibre.android.style.layers.PropertyFactory.circleColor(primaryColorArgb),
+                        org.maplibre.android.style.layers.PropertyFactory.circleStrokeWidth(2.5f),
+                        org.maplibre.android.style.layers.PropertyFactory.circleStrokeColor(android.graphics.Color.WHITE)
+                    )
+                }
+            )
+            isStyleLoaded = true
+            styleGeneration++
+        }
+    }
+
+    LaunchedEffect(userLocation, isStyleLoaded, styleGeneration, mapLibreMapInstance) {
+        val map = mapLibreMapInstance ?: return@LaunchedEffect
+        val style = map.style ?: return@LaunchedEffect
+        if (!isStyleLoaded) return@LaunchedEffect
+        val source = style.getSourceAs<org.maplibre.android.style.sources.GeoJsonSource>(CHANGES_USER_SOURCE_ID)
+            ?: return@LaunchedEffect
+        val loc = userLocation
+        if (loc != null) {
+            val feat = org.maplibre.geojson.Feature.fromGeometry(
+                org.maplibre.geojson.Point.fromLngLat(loc.longitude, loc.latitude)
+            )
+            source.setGeoJson(org.maplibre.geojson.FeatureCollection.fromFeatures(listOf(feat)))
+        } else {
+            source.setGeoJson(org.maplibre.geojson.FeatureCollection.fromFeatures(emptyList()))
+        }
+    }
+
+    LaunchedEffect(filteredPoints, clusterZoomBucket, isSatellite, isStyleLoaded, styleGeneration, mapLibreMapInstance) {
+        val map = mapLibreMapInstance ?: return@LaunchedEffect
+        val style = map.style ?: return@LaunchedEffect
+        if (!isStyleLoaded) return@LaunchedEffect
+
+        val defaultOp = AppConfig.defaultOperator.value
+        val clusterStrength = AppConfig.mapClusterStrength.intValue
+        val zoomForCluster = currentEffectiveZoom
+
+        val (collection, imagesToAdd, lookup) = withContext(Dispatchers.Default) {
+            val clusteredItems = clusterChangePoints(currentFilteredPoints, zoomForCluster)
+            val features = ArrayList<org.maplibre.geojson.Feature>(clusteredItems.size)
+            val images = HashMap<String, android.graphics.Bitmap>()
+            val mapLookup = HashMap<String, ChangeClusterItem>(clusteredItems.size)
+
+            clusteredItems.forEachIndexed { index, item ->
+                val isCluster = item.points.size > 1
+                val itemId = if (isCluster) {
+                    "c_${index}_${item.points.size}"
+                } else {
+                    val pt = item.points.first()
+                    "p_${pt.supportId ?: index}_${pt.latitude}_${pt.longitude}"
+                }
+                val iconKey = if (isCluster) {
+                    "chg_cluster_${item.points.size}_${item.operators.joinToString("_")}_${defaultOp}_${isSatellite}_${clusterStrength}"
+                } else {
+                    val pt = item.points.first()
+                    val ops = pt.operators()
+                    val type = pt.primaryChangeType()
+                    "chg_pt_${ops.joinToString("_")}_${type.name}_${isSatellite}"
+                }
+
+                if (!images.containsKey(iconKey) && style.getImage(iconKey) == null) {
+                    val bmp = if (isCluster) {
+                        MapUtils.createClusterIcon(
+                            context = context,
+                            operators = item.operators,
+                            count = item.points.size,
+                            defaultOp = defaultOp,
+                            satelliteContrast = isSatellite,
+                            clusterStrength = clusterStrength
+                        )
+                    } else {
+                        val pt = item.points.first()
+                        ChangesMarkerPainter.createMarker(
+                            context = context,
+                            operators = pt.operators(),
+                            changeType = pt.primaryChangeType(),
+                            satelliteContrast = isSatellite
+                        )
+                    }
+                    (bmp as? android.graphics.drawable.BitmapDrawable)?.bitmap?.let {
+                        images[iconKey] = it
+                    }
+                }
+
+                val feat = org.maplibre.geojson.Feature.fromGeometry(
+                    org.maplibre.geojson.Point.fromLngLat(item.longitude, item.latitude)
+                ).apply {
+                    addStringProperty("icon", iconKey)
+                    addStringProperty("itemId", itemId)
+                    addBooleanProperty("isCluster", isCluster)
+                }
+                features.add(feat)
+                mapLookup[itemId] = item
+            }
+
+            Triple(org.maplibre.geojson.FeatureCollection.fromFeatures(features), images, mapLookup)
+        }
+
+        imagesToAdd.forEach { (id, bmp) ->
+            if (style.getImage(id) == null) {
+                style.addImage(id, bmp)
+            }
+        }
+        itemsLookup = lookup
+        style.getSourceAs<org.maplibre.android.style.sources.GeoJsonSource>(CHANGES_MARKERS_SOURCE_ID)
+            ?.setGeoJson(collection)
+    }
+
+    AndroidView(
+        modifier = modifier,
+        factory = {
+            mapView.apply {
+                getMapAsync { map ->
+                    mapLibreMapInstance = map
+                    map.uiSettings.isLogoEnabled = false
+                    map.uiSettings.isAttributionEnabled = false
+                    map.uiSettings.isCompassEnabled = false
+                    map.uiSettings.isTiltGesturesEnabled = false
+                    map.uiSettings.isRotateGesturesEnabled = false
+                    map.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder()
+                        .target(org.maplibre.android.geometry.LatLng(initialLat, initialLon))
+                        .zoom(fr.geotower.utils.MapEngineConfig.osmZoomToMapLibre(initialOsmZoom, context))
+                        .build()
+
+                    map.addOnMapClickListener { latLng ->
+                        val screenPoint = map.projection.toScreenLocation(latLng)
+                        val hitRadiusPx = 26f * context.resources.displayMetrics.density
+                        val hitRect = android.graphics.RectF(
+                            screenPoint.x - hitRadiusPx,
+                            screenPoint.y - hitRadiusPx,
+                            screenPoint.x + hitRadiusPx,
+                            screenPoint.y + hitRadiusPx
+                        )
+                        val rendered = map.queryRenderedFeatures(hitRect, CHANGES_MARKERS_LAYER_ID)
+                        if (rendered.isEmpty()) return@addOnMapClickListener false
+                        val maxHitSq = hitRadiusPx * hitRadiusPx
+                        val feat = rendered
+                            .mapNotNull { candidate ->
+                                val geom = candidate.geometry() as? org.maplibre.geojson.Point ?: return@mapNotNull null
+                                val pt = map.projection.toScreenLocation(
+                                    org.maplibre.android.geometry.LatLng(geom.latitude(), geom.longitude())
+                                )
+                                val dx = pt.x - screenPoint.x
+                                val dy = pt.y - screenPoint.y
+                                val distSq = dx * dx + dy * dy
+                                if (distSq <= maxHitSq) candidate to distSq else null
+                            }
+                            .minByOrNull { it.second }
+                            ?.first ?: return@addOnMapClickListener false
+
+                        val itemId = feat.getStringProperty("itemId") ?: return@addOnMapClickListener false
+                        val item = itemsLookup[itemId] ?: return@addOnMapClickListener false
+                        if (item.points.size > 1) {
+                            val targetOsmZoom = (fr.geotower.utils.MapEngineConfig.mapLibreZoomToOsm(map.cameraPosition.zoom, context) + 2.0)
+                                .coerceAtMost(19.0)
+                            map.animateCamera(
+                                org.maplibre.android.camera.CameraUpdateFactory.newLatLngZoom(
+                                    org.maplibre.android.geometry.LatLng(item.latitude, item.longitude),
+                                    fr.geotower.utils.MapEngineConfig.osmZoomToMapLibre(targetOsmZoom, context)
+                                )
+                            )
+                        } else {
+                            val pt = item.points.first()
+                            currentOnPointSelected(pt)
+                            map.animateCamera(
+                                org.maplibre.android.camera.CameraUpdateFactory.newLatLng(
+                                    org.maplibre.android.geometry.LatLng(pt.latitude, pt.longitude)
+                                )
+                            )
+                        }
+                        true
+                    }
+
+                    map.addOnCameraIdleListener {
+                        val cam = map.cameraPosition
+                        val target = cam.target ?: return@addOnCameraIdleListener
+                        currentOnCameraChanged(
+                            target.latitude,
+                            target.longitude,
+                            fr.geotower.utils.MapEngineConfig.mapLibreZoomToOsm(cam.zoom, context)
+                        )
+                    }
+
+                    currentOnMapReady(map)
+                }
+            }
+        }
+    )
 }

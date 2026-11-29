@@ -47,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -105,6 +106,11 @@ fun SpeedtestMapPickerDialog(
     var currentLat by remember { mutableDoubleStateOf(startLat) }
     var currentLon by remember { mutableDoubleStateOf(startLon) }
     var mapViewRef by remember { mutableStateOf<MapView?>(null) }
+    val mapProvider by AppConfig.mapProvider
+    val ignStyle by AppConfig.ignStyle
+    val useMapLibrePicker = fr.geotower.utils.MapEngineConfig.isMapLibre2DActive(mapProvider)
+    var pickerOsmZoom by remember { mutableDoubleStateOf(startZoom) }
+    var pickerRecenterTrigger by remember { androidx.compose.runtime.mutableLongStateOf(0L) }
 
     // Si aucune position initiale n'est définie, on tente de centrer sur la position GPS actuelle
     LaunchedEffect(initialLat, initialLon) {
@@ -113,8 +119,13 @@ fun SpeedtestMapPickerDialog(
             if (loc != null) {
                 currentLat = loc.first
                 currentLon = loc.second
-                mapViewRef?.controller?.setCenter(GeoPoint(loc.first, loc.second))
-                mapViewRef?.controller?.setZoom(15.0)
+                if (useMapLibrePicker) {
+                    pickerOsmZoom = 15.0
+                    pickerRecenterTrigger++
+                } else {
+                    mapViewRef?.controller?.setCenter(GeoPoint(loc.first, loc.second))
+                    mapViewRef?.controller?.setZoom(15.0)
+                }
             }
         }
     }
@@ -144,6 +155,44 @@ fun SpeedtestMapPickerDialog(
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             // Carte borderless plein écran
+            if (useMapLibrePicker) {
+                val pickerStyleUri = fr.geotower.utils.MapEngineConfig.resolveMapLibreStyleUri(
+                    prefs = context.getSharedPreferences(fr.geotower.utils.PreferenceStores.APP, android.content.Context.MODE_PRIVATE),
+                    effectiveProvider = fr.geotower.utils.MapProviderRules.sanitize(mapProvider),
+                    ignStyle = ignStyle
+                )
+                fr.geotower.ui.screens.map.Map3DView(
+                    centerLat = currentLat,
+                    centerLon = currentLon,
+                    zoom = fr.geotower.utils.MapEngineConfig.osmZoomToMapLibre(pickerOsmZoom, context),
+                    bearing = 0f,
+                    userLatitude = null,
+                    userLongitude = null,
+                    userHeading = 0f,
+                    primaryColorInt = MaterialTheme.colorScheme.primary.toArgb(),
+                    antennas = emptyList(),
+                    sitesHs = emptyList(),
+                    clusterStrength = AppConfig.mapClusterStrength.intValue,
+                    satelliteMarkerContrast = false,
+                    recenterTrigger = pickerRecenterTrigger,
+                    styleUri = pickerStyleUri,
+                    rotationEnabled = false,
+                    isFlat2D = true,
+                    onMapClick = { lat, lon ->
+                        currentLat = lat
+                        currentLon = lon
+                        pickerRecenterTrigger++
+                    },
+                    onCameraChange = { lat, lon, zoom, _ ->
+                        currentLat = lat
+                        currentLon = lon
+                        pickerOsmZoom = fr.geotower.utils.MapEngineConfig.mapLibreZoomToOsm(zoom, context)
+                    },
+                    onViewportChanged = { _, _, _, _, _ -> },
+                    onSiteClick = {},
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
             AndroidView(
                 factory = { ctx ->
                     MapView(ctx).apply {
@@ -186,6 +235,7 @@ fun SpeedtestMapPickerDialog(
                 },
                 modifier = Modifier.fillMaxSize()
             )
+            }
 
             // Viseur central fixe
             Icon(
@@ -270,7 +320,14 @@ fun SpeedtestMapPickerDialog(
                             .clip(zoomControlShape)
                     ) {
                         Surface(
-                            onClick = { mapViewRef?.controller?.zoomIn() },
+                            onClick = {
+                                if (useMapLibrePicker) {
+                                    pickerOsmZoom = (pickerOsmZoom + 1.0).coerceAtMost(21.0)
+                                    pickerRecenterTrigger++
+                                } else {
+                                    mapViewRef?.controller?.zoomIn()
+                                }
+                            },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(mapControlButtonDiameter)
@@ -304,7 +361,14 @@ fun SpeedtestMapPickerDialog(
                             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
                         )
                         Surface(
-                            onClick = { mapViewRef?.controller?.zoomOut() },
+                            onClick = {
+                                if (useMapLibrePicker) {
+                                    pickerOsmZoom = (pickerOsmZoom - 1.0).coerceAtLeast(2.0)
+                                    pickerRecenterTrigger++
+                                } else {
+                                    mapViewRef?.controller?.zoomOut()
+                                }
+                            },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(mapControlButtonDiameter)
@@ -341,8 +405,15 @@ fun SpeedtestMapPickerDialog(
                         scope.launch {
                             val loc = getLastLocationIfPermitted(context)
                             if (loc != null) {
-                                mapViewRef?.controller?.animateTo(GeoPoint(loc.first, loc.second))
-                                mapViewRef?.controller?.setZoom(15.0)
+                                if (useMapLibrePicker) {
+                                    currentLat = loc.first
+                                    currentLon = loc.second
+                                    pickerOsmZoom = 15.0
+                                    pickerRecenterTrigger++
+                                } else {
+                                    mapViewRef?.controller?.animateTo(GeoPoint(loc.first, loc.second))
+                                    mapViewRef?.controller?.setZoom(15.0)
+                                }
                             }
                         }
                     },

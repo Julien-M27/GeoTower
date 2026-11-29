@@ -6363,6 +6363,16 @@ fun MapScreen(
                         }
                     }
                 },
+                onSiteLongClick = { site ->
+                    if (plannerPlan == null && !isMeasuringMode) {
+                        val siteAntennas = filteredAntennas.filter {
+                            !it.idAnfr.startsWith("CLUSTER_") && it.physicalSiteKey() == site.physicalSiteKey()
+                        }
+                        if (siteAntennas.isNotEmpty()) {
+                            hideSiteChoices = HiddenSitesStore.recordsFor(siteAntennas)
+                        }
+                    }
+                },
                 modifier = Modifier.fillMaxSize()
             )
         }
@@ -9579,6 +9589,9 @@ fun MapScreen(
                 val hiddenCount = selected.count { HiddenSitesStore.hide(context, it) }
                 hideSiteChoices = emptyList()
                 if (hiddenCount > 0) {
+                    if (isMapLibreShown) {
+                        map3dViewportReloadTrigger++
+                    }
                     scope.launch {
                         val result = hiddenSitesSnackbarHostState.showSnackbar(
                             message = hiddenSitesConfirmation,
