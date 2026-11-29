@@ -910,7 +910,7 @@ fun NearEmittersScreen(
                 onBack = { safeBackNavigation.navigateBack() },
                 backgroundColor = mainBgColor,
                 backEnabled = !safeBackNavigation.isLocked,
-                showBackButton = !AppConfig.isBottomNavActive(),
+                showBackButton = !AppConfig.isBottomNavRootTab("nearby"),
                 actionsWidth = 48.dp,
                 actions = {
                     fr.geotower.ui.components.PageCustomizationHint(
@@ -1143,7 +1143,7 @@ fun NearEmittersScreen(
                                                 start = sizing.spacing(16.dp),
                                                 top = sizing.spacing(16.dp),
                                                 end = sizing.spacing(16.dp),
-                                                bottom = sizing.spacing(16.dp) + (if (AppConfig.isBottomNavActive()) sizing.component(88.dp) else 0.dp) +
+                                                bottom = sizing.spacing(16.dp) + (if (AppConfig.isBottomNavRootTab("nearby")) sizing.component(88.dp) else 0.dp) +
                                                     androidx.compose.foundation.layout.WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                                             ),
                                             verticalArrangement = Arrangement.spacedBy(sizing.spacing(12.dp))
@@ -1204,7 +1204,7 @@ fun NearEmittersScreen(
 
                                         // Pastille « haut / bas de page » : les deux boutons sont
                                         // désormais réglables séparément (Perso. des pages).
-                                        val isBottomNavActive = AppConfig.isBottomNavActive()
+                                        val isBottomNavActive = AppConfig.isBottomNavRootTab("nearby")
                                         val rawBottomNavPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                                         val scrollButtonsBottomPadding = when {
                                             isBottomNavActive && uiStyle.useOneUi -> {

@@ -240,6 +240,8 @@ import fr.geotower.data.models.physicalSiteKey
 import fr.geotower.data.hidden.HiddenSiteRecord
 import fr.geotower.data.hidden.HiddenSitesStore
 import fr.geotower.ui.components.LiveDatabaseUsageWarningDialog
+import fr.geotower.ui.components.PaneAlertDialog
+import fr.geotower.ui.components.PaneScopedDialog
 import fr.geotower.ui.components.rememberSafeClick
 import fr.geotower.ui.navigation.ROOT_FALLBACK_ROUTE
 import fr.geotower.ui.navigation.rememberSafeBackNavigation
@@ -253,6 +255,7 @@ import fr.geotower.utils.FrenchAdminAreas
 import fr.geotower.utils.FrequencyFilterSelection
 import fr.geotower.utils.MapFilterDefaults
 import fr.geotower.utils.MobileTechnologyOnly
+import fr.geotower.ui.components.GeoTowerSwitch
 import fr.geotower.ui.components.rememberLocationFixAction
 import fr.geotower.utils.LocationReadiness
 import fr.geotower.utils.locationReadiness
@@ -339,7 +342,7 @@ private class TripArrowMarker(
 )
 
 /** Durée totale du survol, recul et plongeon compris. */
-private const val MAP_SWOOP_DURATION_MS = 1600L
+internal const val MAP_SWOOP_DURATION_MS = 1600L
 
 /**
  * Part du survol passée à reculer ; le reste sert à replonger.
@@ -347,7 +350,7 @@ private const val MAP_SWOOP_DURATION_MS = 1600L
  * Moins de la moitié : on prend du champ franchement, puis on redescend posément. L'inverse donne
  * l'impression que la carte tombe.
  */
-private const val MAP_SWOOP_OUT_FRACTION = 0.42
+internal const val MAP_SWOOP_OUT_FRACTION = 0.42
 
 /**
  * Adoucissement : vitesse nulle aux deux bouts, maximale au milieu.
@@ -356,7 +359,7 @@ private const val MAP_SWOOP_OUT_FRACTION = 0.42
  * aucun interpolateur, donc chacune de ses animations décélère jusqu'à l'arrêt avant que la suivante
  * ne réaccélère : le raccord se lisait comme un temps mort au milieu du vol.
  */
-private fun mapSwoopEase(t: Double): Double {
+internal fun mapSwoopEase(t: Double): Double {
     val clamped = t.coerceIn(0.0, 1.0)
     return clamped * clamped * (3.0 - 2.0 * clamped)
 }
@@ -1856,7 +1859,7 @@ fun MapScreen(
 
     val initialDefaultCountry = remember { fr.geotower.data.db.DatabaseCountryStore.getDefault(context) }
     val mapLibreZoomOffset = remember(context) {
-        1.0 + kotlin.math.log2(context.resources.displayMetrics.density.toDouble().coerceAtLeast(1.0))
+        fr.geotower.utils.MapEngineConfig.zoomOffset(context)
     }
     val initialMapLat = remember {
         focusLat ?: prefs.getFloat("last_map_lat", initialDefaultCountry.defaultMapLat.toFloat()).toDouble()
@@ -1880,6 +1883,9 @@ fun MapScreen(
         mutableFloatStateOf(-normalizeMapOrientation(prefs.getFloat(PREF_LAST_MAP_ORIENTATION, 0f)))
     }
     var map3dRecenterTrigger by remember { mutableLongStateOf(0L) }
+    var map3dViewportReloadTrigger by remember { mutableLongStateOf(0L) }
+    var map3dFrameBounds by remember { mutableStateOf<DoubleArray?>(null) }
+    var map3dFrameBoundsTrigger by remember { mutableLongStateOf(0L) }
     var isMeasuringMode by rememberSaveable { mutableStateOf(false) }
     var trackNearestAll by rememberSaveable { mutableStateOf(false) }
     var trackNearestFav by rememberSaveable { mutableStateOf(false) }
@@ -2472,7 +2478,7 @@ fun MapScreen(
         } else {
             "${link.distanceM} m"
         }
-        AlertDialog(
+        PaneAlertDialog(
             onDismissRequest = { selectedFhLink = null },
             title = { Text(stringResource(R.string.fh_dialog_title, opLabel)) },
             text = {
@@ -2893,6 +2899,7 @@ fun MapScreen(
     // Compteur d'images : le lire depuis la phase de dessin force le repère à se redessiner avec la
     // projection de l'image courante (cf. la couche fluide, plus bas).
     var smoothFrameTick by remember { mutableIntStateOf(0) }
+    var mapViewportTick by remember { mutableIntStateOf(0) }
     // Le suivi de tournée impose le rendu fluide, même si le réglage est coupé ou que le mode
     // économie l'a désactivé : la caméra de navigation a besoin d'une position à chaque image, et
     // le repère doit venir de la MÊME source qu'elle — sinon la carte glisse en continu pendant
@@ -3035,20 +3042,6 @@ fun MapScreen(
         safeBackNavigation.navigateBack()
     }
 
-    androidx.activity.compose.BackHandler {
-        if (isMeasuringMode) {
-            isMeasuringMode = false
-            clearMeasureSelections()
-        } else if (tripMode == TRIP_MODE_EDIT && plannerPlan != null) {
-            leaveTripEditing()
-        } else if (isSharedPhotoSelectionMode) {
-            cancelSharedPhotoSelection()
-        } else {
-            restoreOperatorSearchSelection()
-            safeBackNavigation.navigateBack()
-        }
-    }
-
     var searchJob by remember { mutableStateOf<Job?>(null) }
     val mapProvider by AppConfig.mapProvider
 
@@ -3105,38 +3098,22 @@ fun MapScreen(
 
     val ignStyle by AppConfig.ignStyle
     var map3dStyleId by rememberSaveable {
-        mutableIntStateOf(prefs.getInt("map_3d_style_id", -1))
+        mutableIntStateOf(prefs.getInt(fr.geotower.utils.MapEngineConfig.PREF_MAP_3D_STYLE_ID, -1))
     }
-    val current3dStyleUri = when (if (map3dStyleId != -1) map3dStyleId else if (ignStyle == 1) 1 else 0) {
-        1 -> "https://tiles.openfreemap.org/styles/dark"
-        2 -> "https://tiles.openfreemap.org/styles/positron"
-        3 -> "https://tiles.openfreemap.org/styles/bright"
-        else -> "https://tiles.openfreemap.org/styles/liberty"
-    }
+    val current3dStyleUri = fr.geotower.utils.MapEngineConfig.resolveVectorStyleUri(map3dStyleId, ignStyle)
     val is3dDark = current3dStyleUri.contains("dark")
     val shouldInvertColors = ((mapProvider == 0 || mapProvider == 1) && ignStyle == 1)
     // Sur orthophoto seulement, les marqueurs sont cernés d'un liseré de contraste (cf. MapUtils).
     val satelliteMarkerContrast = MapUtils.isSatelliteBasemap(effectiveProvider, ignStyle)
-    val isMapLibre2DActive = is3DSupported && useMapLibre2D && effectiveProvider != 4
+    val isMapLibre2DActive = fr.geotower.utils.MapEngineConfig.isMapLibre2DActive(effectiveProvider)
     val isMapLibreShown = is3DMode || isMapLibre2DActive
-    val effectiveMapLibreStyleUri = if (is3DMode) {
-        current3dStyleUri
-    } else {
-        when {
-            effectiveProvider == 0 && ignStyle == 2 ->
-                "raster:https://data.geopf.fr/wmts?SERVICE=WMTS&VERSION=1.0.0&REQUEST=GetTile&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&FORMAT=image/jpeg&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}"
-            effectiveProvider == 0 ->
-                "raster:https://data.geopf.fr/wmts?SERVICE=WMTS&VERSION=1.0.0&REQUEST=GetTile&LAYER=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2&STYLE=normal&FORMAT=image/png&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}"
-            effectiveProvider == 1 && ignStyle == 2 ->
-                "raster:https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
-            effectiveProvider == 1 && ignStyle == 1 ->
-                "https://tiles.openfreemap.org/styles/dark"
-            effectiveProvider == 3 ->
-                "raster:https://tile.opentopomap.org/{z}/{x}/{y}.png"
-            else ->
-                "raster:https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-        }
-    }
+    val mapLibreUseVector by AppConfig.mapLibreUseVector
+    val effectiveMapLibreStyleUri = fr.geotower.utils.MapEngineConfig.resolveMapLibreStyleUri(
+        styleId = map3dStyleId,
+        effectiveProvider = effectiveProvider,
+        ignStyle = ignStyle,
+        forceVector = is3DMode
+    )
     val latestSatelliteMarkerContrast = androidx.compose.runtime.rememberUpdatedState(satelliteMarkerContrast)
 
     val clusterStrength = AppConfig.mapClusterStrength.intValue
@@ -3303,6 +3280,75 @@ fun MapScreen(
     var showCityStatsPopup by rememberSaveable { mutableStateOf(false) }
     var showCityStatsDetail by rememberSaveable { mutableStateOf(false) }
     var isTrackingActive by rememberSaveable { mutableStateOf(false) }
+
+    fun closeSearchAndReload() {
+        isSearchActive = false
+        searchAutoFocusPending = false
+        focusManager.clearFocus()
+        restoreOperatorSearchSelection()
+        searchQuery = ""
+        submittedSearchQuery = null
+        searchSuggestions = emptyList()
+        setCurrentCitySearch(null, null)
+        searchBoundaryOverlay.items.clear()
+
+        if (isMapLibreShown) {
+            viewModel.clearCityFilter()
+            map3dViewportReloadTrigger++
+        } else {
+            mapViewRef?.let { map ->
+                map.clearCityFilterAndReloadVisible(viewModel)
+            }
+            mapViewRef?.invalidate()
+        }
+    }
+
+    fun centerMapForSearch(lat: Double, lon: Double, osmZoom: Double) {
+        if (isMapLibreShown) {
+            map3dLat = lat
+            map3dLon = lon
+            map3dZoom = (osmZoom - mapLibreZoomOffset).coerceIn(2.0, 20.0)
+            map3dRecenterTrigger++
+        } else {
+            mapViewRef?.let { map ->
+                map.controller.setZoom(osmZoom)
+                map.controller.setCenter(GeoPoint(lat, lon))
+                map.invalidate()
+            }
+        }
+    }
+
+    fun frameMapForSearch(latNorth: Double, lonEast: Double, latSouth: Double, lonWest: Double) {
+        if (isMapLibreShown) {
+            map3dFrameBounds = doubleArrayOf(latNorth, lonEast, latSouth, lonWest)
+            map3dFrameBoundsTrigger++
+        } else {
+            mapViewRef?.let { map ->
+                map.zoomToBoundingBox(
+                    org.osmdroid.util.BoundingBox(latNorth, lonEast, latSouth, lonWest),
+                    true,
+                    100
+                )
+                map.invalidate()
+            }
+        }
+    }
+
+    androidx.activity.compose.BackHandler {
+        if (isMeasuringMode) {
+            isMeasuringMode = false
+            clearMeasureSelections()
+        } else if (tripMode == TRIP_MODE_EDIT && plannerPlan != null) {
+            leaveTripEditing()
+        } else if (isSharedPhotoSelectionMode) {
+            cancelSharedPhotoSelection()
+        } else if (isSearchActive) {
+            closeSearchAndReload()
+        } else {
+            restoreOperatorSearchSelection()
+            safeBackNavigation.navigateBack()
+        }
+    }
 
     val toggle3DMode: () -> Unit = {
         if (is3DSupported) {
@@ -5264,7 +5310,11 @@ fun MapScreen(
             adminAreaOutline?.takeIf { it.areaCode == currentAdminAreaCode }?.polygons
         )
         if (areaFilterChanged) {
-            mapViewRef?.loadVisibleAntennas(viewModel)
+            if (isMapLibreShown) {
+                map3dViewportReloadTrigger++
+            } else {
+                mapViewRef?.loadVisibleAntennas(viewModel)
+            }
         }
     }
 
@@ -5895,6 +5945,7 @@ fun MapScreen(
                     var lastLoadedViewport: MapViewportSnapshot? = null
                     addMapListener(object : MapListener {
                         override fun onScroll(event: ScrollEvent?): Boolean {
+                            mapViewportTick++
                             // La poursuite GPS garde le controle pendant les scrolls generes par le suivi.
                             val center = mapCenter
                             if (center != null) {
@@ -5904,6 +5955,7 @@ fun MapScreen(
                             return true
                         }
                         override fun onZoom(event: ZoomEvent?): Boolean {
+                            mapViewportTick++
                             val center = mapCenter
                             if (center != null) {
                                 lastStableMapCenter = GeoPoint(center.latitude, center.longitude)
@@ -6102,6 +6154,7 @@ fun MapScreen(
                 radioMarkers = radioMarkers,
                 fhLinks = fhLinks,
                 recenterTrigger = map3dRecenterTrigger,
+                viewportReloadTrigger = map3dViewportReloadTrigger,
                 styleUri = effectiveMapLibreStyleUri,
                 tripPlan = plannerPlan,
                 tripApproachPoints = plannerApproachPoints,
@@ -6109,7 +6162,17 @@ fun MapScreen(
                 tripProgress = tripProgress,
                 tripMode = tripMode,
                 navCameraLocked = navCameraLocked,
+                followUserLocation = isTrackingActive,
+                rotationEnabled = mapRotationEnabled,
+                followOrientation = followOrientation,
                 isFlat2D = !is3DMode,
+                smoothLocationEngine = if (smoothLocationEnabled) smoothEngine else null,
+                smoothWakeChannel = if (smoothLocationEnabled) smoothWakeChannel else null,
+                searchBoundaryPolygons = remember(searchBoundaryPolygons) {
+                    searchBoundaryPolygons.orEmpty().map { poly -> poly.map { pt -> pt.latitude to pt.longitude } }
+                },
+                frameBounds = map3dFrameBounds,
+                frameBoundsTrigger = map3dFrameBoundsTrigger,
                 isMeasuringMode = isMeasuringMode,
                 measureSegments = if (isMeasuringMode && (measuredVertices.size >= 2 || measuredSites.isNotEmpty())) {
                     val myLoc = myCurrentLoc ?: locationOverlayRef?.myLocation
@@ -6252,6 +6315,7 @@ fun MapScreen(
                     }
                 },
                 onUserInteraction = {
+                    isTrackingActive = false
                     if (tripMode == TRIP_MODE_FOLLOW) {
                         navCameraLocked = false
                     }
@@ -6376,6 +6440,8 @@ fun MapScreen(
                 // laisserait la lueur collée à ses anciens pixels.
                 @Suppress("UNUSED_EXPRESSION")
                 mapOrientationState.floatValue
+                @Suppress("UNUSED_EXPRESSION")
+                mapViewportTick
 
                 val track = tripFlowArrows
                 if (track.size < 2) return@ComposeCanvas
@@ -6445,6 +6511,8 @@ fun MapScreen(
                 // que rien d'autre ne rejoue ce dessin.
                 @Suppress("UNUSED_EXPRESSION")
                 mapOrientationState.floatValue
+                @Suppress("UNUSED_EXPRESSION")
+                mapViewportTick
                 // Le repère reste visible pendant un suivi même s'il est masqué dans les réglages :
                 // se guider sans se voir n'a pas de sens. Cela vaut caméra accrochée ou non — s'être
                 // détaché pour regarder la suite du trajet ne doit pas faire disparaître sa position.
@@ -6586,7 +6654,6 @@ fun MapScreen(
          * chargement par zone visible qui borne le travail, plus la taille de la zone.
          */
         fun applyAdminAreaSearch(area: FrenchAdminAreas.Area, extent: AdminAreaExtent) {
-            val map = mapViewRef ?: return
             searchBoundaryOverlay.items.clear()
 
             setCurrentAdminAreaSearch(
@@ -6601,17 +6668,12 @@ fun MapScreen(
             showCityStatsPopup = true
 
             releaseLocationFollowForSearch()
-            map.zoomToBoundingBox(
-                org.osmdroid.util.BoundingBox(
-                    extent.latNorth,
-                    extent.lonEast,
-                    extent.latSouth,
-                    extent.lonWest
-                ),
-                true,
-                100
+            frameMapForSearch(
+                latNorth = extent.latNorth,
+                lonEast = extent.lonEast,
+                latSouth = extent.latSouth,
+                lonWest = extent.lonWest
             )
-            map.invalidate()
         }
 
         /**
@@ -6644,27 +6706,25 @@ fun MapScreen(
 
                         if (fallbackAdminArea != null) {
                             setCurrentAdminAreaSearch(fallbackAdminArea, searchBounds)
-                            refreshSearchBoundaryOverlay(map, searchPolygons.takeIf { it.isNotEmpty() })
+                            mapViewRef?.let { refreshSearchBoundaryOverlay(it, searchPolygons.takeIf { p -> p.isNotEmpty() }) }
                             showCityStatsPopup = true
                         } else if (searchPolygons.isNotEmpty()) {
                             setCurrentCitySearch(searchBounds, searchPolygons, fallbackInseeCode)
-                            refreshSearchBoundaryOverlay(map, searchPolygons)
+                            mapViewRef?.let { refreshSearchBoundaryOverlay(it, searchPolygons) }
                             loadCurrentCitySearchIfNeeded(force = true)
                             showCityStatsPopup = true
                         } else {
                             setCurrentCitySearch(null, null)
-                            refreshSearchBoundaryOverlay(map, null)
+                            mapViewRef?.let { refreshSearchBoundaryOverlay(it, null) }
                         }
 
-                        val cityBounds = org.osmdroid.util.BoundingBox(
-                            nominatimArea.latNorth,
-                            nominatimArea.lonEast,
-                            nominatimArea.latSouth,
-                            nominatimArea.lonWest
-                        )
                         releaseLocationFollowForSearch()
-                        map.zoomToBoundingBox(cityBounds, true, 100)
-                        map.invalidate()
+                        frameMapForSearch(
+                            latNorth = nominatimArea.latNorth,
+                            lonEast = nominatimArea.lonEast,
+                            latSouth = nominatimArea.latSouth,
+                            lonWest = nominatimArea.lonWest
+                        )
                     }
                 }
                 return
@@ -6673,22 +6733,15 @@ fun MapScreen(
             val communeExtent = fallbackInseeCode?.let { viewModel.findCommuneExtent(it) }
             if (communeExtent != null) {
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                    mapViewRef?.let { map ->
-                        setCurrentCitySearch(null, null, fallbackInseeCode)
-                        refreshSearchBoundaryOverlay(map, null)
-                        releaseLocationFollowForSearch()
-                        map.zoomToBoundingBox(
-                            org.osmdroid.util.BoundingBox(
-                                communeExtent.latNorth,
-                                communeExtent.lonEast,
-                                communeExtent.latSouth,
-                                communeExtent.lonWest
-                            ),
-                            true,
-                            100
-                        )
-                        map.invalidate()
-                    }
+                    setCurrentCitySearch(null, null, fallbackInseeCode)
+                    mapViewRef?.let { refreshSearchBoundaryOverlay(it, null) }
+                    releaseLocationFollowForSearch()
+                    frameMapForSearch(
+                        latNorth = communeExtent.latNorth,
+                        lonEast = communeExtent.lonEast,
+                        latSouth = communeExtent.latSouth,
+                        lonWest = communeExtent.lonWest
+                    )
                 }
                 return
             }
@@ -6705,14 +6758,10 @@ fun MapScreen(
                             Toast.makeText(context, txtSearchDataUnavailable, Toast.LENGTH_LONG).show()
                             return@withContext
                         }
-                        mapViewRef?.let { map ->
-                            setCurrentCitySearch(null, null, null)
-                            searchBoundaryOverlay.items.clear()
-                            releaseLocationFollowForSearch()
-                            map.controller.setZoom(15.0)
-                            map.controller.setCenter(GeoPoint(addr.latitude, addr.longitude))
-                            map.invalidate()
-                        }
+                        setCurrentCitySearch(null, null, null)
+                        searchBoundaryOverlay.items.clear()
+                        releaseLocationFollowForSearch()
+                        centerMapForSearch(addr.latitude, addr.longitude, 15.0)
                     } else {
                         Toast.makeText(context, txtLocationNotFound, Toast.LENGTH_SHORT).show()
                     }
@@ -6742,8 +6791,7 @@ fun MapScreen(
                 val foundSite = antennas.find { it.idAnfr == idSearchQuery }
                 if (foundSite != null) {
                     releaseLocationFollowForSearch()
-                    mapViewRef?.controller?.setZoom(18.0)
-                    mapViewRef?.controller?.setCenter(GeoPoint(foundSite.latitude, foundSite.longitude))
+                    centerMapForSearch(foundSite.latitude, foundSite.longitude, 18.0)
                     return
                 }
 
@@ -6754,14 +6802,12 @@ fun MapScreen(
                     if (globalSite != null) {
                         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                             releaseLocationFollowForSearch()
-                            mapViewRef?.controller?.setZoom(18.0)
-                            mapViewRef?.controller?.setCenter(GeoPoint(globalSite.latitude, globalSite.longitude))
+                            centerMapForSearch(globalSite.latitude, globalSite.longitude, 18.0)
                         }
                     } else if (radioSite != null) {
                         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                             releaseLocationFollowForSearch()
-                            mapViewRef?.controller?.setZoom(18.0)
-                            mapViewRef?.controller?.setCenter(GeoPoint(radioSite.latitude, radioSite.longitude))
+                            centerMapForSearch(radioSite.latitude, radioSite.longitude, 18.0)
                         }
                     } else {
                         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
@@ -6783,8 +6829,7 @@ fun MapScreen(
             val foundSite = antennas.find { it.idAnfr == cleanQuery }
             if (foundSite != null) {
                 releaseLocationFollowForSearch()
-                mapViewRef?.controller?.setZoom(18.0)
-                mapViewRef?.controller?.setCenter(GeoPoint(foundSite.latitude, foundSite.longitude))
+                centerMapForSearch(foundSite.latitude, foundSite.longitude, 18.0)
                 return
             }
 
@@ -6817,8 +6862,7 @@ fun MapScreen(
                         // On a trouvé le site mobile ! On déplace la caméra.
                         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                             releaseLocationFollowForSearch()
-                            mapViewRef?.controller?.setZoom(18.0)
-                            mapViewRef?.controller?.setCenter(GeoPoint(globalSite.latitude, globalSite.longitude))
+                            centerMapForSearch(globalSite.latitude, globalSite.longitude, 18.0)
                         }
                         return@launch // On arrête ici, pas besoin de chercher une ville
 
@@ -6826,8 +6870,7 @@ fun MapScreen(
                         // On a trouvé le site radio annexe ! On déplace la caméra.
                         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                             releaseLocationFollowForSearch()
-                            mapViewRef?.controller?.setZoom(18.0)
-                            mapViewRef?.controller?.setCenter(GeoPoint(radioSite.latitude, radioSite.longitude))
+                            centerMapForSearch(radioSite.latitude, radioSite.longitude, 18.0)
                         }
                         return@launch
 
@@ -6882,10 +6925,7 @@ fun MapScreen(
                     submit(suggestion.site.idAnfr)
                     restoreOperatorSearchSelection()
                     releaseLocationFollowForSearch()
-                    mapViewRef?.controller?.setZoom(18.0)
-                    mapViewRef?.controller?.setCenter(
-                        GeoPoint(suggestion.site.latitude, suggestion.site.longitude)
-                    )
+                    centerMapForSearch(suggestion.site.latitude, suggestion.site.longitude, 18.0)
                 }
 
                 is MapSearchSuggestion.RadioSite -> {
@@ -6894,10 +6934,7 @@ fun MapScreen(
                         ?: suggestion.marker.supportId)
                     restoreOperatorSearchSelection()
                     releaseLocationFollowForSearch()
-                    mapViewRef?.controller?.setZoom(18.0)
-                    mapViewRef?.controller?.setCenter(
-                        GeoPoint(suggestion.marker.latitude, suggestion.marker.longitude)
-                    )
+                    centerMapForSearch(suggestion.marker.latitude, suggestion.marker.longitude, 18.0)
                 }
 
                 is MapSearchSuggestion.AdminArea -> {
@@ -7279,7 +7316,7 @@ fun MapScreen(
             (if (canUseMeasureRouting) 1 else 0)
         val trackingDrawerHeight = (trackingButtonHeight * trackingRowCount.toFloat()) +
             (trackingButtonSpacing * (trackingRowCount - 1).toFloat())
-        val isBottomNavActive = AppConfig.isBottomNavActive()
+        val isBottomNavActive = AppConfig.isBottomNavRootTab("map")
         val isBottomNavBarVisible = isBottomNavActive && !isPlannerMode && !isSharedPhotoSelectionMode && !isComparatorSelectionMode
         val systemNavBars = WindowInsets.navigationBars.asPaddingValues()
         val rawBottomNavPadding = systemNavBars.calculateBottomPadding()
@@ -7338,7 +7375,7 @@ fun MapScreen(
         // layout, son emprise est alors stable à cet endroit et Partager reste masqué sans laisser
         // un espace vide entre le bouton Retour et les contrôles de mesure.
         val showFloatingShareButton = showShareButton && !isComparatorSelectionMode &&
-            (!AppConfig.isBottomNavActive() || isSharedPhotoSelectionMode || isPlannerMode)
+            (!AppConfig.isBottomNavRootTab("map") || isSharedPhotoSelectionMode || isPlannerMode)
         val topLeftExtraButtonsCount = (if (is3DSupported) 1 else 0) + (if (showFloatingShareButton) 1 else 0)
         val topLeftButtonsHeight = mapControlButtonDiameter +
             (mapControlButtonDiameter + sizing.spacing(8.dp)) * topLeftExtraButtonsCount
@@ -7940,7 +7977,7 @@ fun MapScreen(
                 // En mode simplifié la carte est la racine : le retour n'a plus de sens, le bouton
                 // ouvre le tiroir. La sélection de photo partagée garde en revanche son « annuler ».
                 val showSimpleModeMenuButton = onOpenSimpleModeMenu != null && !isSharedPhotoSelectionMode && !isComparatorSelectionMode
-                val showBackButton = !AppConfig.isBottomNavActive() || isSharedPhotoSelectionMode || isPlannerMode || isComparatorSelectionMode
+                val showBackButton = !AppConfig.isBottomNavRootTab("map") || isSharedPhotoSelectionMode || isPlannerMode || isComparatorSelectionMode
                 if (showSimpleModeMenuButton || showBackButton) {
                     SmallFloatingButton(
                         icon = if (showSimpleModeMenuButton) Icons.Default.Menu else Icons.AutoMirrored.Filled.ArrowBack,
@@ -7960,7 +7997,7 @@ fun MapScreen(
                             safeBackNavigation.navigateBack()
                         }
                     }
-                } else if (AppConfig.isBottomNavActive() && showShareButton) {
+                } else if (AppConfig.isBottomNavRootTab("map") && showShareButton) {
                     // En mode de navigation avec barres, le bouton Partager remplace le bouton retour dans l'en-tête
                     fr.geotower.ui.components.MapShareMenu(
                         useOneUi = fr.geotower.utils.AppConfig.useOneUiDesign,
@@ -8315,25 +8352,13 @@ fun MapScreen(
                             isSearchActive = isSearchActive,
                             onToggleSearch = {
                         if (canUseMapSearch) {
-                            isSearchActive = !isSearchActive
-                        // Ouvrir la barre pose le curseur dans le champ et lève le clavier ; la
-                        // refermer le range, sinon il resterait devant la carte qu'on vient de
-                        // dégager.
-                        searchAutoFocusPending = isSearchActive
-                        if (!isSearchActive) {
-                            focusManager.clearFocus()
-                            restoreOperatorSearchSelection()
-                            searchQuery = ""
-                            setCurrentCitySearch(null, null)
-                            searchBoundaryOverlay.items.clear()
-
-                            // ✅ CORRECTION DU NOM ET APPEL AVEC LE ZOOM
-                            mapViewRef?.let { map ->
-                                map.clearCityFilterAndReloadVisible(viewModel)
+                            if (isSearchActive) {
+                                closeSearchAndReload()
+                            } else {
+                                isSearchActive = true
+                                // Ouvrir la barre pose le curseur dans le champ et lève le clavier.
+                                searchAutoFocusPending = true
                             }
-
-                            mapViewRef?.invalidate()
-                        }
                         }
                     },
                             isMeasuringMode = isMeasuringMode,
@@ -8358,7 +8383,11 @@ fun MapScreen(
                             timeSliderThreshold = null
                         }
                         AppConfig.timeSliderThreshold.value = if (isTimeSliderVisible) timeSliderThreshold else null
-                        mapViewRef?.loadVisibleAntennas(viewModel)
+                        if (isMapLibreShown) {
+                            map3dViewportReloadTrigger++
+                        } else {
+                            mapViewRef?.loadVisibleAntennas(viewModel)
+                        }
                     },
                             onOpenLayers = { safeClick { if (canUseLayerSelector) showLayerSheet = true } },
                             onOpenSettings = { safeClick { showMapPageSettingsSheet = true } },
@@ -8506,12 +8535,27 @@ fun MapScreen(
                                 }
 
                                 if (isMapLibreShown) {
+                                    locationOverlayRef?.setEnableAutoStop(false)
+                                    locationOverlayRef?.enableMyLocation()
                                     val known = myCurrentLoc ?: locationOverlayRef?.myLocation
-                                    if (known != null) {
-                                        map3dLat = known.latitude
-                                        map3dLon = known.longitude
-                                        map3dZoom = (preferredLocationZoom() - mapLibreZoomOffset).coerceIn(2.0, 20.0)
-                                        map3dRecenterTrigger++
+                                    if (tripMode == TRIP_MODE_FOLLOW) {
+                                        navCameraLocked = true
+                                        if (known != null) {
+                                            map3dLat = known.latitude
+                                            map3dLon = known.longitude
+                                            map3dZoom = (NAV_FOLLOW_ZOOM - mapLibreZoomOffset).coerceIn(2.0, 20.0)
+                                            map3dRecenterTrigger++
+                                        }
+                                    } else {
+                                        isTrackingActive = true
+                                        if (known != null) {
+                                            map3dLat = known.latitude
+                                            map3dLon = known.longitude
+                                            map3dZoom = (preferredLocationZoom() - mapLibreZoomOffset).coerceIn(2.0, 20.0)
+                                            map3dRecenterTrigger++
+                                        } else {
+                                            Toast.makeText(context, txtLocationNotFound, Toast.LENGTH_SHORT).show()
+                                        }
                                     }
                                     return@safeClick
                                 }
@@ -8534,8 +8578,7 @@ fun MapScreen(
                                         return
                                     }
                                     map.controller.stopAnimation(false)
-                                    map.controller.setZoom(zoom)
-                                    map.controller.setCenter(location)
+                                    map.controller.animateTo(location, zoom, 450L)
                                 }
 
                                 // Suivi de tournée : c'est notre caméra qui tient la vue (cap de marche
@@ -8762,7 +8805,7 @@ fun MapScreen(
             }
 
             if (plannerAskToSave) {
-                AlertDialog(
+                PaneAlertDialog(
                     // Fermer sans choisir ramène à la carte : ni enregistrement ni perte.
                     onDismissRequest = { plannerAskToSave = false },
                     title = { Text(stringResource(R.string.trips_save_prompt_title)) },
@@ -9048,8 +9091,8 @@ fun MapScreen(
                 Column(
                     modifier = Modifier.padding(horizontal = sizing.spacing(24.dp)).padding(bottom = sizing.spacing(24.dp))
                 ) {
-                    if (is3DMode) {
-                        // Choix des calques / styles pour le mode 3D
+                    if (is3DMode || (isMapLibre2DActive && mapLibreUseVector)) {
+                        // Choix des calques / styles vectoriels pour MapLibre (3D ou 2D vectoriel)
                         val selected3d = if (map3dStyleId != -1) map3dStyleId else if (ignStyle == 1) 1 else 0
                         Text(
                             text = stringResource(R.string.appstrings_map_3d_style_title),
@@ -9222,58 +9265,92 @@ fun MapScreen(
                         Spacer(Modifier.height(sizing.spacing(16.dp)))
                         HorizontalDivider()
                         Spacer(Modifier.height(sizing.spacing(12.dp)))
+                        val onToggleMapLibre2D: (Boolean) -> Unit = { next ->
+                            if (next) {
+                                val center = mapViewRef?.mapCenter ?: GeoPoint(currentLat, map3dLon)
+                                map3dLat = center.latitude
+                                map3dLon = center.longitude
+                                map3dZoom = ((mapViewRef?.zoomLevelDouble ?: currentZoom) - mapLibreZoomOffset).coerceIn(2.0, 20.0)
+                                map3dBearing = -(mapViewRef?.mapOrientation ?: 0f)
+                                mapViewRef?.onPause()
+                                if (showLocationMarker) {
+                                    locationOverlayRef?.enableMyLocation()
+                                }
+                            } else {
+                                mapViewRef?.let { map ->
+                                    map.onResume()
+                                    map.controller.setCenter(GeoPoint(map3dLat, map3dLon))
+                                    val osmZoom = (map3dZoom + mapLibreZoomOffset).coerceIn(2.0, 21.0)
+                                    map.controller.setZoom(osmZoom)
+                                    map.mapOrientation = -map3dBearing
+                                    currentLat = map3dLat
+                                    currentZoom = osmZoom
+                                    mapOrientationState.floatValue = map3dBearing
+                                    map.invalidate()
+                                    map.loadVisibleAntennas(viewModel)
+                                }
+                            }
+                            AppConfig.useMapLibre2D.value = next
+                            prefs.edit().putBoolean(AppConfig.PREF_USE_MAPLIBRE_2D, next).apply()
+                        }
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable {
-                                    val next = !useMapLibre2D
-                                    if (next) {
-                                        val center = mapViewRef?.mapCenter ?: GeoPoint(currentLat, map3dLon)
-                                        map3dLat = center.latitude
-                                        map3dLon = center.longitude
-                                        map3dZoom = ((mapViewRef?.zoomLevelDouble ?: currentZoom) - mapLibreZoomOffset).coerceIn(2.0, 20.0)
-                                        map3dBearing = -(mapViewRef?.mapOrientation ?: 0f)
-                                        mapViewRef?.onPause()
-                                        if (showLocationMarker) {
-                                            locationOverlayRef?.enableMyLocation()
-                                        }
-                                    } else {
-                                        mapViewRef?.let { map ->
-                                            map.onResume()
-                                            map.controller.setCenter(GeoPoint(map3dLat, map3dLon))
-                                            val osmZoom = (map3dZoom + mapLibreZoomOffset).coerceIn(2.0, 21.0)
-                                            map.controller.setZoom(osmZoom)
-                                            map.mapOrientation = -map3dBearing
-                                            currentLat = map3dLat
-                                            currentZoom = osmZoom
-                                            mapOrientationState.floatValue = map3dBearing
-                                            map.invalidate()
-                                            map.loadVisibleAntennas(viewModel)
-                                        }
-                                    }
-                                    AppConfig.useMapLibre2D.value = next
-                                    prefs.edit().putBoolean(AppConfig.PREF_USE_MAPLIBRE_2D, next).apply()
-                                },
+                                .clickable { onToggleMapLibre2D(!useMapLibre2D) },
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Column(modifier = Modifier.weight(1f).padding(end = sizing.spacing(12.dp))) {
                                 Text(
-                                    text = "Moteur MapLibre 2D (bêta)",
+                                    text = stringResource(R.string.maplibre_2d_engine_title),
                                     style = sizing.textStyle(MaterialTheme.typography.titleSmall),
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = "Rendu GPU fluide pour les cartes en ligne. Osmdroid reste actif pour les cartes hors-ligne (.map).",
+                                    text = stringResource(R.string.maplibre_2d_engine_desc),
                                     style = sizing.textStyle(MaterialTheme.typography.bodySmall),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            androidx.compose.material3.Switch(
+                            GeoTowerSwitch(
                                 checked = useMapLibre2D,
-                                onCheckedChange = null
+                                onCheckedChange = onToggleMapLibre2D
                             )
+                        }
+                        if (useMapLibre2D) {
+                            Spacer(Modifier.height(sizing.spacing(12.dp)))
+                            HorizontalDivider()
+                            Spacer(Modifier.height(sizing.spacing(12.dp)))
+                            val onToggleVector: (Boolean) -> Unit = { nextVector ->
+                                AppConfig.mapLibreUseVector.value = nextVector
+                                prefs.edit().putBoolean(AppConfig.PREF_MAPLIBRE_USE_VECTOR, nextVector).apply()
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onToggleVector(!mapLibreUseVector) },
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f).padding(end = sizing.spacing(12.dp))) {
+                                    Text(
+                                        text = stringResource(R.string.maplibre_vector_style_title),
+                                        style = sizing.textStyle(MaterialTheme.typography.titleSmall),
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.maplibre_vector_style_desc),
+                                        style = sizing.textStyle(MaterialTheme.typography.bodySmall),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                GeoTowerSwitch(
+                                    checked = mapLibreUseVector,
+                                    onCheckedChange = onToggleVector
+                                )
+                            }
                         }
                     }
                 }
@@ -9413,7 +9490,7 @@ fun MapScreen(
         }
     }
     if (showColorWarningDialog) {
-        AlertDialog(
+        PaneAlertDialog(
             onDismissRequest = { showColorWarningDialog = false },
             containerColor = MaterialTheme.colorScheme.surface,
             title = {
@@ -9462,7 +9539,7 @@ fun MapScreen(
         )
     }
     if (showMeasureSearchBlockedDialog) {
-        AlertDialog(
+        PaneAlertDialog(
             onDismissRequest = { showMeasureSearchBlockedDialog = false },
             containerColor = MaterialTheme.colorScheme.surface,
             title = {
@@ -9520,7 +9597,7 @@ fun MapScreen(
         )
     }
     if (showCityStatsPopup) {
-        androidx.compose.ui.window.Dialog(
+        PaneScopedDialog(
             onDismissRequest = { showCityStatsPopup = false }
         ) {
             Surface(
@@ -9732,8 +9809,8 @@ private fun MapScaleBar(zoom: Double, latitude: Double) {
 @Composable
 private fun MapLayerButton(text: String, isSelected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val sizing = LocalGeoTowerUiStyle.current.sizing
-    val bgColor = if (isSelected) Color(0xFF3B5998) else MaterialTheme.colorScheme.surfaceVariant
-    val textColor = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+    val bgColor = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant
+    val textColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
     Surface(onClick = onClick, modifier = modifier.height(sizing.component(56.dp)), shape = RoundedCornerShape(sizing.component(14.dp)), color = bgColor) {
         Box(contentAlignment = Alignment.Center) { Text(text = text, color = textColor, fontWeight = FontWeight.SemiBold, fontSize = sizing.text(14.sp)) }
     }
@@ -10118,7 +10195,7 @@ private fun ActiveMapFiltersDialog(
     onDismiss: () -> Unit
 ) {
     val sizing = LocalGeoTowerUiSizing.current
-    AlertDialog(
+    PaneAlertDialog(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surface,
         title = {
@@ -11654,7 +11731,7 @@ private fun HiddenSiteDialog(
     val addressText = address?.takeIf { it.isNotBlank() }
         ?: stringResource(R.string.appstrings_unknown_address)
 
-    AlertDialog(
+    PaneAlertDialog(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surface,
         title = {
@@ -11744,7 +11821,7 @@ private fun SupportChoiceDialog(
     onDismiss: () -> Unit
 ) {
     val sizing = LocalGeoTowerUiSizing.current
-    AlertDialog(
+    PaneAlertDialog(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surface,
         title = {
@@ -11836,7 +11913,7 @@ private fun SupportChoiceRow(choice: SupportChoice, onClick: () -> Unit) {
 @Composable
 private fun CoveragePointDetailDialog(point: SignalQuestCoveragePoint, onDismiss: () -> Unit) {
     val sizing = LocalGeoTowerUiSizing.current
-    AlertDialog(
+    PaneAlertDialog(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surface,
         title = {

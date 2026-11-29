@@ -505,7 +505,7 @@ fun StatisticsScreen(
                 onBack = { safeBackNavigation.navigateBack() },
                 backgroundColor = mainBgColor,
                 backEnabled = !safeBackNavigation.isLocked,
-                showBackButton = !AppConfig.isBottomNavActive(),
+                showBackButton = !AppConfig.isBottomNavRootTab("stats"),
                 actions = {
                     fr.geotower.ui.components.PageCustomizationHint(
                         page = fr.geotower.utils.PageScrollPrefs.STATS,
@@ -670,7 +670,7 @@ fun StatisticsScreen(
                 }
 
                 item(key = "bottom_space") {
-                    val bottomSpace = (if (AppConfig.isBottomNavActive()) sizing.component(96.dp) else sizing.spacing(32.dp)) +
+                    val bottomSpace = (if (AppConfig.isBottomNavRootTab("stats")) sizing.component(96.dp) else sizing.spacing(32.dp)) +
                         WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                     Spacer(modifier = Modifier.height(bottomSpace))
                 }

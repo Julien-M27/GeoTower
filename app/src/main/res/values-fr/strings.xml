@@ -3013,6 +3013,7 @@
     <string name="appstrings_release_v2142_summary_speedtests_ocr_max_priority_and_raw_text">Priorité aux débits principaux sur les valeurs MAX en OCR et affichage du texte OCR détecté dans les détails</string>
     <string name="appstrings_release_v2143_summary_speedtests_ocr_dual_pass_and_decimals">Double passe OCR à échelle réduite pour les grands chiffres et normalisation des décimales espacées dans les speedtests</string>
     <string name="appstrings_release_v2144_summary_speedtests_map_thumbnails_and_translations">Miniatures des speedtests géolocalisés sur la carte, partage et copie OCR, et traductions complètes de l\'interface</string>
+    <string name="appstrings_release_v2152_summary_maplibre_2d_and_pane_dialogs">Moteur MapLibre 2D (bêta), styles vectoriels OpenFreeMap et améliorations d\'affichage multi-volets</string>
     <string name="appstrings_release_v2151_summary_map_3d_clustering_and_perf">Optimisation des performances (carte 2D/3D, clustering, requêtes et suivi en direct)</string>
     <string name="appstrings_release_v2150_summary_rust_canada_and_local_build">Génération locale Rust pour le Canada, améliorations du suivi de génération et des diagnostics</string>
     <string name="appstrings_release_v2149_summary_rust_jni_release_fix">Fiabilisation du moteur natif Rust pour la génération locale des bases en version Release</string>
@@ -3494,4 +3495,8 @@
     <string name="appstrings_local_build_phase_reading_ca">Lecture du ZIP ISDE (filtrage mobile)</string>
     <string name="appstrings_local_build_phase_details_ca">Assemblage des fiches secteurs ISDE</string>
     <string name="appstrings_local_build_retry">Nouvelle tentative (%1$d/%2$d)…</string>
+    <string name="maplibre_2d_engine_title">Moteur MapLibre 2D (bêta)</string>
+    <string name="maplibre_2d_engine_desc">Rendu GPU fluide pour les cartes en ligne. Osmdroid reste actif pour les cartes hors-ligne (.map).</string>
+    <string name="maplibre_vector_style_title">Style vectoriel (OpenFreeMap)</string>
+    <string name="maplibre_vector_style_desc">Remplace les calques classiques (OSM, IGN, Satellite) par les styles vectoriels.</string>
 </resources>

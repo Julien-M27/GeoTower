@@ -9,6 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.navigation.NavController
+import fr.geotower.ui.components.BottomNavTab
 import fr.geotower.utils.AppConfig
 
 /** Repli « racine de l'app » : à résoudre via [AppConfig.homeRoute], jamais en dur. */
@@ -38,9 +39,12 @@ fun rememberSafeBackNavigation(
     val wantsRootFallback = fallbackRoute == ROOT_FALLBACK_ROUTE
     val resolvedFallback = if (wantsRootFallback) {
         if (AppConfig.isBottomNavActive()) {
+            val rootRoutes = AppConfig.bottomNavTabs.value
+                .mapNotNull { BottomNavTab.fromId(it)?.route }
+                .ifEmpty { listOf("emitters", "map", "trips", "stats") }
             when (navController.currentDestination?.route?.routeBase()) {
                 "settings", "about", "help" -> "more"
-                else -> "map"
+                else -> if ("map" in rootRoutes) "map" else (rootRoutes.firstOrNull() ?: "more")
             }
         } else {
             AppConfig.homeRoute()
@@ -62,7 +66,11 @@ fun rememberSafeBackNavigation(
                     if (!navController.popBackStack()) {
                         val fallback = latestFallbackRoute
                         val isBottomNav = AppConfig.isBottomNavActive()
-                        val isRootTab = isBottomNav && routeBeforePop?.routeBase() in setOf("emitters", "map", "trips", "stats", "more")
+                        val rootRoutes = AppConfig.bottomNavTabs.value
+                            .mapNotNull { BottomNavTab.fromId(it)?.route }
+                            .ifEmpty { listOf("emitters", "map", "trips", "stats") }
+                            .toSet() + "more"
+                        val isRootTab = isBottomNav && routeBeforePop?.routeBase() in rootRoutes
                         val wasAtRoot = isRootTab || (
                             latestWantsRootFallback &&
                             fallback != null &&

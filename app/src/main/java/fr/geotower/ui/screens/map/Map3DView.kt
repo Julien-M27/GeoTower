@@ -4,31 +4,19 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.RectF
 import android.graphics.drawable.BitmapDrawable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas as ComposeCanvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -55,6 +43,7 @@ import fr.geotower.utils.OperatorColors
 import fr.geotower.utils.PowerProfile
 import fr.geotower.utils.zbPotentialOutages
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
@@ -65,7 +54,9 @@ import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
+import org.maplibre.android.style.layers.CircleLayer
 import org.maplibre.android.style.layers.FillExtrusionLayer
+import org.maplibre.android.style.layers.FillLayer
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory
@@ -75,6 +66,7 @@ import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
+import org.maplibre.geojson.Polygon
 import kotlin.math.roundToInt
 
 private const val ANTENNAS_SOURCE_ID = "geotower-antennas-source"
@@ -93,6 +85,15 @@ private const val MEASURE_ANCHOR_ICON_ID = "geotower-measure-anchor-icon"
 private const val USER_LOCATION_SOURCE_ID = "geotower-user-location-source"
 private const val USER_ARROW_LAYER_ID = "geotower-user-arrow-layer"
 private const val USER_ARROW_ICON_ID = "geotower-user-arrow-icon"
+private const val MINI_USER_PATH_SOURCE_ID = "geotower-mini-user-path-source"
+private const val MINI_USER_PATH_CASING_LAYER_ID = "geotower-mini-user-path-casing-layer"
+private const val MINI_USER_PATH_LAYER_ID = "geotower-mini-user-path-layer"
+private const val MINI_USER_DOT_OUTER_LAYER_ID = "geotower-mini-user-dot-outer-layer"
+private const val MINI_USER_DOT_INNER_LAYER_ID = "geotower-mini-user-dot-inner-layer"
+private const val SEARCH_MASK_SOURCE_ID = "geotower-search-mask-source"
+private const val SEARCH_MASK_LAYER_ID = "geotower-search-mask-layer"
+private const val SEARCH_OUTLINE_SOURCE_ID = "geotower-search-outline-source"
+private const val SEARCH_OUTLINE_LAYER_ID = "geotower-search-outline-layer"
 
 private const val TRIP_ROUTE_SOURCE_ID = "geotower-trip-route-source"
 private const val TRIP_ROUTE_CASING_LAYER_ID = "geotower-trip-route-casing-layer"
@@ -120,45 +121,6 @@ private data class TripRenderData(
     val stepsCollection: FeatureCollection,
     val stepImages: Map<String, Bitmap>
 )
-
-/**
- * Dessine un chevron animé du fil de trajet avec son contour d'ombre et son remplissage blanc.
- */
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawTripFlowChevron(
-    centerX: Float,
-    centerY: Float,
-    angleDegrees: Float,
-    alpha: Float
-) {
-    val halfWidth = 5f * density
-    val halfHeight = 4.5f * density
-    val path = Path().apply {
-        moveTo(centerX - halfWidth, centerY + halfHeight)
-        lineTo(centerX, centerY - halfHeight)
-        lineTo(centerX + halfWidth, centerY + halfHeight)
-    }
-
-    rotate(degrees = angleDegrees, pivot = Offset(centerX, centerY)) {
-        drawPath(
-            path = path,
-            color = Color.Black.copy(alpha = 0.4f * alpha),
-            style = Stroke(
-                width = 3.6f * density,
-                cap = StrokeCap.Round,
-                join = StrokeJoin.Round
-            )
-        )
-        drawPath(
-            path = path,
-            color = Color.White.copy(alpha = alpha),
-            style = Stroke(
-                width = 2.0f * density,
-                cap = StrokeCap.Round,
-                join = StrokeJoin.Round
-            )
-        )
-    }
-}
 
 private val croppedMarkerCache = android.util.LruCache<String, Bitmap>(300)
 private val pylonMarkerCache = android.util.LruCache<String, Bitmap>(500)
@@ -939,6 +901,7 @@ fun Map3DView(
     measureSegments: List<Measure3DSegment> = emptyList(),
     measurePoints: List<Measure3DPoint> = emptyList(),
     recenterTrigger: Long = 0L,
+    viewportReloadTrigger: Long = 0L,
     styleUri: String = "https://tiles.openfreemap.org/styles/liberty",
     tripPlan: TripPlan? = null,
     tripApproachPoints: List<DoubleArray>? = null,
@@ -946,7 +909,17 @@ fun Map3DView(
     tripProgress: TripRouteProgress? = null,
     tripMode: String = TRIP_MODE_VIEW,
     navCameraLocked: Boolean = false,
+    followUserLocation: Boolean = false,
+    rotationEnabled: Boolean = true,
+    followOrientation: Boolean = false,
     isFlat2D: Boolean = false,
+    miniMapZoomScaling: Boolean = false,
+    userToAntennaTarget: Pair<Double, Double>? = null,
+    smoothLocationEngine: fr.geotower.utils.location.SmoothLocationEngine? = null,
+    smoothWakeChannel: kotlinx.coroutines.channels.Channel<Unit>? = null,
+    searchBoundaryPolygons: List<List<Pair<Double, Double>>> = emptyList(),
+    frameBounds: DoubleArray? = null,
+    frameBoundsTrigger: Long = 0L,
     isMeasuringMode: Boolean = false,
     onStepClick: ((Int) -> Unit)? = null,
     onFhLinkClick: ((FhLinkItem) -> Unit)? = null,
@@ -979,12 +952,13 @@ fun Map3DView(
 
     var mapLibreMapInstance by remember { mutableStateOf<MapLibreMap?>(null) }
     var isStyleLoaded by remember { mutableStateOf(false) }
+    var styleGeneration by remember { mutableIntStateOf(0) }
     var sitesMap by remember { mutableStateOf<Map<String, LocalisationEntity>>(emptyMap()) }
     var currentLoadedStyleUri by remember { mutableStateOf<String?>(null) }
 
     fun setup3DStyle(style: Style, isDark: Boolean) {
-        // 0. Bâtiments 3D extrudés (si non présents dans le style, ex: style sombre ou épuré)
-        if (style.getLayer("building-3d") == null && style.getSource("openmaptiles") != null) {
+        // 0. Bâtiments 3D extrudés (uniquement en mode 3D ; masqués en 2D plat)
+        if (!isFlat2D && style.getLayer("building-3d") == null && style.getSource("openmaptiles") != null) {
             val b3d = FillExtrusionLayer("building-3d", "openmaptiles").apply {
                 sourceLayer = "building"
                 minZoom = 14f
@@ -998,6 +972,8 @@ fun Map3DView(
                 )
             }
             style.addLayer(b3d)
+        } else if (isFlat2D) {
+            style.getLayer("building-3d")?.setProperties(PropertyFactory.visibility(Property.NONE))
         }
 
         // 1. Couches pour l'itinéraire et les étapes de tournée
@@ -1095,7 +1071,8 @@ fun Map3DView(
                 PropertyFactory.iconRotate(Expression.get("bearing")),
                 PropertyFactory.iconAllowOverlap(true),
                 PropertyFactory.iconIgnorePlacement(true),
-                PropertyFactory.iconSize(1.0f)
+                PropertyFactory.iconSize(1.0f),
+                PropertyFactory.iconOpacity(Expression.coalesce(Expression.get("alpha"), Expression.literal(1.0f)))
             )
         }
         style.addLayer(arrowsLayer)
@@ -1112,31 +1089,11 @@ fun Map3DView(
                 PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_VIEWPORT),
                 PropertyFactory.iconAllowOverlap(true),
                 PropertyFactory.iconIgnorePlacement(true),
-                PropertyFactory.iconSize(1.0f)
+                PropertyFactory.iconSize(1.0f),
+                PropertyFactory.iconOpacity(Expression.coalesce(Expression.get("alpha"), Expression.literal(1.0f)))
             )
         }
         style.addLayer(stepsLayer)
-
-        // 2. Repère de localisation utilisateur personnalisé
-        val density = context.resources.displayMetrics.density
-        val markerBitmap = createCustomLocationMarkerBitmap(density, primaryColorInt)
-        style.addImage(USER_ARROW_ICON_ID, markerBitmap)
-
-        val userLocationSource = GeoJsonSource(USER_LOCATION_SOURCE_ID)
-        style.addSource(userLocationSource)
-
-        val userArrowLayer = SymbolLayer(USER_ARROW_LAYER_ID, USER_LOCATION_SOURCE_ID).apply {
-            setProperties(
-                PropertyFactory.iconImage(USER_ARROW_ICON_ID),
-                PropertyFactory.iconRotate(Expression.get("bearing")),
-                PropertyFactory.iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_MAP),
-                PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
-                PropertyFactory.iconAllowOverlap(true),
-                PropertyFactory.iconIgnorePlacement(true),
-                PropertyFactory.iconSize(1.0f)
-            )
-        }
-        style.addLayer(userArrowLayer)
 
         // 2b. Liaisons FH (sous les pylônes 3D)
         val fhLinksSource = GeoJsonSource(FH_LINKS_SOURCE_ID)
@@ -1150,6 +1107,50 @@ fun Map3DView(
             )
         }
         style.addLayer(fhLinksLayer)
+
+        // 2c. Trait utilisateur -> antenne en mini-carte (style Osmdroid sous les marqueurs)
+        style.addSource(GeoJsonSource(MINI_USER_PATH_SOURCE_ID))
+        style.addLayer(
+            LineLayer(MINI_USER_PATH_CASING_LAYER_ID, MINI_USER_PATH_SOURCE_ID).apply {
+                setProperties(
+                    PropertyFactory.lineColor(android.graphics.Color.argb(210, 255, 255, 255)),
+                    PropertyFactory.lineWidth(5.5f),
+                    PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+                    PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND)
+                )
+            }
+        )
+        style.addLayer(
+            LineLayer(MINI_USER_PATH_LAYER_ID, MINI_USER_PATH_SOURCE_ID).apply {
+                setProperties(
+                    PropertyFactory.lineColor(androidx.core.graphics.ColorUtils.setAlphaComponent(primaryColorInt, 230)),
+                    PropertyFactory.lineWidth(3.2f),
+                    PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+                    PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND)
+                )
+            }
+        )
+
+        // 2d. Masque et contour rouge de zone délimitée (recherche ville / département / région)
+        style.addSource(GeoJsonSource(SEARCH_MASK_SOURCE_ID))
+        style.addLayer(
+            FillLayer(SEARCH_MASK_LAYER_ID, SEARCH_MASK_SOURCE_ID).apply {
+                setProperties(
+                    PropertyFactory.fillColor(android.graphics.Color.parseColor("#66000000"))
+                )
+            }
+        )
+        style.addSource(GeoJsonSource(SEARCH_OUTLINE_SOURCE_ID))
+        style.addLayer(
+            LineLayer(SEARCH_OUTLINE_LAYER_ID, SEARCH_OUTLINE_SOURCE_ID).apply {
+                setProperties(
+                    PropertyFactory.lineColor(android.graphics.Color.RED),
+                    PropertyFactory.lineWidth(2.0f),
+                    PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+                    PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND)
+                )
+            }
+        )
 
         // 3. Source et couches de symboles pour les antennes (pylônes) et clusters
         val antennasSource = GeoJsonSource(ANTENNAS_SOURCE_ID)
@@ -1165,10 +1166,20 @@ fun Map3DView(
                 PropertyFactory.iconIgnorePlacement(true),
                 PropertyFactory.iconPitchAlignment(if (isFlat2D) Property.ICON_PITCH_ALIGNMENT_MAP else Property.ICON_PITCH_ALIGNMENT_VIEWPORT),
                 PropertyFactory.iconRotationAlignment(if (isFlat2D) Property.ICON_ROTATION_ALIGNMENT_MAP else Property.ICON_ROTATION_ALIGNMENT_VIEWPORT),
-                // Échelle 1:1 en 2D (identique à Osmdroid), proportionnée aux immeubles en 3D
+                // Échelle 1:1 en 2D (ou 0.5x–1.0x en mini-carte), proportionnée aux immeubles en 3D
                 PropertyFactory.iconSize(
                     if (isFlat2D) {
-                        Expression.literal(1.0f)
+                        if (miniMapZoomScaling) {
+                            val offset = fr.geotower.utils.MapEngineConfig.zoomOffset(context)
+                            Expression.interpolate(
+                                Expression.linear(),
+                                Expression.zoom(),
+                                Expression.stop((11.0 - offset).toFloat(), 0.5f),
+                                Expression.stop((17.5 - offset).toFloat(), 1.0f)
+                            )
+                        } else {
+                            Expression.literal(1.0f)
+                        }
                     } else {
                         Expression.interpolate(
                             Expression.linear(),
@@ -1247,7 +1258,53 @@ fun Map3DView(
             }
         )
 
+        // 5. Repère de localisation utilisateur tout au-dessus (point halo en mini-carte, flèche sur la carte principale)
+        val userLocationSource = GeoJsonSource(USER_LOCATION_SOURCE_ID)
+        style.addSource(userLocationSource)
+
+        if (miniMapZoomScaling) {
+            style.addLayer(
+                CircleLayer(MINI_USER_DOT_OUTER_LAYER_ID, USER_LOCATION_SOURCE_ID).apply {
+                    setProperties(
+                        PropertyFactory.circleRadius(12f),
+                        PropertyFactory.circleColor(primaryColorInt),
+                        PropertyFactory.circleOpacity(72f / 255f),
+                        PropertyFactory.circlePitchAlignment(Property.CIRCLE_PITCH_ALIGNMENT_MAP)
+                    )
+                }
+            )
+            style.addLayer(
+                CircleLayer(MINI_USER_DOT_INNER_LAYER_ID, USER_LOCATION_SOURCE_ID).apply {
+                    setProperties(
+                        PropertyFactory.circleRadius(6.5f),
+                        PropertyFactory.circleColor(primaryColorInt),
+                        PropertyFactory.circleStrokeWidth(2.5f),
+                        PropertyFactory.circleStrokeColor(android.graphics.Color.WHITE),
+                        PropertyFactory.circlePitchAlignment(Property.CIRCLE_PITCH_ALIGNMENT_MAP)
+                    )
+                }
+            )
+        } else {
+            val density = context.resources.displayMetrics.density
+            val markerBitmap = createCustomLocationMarkerBitmap(density, primaryColorInt)
+            style.addImage(USER_ARROW_ICON_ID, markerBitmap)
+
+            val userArrowLayer = SymbolLayer(USER_ARROW_LAYER_ID, USER_LOCATION_SOURCE_ID).apply {
+                setProperties(
+                    PropertyFactory.iconImage(USER_ARROW_ICON_ID),
+                    PropertyFactory.iconRotate(Expression.get("bearing")),
+                    PropertyFactory.iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_MAP),
+                    PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
+                    PropertyFactory.iconAllowOverlap(true),
+                    PropertyFactory.iconIgnorePlacement(true),
+                    PropertyFactory.iconSize(1.0f)
+                )
+            }
+            style.addLayer(userArrowLayer)
+        }
+
         isStyleLoaded = true
+        styleGeneration++
         AppLogger.d("Map3DView", "3D Map style ($styleUri) loaded")
     }
 
@@ -1258,37 +1315,7 @@ fun Map3DView(
         isStyleLoaded = false
         currentLoadedStyleUri = styleUri
         val isDark = styleUri.contains("dark")
-        val styleBuilder = if (styleUri.startsWith("raster:")) {
-            val tileUrl = styleUri.removePrefix("raster:")
-            val escapedUrl = org.json.JSONObject.quote(tileUrl)
-            val rasterJson = """
-                {
-                  "version": 8,
-                  "name": "GeoTower Raster",
-                  "sources": {
-                    "geotower-raster": {
-                      "type": "raster",
-                      "tiles": [$escapedUrl],
-                      "tileSize": 256,
-                      "maxzoom": 19
-                    }
-                  },
-                  "layers": [
-                    {
-                      "id": "geotower-raster-layer",
-                      "type": "raster",
-                      "source": "geotower-raster",
-                      "minzoom": 0,
-                      "maxzoom": 22
-                    }
-                  ]
-                }
-            """.trimIndent()
-            Style.Builder().fromJson(rasterJson)
-        } else {
-            Style.Builder().fromUri(styleUri)
-        }
-        map.setStyle(styleBuilder) { style ->
+        map.setStyle(fr.geotower.utils.MapEngineConfig.buildStyleBuilder(styleUri)) { style ->
             setup3DStyle(style, isDark)
         }
     }
@@ -1320,7 +1347,7 @@ fun Map3DView(
     val targetTilt = if (isFlat2D) 0.0 else 55.0
 
     // Bascule fluide entre MapLibre 2D (0°) et 3D (55°)
-    LaunchedEffect(isFlat2D, isStyleLoaded, mapLibreMapInstance) {
+    LaunchedEffect(isFlat2D, isStyleLoaded, styleGeneration, mapLibreMapInstance) {
         val map = mapLibreMapInstance ?: return@LaunchedEffect
         map.uiSettings.isTiltGesturesEnabled = !isFlat2D
         if (isStyleLoaded) {
@@ -1374,32 +1401,127 @@ fun Map3DView(
         }
     }
 
-    // Recentrage caméra
+    var swoopToken by remember { mutableIntStateOf(0) }
+    var isSwoopActive by remember { mutableStateOf(false) }
+
+    // Recentrage caméra (avec survol parabolique « swoop » identique à Osmdroid)
     LaunchedEffect(recenterTrigger) {
         val map = mapLibreMapInstance ?: return@LaunchedEffect
-        if (recenterTrigger > 0L) {
+        if (recenterTrigger <= 0L) return@LaunchedEffect
+
+        val targetZoom = zoom.coerceIn(2.0, 20.0)
+        val cam = map.cameraPosition
+        val startTarget = cam.target
+        val movedDistanceMeters = if (startTarget != null) {
+            FloatArray(1).also {
+                android.location.Location.distanceBetween(
+                    startTarget.latitude,
+                    startTarget.longitude,
+                    centerLat,
+                    centerLon,
+                    it
+                )
+            }[0]
+        } else {
+            0f
+        }
+        val shouldSwoop = startTarget != null && movedDistanceMeters > 100f
+        val viewWidth = mapView.width
+        val viewHeight = mapView.height
+        val outZoom = if (shouldSwoop && viewWidth > 0 && viewHeight > 0) {
+            fr.geotower.data.trip.mapSwoopZoom(
+                fromLatitude = startTarget!!.latitude,
+                fromLongitude = startTarget.longitude,
+                toLatitude = centerLat,
+                toLongitude = centerLon,
+                currentZoom = cam.zoom,
+                targetZoom = targetZoom,
+                viewportWidthPixels = viewWidth,
+                viewportHeightPixels = viewHeight,
+                borderPixels = (56f * context.resources.displayMetrics.density).toInt()
+            )
+        } else {
+            targetZoom
+        }
+
+        val startZoom = cam.zoom
+        if (!shouldSwoop || (targetZoom - outZoom < 0.1 && startZoom - outZoom < 0.1)) {
+            swoopToken++
             map.animateCamera(
                 CameraUpdateFactory.newCameraPosition(
                     CameraPosition.Builder()
                         .target(LatLng(centerLat, centerLon))
-                        .zoom(zoom.coerceIn(2.0, 20.0))
+                        .zoom(targetZoom)
                         .tilt(targetTilt)
                         .bearing(bearing.toDouble())
                         .build()
                 )
             )
+            return@LaunchedEffect
+        }
+
+        val token = ++swoopToken
+        isSwoopActive = true
+        val startLat = startTarget.latitude
+        val startLon = startTarget.longitude
+        val startBearing = cam.bearing
+        val targetBearing = bearing.toDouble()
+        val deltaBearing = ((targetBearing - startBearing + 540.0) % 360.0) - 180.0
+        val beganAtNs = withFrameNanos { it }
+        try {
+            while (true) {
+                val nowNs = withFrameNanos { it }
+                if (swoopToken != token) return@LaunchedEffect
+
+                val elapsed = (nowNs - beganAtNs) / 1_000_000.0 / MAP_SWOOP_DURATION_MS
+                val progress = elapsed.coerceIn(0.0, 1.0)
+                val glide = mapSwoopEase(progress)
+                val currentZoom = if (progress <= MAP_SWOOP_OUT_FRACTION) {
+                    val phase = mapSwoopEase(progress / MAP_SWOOP_OUT_FRACTION)
+                    startZoom + (outZoom - startZoom) * phase
+                } else {
+                    val phase = mapSwoopEase(
+                        (progress - MAP_SWOOP_OUT_FRACTION) / (1.0 - MAP_SWOOP_OUT_FRACTION)
+                    )
+                    outZoom + (targetZoom - outZoom) * phase
+                }
+
+                map.moveCamera(
+                    CameraUpdateFactory.newCameraPosition(
+                        CameraPosition.Builder()
+                            .target(
+                                LatLng(
+                                    startLat + (centerLat - startLat) * glide,
+                                    startLon + (centerLon - startLon) * glide
+                                )
+                            )
+                            .zoom(currentZoom)
+                            .tilt(targetTilt)
+                            .bearing(startBearing + deltaBearing * glide)
+                            .build()
+                    )
+                )
+                if (progress >= 1.0) break
+            }
+        } finally {
+            if (swoopToken == token) isSwoopActive = false
         }
     }
 
     // Position utilisateur (repère personnalisé au sol)
-    LaunchedEffect(userLatitude, userLongitude, userHeading, isStyleLoaded, mapLibreMapInstance) {
+    val currentUserHeading by rememberUpdatedState(userHeading)
+    LaunchedEffect(userLatitude, userLongitude, userHeading, isStyleLoaded, styleGeneration, mapLibreMapInstance) {
         val map = mapLibreMapInstance ?: return@LaunchedEffect
         val style = map.style ?: return@LaunchedEffect
         if (!isStyleLoaded) return@LaunchedEffect
 
+        smoothWakeChannel?.trySend(Unit)
         val source = style.getSourceAs<GeoJsonSource>(USER_LOCATION_SOURCE_ID) ?: return@LaunchedEffect
-        if (userLatitude != null && userLongitude != null) {
-            val pt = Point.fromLngLat(userLongitude, userLatitude)
+        val smoothPos = smoothLocationEngine?.sample(android.os.SystemClock.elapsedRealtime())
+        val lat = smoothPos?.latitude ?: userLatitude
+        val lon = smoothPos?.longitude ?: userLongitude
+        if (lat != null && lon != null) {
+            val pt = Point.fromLngLat(lon, lat)
             val feature = Feature.fromGeometry(pt)
             feature.addNumberProperty("bearing", userHeading)
             source.setGeoJson(FeatureCollection.fromFeatures(listOf(feature)))
@@ -1408,9 +1530,157 @@ fun Map3DView(
         }
     }
 
+    // Boucle 60 fps pour le déplacement fluide (position + caméra suivie) en mode MapLibre
+    LaunchedEffect(
+        smoothLocationEngine,
+        smoothWakeChannel,
+        isStyleLoaded,
+        styleGeneration,
+        mapLibreMapInstance,
+        followUserLocation,
+        tripMode,
+        navCameraLocked
+    ) {
+        val engine = smoothLocationEngine ?: return@LaunchedEffect
+        val map = mapLibreMapInstance ?: return@LaunchedEffect
+        val style = map.style ?: return@LaunchedEffect
+        if (!isStyleLoaded) return@LaunchedEffect
+
+        val source = style.getSourceAs<GeoJsonSource>(USER_LOCATION_SOURCE_ID) ?: return@LaunchedEffect
+        while (true) {
+            if (engine.isIdle(android.os.SystemClock.elapsedRealtime())) {
+                if (smoothWakeChannel != null) {
+                    smoothWakeChannel.receive()
+                } else {
+                    kotlinx.coroutines.delay(100L)
+                }
+                continue
+            }
+
+            withFrameNanos { }
+            val pos = engine.sample(android.os.SystemClock.elapsedRealtime()) ?: continue
+            val heading = currentUserHeading
+            val feature = Feature.fromGeometry(Point.fromLngLat(pos.longitude, pos.latitude)).apply {
+                addNumberProperty("bearing", heading)
+            }
+            source.setGeoJson(FeatureCollection.fromFeatures(listOf(feature)))
+
+            if (!isSwoopActive && followUserLocation && tripMode != TRIP_MODE_FOLLOW) {
+                map.moveCamera(
+                    CameraUpdateFactory.newCameraPosition(
+                        CameraPosition.Builder(map.cameraPosition)
+                            .target(LatLng(pos.latitude, pos.longitude))
+                            .tilt(targetTilt)
+                            .build()
+                    )
+                )
+            } else if (!isSwoopActive && tripMode == TRIP_MODE_FOLLOW && navCameraLocked) {
+                val cam = map.cameraPosition
+                val targetZoom = if (cam.zoom < 15.0) 17.5 else cam.zoom
+                map.moveCamera(
+                    CameraUpdateFactory.newCameraPosition(
+                        CameraPosition.Builder()
+                            .target(LatLng(pos.latitude, pos.longitude))
+                            .zoom(targetZoom)
+                            .bearing(heading.toDouble())
+                            .tilt(targetTilt)
+                            .build()
+                    )
+                )
+            }
+        }
+    }
+
+    // Trait utilisateur -> antenne en mini-carte (style Osmdroid)
+    LaunchedEffect(userLatitude, userLongitude, userToAntennaTarget, isStyleLoaded, styleGeneration, mapLibreMapInstance) {
+        val map = mapLibreMapInstance ?: return@LaunchedEffect
+        val style = map.style ?: return@LaunchedEffect
+        if (!isStyleLoaded) return@LaunchedEffect
+
+        val source = style.getSourceAs<GeoJsonSource>(MINI_USER_PATH_SOURCE_ID) ?: return@LaunchedEffect
+        if (userLatitude != null && userLongitude != null && userToAntennaTarget != null) {
+            val (targetLat, targetLon) = userToAntennaTarget
+            val line = LineString.fromLngLats(
+                listOf(
+                    Point.fromLngLat(userLongitude, userLatitude),
+                    Point.fromLngLat(targetLon, targetLat)
+                )
+            )
+            source.setGeoJson(FeatureCollection.fromFeatures(listOf(Feature.fromGeometry(line))))
+        } else {
+            source.setGeoJson(FeatureCollection.fromFeatures(emptyList()))
+        }
+    }
+
+    // Mise à jour du masque et du contour rouge des zones délimitées de recherche
+    LaunchedEffect(searchBoundaryPolygons, isStyleLoaded, styleGeneration, mapLibreMapInstance) {
+        val map = mapLibreMapInstance ?: return@LaunchedEffect
+        val style = map.style ?: return@LaunchedEffect
+        if (!isStyleLoaded) return@LaunchedEffect
+
+        val maskSource = style.getSourceAs<GeoJsonSource>(SEARCH_MASK_SOURCE_ID)
+        val outlineSource = style.getSourceAs<GeoJsonSource>(SEARCH_OUTLINE_SOURCE_ID)
+        val validPolys = searchBoundaryPolygons.filter { it.size >= 3 }
+        if (validPolys.isEmpty()) {
+            maskSource?.setGeoJson(FeatureCollection.fromFeatures(emptyList()))
+            outlineSource?.setGeoJson(FeatureCollection.fromFeatures(emptyList()))
+            return@LaunchedEffect
+        }
+
+        val (maskCollection, outlineCollection) = withContext(Dispatchers.Default) {
+            val worldOuter = LineString.fromLngLats(
+                listOf(
+                    Point.fromLngLat(-180.0, -85.0),
+                    Point.fromLngLat(180.0, -85.0),
+                    Point.fromLngLat(180.0, 85.0),
+                    Point.fromLngLat(-180.0, 85.0),
+                    Point.fromLngLat(-180.0, -85.0)
+                )
+            )
+            val holeRings = ArrayList<LineString>(validPolys.size)
+            val outlineFeatures = ArrayList<Feature>(validPolys.size)
+            validPolys.forEach { poly ->
+                val ringPoints = ArrayList<Point>(poly.size + 1)
+                poly.forEach { (lat, lon) -> ringPoints.add(Point.fromLngLat(lon, lat)) }
+                val first = poly.first()
+                val last = poly.last()
+                if (first.first != last.first || first.second != last.second) {
+                    ringPoints.add(Point.fromLngLat(first.second, first.first))
+                }
+                val ringLine = LineString.fromLngLats(ringPoints)
+                holeRings.add(ringLine)
+                outlineFeatures.add(Feature.fromGeometry(ringLine))
+            }
+            val maskPoly = Polygon.fromOuterInner(worldOuter, holeRings)
+            FeatureCollection.fromFeatures(listOf(Feature.fromGeometry(maskPoly))) to
+                FeatureCollection.fromFeatures(outlineFeatures)
+        }
+        maskSource?.setGeoJson(maskCollection)
+        outlineSource?.setGeoJson(outlineCollection)
+    }
+
+    // Cadrage sur une emprise (ex: recherche de ville / département / région)
+    LaunchedEffect(frameBoundsTrigger, isStyleLoaded, mapLibreMapInstance) {
+        if (frameBoundsTrigger <= 0L || !isStyleLoaded) return@LaunchedEffect
+        val map = mapLibreMapInstance ?: return@LaunchedEffect
+        val bbox = frameBounds ?: return@LaunchedEffect
+        if (bbox.size < 4) return@LaunchedEffect
+        try {
+            val bounds = LatLngBounds.Builder()
+                .include(LatLng(bbox[0], bbox[1]))
+                .include(LatLng(bbox[2], bbox[3]))
+                .build()
+            val padding = (48 * context.resources.displayMetrics.density).toInt()
+            swoopToken++
+            map.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds, padding), 800)
+        } catch (e: Exception) {
+            AppLogger.w("Map3DView", "Failed to frame search bounds", e)
+        }
+    }
+
     // Cadrage automatique de la tournée complète en mode consultation
     var lastFramedPlanId by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(tripPlan?.id, tripMode, isStyleLoaded, mapLibreMapInstance) {
+    LaunchedEffect(tripPlan?.id, tripMode, isStyleLoaded, styleGeneration, mapLibreMapInstance) {
         val plan = tripPlan ?: return@LaunchedEffect
         val map = mapLibreMapInstance ?: return@LaunchedEffect
         if (!isStyleLoaded || tripMode != TRIP_MODE_VIEW || lastFramedPlanId == plan.id) return@LaunchedEffect
@@ -1428,9 +1698,65 @@ fun Map3DView(
         }
     }
 
+    // Contrôle de la rotation manuelle à deux doigts (identique à mapRotationEnabled sur Osmdroid)
+    LaunchedEffect(rotationEnabled, followOrientation, tripMode, mapLibreMapInstance) {
+        val map = mapLibreMapInstance ?: return@LaunchedEffect
+        map.uiSettings.isRotateGesturesEnabled = rotationEnabled
+        if (!rotationEnabled && !followOrientation && tripMode != TRIP_MODE_FOLLOW) {
+            val cam = map.cameraPosition
+            if (kotlin.math.abs(cam.bearing) > 0.5) {
+                map.animateCamera(
+                    CameraUpdateFactory.newCameraPosition(
+                        CameraPosition.Builder(cam)
+                            .bearing(0.0)
+                            .build()
+                    ),
+                    300
+                )
+            }
+        }
+    }
+
+    // Alignement continu sur la boussole (appui long sur la boussole)
+    LaunchedEffect(followOrientation, userHeading, tripMode, isStyleLoaded, styleGeneration, mapLibreMapInstance) {
+        if (!isStyleLoaded || !followOrientation || tripMode == TRIP_MODE_FOLLOW) return@LaunchedEffect
+        val map = mapLibreMapInstance ?: return@LaunchedEffect
+        val cam = map.cameraPosition
+        val targetBearing = userHeading.toDouble()
+        val delta = kotlin.math.abs(((targetBearing - cam.bearing + 540.0) % 360.0) - 180.0)
+        if (delta > 1.0) {
+            map.moveCamera(
+                CameraUpdateFactory.newCameraPosition(
+                    CameraPosition.Builder(cam)
+                        .bearing(targetBearing)
+                        .build()
+                )
+            )
+        }
+    }
+
+    // Suivi GPS continu (bouton localiser/suivi hors mode navigation)
+    LaunchedEffect(userLatitude, userLongitude, followUserLocation, tripMode, isStyleLoaded, styleGeneration, mapLibreMapInstance) {
+        if (!isStyleLoaded || !followUserLocation || tripMode == TRIP_MODE_FOLLOW) return@LaunchedEffect
+        if (smoothLocationEngine != null && !smoothLocationEngine.isIdle(android.os.SystemClock.elapsedRealtime())) return@LaunchedEffect
+        val map = mapLibreMapInstance ?: return@LaunchedEffect
+        if (userLatitude == null || userLongitude == null) return@LaunchedEffect
+        val cam = map.cameraPosition
+        map.animateCamera(
+            CameraUpdateFactory.newCameraPosition(
+                CameraPosition.Builder(cam)
+                    .target(LatLng(userLatitude, userLongitude))
+                    .tilt(targetTilt)
+                    .build()
+            ),
+            600
+        )
+    }
+
     // Suivi GPS de navigation en mode 3D cockpit
-    LaunchedEffect(userLatitude, userLongitude, userHeading, navCameraLocked, tripMode, isStyleLoaded, mapLibreMapInstance) {
+    LaunchedEffect(userLatitude, userLongitude, userHeading, navCameraLocked, tripMode, isStyleLoaded, styleGeneration, mapLibreMapInstance) {
         if (!isStyleLoaded || tripMode != TRIP_MODE_FOLLOW || !navCameraLocked) return@LaunchedEffect
+        if (smoothLocationEngine != null && !smoothLocationEngine.isIdle(android.os.SystemClock.elapsedRealtime())) return@LaunchedEffect
         val map = mapLibreMapInstance ?: return@LaunchedEffect
         if (userLatitude == null || userLongitude == null) return@LaunchedEffect
         val cam = map.cameraPosition
@@ -1456,6 +1782,7 @@ fun Map3DView(
         tripProgress,
         tripMode,
         isStyleLoaded,
+        styleGeneration,
         mapLibreMapInstance
     ) {
         val map = mapLibreMapInstance ?: return@LaunchedEffect
@@ -1567,8 +1894,9 @@ fun Map3DView(
         stepsSource.setGeoJson(renderData.stepsCollection)
     }
 
-    // Pas de rotation de la caméra arrondi à 5° pour limiter les reconstructions de textures
-    val bearingStep = (bearing / 5f).roundToInt() * 5
+    // Pas de rotation de la caméra arrondi à 5° (inutile en 2D où les icônes tournent sur GPU)
+    val effectiveBearingStep = if (isFlat2D) 0 else (bearing / 5f).roundToInt() * 5
+    val zoomClusterStep = if (isFlat2D) (zoom * 2.0).roundToInt() else 0
 
     // Mise à jour des antennes et clusters dans la couche GeoJSON MapLibre
     LaunchedEffect(
@@ -1576,12 +1904,14 @@ fun Map3DView(
         sitesHs,
         clusterStrength,
         satelliteMarkerContrast,
-        bearingStep,
+        effectiveBearingStep,
+        zoomClusterStep,
         AppConfig.showAzimuths.value,
         AppConfig.showAzimuthsCone.value,
         AppConfig.showTechnoFH.value,
         isFlat2D,
         isStyleLoaded,
+        styleGeneration,
         mapLibreMapInstance
     ) {
         val map = mapLibreMapInstance ?: return@LaunchedEffect
@@ -1610,8 +1940,8 @@ fun Map3DView(
             val clusterAntennas = antennas.filter { it.idAnfr.startsWith("CLUSTER_") }
             val directAntennas = antennas.filterNot { it.idAnfr.startsWith("CLUSTER_") }
 
-            // Chargement asynchrone des informations réelles de supports ANFR (hauteur et nature)
-            val visibleAnfrIds = directAntennas.map { it.idAnfr }.distinct()
+            // En 2D, les pylônes ne sont pas dessinés : inutile de requêter la table support
+            val visibleAnfrIds = if (isFlat2D) emptyList() else directAntennas.map { it.idAnfr }.distinct()
             val supportInfoMap = if (visibleAnfrIds.isNotEmpty()) {
                 withContext(Dispatchers.IO) {
                     try {
@@ -1666,8 +1996,7 @@ fun Map3DView(
             }
 
             // 1.1 Regroupement micro à l'écran en MapLibre 2D (identique à RadiusMarkerClusterer d'Osmdroid)
-            val zoomOffset = 1.0 + kotlin.math.log2(density.toDouble().coerceAtLeast(1.0))
-            val equivalentOsmZoom = currentMapZoom + zoomOffset
+            val equivalentOsmZoom = fr.geotower.utils.MapEngineConfig.mapLibreZoomToOsm(currentMapZoom, context)
             val microClusterRadiusPx = Math.round(
                 MapClusterStrengthProfile.nearbyRadiusPx(equivalentOsmZoom, clusterStrength) * 0.5f
             )
@@ -1803,7 +2132,7 @@ fun Map3DView(
                 val heightBucket = ((siteHeight / 2.0).roundToInt() * 2).coerceIn(8, 76)
                 val coneSig = if (showAzimuthCones) "1" else "0"
 
-                val iconKey = "${if (isFlat2D) "flat2d" else "pylon"}_ant_${visualType.name}_${isHs}_${satelliteMarkerContrast}_${clusterStrength}_${defaultOp}_${opsOnSite.joinToString("_")}_h${heightBucket}_b${bearingStep}_az[$azSig]_fh[$fhSig]_c$coneSig"
+                val iconKey = "${if (isFlat2D) "flat2d" else "pylon"}_ant_${visualType.name}_${isHs}_${satelliteMarkerContrast}_${clusterStrength}_${defaultOp}_${opsOnSite.joinToString("_")}_h${heightBucket}_b${effectiveBearingStep}_az[$azSig]_fh[$fhSig]_c$coneSig"
                 if (!images.containsKey(iconKey)) {
                     val cached = pylonMarkerCache.get(iconKey)
                     if (cached != null) {
@@ -1832,7 +2161,7 @@ fun Map3DView(
                             showLines = showAzimuthLines,
                             showCones = showAzimuthCones,
                             showFh = showFh,
-                            cameraBearing = if (isFlat2D) 0f else bearingStep.toFloat(),
+                            cameraBearing = if (isFlat2D) 0f else effectiveBearingStep.toFloat(),
                             supportHeightMeters = siteHeight,
                             visualType = visualType,
                             satelliteContrast = satelliteMarkerContrast,
@@ -1872,6 +2201,7 @@ fun Map3DView(
 
     LaunchedEffect(
         isStyleLoaded,
+        styleGeneration,
         fhLinks,
         AppConfig.showTechnoFH.value,
         AppConfig.showFhLinks.value,
@@ -1921,8 +2251,31 @@ fun Map3DView(
     val currentOnMeasurePointClick by rememberUpdatedState(onMeasurePointClick)
     val currentOnMeasureSegmentClick by rememberUpdatedState(onMeasureSegmentClick)
     val currentIsMeasuringMode by rememberUpdatedState(isMeasuringMode)
+    val currentOnUserInteraction by rememberUpdatedState(onUserInteraction)
+    val currentOnCameraChange by rememberUpdatedState(onCameraChange)
+    val currentOnViewportChanged by rememberUpdatedState(onViewportChanged)
 
-    LaunchedEffect(isStyleLoaded, measureSegments, measurePoints) {
+    // Chargement initial dès que le style MapLibre est prêt, et rechargement explicite (recherche, time slider…)
+    var hasLoadedInitialViewport by remember { mutableStateOf(false) }
+    LaunchedEffect(isStyleLoaded, styleGeneration, mapLibreMapInstance, viewportReloadTrigger) {
+        if (!isStyleLoaded) return@LaunchedEffect
+        if (hasLoadedInitialViewport && viewportReloadTrigger <= 0L) return@LaunchedEffect
+        val map = mapLibreMapInstance ?: return@LaunchedEffect
+        val cam = map.cameraPosition
+        val bounds = map.projection.visibleRegion.latLngBounds
+        if (bounds.latitudeNorth > bounds.latitudeSouth) {
+            hasLoadedInitialViewport = true
+            currentOnViewportChanged(
+                fr.geotower.utils.MapEngineConfig.mapLibreZoomToOsm(cam.zoom, context),
+                bounds.latitudeNorth,
+                bounds.longitudeEast,
+                bounds.latitudeSouth,
+                bounds.longitudeWest
+            )
+        }
+    }
+
+    LaunchedEffect(isStyleLoaded, styleGeneration, measureSegments, measurePoints) {
         val map = mapLibreMapInstance ?: return@LaunchedEffect
         val style = map.style ?: return@LaunchedEffect
         if (!isStyleLoaded) return@LaunchedEffect
@@ -1969,6 +2322,7 @@ fun Map3DView(
                         map.uiSettings.isAttributionEnabled = false
                         map.uiSettings.isCompassEnabled = false
                         map.uiSettings.isTiltGesturesEnabled = !isFlat2D
+                        map.uiSettings.isRotateGesturesEnabled = rotationEnabled
 
                         val initialPosition = CameraPosition.Builder()
                             .target(LatLng(centerLat, centerLon))
@@ -2019,43 +2373,52 @@ fun Map3DView(
                                 }
                             }
 
-                            // 2. Clic sur antennes ou clusters
-                            val rendered = map.queryRenderedFeatures(rect, ANTENNAS_LAYER_ID, CLUSTERS_LAYER_ID)
+                            // 2. Clic sur antennes ou clusters (hitbox ronde 22dp centrée sur le marqueur, identique à Osmdroid)
+                            val hitRadiusPx = 22f * context.resources.displayMetrics.density
+                            val hitRect = RectF(
+                                screenPoint.x - hitRadiusPx,
+                                screenPoint.y - hitRadiusPx,
+                                screenPoint.x + hitRadiusPx,
+                                screenPoint.y + hitRadiusPx
+                            )
+                            val rendered = map.queryRenderedFeatures(hitRect, ANTENNAS_LAYER_ID, CLUSTERS_LAYER_ID)
                             if (rendered.isNotEmpty()) {
-                                val feat = rendered[0]
-                                val isCluster = feat.getBooleanProperty("isCluster") ?: false
-                                if (isCluster) {
-                                    if (!currentIsMeasuringMode) {
-                                        val geom = feat.geometry() as? Point
-                                        if (geom != null) {
-                                            val cam = map.cameraPosition
-                                            map.animateCamera(
-                                                CameraUpdateFactory.newCameraPosition(
-                                                    CameraPosition.Builder()
-                                                        .target(LatLng(geom.latitude(), geom.longitude()))
-                                                        .zoom(cam.zoom + 1.5)
-                                                        .tilt(cam.tilt)
-                                                        .bearing(cam.bearing)
-                                                        .build()
-                                                )
-                                            )
-                                            return@addOnMapClickListener true
-                                        }
+                                val maxHitSq = hitRadiusPx * hitRadiusPx
+                                val feat = rendered
+                                    .mapNotNull { candidate ->
+                                        val geom = candidate.geometry() as? Point ?: return@mapNotNull null
+                                        val pt = map.projection.toScreenLocation(LatLng(geom.latitude(), geom.longitude()))
+                                        val dx = pt.x - screenPoint.x
+                                        val dy = pt.y - screenPoint.y
+                                        val distSq = dx * dx + dy * dy
+                                        if (distSq <= maxHitSq) candidate to distSq else null
                                     }
-                                } else {
-                                    val idAnfr = feat.getStringProperty("idAnfr")
-                                    val match = sitesMap[idAnfr] ?: antennas.find { it.idAnfr == idAnfr }
-                                    if (match != null) {
-                                        val shouldSnap = if (currentIsMeasuringMode) {
-                                            val pt = map.projection.toScreenLocation(LatLng(match.latitude, match.longitude))
-                                            val dx = pt.x - screenPoint.x
-                                            val dy = pt.y - screenPoint.y
-                                            val maxSnapPx = 22f * context.resources.displayMetrics.density
-                                            (dx * dx + dy * dy) <= (maxSnapPx * maxSnapPx)
-                                        } else {
-                                            true
+                                    .minByOrNull { it.second }
+                                    ?.first
+                                if (feat != null) {
+                                    val isCluster = feat.getBooleanProperty("isCluster") ?: false
+                                    if (isCluster) {
+                                        if (!currentIsMeasuringMode) {
+                                            val geom = feat.geometry() as? Point
+                                            if (geom != null) {
+                                                val cam = map.cameraPosition
+                                                map.animateCamera(
+                                                    CameraUpdateFactory.newCameraPosition(
+                                                        CameraPosition.Builder()
+                                                            .target(LatLng(geom.latitude(), geom.longitude()))
+                                                            .zoom(cam.zoom + 1.5)
+                                                            .tilt(cam.tilt)
+                                                            .bearing(cam.bearing)
+                                                            .build()
+                                                    )
+                                                )
+                                                return@addOnMapClickListener true
+                                            }
                                         }
-                                        if (shouldSnap) {
+                                    } else {
+                                        val idAnfr = feat.getStringProperty("idAnfr")
+                                        val match = sitesMap[idAnfr] ?: antennas.find { it.idAnfr == idAnfr }
+                                        if (match != null) {
                                             currentOnSiteClick(match)
                                             return@addOnMapClickListener true
                                         }
@@ -2088,7 +2451,8 @@ fun Map3DView(
                         // Détection de l'interaction utilisateur pour libérer le suivi caméra
                         map.addOnCameraMoveStartedListener { reason ->
                             if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) {
-                                onUserInteraction?.invoke()
+                                swoopToken++
+                                currentOnUserInteraction?.invoke()
                             }
                         }
 
@@ -2097,7 +2461,7 @@ fun Map3DView(
                             val cam = map.cameraPosition
                             val target = cam.target
                             if (target != null) {
-                                onCameraChange(
+                                currentOnCameraChange(
                                     target.latitude,
                                     target.longitude,
                                     cam.zoom,
@@ -2105,16 +2469,15 @@ fun Map3DView(
                                 )
                                 val visibleRegion = map.projection.visibleRegion
                                 val bounds = visibleRegion.latLngBounds
-                                val densityZoomOffset = 1.0 + kotlin.math.log2(
-                                    context.resources.displayMetrics.density.toDouble().coerceAtLeast(1.0)
-                                )
-                                onViewportChanged(
-                                    cam.zoom + densityZoomOffset,
-                                    bounds.latitudeNorth,
-                                    bounds.longitudeEast,
-                                    bounds.latitudeSouth,
-                                    bounds.longitudeWest
-                                )
+                                if (bounds.latitudeNorth > bounds.latitudeSouth) {
+                                    currentOnViewportChanged(
+                                        fr.geotower.utils.MapEngineConfig.mapLibreZoomToOsm(cam.zoom, context),
+                                        bounds.latitudeNorth,
+                                        bounds.longitudeEast,
+                                        bounds.latitudeSouth,
+                                        bounds.longitudeWest
+                                    )
+                                }
                             }
                         }
                     }
@@ -2122,27 +2485,39 @@ fun Map3DView(
             }
         )
 
-        // Fil animé des chevrons de direction en mode 3D (consultation / édition)
-        if (isStyleLoaded && tripMode != TRIP_MODE_FOLLOW && tripPlan != null) {
-            val flowTransition = rememberInfiniteTransition(label = "tripFlow3D")
-            val flowCursor by flowTransition.animateFloat(
-                initialValue = 0f,
-                targetValue = 1f,
-                animationSpec = infiniteRepeatable(
-                    animation = tween(TRIP_FLOW_CYCLE_MS, easing = LinearEasing),
-                    repeatMode = RepeatMode.Restart
-                ),
-                label = "tripFlowCursor3D"
-            )
-            val track = remember(tripPlan) { tripFlowTrack(tripPlan) }
-            if (track.size >= 2) {
-                ComposeCanvas(modifier = Modifier.fillMaxSize()) {
-                    val map = mapLibreMapInstance ?: return@ComposeCanvas
+        // Fil animé des chevrons de direction directement dans la couche MapLibre : ainsi les
+        // chevrons partagent la même projection et la même passe OpenGL que le tracé, sans jamais
+        // se décrocher lors d'un déplacement ou d'un zoom de la carte.
+        LaunchedEffect(isStyleLoaded, styleGeneration, tripMode, tripPlan, mapLibreMapInstance) {
+            val plan = tripPlan
+            if (!isStyleLoaded || tripMode == TRIP_MODE_FOLLOW || plan == null) return@LaunchedEffect
+            val map = mapLibreMapInstance ?: return@LaunchedEffect
+            val style = map.style ?: return@LaunchedEffect
+            val arrowsSource = style.getSourceAs<GeoJsonSource>(TRIP_ARROWS_SOURCE_ID) ?: return@LaunchedEffect
+            val track = withContext(Dispatchers.Default) { tripFlowTrack(plan) }
+            if (track.size < 2) {
+                arrowsSource.setGeoJson(FeatureCollection.fromFeatures(emptyArray()))
+                return@LaunchedEffect
+            }
+
+            val lastIndex = track.size - 1
+            val fadeSpan = TRIP_FLOW_STRIDE.toFloat()
+            val startNanos = withFrameNanos { it }
+            var lastFrameNanos = 0L
+
+            while (isActive) {
+                withFrameNanos { nowNanos ->
+                    if (lastFrameNanos != 0L && nowNanos - lastFrameNanos < 30_000_000L) {
+                        return@withFrameNanos
+                    }
+                    lastFrameNanos = nowNanos
+
+                    val elapsedMs = (nowNanos - startNanos) / 1_000_000L
+                    val flowCursor = (elapsedMs % TRIP_FLOW_CYCLE_MS).toFloat() / TRIP_FLOW_CYCLE_MS.toFloat()
                     val advance = flowCursor * TRIP_FLOW_STRIDE
                     val ratio = advance - advance.toInt()
-                    val lastIndex = track.size - 1
-                    val fadeSpan = TRIP_FLOW_STRIDE.toFloat()
 
+                    val features = ArrayList<Feature>(track.size / TRIP_FLOW_STRIDE + 2)
                     var position = advance
                     while (position < lastIndex) {
                         val base = position.toInt()
@@ -2150,41 +2525,20 @@ fun Map3DView(
                         val to = track[base + 1]
                         val lat = from.latitude + (to.latitude - from.latitude) * ratio
                         val lon = from.longitude + (to.longitude - from.longitude) * ratio
+                        val alpha = minOf(
+                            1f,
+                            position / fadeSpan,
+                            (lastIndex - position) / fadeSpan
+                        ).coerceIn(0f, 1f)
 
-                        val screenPoint = map.projection.toScreenLocation(LatLng(lat, lon))
-                        val x = screenPoint.x
-                        val y = screenPoint.y
+                        val feat = Feature.fromGeometry(Point.fromLngLat(lon, lat))
+                        feat.addNumberProperty("bearing", from.bearingDegrees.toFloat())
+                        feat.addNumberProperty("alpha", alpha)
+                        features.add(feat)
 
-                        // Calcul de l'orientation exacte du vecteur sur l'écran en 3D
-                        val nextLat = to.latitude
-                        val nextLon = to.longitude
-                        val nextScreenPoint = map.projection.toScreenLocation(LatLng(nextLat, nextLon))
-                        val dx = nextScreenPoint.x - x
-                        val dy = nextScreenPoint.y - y
-                        val screenAngle = if (dx * dx + dy * dy > 0.01f) {
-                            (Math.toDegrees(kotlin.math.atan2(dy.toDouble(), dx.toDouble())).toFloat() + 90f)
-                        } else {
-                            from.bearingDegrees.toFloat() - map.cameraPosition.bearing.toFloat()
-                        }
-
-                        val onScreen = x > -60f && y > -60f &&
-                            x < size.width + 60f && y < size.height + 60f
-                        if (onScreen) {
-                            val alpha = minOf(
-                                1f,
-                                position / fadeSpan,
-                                (lastIndex - position) / fadeSpan
-                            ).coerceIn(0f, 1f)
-
-                            drawTripFlowChevron(
-                                centerX = x,
-                                centerY = y,
-                                angleDegrees = screenAngle,
-                                alpha = alpha
-                            )
-                        }
                         position += TRIP_FLOW_STRIDE
                     }
+                    arrowsSource.setGeoJson(FeatureCollection.fromFeatures(features))
                 }
             }
         }

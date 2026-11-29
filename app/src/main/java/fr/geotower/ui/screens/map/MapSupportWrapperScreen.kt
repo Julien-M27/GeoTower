@@ -93,6 +93,7 @@ fun MapSupportWrapperScreen(
         selectedSupportOperatorKey = null
         selectedSiteId = null
         selectedSidePane = null
+        lastSplitWasFilters = false
     }
 
     // Gestion du bouton retour quand le volet latéral est ouvert
@@ -136,7 +137,7 @@ fun MapSupportWrapperScreen(
                     }
                 },
                 onFilterClick = {
-                    if (splitDisplay && selectedSupportId == null) {
+                    if (splitDisplay) {
                         showFiltersPane = !showFiltersPane
                         true
                     } else {

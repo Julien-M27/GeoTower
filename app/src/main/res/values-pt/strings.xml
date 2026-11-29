@@ -3011,6 +3011,7 @@
     <string name="appstrings_release_v2142_summary_speedtests_ocr_max_priority_and_raw_text">Prioridade às velocidades principais sobre os picos MAX em OCR e visualização do texto OCR detetado nos detalhes</string>
     <string name="appstrings_release_v2143_summary_speedtests_ocr_dual_pass_and_decimals">Dupla passagem OCR em escala reduzida para dígitos grandes e normalização de decimais espaçados nos speedtests</string>
     <string name="appstrings_release_v2144_summary_speedtests_map_thumbnails_and_translations">Miniaturas clicáveis de speedtests no mapa, partilha e cópia OCR, e traduções completas da interface</string>
+    <string name="appstrings_release_v2152_summary_maplibre_2d_and_pane_dialogs">Motor MapLibre 2D (beta), estilos vetoriais OpenFreeMap e melhorias nos diálogos multipainel</string>
     <string name="appstrings_release_v2151_summary_map_3d_clustering_and_perf">Otimizações de desempenho em mapas 2D/3D, clustering, consultas e acompanhamento em tempo real</string>
     <string name="appstrings_release_v2150_summary_rust_canada_and_local_build">Geração local em Rust para o Canadá e melhorias no progresso da criação e diagnósticos</string>
     <string name="appstrings_release_v2149_summary_rust_jni_release_fix">Maior estabilidade do motor nativo Rust para geração local das bases em versões Release</string>
@@ -3492,4 +3493,8 @@
     <string name="appstrings_local_build_phase_reading_ca">A ler ZIP da ISED (filtragem móvel)</string>
     <string name="appstrings_local_build_phase_details_ca">A montar fichas de setores ISED</string>
     <string name="appstrings_local_build_retry">Nova tentativa (%1$d/%2$d)…</string>
+    <string name="maplibre_2d_engine_title">Motor MapLibre 2D (beta)</string>
+    <string name="maplibre_2d_engine_desc">Renderização GPU fluida para mapas online. O Osmdroid permanece ativo para mapas offline (.map).</string>
+    <string name="maplibre_vector_style_title">Estilo vetorial (OpenFreeMap)</string>
+    <string name="maplibre_vector_style_desc">Substitui as camadas clássicas (OSM, IGN, Satélite) pelos estilos vetoriais.</string>
 </resources>

@@ -188,7 +188,7 @@ fun TripsScreen(
                 title = stringResource(R.string.trips_title),
                 onBack = { safeBackNavigation.navigateBack() },
                 backEnabled = !safeBackNavigation.isLocked,
-                showBackButton = !AppConfig.isBottomNavActive(),
+                showBackButton = !AppConfig.isBottomNavRootTab("trips"),
                 // Une seule action, de la largeur du bouton retour : la barre réserve `actionsWidth`
                 // en face de lui, et tout écart décentre le titre. « Nouveau trajet » part donc en
                 // bouton flottant, sa place naturelle pour une liste.
@@ -208,7 +208,7 @@ fun TripsScreen(
         },
         floatingActionButton = {
             val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-            val fabBottom = (if (AppConfig.isBottomNavActive()) sizing.component(84.dp) else 0.dp) + navBarBottom
+            val fabBottom = (if (AppConfig.isBottomNavRootTab("trips")) sizing.component(84.dp) else 0.dp) + navBarBottom
             FloatingActionButton(
                 onClick = { safeClick("add_trip") { showAddTripOptions = true } },
                 modifier = Modifier.padding(bottom = fabBottom)
@@ -261,7 +261,7 @@ fun TripsScreen(
                         // De quoi passer sous le bouton flottant, sinon la dernière carte se
                         // retrouve dessous et son menu devient inatteignable. Pas d'encart système
                         // à ajouter ici : la route du NavHost pade déjà avec l'innerPadding racine.
-                        bottom = sizing.spacing(96.dp) + (if (AppConfig.isBottomNavActive()) sizing.component(84.dp) else 0.dp) +
+                        bottom = sizing.spacing(96.dp) + (if (AppConfig.isBottomNavRootTab("trips")) sizing.component(84.dp) else 0.dp) +
                             WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                     ),
                     verticalArrangement = Arrangement.spacedBy(sizing.spacing(10.dp))
