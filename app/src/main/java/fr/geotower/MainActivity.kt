@@ -1105,6 +1105,9 @@ class MainActivity : ComponentActivity() {
                         val slideSpec = if (PowerProfile.isEcoPlus) snap<IntOffset>() else tween<IntOffset>(durationMillis = 300, easing = FastOutSlowInEasing)
                         val fadeSpec = if (PowerProfile.isEcoPlus) snap<Float>() else tween<Float>(durationMillis = 200)
 
+                        CompositionLocalProvider(
+                            fr.geotower.ui.components.LocalGeoTowerBottomBarPadding provides innerPadding.calculateBottomPadding()
+                        ) {
                         NavHost(
                             navController = navController,
                             startDestination = startRoute,
@@ -2252,6 +2255,7 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
                             }
+                        }
                         }
 
                         fr.geotower.ui.components.GlobalUploadOverlay(

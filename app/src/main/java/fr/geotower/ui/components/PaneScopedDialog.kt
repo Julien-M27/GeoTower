@@ -9,10 +9,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -145,6 +147,10 @@ fun PaneBottomSheet(
 ) {
     BackHandler(onBack = onDismissRequest)
 
+    val bottomBarPadding = LocalGeoTowerBottomBarPadding.current
+    val systemNavBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val effectiveBottomPadding = maxOf(systemNavBarBottom, bottomBarPadding)
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -176,7 +182,7 @@ fun PaneBottomSheet(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .navigationBarsPadding(),
+                    .padding(bottom = effectiveBottomPadding),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Box(

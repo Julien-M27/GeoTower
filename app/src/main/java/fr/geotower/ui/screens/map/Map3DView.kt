@@ -920,6 +920,7 @@ fun Map3DView(
     searchBoundaryPolygons: List<List<Pair<Double, Double>>> = emptyList(),
     frameBounds: DoubleArray? = null,
     frameBoundsTrigger: Long = 0L,
+    alwaysShowFhLinks: Boolean = false,
     isMeasuringMode: Boolean = false,
     onStepClick: ((Int) -> Unit)? = null,
     onFhLinkClick: ((FhLinkItem) -> Unit)? = null,
@@ -2212,11 +2213,11 @@ fun Map3DView(
         val style = map.style ?: return@LaunchedEffect
         if (!isStyleLoaded) return@LaunchedEffect
         val source = style.getSourceAs<GeoJsonSource>(FH_LINKS_SOURCE_ID) ?: return@LaunchedEffect
-        if (!AppConfig.showTechnoFH.value || !AppConfig.showFhLinks.value || fhLinks.isEmpty()) {
+        if ((!alwaysShowFhLinks && (!AppConfig.showTechnoFH.value || !AppConfig.showFhLinks.value)) || fhLinks.isEmpty()) {
             source.setGeoJson(FeatureCollection.fromFeatures(emptyArray()))
             return@LaunchedEffect
         }
-        val activeOps = AppConfig.selectedOperatorKeys.value
+        val activeOps = if (alwaysShowFhLinks) emptySet() else AppConfig.selectedOperatorKeys.value
         val collection = withContext(Dispatchers.Default) {
             val features = ArrayList<Feature>(fhLinks.size)
             fhLinks.forEachIndexed { index, link ->

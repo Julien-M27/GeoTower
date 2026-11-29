@@ -1609,7 +1609,7 @@ private fun ChangesMapLibreView(
                     "chg_pt_${ops.joinToString("_")}_${type.name}_${isSatellite}"
                 }
 
-                if (!images.containsKey(iconKey) && style.getImage(iconKey) == null) {
+                if (!images.containsKey(iconKey)) {
                     val bmp = if (isCluster) {
                         MapUtils.createClusterIcon(
                             context = context,
