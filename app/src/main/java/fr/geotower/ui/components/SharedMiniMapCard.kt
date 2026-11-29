@@ -187,10 +187,30 @@ fun SharedMiniMapCard(
     val useMapLibreMiniMap = useMapLibre2D &&
         fr.geotower.utils.MapEngineConfig.isMapLibre2DActive(effectiveProvider) &&
         coneOverlay == null
+    val density = context.resources.displayMetrics.density
+    val userPathViewport = if (useMapLibreMiniMap && effectiveViewMode == MiniMapViewMode.UserToAntenna && userLocation != null) {
+        miniMapViewportForUserPath(
+            antennaLat = centerLat,
+            antennaLon = centerLon,
+            userLat = userLocation.latitude,
+            userLon = userLocation.longitude,
+            fallbackZoom = initialZoom,
+            viewportWidthPx = (360f * density).toInt(),
+            viewportHeightPx = (200f * density).toInt(),
+            density = density
+        )
+    } else {
+        null
+    }
+    val minAllowedOsmZoom = if (effectiveViewMode == MiniMapViewMode.UserToAntenna && userPathViewport != null) {
+        userPathViewport.zoom
+    } else {
+        MINI_MAP_DEFAULT_MIN_ZOOM
+    }
 
     fun zoomMiniMapAroundAntenna(zoomDirection: Double) {
         if (useMapLibreMiniMap) {
-            miniMapZoom = (miniMapZoom + zoomDirection).coerceIn(2.0, 20.0)
+            miniMapZoom = (miniMapZoom + zoomDirection).coerceIn(minAllowedOsmZoom, 20.0)
             miniMapRecenterTrigger++
             return
         }
@@ -217,21 +237,6 @@ fun SharedMiniMapCard(
                     effectiveProvider = effectiveProvider,
                     ignStyle = ignStyle
                 )
-            }
-            val density = context.resources.displayMetrics.density
-            val userPathViewport = if (effectiveViewMode == MiniMapViewMode.UserToAntenna && userLocation != null) {
-                miniMapViewportForUserPath(
-                    antennaLat = centerLat,
-                    antennaLon = centerLon,
-                    userLat = userLocation.latitude,
-                    userLon = userLocation.longitude,
-                    fallbackZoom = initialZoom,
-                    viewportWidthPx = (360f * density).toInt(),
-                    viewportHeightPx = (200f * density).toInt(),
-                    density = density
-                )
-            } else {
-                null
             }
             LaunchedEffect(effectiveViewMode, centerLat, centerLon, userLocation?.latitude, userLocation?.longitude) {
                 miniMapZoom = userPathViewport?.zoom ?: initialZoom
@@ -260,6 +265,7 @@ fun SharedMiniMapCard(
                 rotationEnabled = false,
                 isFlat2D = true,
                 miniMapZoomScaling = true,
+                minMapZoom = fr.geotower.utils.MapEngineConfig.osmZoomToMapLibre(minAllowedOsmZoom, context),
                 userToAntennaTarget = if (showUserToAntenna) centerLat to centerLon else null,
                 onMapClick = { lat, lon -> currentOnMapTap?.invoke(lat, lon) },
                 onCameraChange = { _, _, _, _ -> },

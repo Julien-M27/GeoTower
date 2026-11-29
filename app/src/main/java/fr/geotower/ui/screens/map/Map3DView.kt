@@ -915,6 +915,7 @@ fun Map3DView(
     followOrientation: Boolean = false,
     isFlat2D: Boolean = false,
     miniMapZoomScaling: Boolean = false,
+    minMapZoom: Double = 2.0,
     userToAntennaTarget: Pair<Double, Double>? = null,
     smoothLocationEngine: fr.geotower.utils.location.SmoothLocationEngine? = null,
     smoothWakeChannel: kotlinx.coroutines.channels.Channel<Unit>? = null,
@@ -1178,7 +1179,7 @@ fun Map3DView(
                             Expression.interpolate(
                                 Expression.linear(),
                                 Expression.zoom(),
-                                Expression.stop((11.0 - offset).toFloat(), 0.5f),
+                                Expression.stop((14.25 - offset).toFloat(), 0.5f),
                                 Expression.stop((17.5 - offset).toFloat(), 1.0f)
                             )
                         } else {
@@ -1403,6 +1404,10 @@ fun Map3DView(
                 450
             )
         }
+    }
+
+    LaunchedEffect(minMapZoom, mapLibreMapInstance) {
+        mapLibreMapInstance?.setMinZoomPreference(minMapZoom.coerceIn(2.0, 20.0))
     }
 
     var swoopToken by remember { mutableIntStateOf(0) }
@@ -2334,6 +2339,7 @@ fun Map3DView(
                         map.uiSettings.isQuickZoomGesturesEnabled = gesturesEnabled
                         map.uiSettings.isTiltGesturesEnabled = gesturesEnabled && !isFlat2D
                         map.uiSettings.isRotateGesturesEnabled = gesturesEnabled && rotationEnabled
+                        map.setMinZoomPreference(minMapZoom.coerceIn(2.0, 20.0))
 
                         val initialPosition = CameraPosition.Builder()
                             .target(LatLng(centerLat, centerLon))
