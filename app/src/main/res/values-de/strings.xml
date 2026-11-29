@@ -3011,6 +3011,7 @@
     <string name="appstrings_release_v2142_summary_speedtests_ocr_max_priority_and_raw_text">Priorisierung der Hauptgeschwindigkeiten vor MAX-Spitzen in der OCR und Anzeige des erkannten OCR-Textes in den Details</string>
     <string name="appstrings_release_v2143_summary_speedtests_ocr_dual_pass_and_decimals">Zweiter OCR-Durchlauf mit reduzierter Skalierung für große Ziffern und Normalisierung getrennter Dezimalstellen bei Speedtests</string>
     <string name="appstrings_release_v2144_summary_speedtests_map_thumbnails_and_translations">Klickbare Speedtest-Vorschaubilder auf der Karte, Teilen/Kopieren von OCR-Text und vollständige Oberflächenübersetzungen</string>
+    <string name="appstrings_release_v2155_summary_changes_map_location_arrow">Richtungspfeil für den Standort auf der Änderungskarte in MapLibre 2D</string>
     <string name="appstrings_release_v2154_summary_fh_maplibre_and_bottom_sheets">Darstellung von Richtfunkstrecken in MapLibre 2D und Abstände der unteren Panels korrigiert</string>
     <string name="appstrings_release_v2153_summary_maplibre_secondary_maps">MapLibre-2D-Unterstützung auf Änderungs-, Richtfunk-, Speedtest- und SignalQuest-Karten erweitert</string>
     <string name="appstrings_release_v2152_summary_maplibre_2d_and_pane_dialogs">MapLibre-2D-Engine (Beta), OpenFreeMap-Vektorstile und Verbesserungen bei Mehrspalten-Dialogen</string>

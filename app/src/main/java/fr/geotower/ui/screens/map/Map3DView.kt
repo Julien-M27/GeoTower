@@ -862,7 +862,7 @@ private fun createPylonAntennaMarkerBitmap(
 /**
  * Crée un bitmap avec le repère de position personnalisé exact de GeoTower (LocationMarkerPainter).
  */
-private fun createCustomLocationMarkerBitmap(density: Float, primaryColorInt: Int): Bitmap {
+internal fun createCustomLocationMarkerBitmap(density: Float, primaryColorInt: Int): Bitmap {
     val radius = 18f * density
     val stemLength = 35f * density
     val tipDistance = radius + stemLength + 15f
