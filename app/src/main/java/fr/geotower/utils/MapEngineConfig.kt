@@ -137,4 +137,45 @@ object MapEngineConfig {
         """.trimIndent()
         return Style.Builder().fromJson(rasterJson)
     }
+
+    /**
+     * Capture le rendu courant de la carte active (MapLibre via `snapshot()` ou Osmdroid via `draw()`).
+     */
+    suspend fun captureMapBitmap(
+        osmdroidMap: org.osmdroid.views.MapView?,
+        mapLibreMap: org.maplibre.android.maps.MapLibreMap?
+    ): android.graphics.Bitmap? {
+        if (mapLibreMap != null) {
+            return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                kotlinx.coroutines.withTimeoutOrNull(4000L) {
+                    kotlinx.coroutines.suspendCancellableCoroutine { cont ->
+                        try {
+                            mapLibreMap.snapshot { bitmap ->
+                                if (cont.isActive) {
+                                    cont.resume(bitmap, onCancellation = null)
+                                }
+                            }
+                        } catch (_: Exception) {
+                            if (cont.isActive) {
+                                cont.resume(null, onCancellation = null)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        val map = osmdroidMap ?: return null
+        if (map.width <= 0 || map.height <= 0) return null
+        return try {
+            android.graphics.Bitmap.createBitmap(
+                map.width,
+                map.height,
+                android.graphics.Bitmap.Config.ARGB_8888
+            ).also { bmp ->
+                map.draw(android.graphics.Canvas(bmp))
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
 }

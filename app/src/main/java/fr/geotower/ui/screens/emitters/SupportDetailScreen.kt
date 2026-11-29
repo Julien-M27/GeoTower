@@ -182,6 +182,7 @@ fun SupportDetailScreen(
     val isSystemDark = isSystemInDarkTheme()
     val isDark = (themeMode == 2) || (themeMode == 0 && isSystemDark)
     var globalMapRef by remember { mutableStateOf<org.osmdroid.views.MapView?>(null) }
+    var globalMapLibreRef by remember { mutableStateOf<org.maplibre.android.maps.MapLibreMap?>(null) }
 
     val mainBgColor = if (isDark && isOledMode) Color.Black else MaterialTheme.colorScheme.background
     // Même source que la fiche site : une seule définition du fond des cartes de premier plan.
@@ -1027,6 +1028,7 @@ fun SupportDetailScreen(
                                         blockShape = blockShape,
                                         cardBorder = cardBorder,
                                         onMapReady = { globalMapRef = it },
+                                        onMapLibreReady = { globalMapLibreRef = it },
                                         focusOperator = null,
                                         userLocation = userLocation,
                                         defaultViewMode = miniMapDefaultMode,
@@ -1099,6 +1101,7 @@ fun SupportDetailScreen(
                                         useOneUi = useOneUi,
                                         buttonShape = buttonShape,
                                         globalMapRef = globalMapRef,
+                                        globalMapLibreRef = globalMapLibreRef,
                                         modifier = Modifier.padding(horizontal = sizing.spacing(16.dp))
                                     )
                                 }
@@ -1227,6 +1230,7 @@ fun SupportDetailScreen(
                                         blockShape = blockShape,
                                         cardBorder = cardBorder,
                                         onMapReady = { globalMapRef = it },
+                                        onMapLibreReady = { globalMapLibreRef = it },
                                         focusOperator = effectiveHighlightedOperatorKey,
                                         userLocation = userLocation,
                                         defaultViewMode = miniMapDefaultMode,
@@ -1338,7 +1342,8 @@ fun SupportDetailScreen(
                                             globalMapRef = globalMapRef,
                                             communityPhotos = communityPhotos,
                                             radioMarkers = radioSupportMarkers,
-                                            pdfExportRequest = supportPdfExportRequest
+                                            pdfExportRequest = supportPdfExportRequest,
+                                            globalMapLibreRef = globalMapLibreRef
                                         )
                                     }
                                 }

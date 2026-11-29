@@ -237,6 +237,7 @@ fun ThroughputCalculatorScreen(
     var caDetails by remember { mutableStateOf<CaIsedSiteDetails?>(null) }
     var isLoading by remember { mutableStateOf(true) }
     var coneMapView by remember { mutableStateOf<org.osmdroid.views.MapView?>(null) }
+    var coneMapLibreView by remember { mutableStateOf<org.maplibre.android.maps.MapLibreMap?>(null) }
     var customSettings by remember {
         mutableStateOf(readThroughputCustomSettings(prefs))
     }
@@ -409,7 +410,8 @@ fun ThroughputCalculatorScreen(
                                 physique = physique,
                                 technique = technique,
                                 useOneUi = uiStyle.useOneUi,
-                                coneMapView = coneMapView
+                                coneMapView = coneMapView,
+                                coneMapLibreView = coneMapLibreView
                             )
                         }
                         fr.geotower.ui.components.PageCustomizationHint(
@@ -487,6 +489,7 @@ fun ThroughputCalculatorScreen(
                 blockOrder = throughputBlockOrder,
                 visibleBlocks = visibleThroughputBlocks,
                 onConeMapReady = { coneMapView = it },
+                onConeMapLibreReady = { coneMapLibreView = it },
                 onCustomizeBlock = { blockId ->
                     settingsHighlightBlock = blockId
                     showThroughputSettingsSheet = true
@@ -669,6 +672,7 @@ private fun ThroughputContent(
     blockOrder: List<ThroughputBlock>,
     visibleBlocks: Map<ThroughputBlock, Boolean>,
     onConeMapReady: (org.osmdroid.views.MapView) -> Unit,
+    onConeMapLibreReady: (org.maplibre.android.maps.MapLibreMap) -> Unit = {},
     onCustomizeBlock: (String) -> Unit,
     onOpenPageSettings: () -> Unit
 ) {
@@ -704,7 +708,8 @@ private fun ThroughputContent(
                     blockShape = blockShape,
                     customSettings = customSettings,
                     onCustomSettingsChange = onCustomSettingsChange,
-                    onConeMapReady = onConeMapReady
+                    onConeMapReady = onConeMapReady,
+                    onConeMapLibreReady = onConeMapLibreReady
                 )
                 ThroughputBlock.Controls -> ThroughputControlsCard(
                     cardBgColor = cardBgColor,
@@ -1075,7 +1080,8 @@ private fun ThroughputConeCard(
     blockShape: Shape,
     customSettings: CustomModulationSettings? = null,
     onCustomSettingsChange: ((CustomModulationSettings) -> Unit)? = null,
-    onConeMapReady: (org.osmdroid.views.MapView) -> Unit = {}
+    onConeMapReady: (org.osmdroid.views.MapView) -> Unit = {},
+    onConeMapLibreReady: (org.maplibre.android.maps.MapLibreMap) -> Unit = {}
 ) {
     val sizing = LocalGeoTowerUiStyle.current.sizing
     val coneDistance = result.coneDistance
@@ -1339,6 +1345,7 @@ private fun ThroughputConeCard(
                         blockShape = blockShape,
                         cardBorder = null,
                         onMapReady = onConeMapReady,
+                        onMapLibreReady = onConeMapLibreReady,
                         focusOperator = site.operateur,
                         coneOverlay = coneMapOverlay,
                         initialZoom = mapZoomForCone(coneDistance.centerMeters),

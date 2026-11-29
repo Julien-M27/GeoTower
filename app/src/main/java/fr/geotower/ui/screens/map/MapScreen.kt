@@ -1830,6 +1830,7 @@ fun MapScreen(
     var showLayerSheet by rememberSaveable { mutableStateOf(false) }
     val pageSettingsSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var mapViewRef by remember { mutableStateOf<MapView?>(null) }
+    var mapLibreMapRef by remember { mutableStateOf<org.maplibre.android.maps.MapLibreMap?>(null) }
     var lastStableMapCenter by remember { mutableStateOf<GeoPoint?>(null) }
     var locationOverlayRef by remember { mutableStateOf<MyLocationNewOverlay?>(null) }
     var rotationOverlayRef by remember { mutableStateOf<MapRotationGestureOverlay?>(null) }
@@ -3115,6 +3116,7 @@ fun MapScreen(
         forceVector = is3DMode
     )
     val latestSatelliteMarkerContrast = androidx.compose.runtime.rememberUpdatedState(satelliteMarkerContrast)
+    val latestIsMapLibreShown by androidx.compose.runtime.rememberUpdatedState(isMapLibreShown)
 
     val clusterStrength = AppConfig.mapClusterStrength.intValue
     val keepAzimuthsWhenZoomedOut = AppConfig.keepAzimuthsWhenZoomedOut.value
@@ -3981,6 +3983,31 @@ fun MapScreen(
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
         }
 
+        fun persistLastMapPosition() {
+            // En mode trajet (consultation, édition ou suivi), la caméra suit la tournée et ne
+            // doit pas écraser la dernière position libre de l'onglet Carte.
+            if (!plannedTripId.isNullOrBlank()) return
+            val targetPrefs = context.getSharedPreferences("GeoTowerPrefs", Context.MODE_PRIVATE)
+            if (latestIsMapLibreShown) {
+                val osmZoom = map3dZoom + mapLibreZoomOffset
+                targetPrefs.edit()
+                    .putFloat("last_map_lat", map3dLat.toFloat())
+                    .putFloat("last_map_lon", map3dLon.toFloat())
+                    .putFloat("last_map_zoom", osmZoom.toFloat())
+                    .putFloat(PREF_LAST_MAP_ORIENTATION, normalizeMapOrientation(-map3dBearing))
+                    .apply()
+            } else {
+                mapViewRef?.let { map ->
+                    targetPrefs.edit()
+                        .putFloat("last_map_lat", map.mapCenter.latitude.toFloat())
+                        .putFloat("last_map_lon", map.mapCenter.longitude.toFloat())
+                        .putFloat("last_map_zoom", map.zoomLevelDouble.toFloat())
+                        .putFloat(PREF_LAST_MAP_ORIENTATION, map.mapOrientation)
+                        .apply()
+                }
+            }
+        }
+
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_RESUME -> {
@@ -3991,15 +4018,7 @@ fun MapScreen(
                     }
                 }
                 Lifecycle.Event.ON_PAUSE -> {
-                    mapViewRef?.let { map ->
-                        val prefs = context.getSharedPreferences("GeoTowerPrefs", Context.MODE_PRIVATE)
-                        prefs.edit()
-                            .putFloat("last_map_lat", map.mapCenter.latitude.toFloat())
-                            .putFloat("last_map_lon", map.mapCenter.longitude.toFloat())
-                            .putFloat("last_map_zoom", map.zoomLevelDouble.toFloat())
-                            .putFloat(PREF_LAST_MAP_ORIENTATION, map.mapOrientation)
-                            .apply()
-                    }
+                    persistLastMapPosition()
 
                     mapViewRef?.onPause()
                     locationOverlayRef?.disableMyLocation()
@@ -4014,15 +4033,7 @@ fun MapScreen(
         lifecycleOwner.lifecycle.addObserver(observer)
 
         onDispose {
-            mapViewRef?.let { map ->
-                val prefs = context.getSharedPreferences("GeoTowerPrefs", Context.MODE_PRIVATE)
-                prefs.edit()
-                    .putFloat("last_map_lat", map.mapCenter.latitude.toFloat())
-                    .putFloat("last_map_lon", map.mapCenter.longitude.toFloat())
-                    .putFloat("last_map_zoom", map.zoomLevelDouble.toFloat())
-                    .putFloat(PREF_LAST_MAP_ORIENTATION, map.mapOrientation)
-                    .apply()
-            }
+            persistLastMapPosition()
             smoothEngine.reset()
             restoreOperatorSearchSelection()
             viewModel.resetCityLock()
@@ -4605,13 +4616,16 @@ fun MapScreen(
             return
         }
 
-        prefs.edit()
-            .putFloat("clicked_lat", marker.latitude.toFloat())
-            .putFloat("clicked_lon", marker.longitude.toFloat())
-            .putFloat("last_map_lat", marker.latitude.toFloat())
-            .putFloat("last_map_lon", marker.longitude.toFloat())
-            .putFloat("last_map_zoom", 18f)
-            .apply()
+        prefs.edit().apply {
+            putFloat("clicked_lat", marker.latitude.toFloat())
+            putFloat("clicked_lon", marker.longitude.toFloat())
+            if (plannedTripId.isNullOrBlank()) {
+                putFloat("last_map_lat", marker.latitude.toFloat())
+                putFloat("last_map_lon", marker.longitude.toFloat())
+                putFloat("last_map_zoom", 18f)
+            }
+            apply()
+        }
 
         val targetPoint = GeoPoint(marker.latitude, marker.longitude)
         lastStableMapCenter = targetPoint
@@ -5886,7 +5900,7 @@ fun MapScreen(
                         if (initialLoc != null) {
                             post {
                                 myCurrentLoc = initialLoc
-                                if (!hasSavedPosition && focusLat == null) {
+                                if (!hasSavedPosition && focusLat == null && plannedTripId.isNullOrBlank()) {
                                     val initialZoom = preferredLocationZoom()
                                     controller.stopAnimation(false)
                                     controller.setZoom(initialZoom)
@@ -6329,11 +6343,13 @@ fun MapScreen(
                     currentLat = lat
                     currentZoom = osmZoom
                     mapOrientationState.floatValue = bearing
-                    prefs.edit()
-                        .putFloat("last_map_lat", lat.toFloat())
-                        .putFloat("last_map_lon", lon.toFloat())
-                        .putFloat("last_map_zoom", osmZoom.toFloat())
-                        .apply()
+                    if (plannedTripId.isNullOrBlank()) {
+                        prefs.edit()
+                            .putFloat("last_map_lat", lat.toFloat())
+                            .putFloat("last_map_lon", lon.toFloat())
+                            .putFloat("last_map_zoom", osmZoom.toFloat())
+                            .apply()
+                    }
                 },
                 onViewportChanged = { zoom, latNorth, lonEast, latSouth, lonWest ->
                     viewModel.loadAntennasInBox(
@@ -6373,6 +6389,7 @@ fun MapScreen(
                         }
                     }
                 },
+                onMapLibreReady = { mapLibreMapRef = it },
                 modifier = Modifier.fillMaxSize()
             )
         }
@@ -7642,7 +7659,10 @@ fun MapScreen(
                         measureOverlay = measureOverlay,
                         measureDistanceLabel = measureDistanceLabel,
                         timeSliderDateLabel = if (isTimeSliderVisible) timeSliderThreshold?.let { timeSliderMonthLabel(it) } else null,
-                        drawLocationMarker = drawLocationMarker
+                        drawLocationMarker = drawLocationMarker,
+                        globalMapLibreRef = if (isMapLibreShown) mapLibreMapRef else null,
+                        centerLat = map3dLat,
+                        centerLon = map3dLon
                     )
                 }
                 if (!hideMapChrome) {
@@ -8020,6 +8040,9 @@ fun MapScreen(
                         measureDistanceLabel = measureDistanceLabel,
                         timeSliderDateLabel = if (isTimeSliderVisible) timeSliderThreshold?.let { timeSliderMonthLabel(it) } else null,
                         drawLocationMarker = drawLocationMarker,
+                        globalMapLibreRef = if (isMapLibreShown) mapLibreMapRef else null,
+                        centerLat = map3dLat,
+                        centerLon = map3dLon,
                         modifier = Modifier.align(Alignment.CenterStart)
                     )
                 }
