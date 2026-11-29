@@ -1420,8 +1420,8 @@ private fun ChangesMapScaleBar(zoom: Double, latitude: Double) {
 private const val CHANGES_MARKERS_SOURCE_ID = "geotower-changes-markers-source"
 private const val CHANGES_MARKERS_LAYER_ID = "geotower-changes-markers-layer"
 private const val CHANGES_USER_SOURCE_ID = "geotower-changes-user-source"
-private const val CHANGES_USER_HALO_LAYER_ID = "geotower-changes-user-halo-layer"
-private const val CHANGES_USER_DOT_LAYER_ID = "geotower-changes-user-dot-layer"
+private const val CHANGES_USER_ARROW_LAYER_ID = "geotower-changes-user-arrow-layer"
+private const val CHANGES_USER_ARROW_ICON_ID = "geotower-changes-user-arrow-icon"
 
 @Composable
 private fun ChangesMapLibreView(
@@ -1460,6 +1460,7 @@ private fun ChangesMapLibreView(
     var currentLoadedStyleUri by remember { mutableStateOf<String?>(null) }
     var itemsLookup by remember { mutableStateOf<Map<String, ChangeClusterItem>>(emptyMap()) }
     var userLocation by remember { mutableStateOf<android.location.Location?>(null) }
+    var compassAzimuth by remember { mutableFloatStateOf(0f) }
 
     val currentFilteredPoints by rememberUpdatedState(filteredPoints)
     val currentEffectiveZoom by rememberUpdatedState(effectiveZoom)
@@ -1484,6 +1485,30 @@ private fun ChangesMapLibreView(
         }
         onDispose {
             runCatching { provider.stopLocationProvider() }
+        }
+    }
+
+    DisposableEffect(context) {
+        val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+        val rotationSensor = sensorManager?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
+        val listener = object : SensorEventListener {
+            private val rotationMatrix = FloatArray(9)
+            private val orientation = FloatArray(3)
+            override fun onSensorChanged(event: SensorEvent) {
+                if (event.sensor.type == Sensor.TYPE_ROTATION_VECTOR) {
+                    SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values)
+                    SensorManager.getOrientation(rotationMatrix, orientation)
+                    val az = Math.toDegrees(orientation[0].toDouble()).toFloat()
+                    compassAzimuth = (az + 360f) % 360f
+                }
+            }
+            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+        }
+        if (sensorManager != null && rotationSensor != null) {
+            sensorManager.registerListener(listener, rotationSensor, SensorManager.SENSOR_DELAY_UI)
+        }
+        onDispose {
+            sensorManager?.unregisterListener(listener)
         }
     }
 
@@ -1535,23 +1560,26 @@ private fun ChangesMapLibreView(
                     )
                 }
             )
+            val density = context.resources.displayMetrics.density
+            val arrowBitmap = fr.geotower.ui.screens.map.createCustomLocationMarkerBitmap(density, primaryColorArgb)
+            style.addImage(CHANGES_USER_ARROW_ICON_ID, arrowBitmap)
             style.addSource(org.maplibre.android.style.sources.GeoJsonSource(CHANGES_USER_SOURCE_ID))
             style.addLayer(
-                org.maplibre.android.style.layers.CircleLayer(CHANGES_USER_HALO_LAYER_ID, CHANGES_USER_SOURCE_ID).apply {
+                org.maplibre.android.style.layers.SymbolLayer(CHANGES_USER_ARROW_LAYER_ID, CHANGES_USER_SOURCE_ID).apply {
                     setProperties(
-                        org.maplibre.android.style.layers.PropertyFactory.circleRadius(12f),
-                        org.maplibre.android.style.layers.PropertyFactory.circleColor(primaryColorArgb),
-                        org.maplibre.android.style.layers.PropertyFactory.circleOpacity(72f / 255f)
-                    )
-                }
-            )
-            style.addLayer(
-                org.maplibre.android.style.layers.CircleLayer(CHANGES_USER_DOT_LAYER_ID, CHANGES_USER_SOURCE_ID).apply {
-                    setProperties(
-                        org.maplibre.android.style.layers.PropertyFactory.circleRadius(6.5f),
-                        org.maplibre.android.style.layers.PropertyFactory.circleColor(primaryColorArgb),
-                        org.maplibre.android.style.layers.PropertyFactory.circleStrokeWidth(2.5f),
-                        org.maplibre.android.style.layers.PropertyFactory.circleStrokeColor(android.graphics.Color.WHITE)
+                        org.maplibre.android.style.layers.PropertyFactory.iconImage(CHANGES_USER_ARROW_ICON_ID),
+                        org.maplibre.android.style.layers.PropertyFactory.iconRotate(
+                            org.maplibre.android.style.expressions.Expression.get("bearing")
+                        ),
+                        org.maplibre.android.style.layers.PropertyFactory.iconPitchAlignment(
+                            org.maplibre.android.style.layers.Property.ICON_PITCH_ALIGNMENT_MAP
+                        ),
+                        org.maplibre.android.style.layers.PropertyFactory.iconRotationAlignment(
+                            org.maplibre.android.style.layers.Property.ICON_ROTATION_ALIGNMENT_MAP
+                        ),
+                        org.maplibre.android.style.layers.PropertyFactory.iconAllowOverlap(true),
+                        org.maplibre.android.style.layers.PropertyFactory.iconIgnorePlacement(true),
+                        org.maplibre.android.style.layers.PropertyFactory.iconSize(1.0f)
                     )
                 }
             )
@@ -1560,7 +1588,7 @@ private fun ChangesMapLibreView(
         }
     }
 
-    LaunchedEffect(userLocation, isStyleLoaded, styleGeneration, mapLibreMapInstance) {
+    LaunchedEffect(userLocation, compassAzimuth, isStyleLoaded, styleGeneration, mapLibreMapInstance) {
         val map = mapLibreMapInstance ?: return@LaunchedEffect
         val style = map.style ?: return@LaunchedEffect
         if (!isStyleLoaded) return@LaunchedEffect
@@ -1568,9 +1596,12 @@ private fun ChangesMapLibreView(
             ?: return@LaunchedEffect
         val loc = userLocation
         if (loc != null) {
+            val heading = if (loc.hasBearing()) loc.bearing else compassAzimuth
             val feat = org.maplibre.geojson.Feature.fromGeometry(
                 org.maplibre.geojson.Point.fromLngLat(loc.longitude, loc.latitude)
-            )
+            ).apply {
+                addNumberProperty("bearing", heading)
+            }
             source.setGeoJson(org.maplibre.geojson.FeatureCollection.fromFeatures(listOf(feat)))
         } else {
             source.setGeoJson(org.maplibre.geojson.FeatureCollection.fromFeatures(emptyList()))
