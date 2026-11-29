@@ -9,6 +9,7 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
@@ -53,6 +54,8 @@ import fr.geotower.ui.screens.changes.ChangesMapEntryCard
 import fr.geotower.ui.screens.changes.CHANGES_MAP_ROUTE
 import fr.geotower.ui.theme.LocalGeoTowerUiStyle
 import fr.geotower.utils.AppConfig
+import fr.geotower.utils.FrequencyFilterSelection
+import fr.geotower.utils.MapFilterDefaults
 import fr.geotower.utils.OperatorColors
 import fr.geotower.utils.OperatorRegion
 import fr.geotower.utils.PowerProfile
@@ -88,6 +91,7 @@ private data class FrequencyBandSpec(
 
 private data class FrequencyBandStats(
     val frequencyId: String,
+    val mask: Int,
     val title: String,
     @param:StringRes val descriptionRes: Int,
     val data: List<OperatorStatValue>
@@ -107,6 +111,7 @@ private data class StatsCardSpec(
     val title: String,
     val description: String,
     val data: List<OperatorStatValue>,
+    val techFilter: String? = null,
     val onClick: (() -> Unit)? = null
 )
 
@@ -142,6 +147,104 @@ private object FrequencyStatsScreenCache {
 private fun statsFrequenciesRoute(tech: String): String = "$STATS_FREQUENCIES_ROUTE/$tech"
 
 private fun normalizeTech(tech: String): String = tech.trim().uppercase(Locale.ROOT)
+
+internal fun buildStatsMapFilterReference(
+    operatorKey: String,
+    tech: String?,
+    bandMask: Int?,
+    displayMode: StatsDisplayMode
+): MapFilterDefaults.Reference {
+    val factory = MapFilterDefaults.factoryReference()
+    val normalizedTech = tech?.let(::normalizeTech)
+    val baseFreq = factory.frequency
+
+    val frequency = when (normalizedTech) {
+        null -> baseFreq.copy(showFh = false)
+        "2G" -> baseFreq.copy(
+            show2G = true,
+            show3G = false,
+            show4G = false,
+            show5G = false,
+            showFh = false,
+            f2G900 = bandMask == null || bandMask == RadioFilterMasks.BAND_2G_900,
+            f2G1800 = bandMask == null || bandMask == RadioFilterMasks.BAND_2G_1800
+        )
+        "3G" -> baseFreq.copy(
+            show2G = false,
+            show3G = true,
+            show4G = false,
+            show5G = false,
+            showFh = false,
+            f3G900 = bandMask == null || bandMask == RadioFilterMasks.BAND_3G_900,
+            f3G1900 = bandMask == null || bandMask == RadioFilterMasks.BAND_3G_1900,
+            f3G2100 = bandMask == null || bandMask == RadioFilterMasks.BAND_3G_2100
+        )
+        "4G" -> baseFreq.copy(
+            show2G = false,
+            show3G = false,
+            show4G = true,
+            show5G = false,
+            showFh = false,
+            f4G600 = bandMask == null || bandMask == RadioFilterMasks.BAND_4G_600,
+            f4G700 = bandMask == null || bandMask == RadioFilterMasks.BAND_4G_700,
+            f4G800 = bandMask == null || bandMask == RadioFilterMasks.BAND_4G_800,
+            f4G900 = bandMask == null || bandMask == RadioFilterMasks.BAND_4G_900,
+            f4G1800 = bandMask == null || bandMask == RadioFilterMasks.BAND_4G_1800,
+            f4G2100 = bandMask == null || bandMask == RadioFilterMasks.BAND_4G_2100,
+            f4G2300 = bandMask == null || bandMask == RadioFilterMasks.BAND_4G_2300,
+            f4G2600 = bandMask == null || bandMask == RadioFilterMasks.BAND_4G_2600,
+            f4G3500 = bandMask == null || bandMask == RadioFilterMasks.BAND_4G_3500
+        )
+        "5G" -> baseFreq.copy(
+            show2G = false,
+            show3G = false,
+            show4G = false,
+            show5G = true,
+            showFh = false,
+            f5G600 = bandMask == null || bandMask == RadioFilterMasks.BAND_5G_600,
+            f5G700 = bandMask == null || bandMask == RadioFilterMasks.BAND_5G_700,
+            f5G850 = bandMask == null || bandMask == RadioFilterMasks.BAND_5G_850,
+            f5G1400 = bandMask == null || bandMask == RadioFilterMasks.BAND_5G_1400,
+            f5G1900 = bandMask == null || bandMask == RadioFilterMasks.BAND_5G_1900,
+            f5G2000 = bandMask == null || bandMask == RadioFilterMasks.BAND_5G_2000,
+            f5G2100 = bandMask == null || bandMask == RadioFilterMasks.BAND_5G_2100,
+            f5G2600 = bandMask == null || bandMask == RadioFilterMasks.BAND_5G_2600,
+            f5G3500 = bandMask == null || bandMask == RadioFilterMasks.BAND_5G_3500,
+            f5G3800 = bandMask == null || bandMask == RadioFilterMasks.BAND_5G_3800,
+            f5G4200 = bandMask == null || bandMask == RadioFilterMasks.BAND_5G_4200,
+            f5G26000 = bandMask == null || bandMask == RadioFilterMasks.BAND_5G_26000
+        )
+        else -> baseFreq.copy(showFh = false)
+    }
+
+    return factory.copy(
+        operatorKeys = setOf(operatorKey),
+        frequency = frequency,
+        showSitesInService = true,
+        showSitesOutOfService = true,
+        showProjectSites = displayMode != StatsDisplayMode.Active
+    )
+}
+
+private fun openMapForStat(
+    prefs: android.content.SharedPreferences,
+    navController: NavController,
+    operatorKey: String,
+    tech: String?,
+    bandMask: Int?,
+    displayMode: StatsDisplayMode
+) {
+    val reference = buildStatsMapFilterReference(
+        operatorKey = operatorKey,
+        tech = tech,
+        bandMask = bandMask,
+        displayMode = displayMode
+    )
+    MapFilterDefaults.applyReference(prefs, reference)
+    navController.navigate("map") {
+        launchSingleTop = true
+    }
+}
 
 private fun operatorDisplayOrder(defaultOp: String): List<String> {
     val displayOrder = mutableListOf<String>()
@@ -423,6 +526,7 @@ private suspend fun loadFrequencyStatsData(
 
         FrequencyBandStats(
             frequencyId = band.frequencyId,
+            mask = band.mask,
             title = "$normalizedTech ${band.label}",
             descriptionRes = R.string.appstrings_stats_frequency_supports_desc,
             data = formatOperatorData(countsMap, targets)
@@ -527,13 +631,15 @@ fun StatisticsScreen(
                 blockId = "supports",
                 title = stringResource(R.string.appstrings_stats_supports_title),
                 description = stringResource(R.string.appstrings_stats_supports_desc),
-                data = supportCounts
+                data = supportCounts,
+                techFilter = null
             ),
             StatsCardSpec(
                 blockId = "5G",
                 title = stringResource(R.string.appstrings_stats5_g_title),
                 description = stringResource(R.string.appstrings_stats5_g_desc),
                 data = support5GCounts,
+                techFilter = "5G",
                 onClick = { navController.navigate(statsFrequenciesRoute("5G")) }
             ),
             StatsCardSpec(
@@ -541,6 +647,7 @@ fun StatisticsScreen(
                 title = stringResource(R.string.appstrings_stats4_g_title),
                 description = stringResource(R.string.appstrings_stats4_g_desc),
                 data = support4GCounts,
+                techFilter = "4G",
                 onClick = { navController.navigate(statsFrequenciesRoute("4G")) }
             ),
             StatsCardSpec(
@@ -548,6 +655,7 @@ fun StatisticsScreen(
                 title = stringResource(R.string.appstrings_stats3_g_title),
                 description = stringResource(R.string.appstrings_stats3_g_desc),
                 data = support3GCounts,
+                techFilter = "3G",
                 onClick = { navController.navigate(statsFrequenciesRoute("3G")) }
             ),
             StatsCardSpec(
@@ -555,6 +663,7 @@ fun StatisticsScreen(
                 title = stringResource(R.string.appstrings_stats2_g_title),
                 description = stringResource(R.string.appstrings_stats2_g_desc),
                 data = support2GCounts,
+                techFilter = "2G",
                 onClick = { navController.navigate(statsFrequenciesRoute("2G")) }
             )
         ).associateBy { it.blockId }
@@ -644,7 +753,17 @@ fun StatisticsScreen(
                             isLoading = isLoading,
                             bgColor = cardBgColor,
                             displayMode = effectiveDisplayMode,
-                            onClick = card.onClick
+                            onClick = card.onClick,
+                            onBarClick = { stat ->
+                                openMapForStat(
+                                    prefs = prefs,
+                                    navController = navController,
+                                    operatorKey = stat.colorKey,
+                                    tech = card.techFilter,
+                                    bandMask = null,
+                                    displayMode = effectiveDisplayMode
+                                )
+                            }
                         )
                     }
                 }
@@ -827,7 +946,17 @@ fun FrequencyStatsDetailScreen(navController: NavController, repository: AnfrRep
                                 data = band.data,
                                 isLoading = false,
                                 bgColor = cardBgColor,
-                                displayMode = effectiveDisplayMode
+                                displayMode = effectiveDisplayMode,
+                                onBarClick = { stat ->
+                                    openMapForStat(
+                                        prefs = prefs,
+                                        navController = navController,
+                                        operatorKey = stat.colorKey,
+                                        tech = normalizedTech,
+                                        bandMask = band.mask,
+                                        displayMode = effectiveDisplayMode
+                                    )
+                                }
                             )
                         }
                     }
@@ -940,7 +1069,8 @@ private fun StatCard(
     isLoading: Boolean,
     bgColor: Color,
     displayMode: StatsDisplayMode,
-    onClick: (() -> Unit)? = null
+    onClick: (() -> Unit)? = null,
+    onBarClick: ((OperatorStatValue) -> Unit)? = null
 ) {
     val cardShape = RoundedCornerShape(20.dp)
     val sizing = LocalGeoTowerUiStyle.current.sizing
@@ -969,7 +1099,7 @@ private fun StatCard(
                     }
                 }
             } else {
-                SupportBarChart(data = data, displayMode = displayMode)
+                SupportBarChart(data = data, displayMode = displayMode, onBarClick = onBarClick)
             }
         }
     }
@@ -996,7 +1126,11 @@ private fun StatCard(
 }
 
 @Composable
-private fun SupportBarChart(data: List<OperatorStatValue>, displayMode: StatsDisplayMode) {
+private fun SupportBarChart(
+    data: List<OperatorStatValue>,
+    displayMode: StatsDisplayMode,
+    onBarClick: ((OperatorStatValue) -> Unit)? = null
+) {
     fun displayCount(stat: OperatorStatValue): Int {
         return when (displayMode) {
             StatsDisplayMode.Sites -> stat.totalCount
@@ -1039,7 +1173,8 @@ private fun SupportBarChart(data: List<OperatorStatValue>, displayMode: StatsDis
                 activeCount = stat.activeCount,
                 fraction = targetFraction,
                 color = barColor,
-                displayMode = displayMode
+                displayMode = displayMode,
+                onClick = onBarClick?.let { callback -> { callback(stat) } }
             )
         }
     }
@@ -1052,7 +1187,8 @@ private fun OperatorStatBar(
     activeCount: Int,
     fraction: Float,
     color: Color,
-    displayMode: StatsDisplayMode
+    displayMode: StatsDisplayMode,
+    onClick: (() -> Unit)? = null
 ) {
     val sizing = LocalGeoTowerUiStyle.current.sizing
     val chartHeight = sizing.component(174.dp)
@@ -1084,7 +1220,12 @@ private fun OperatorStatBar(
     )
 
     Column(
-        modifier = Modifier.width(sizing.component(176.dp)),
+        modifier = Modifier
+            .width(sizing.component(176.dp))
+            .clip(RoundedCornerShape(14.dp))
+            .then(
+                if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
+            ),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(

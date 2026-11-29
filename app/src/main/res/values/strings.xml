@@ -3024,6 +3024,7 @@
     <string name="appstrings_release_v2142_summary_speedtests_ocr_max_priority_and_raw_text">Prioritized main speed values over chart MAX peaks in OCR and added raw OCR text viewer in speedtest details</string>
     <string name="appstrings_release_v2143_summary_speedtests_ocr_dual_pass_and_decimals">Dual-scale OCR pass for large display digits and spaced decimal normalization in speedtests</string>
     <string name="appstrings_release_v2144_summary_speedtests_map_thumbnails_and_translations">Clickable speedtest thumbnails on the map, speedtest image sharing and OCR copy, and complete UI translations</string>
+    <string name="appstrings_release_v2157_summary_stats_bars_and_minimap_zoom">Clickable statistics bars to open filtered map and mini-map minimum zoom clamp</string>
     <string name="appstrings_release_v2156_summary_maplibre_share_and_trips">Map image sharing in MapLibre 2D and planned trip camera improvements</string>
     <string name="appstrings_release_v2155_summary_changes_map_location_arrow">Directional user location arrow on the Changes map in MapLibre 2D</string>
     <string name="appstrings_release_v2154_summary_fh_maplibre_and_bottom_sheets">Fixed microwave link rendering in MapLibre 2D and bottom sheet navigation padding</string>
