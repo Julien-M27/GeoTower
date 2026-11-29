@@ -180,6 +180,11 @@ fun FhMapScreen(
     var refreshTrigger by remember { mutableIntStateOf(0) }
     var viewportVersion by remember { mutableIntStateOf(0) }
     val lastFetchedViewport = remember { doubleArrayOf(Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN) }
+    val mapLibreViewport = remember { doubleArrayOf(Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN) }
+    val mapProvider by AppConfig.mapProvider
+    val ignStyle by AppConfig.ignStyle
+    var effectiveProvider by remember { mutableIntStateOf(MapProviderRules.sanitize(AppConfig.mapProvider.intValue)) }
+    val useMapLibre = fr.geotower.utils.MapEngineConfig.isMapLibre2DActive(effectiveProvider)
     var selectedDistanceFilter by remember { mutableStateOf(FhDistanceFilter.ALL) }
     var showExportDialog by remember { mutableStateOf(false) }
 
@@ -253,13 +258,27 @@ fun FhMapScreen(
     LaunchedEffect(viewportVersion, isViewportScoped) {
         if (!isViewportScoped || viewportVersion == 0) return@LaunchedEffect
         delay(350L)
-        val map = mapViewRef ?: return@LaunchedEffect
-        val bbox = map.boundingBox
-        val north = bbox.latNorth
-        val east = bbox.lonEast
-        val south = bbox.latSouth
-        val west = bbox.lonWest
-        val zoom = map.zoomLevelDouble
+        val north: Double
+        val east: Double
+        val south: Double
+        val west: Double
+        val zoom: Double
+        if (useMapLibre) {
+            if (mapLibreViewport[0].isNaN()) return@LaunchedEffect
+            north = mapLibreViewport[0]
+            east = mapLibreViewport[1]
+            south = mapLibreViewport[2]
+            west = mapLibreViewport[3]
+            zoom = mapLibreViewport[4]
+        } else {
+            val map = mapViewRef ?: return@LaunchedEffect
+            val bbox = map.boundingBox
+            north = bbox.latNorth
+            east = bbox.lonEast
+            south = bbox.latSouth
+            west = bbox.lonWest
+            zoom = map.zoomLevelDouble
+        }
         isLoading = true
         errorMessage = null
         try {
@@ -293,9 +312,6 @@ fun FhMapScreen(
         }
     }
 
-    val mapProvider by AppConfig.mapProvider
-    val ignStyle by AppConfig.ignStyle
-    var effectiveProvider by remember { mutableIntStateOf(MapProviderRules.sanitize(AppConfig.mapProvider.intValue)) }
     var mapFiles by remember { mutableStateOf(emptyArray<File>()) }
 
     LaunchedEffect(AppConfig.mapProvider.intValue) {
@@ -314,6 +330,36 @@ fun FhMapScreen(
     val shouldInvertColors = ((mapProvider == 0 || mapProvider == 1) && ignStyle == 1)
     val lastTilesColorFilterMap = remember { arrayOfNulls<MapView>(1) }
     val lastTilesColorFilterInverted = remember { arrayOfNulls<Boolean>(1) }
+    var fhMapLat by remember { mutableDoubleStateOf(if (!savedLat.isNaN()) savedLat else 46.6) }
+    var fhMapLon by remember { mutableDoubleStateOf(if (!savedLon.isNaN()) savedLon else 2.4) }
+    var fhMapOsmZoom by remember { mutableDoubleStateOf(if (!savedZoom.isNaN()) savedZoom else 6.0) }
+    var fhMapRecenterTrigger by remember { androidx.compose.runtime.mutableLongStateOf(0L) }
+    var fhMapUserLocation by remember { mutableStateOf<android.location.Location?>(null) }
+
+    DisposableEffect(useMapLibre, context) {
+        if (!useMapLibre) return@DisposableEffect onDispose {}
+        val hasLoc = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.ACCESS_COARSE_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED
+        if (!hasLoc) return@DisposableEffect onDispose {}
+        val provider = FusedMyLocationProvider(context)
+        val started = runCatching {
+            provider.startLocationProvider { location, _ ->
+                fhMapUserLocation = location
+            }
+        }.getOrDefault(false)
+        if (started) {
+            fhMapUserLocation = provider.lastKnownLocation
+        }
+        onDispose {
+            runCatching { provider.stopLocationProvider() }
+        }
+    }
 
     fun getTargetTileSource(provider: Int, style: Int): ITileSource {
         return when (provider) {
@@ -347,6 +393,80 @@ fun FhMapScreen(
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+            if (useMapLibre) {
+                val fhStyleUri = fr.geotower.utils.MapEngineConfig.resolveMapLibreStyleUri(
+                    prefs = prefs,
+                    effectiveProvider = effectiveProvider,
+                    ignStyle = ignStyle
+                )
+                val mappedFhLinks = remember(filteredLinks) { filteredLinks.map { it.link } }
+                fr.geotower.ui.screens.map.Map3DView(
+                    centerLat = fhMapLat,
+                    centerLon = fhMapLon,
+                    zoom = fr.geotower.utils.MapEngineConfig.osmZoomToMapLibre(fhMapOsmZoom, context),
+                    bearing = 0f,
+                    userLatitude = fhMapUserLocation?.latitude,
+                    userLongitude = fhMapUserLocation?.longitude,
+                    userHeading = 0f,
+                    primaryColorInt = primaryColorArgb,
+                    antennas = emptyList(),
+                    sitesHs = emptyList(),
+                    clusterStrength = AppConfig.mapClusterStrength.intValue,
+                    satelliteMarkerContrast = ignStyle == 2 || fhStyleUri.contains("dark"),
+                    fhLinks = mappedFhLinks,
+                    recenterTrigger = fhMapRecenterTrigger,
+                    styleUri = fhStyleUri,
+                    rotationEnabled = false,
+                    isFlat2D = true,
+                    onFhLinkClick = { clicked ->
+                        selectedLink = filteredLinks.firstOrNull { it.link == clicked }
+                    },
+                    onCameraChange = { lat, lon, zoom, _ ->
+                        val osmZoom = fr.geotower.utils.MapEngineConfig.mapLibreZoomToOsm(zoom, context)
+                        fhMapLat = lat
+                        fhMapLon = lon
+                        fhMapOsmZoom = osmZoom
+                        savedLat = lat
+                        savedLon = lon
+                        savedZoom = osmZoom
+                        scaleLatState.doubleValue = lat
+                        if (kotlin.math.abs(osmZoom - scaleZoomState.doubleValue) >= 0.05) {
+                            scaleZoomState.doubleValue = osmZoom
+                        }
+                    },
+                    onViewportChanged = { zoom, north, east, south, west ->
+                        mapLibreViewport[0] = north
+                        mapLibreViewport[1] = east
+                        mapLibreViewport[2] = south
+                        mapLibreViewport[3] = west
+                        mapLibreViewport[4] = zoom
+                        if (isViewportScoped) {
+                            val prevN = lastFetchedViewport[0]
+                            val prevE = lastFetchedViewport[1]
+                            val prevS = lastFetchedViewport[2]
+                            val prevW = lastFetchedViewport[3]
+                            val prevZ = lastFetchedViewport[4]
+                            if (prevN.isNaN()) {
+                                viewportVersion++
+                            } else {
+                                val latSpan = kotlin.math.abs(prevN - prevS).coerceAtLeast(1e-4)
+                                val lonSpan = kotlin.math.abs(prevE - prevW).coerceAtLeast(1e-4)
+                                val movedEnough =
+                                    kotlin.math.abs(north - prevN) > latSpan * 0.03 ||
+                                    kotlin.math.abs(south - prevS) > latSpan * 0.03 ||
+                                    kotlin.math.abs(east - prevE) > lonSpan * 0.03 ||
+                                    kotlin.math.abs(west - prevW) > lonSpan * 0.03 ||
+                                    kotlin.math.abs(zoom - prevZ) > 0.15
+                                if (movedEnough) {
+                                    viewportVersion++
+                                }
+                            }
+                        }
+                    },
+                    onSiteClick = {},
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
                 factory = { ctx ->
@@ -499,6 +619,7 @@ fun FhMapScreen(
                     }
                 }
             )
+            }
 
             // En-tête + barre rapide des opérateurs FH
             Column(
@@ -763,7 +884,14 @@ fun FhMapScreen(
                             .clip(zoomControlShape)
                     ) {
                         Surface(
-                            onClick = { mapViewRef?.controller?.zoomIn() },
+                            onClick = {
+                                if (useMapLibre) {
+                                    fhMapOsmZoom = (fhMapOsmZoom + 1.0).coerceAtMost(21.0)
+                                    fhMapRecenterTrigger++
+                                } else {
+                                    mapViewRef?.controller?.zoomIn()
+                                }
+                            },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(mapControlButtonDiameter)
@@ -797,7 +925,14 @@ fun FhMapScreen(
                             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
                         )
                         Surface(
-                            onClick = { mapViewRef?.controller?.zoomOut() },
+                            onClick = {
+                                if (useMapLibre) {
+                                    fhMapOsmZoom = (fhMapOsmZoom - 1.0).coerceAtLeast(2.0)
+                                    fhMapRecenterTrigger++
+                                } else {
+                                    mapViewRef?.controller?.zoomOut()
+                                }
+                            },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(mapControlButtonDiameter)
@@ -831,16 +966,30 @@ fun FhMapScreen(
 
                 Surface(
                     onClick = {
-                        mapViewRef?.let { map ->
-                            val myLoc = locationOverlayRef?.myLocation
+                        if (useMapLibre) {
+                            val myLoc = fhMapUserLocation
                             if (myLoc != null) {
-                                map.controller.animateTo(myLoc)
-                                map.controller.setZoom(14.0)
+                                fhMapLat = myLoc.latitude
+                                fhMapLon = myLoc.longitude
+                                fhMapOsmZoom = 14.0
                             } else {
-                                val lat = prefs.getFloat("last_map_lat", 46.603354f).toDouble()
-                                val lon = prefs.getFloat("last_map_lon", 1.888334f).toDouble()
-                                map.controller.animateTo(GeoPoint(lat, lon))
-                                map.controller.setZoom(11.0)
+                                fhMapLat = prefs.getFloat("last_map_lat", 46.603354f).toDouble()
+                                fhMapLon = prefs.getFloat("last_map_lon", 1.888334f).toDouble()
+                                fhMapOsmZoom = 11.0
+                            }
+                            fhMapRecenterTrigger++
+                        } else {
+                            mapViewRef?.let { map ->
+                                val myLoc = locationOverlayRef?.myLocation
+                                if (myLoc != null) {
+                                    map.controller.animateTo(myLoc)
+                                    map.controller.setZoom(14.0)
+                                } else {
+                                    val lat = prefs.getFloat("last_map_lat", 46.603354f).toDouble()
+                                    val lon = prefs.getFloat("last_map_lon", 1.888334f).toDouble()
+                                    map.controller.animateTo(GeoPoint(lat, lon))
+                                    map.controller.setZoom(11.0)
+                                }
                             }
                         }
                     },

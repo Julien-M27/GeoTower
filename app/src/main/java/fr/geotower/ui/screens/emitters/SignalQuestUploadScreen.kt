@@ -1083,6 +1083,36 @@ fun SignalQuestUploadScreen(
                                 }
                             }
 
+                            val useMapLibreMiniMap = fr.geotower.utils.MapEngineConfig.isMapLibre2DActive(effectiveProvider)
+                            if (useMapLibreMiniMap) {
+                                val miniStyleUri = fr.geotower.utils.MapEngineConfig.resolveMapLibreStyleUri(
+                                    prefs = context.getSharedPreferences(fr.geotower.utils.PreferenceStores.APP, android.content.Context.MODE_PRIVATE),
+                                    effectiveProvider = effectiveProvider,
+                                    ignStyle = ignStyle
+                                )
+                                fr.geotower.ui.screens.map.Map3DView(
+                                    centerLat = lat,
+                                    centerLon = lon,
+                                    zoom = fr.geotower.utils.MapEngineConfig.osmZoomToMapLibre(17.5, context),
+                                    bearing = 0f,
+                                    userLatitude = null,
+                                    userLongitude = null,
+                                    userHeading = 0f,
+                                    primaryColorInt = safePrimaryColor,
+                                    antennas = mappedAntennas,
+                                    sitesHs = emptyList(),
+                                    clusterStrength = AppConfig.mapClusterStrength.intValue,
+                                    satelliteMarkerContrast = MapUtils.isSatelliteBasemap(effectiveProvider, ignStyle) || miniStyleUri.contains("dark"),
+                                    styleUri = miniStyleUri,
+                                    rotationEnabled = false,
+                                    isFlat2D = true,
+                                    miniMapZoomScaling = true,
+                                    onCameraChange = { _, _, _, _ -> },
+                                    onViewportChanged = { _, _, _, _, _ -> },
+                                    onSiteClick = {},
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            } else {
                             AndroidView(
                                 modifier = Modifier.fillMaxSize(),
                                 factory = { ctx ->
@@ -1177,6 +1207,7 @@ fun SignalQuestUploadScreen(
                                     map.invalidate()
                                 }
                             )
+                            }
                         }
                     }
                 },

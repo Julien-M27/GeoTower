@@ -930,6 +930,7 @@ fun Map3DView(
     onCameraChange: (lat: Double, lon: Double, zoom: Double, bearing: Float) -> Unit,
     onViewportChanged: (zoom: Double, latNorth: Double, lonEast: Double, latSouth: Double, lonWest: Double) -> Unit,
     onSiteClick: (LocalisationEntity) -> Unit,
+    onSiteLongClick: ((LocalisationEntity) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -2248,6 +2249,7 @@ fun Map3DView(
 
     val currentOnMapClick by rememberUpdatedState(onMapClick)
     val currentOnSiteClick by rememberUpdatedState(onSiteClick)
+    val currentOnSiteLongClick by rememberUpdatedState(onSiteLongClick)
     val currentOnMeasurePointClick by rememberUpdatedState(onMeasurePointClick)
     val currentOnMeasureSegmentClick by rememberUpdatedState(onMeasureSegmentClick)
     val currentIsMeasuringMode by rememberUpdatedState(isMeasuringMode)
@@ -2446,6 +2448,37 @@ fun Map3DView(
                             }
 
                             false
+                        }
+
+                        // Appui long sur une antenne (ex: masquer un site)
+                        map.addOnMapLongClickListener { latLng ->
+                            val longClickHandler = currentOnSiteLongClick ?: return@addOnMapLongClickListener false
+                            val screenPoint = map.projection.toScreenLocation(latLng)
+                            val hitRadiusPx = 22f * context.resources.displayMetrics.density
+                            val hitRect = RectF(
+                                screenPoint.x - hitRadiusPx,
+                                screenPoint.y - hitRadiusPx,
+                                screenPoint.x + hitRadiusPx,
+                                screenPoint.y + hitRadiusPx
+                            )
+                            val rendered = map.queryRenderedFeatures(hitRect, ANTENNAS_LAYER_ID)
+                            if (rendered.isEmpty()) return@addOnMapLongClickListener false
+                            val maxHitSq = hitRadiusPx * hitRadiusPx
+                            val feat = rendered
+                                .mapNotNull { candidate ->
+                                    val geom = candidate.geometry() as? Point ?: return@mapNotNull null
+                                    val pt = map.projection.toScreenLocation(LatLng(geom.latitude(), geom.longitude()))
+                                    val dx = pt.x - screenPoint.x
+                                    val dy = pt.y - screenPoint.y
+                                    val distSq = dx * dx + dy * dy
+                                    if (distSq <= maxHitSq) candidate to distSq else null
+                                }
+                                .minByOrNull { it.second }
+                                ?.first ?: return@addOnMapLongClickListener false
+                            val idAnfr = feat.getStringProperty("idAnfr")
+                            val match = sitesMap[idAnfr] ?: antennas.find { it.idAnfr == idAnfr } ?: return@addOnMapLongClickListener false
+                            longClickHandler(match)
+                            true
                         }
 
                         // Détection de l'interaction utilisateur pour libérer le suivi caméra
