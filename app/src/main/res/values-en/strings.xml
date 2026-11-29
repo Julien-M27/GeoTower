@@ -3011,6 +3011,7 @@
     <string name="appstrings_release_v2142_summary_speedtests_ocr_max_priority_and_raw_text">Prioritized main speed values over chart MAX peaks in OCR and added raw OCR text viewer in speedtest details</string>
     <string name="appstrings_release_v2143_summary_speedtests_ocr_dual_pass_and_decimals">Dual-scale OCR pass for large display digits and spaced decimal normalization in speedtests</string>
     <string name="appstrings_release_v2144_summary_speedtests_map_thumbnails_and_translations">Clickable speedtest thumbnails on the map, speedtest image sharing and OCR copy, and complete UI translations</string>
+    <string name="appstrings_release_v2152_summary_maplibre_2d_and_pane_dialogs">MapLibre 2D engine (beta), OpenFreeMap vector styles, and multi-pane dialog improvements</string>
     <string name="appstrings_release_v2151_summary_map_3d_clustering_and_perf">Performance optimizations for 2D/3D map rendering, clustering, queries, and live tracking</string>
     <string name="appstrings_release_v2150_summary_rust_canada_and_local_build">Native Rust local database generation for Canada, improved build progress and diagnostics</string>
     <string name="appstrings_release_v2149_summary_rust_jni_release_fix">Improved stability of the native Rust database builder in Release builds</string>
@@ -3492,4 +3493,8 @@
     <string name="appstrings_local_build_phase_reading_ca">Reading ISED ZIP (mobile filtering)</string>
     <string name="appstrings_local_build_phase_details_ca">Assembling ISED sector details</string>
     <string name="appstrings_local_build_retry">Retrying (%1$d/%2$d)…</string>
+    <string name="maplibre_2d_engine_title">MapLibre 2D engine (beta)</string>
+    <string name="maplibre_2d_engine_desc">Smooth GPU rendering for online maps. Osmdroid remains active for offline maps (.map).</string>
+    <string name="maplibre_vector_style_title">Vector style (OpenFreeMap)</string>
+    <string name="maplibre_vector_style_desc">Replaces classic tile layers (OSM, IGN, Satellite) with vector styles.</string>
 </resources>

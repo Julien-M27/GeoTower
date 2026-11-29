@@ -35,7 +35,14 @@ import fr.geotower.R
 import fr.geotower.data.models.LocalisationEntity
 import fr.geotower.data.models.RadioMapMarker
 import fr.geotower.data.models.SiteHsEntity
+import fr.geotower.data.trip.mapSwoopZoom
+import fr.geotower.ui.screens.map.MAP_SWOOP_DURATION_MS
+import fr.geotower.ui.screens.map.MAP_SWOOP_OUT_FRACTION
+import fr.geotower.ui.screens.map.mapSwoopEase
 import fr.geotower.utils.AppConfig
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import fr.geotower.utils.MapUtils
 import fr.geotower.utils.OperatorColors
 import fr.geotower.utils.isNetworkAvailable
@@ -147,6 +154,8 @@ fun SharedMiniMapCard(
     var lastFitSelectedPointRequest by remember { mutableIntStateOf(fitSelectedPointRequest) }
     var viewMode by remember(defaultViewMode, centerLat, centerLon) { mutableStateOf(defaultViewMode) }
     var lastAppliedViewportKey by remember { mutableStateOf("") }
+    val coroutineScope = rememberCoroutineScope()
+    val miniMapAnimToken = remember { mutableIntStateOf(0) }
 
     // ✅ NOUVEAU : Récupération de la couleur du thème pour le marqueur par défaut
     val rawPrimaryColor = MaterialTheme.colorScheme.primary.toArgb()
@@ -169,7 +178,21 @@ fun SharedMiniMapCard(
         stringResource(R.string.appstrings_mini_map_switch_to_user)
     }
 
+    var miniMapZoom by remember(centerLat, centerLon, initialZoom) { mutableDoubleStateOf(initialZoom) }
+    var miniMapRecenterTrigger by remember { mutableLongStateOf(0L) }
+    val useMapLibre2D by AppConfig.useMapLibre2D
+    val mapLibreUseVector by AppConfig.mapLibreUseVector
+    val prefs = remember(context) { context.getSharedPreferences(fr.geotower.utils.PreferenceStores.APP, Context.MODE_PRIVATE) }
+    val useMapLibreMiniMap = useMapLibre2D &&
+        fr.geotower.utils.MapEngineConfig.isMapLibre2DActive(effectiveProvider) &&
+        coneOverlay == null
+
     fun zoomMiniMapAroundAntenna(zoomDirection: Double) {
+        if (useMapLibreMiniMap) {
+            miniMapZoom = (miniMapZoom + zoomDirection).coerceIn(2.0, 20.0)
+            miniMapRecenterTrigger++
+            return
+        }
         val map = mapRef ?: return
         val antennaPoint = GeoPoint(centerLat, centerLon)
         map.post {
@@ -186,6 +209,63 @@ fun SharedMiniMapCard(
     }
 
     Box(modifier = modifier.height(sizing.component(200.dp)).clip(blockShape).border(cardBorder ?: BorderStroke(0.dp, Color.Transparent), blockShape)) {
+        if (useMapLibreMiniMap) {
+            val miniStyleUri = remember(effectiveProvider, ignStyle, mapLibreUseVector) {
+                fr.geotower.utils.MapEngineConfig.resolveMapLibreStyleUri(
+                    prefs = prefs,
+                    effectiveProvider = effectiveProvider,
+                    ignStyle = ignStyle
+                )
+            }
+            val density = context.resources.displayMetrics.density
+            val userPathViewport = if (effectiveViewMode == MiniMapViewMode.UserToAntenna && userLocation != null) {
+                miniMapViewportForUserPath(
+                    antennaLat = centerLat,
+                    antennaLon = centerLon,
+                    userLat = userLocation.latitude,
+                    userLon = userLocation.longitude,
+                    fallbackZoom = initialZoom,
+                    viewportWidthPx = (360f * density).toInt(),
+                    viewportHeightPx = (200f * density).toInt(),
+                    density = density
+                )
+            } else {
+                null
+            }
+            LaunchedEffect(effectiveViewMode, centerLat, centerLon, userLocation?.latitude, userLocation?.longitude) {
+                miniMapZoom = userPathViewport?.zoom ?: initialZoom
+                miniMapRecenterTrigger++
+            }
+            val targetLat = userPathViewport?.centerLat ?: centerLat
+            val targetLon = userPathViewport?.centerLon ?: centerLon
+            val showUserToAntenna = effectiveViewMode == MiniMapViewMode.UserToAntenna && userLocation != null
+            fr.geotower.ui.screens.map.Map3DView(
+                centerLat = targetLat,
+                centerLon = targetLon,
+                zoom = fr.geotower.utils.MapEngineConfig.osmZoomToMapLibre(miniMapZoom, context),
+                bearing = 0f,
+                userLatitude = if (showUserToAntenna) userLocation?.latitude else null,
+                userLongitude = if (showUserToAntenna) userLocation?.longitude else null,
+                userHeading = 0f,
+                primaryColorInt = MaterialTheme.colorScheme.primary.toArgb(),
+                antennas = mappedAntennas,
+                sitesHs = sitesHs,
+                clusterStrength = AppConfig.mapClusterStrength.intValue,
+                satelliteMarkerContrast = MapUtils.isSatelliteBasemap(effectiveProvider, ignStyle) || miniStyleUri.contains("dark"),
+                radioMarkers = radioMarkers,
+                recenterTrigger = miniMapRecenterTrigger,
+                styleUri = miniStyleUri,
+                rotationEnabled = false,
+                isFlat2D = true,
+                miniMapZoomScaling = true,
+                userToAntennaTarget = if (showUserToAntenna) centerLat to centerLon else null,
+                onMapClick = { lat, lon -> currentOnMapTap?.invoke(lat, lon) },
+                onCameraChange = { _, _, _, _ -> },
+                onViewportChanged = { _, _, _, _, _ -> },
+                onSiteClick = { site -> currentOnMapTap?.invoke(site.latitude, site.longitude) },
+                modifier = Modifier.fillMaxSize()
+            )
+        } else {
         AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
@@ -245,9 +325,17 @@ fun SharedMiniMapCard(
                         coneRadiusMeters = coneOverlay.radiusMeters,
                         fallbackZoom = initialZoom
                     )
-                    map.controller.setZoom(viewport.zoom)
-                    map.controller.setCenter(GeoPoint(viewport.centerLat, viewport.centerLon))
-                    currentZoom = viewport.zoom
+                    animateMiniMapTo(
+                        map = map,
+                        coroutineScope = coroutineScope,
+                        animTokenRef = miniMapAnimToken,
+                        targetLat = viewport.centerLat,
+                        targetLon = viewport.centerLon,
+                        targetZoom = viewport.zoom,
+                        finalMinZoom = map.minZoomLevel,
+                        density = context.resources.displayMetrics.density,
+                        onZoomUpdated = { currentZoom = it }
+                    )
                     lastFitSelectedPointRequest = fitSelectedPointRequest
                 } else if (!allowGestures) {
                     val viewportKey = if (effectiveViewMode == MiniMapViewMode.UserToAntenna && userLocation != null) {
@@ -259,6 +347,11 @@ fun SharedMiniMapCard(
                     }
 
                     if (viewportKey != lastAppliedViewportKey) {
+                        val shouldAnimate = lastAppliedViewportKey.isNotEmpty() && !lastAppliedViewportKey.endsWith(":0x0")
+                        val targetLat: Double
+                        val targetLon: Double
+                        val targetZoom: Double
+                        val finalMinZoom: Double
                         if (effectiveViewMode == MiniMapViewMode.UserToAntenna && userLocation != null) {
                             val viewport = miniMapViewportForUserPath(
                                 antennaLat = centerLat,
@@ -270,15 +363,36 @@ fun SharedMiniMapCard(
                                 viewportHeightPx = map.height,
                                 density = context.resources.displayMetrics.density
                             )
-                            map.setMinZoomLevel(viewport.zoom)
-                            map.controller.setZoom(viewport.zoom)
-                            map.controller.setCenter(GeoPoint(viewport.centerLat, viewport.centerLon))
-                            currentZoom = viewport.zoom
+                            targetLat = viewport.centerLat
+                            targetLon = viewport.centerLon
+                            targetZoom = viewport.zoom
+                            finalMinZoom = viewport.zoom
                         } else {
-                            map.setMinZoomLevel(MINI_MAP_DEFAULT_MIN_ZOOM)
-                            map.controller.setZoom(initialZoom)
-                            map.controller.setCenter(GeoPoint(centerLat, centerLon))
-                            currentZoom = initialZoom
+                            targetLat = centerLat
+                            targetLon = centerLon
+                            targetZoom = initialZoom
+                            finalMinZoom = MINI_MAP_DEFAULT_MIN_ZOOM
+                        }
+
+                        if (shouldAnimate) {
+                            animateMiniMapTo(
+                                map = map,
+                                coroutineScope = coroutineScope,
+                                animTokenRef = miniMapAnimToken,
+                                targetLat = targetLat,
+                                targetLon = targetLon,
+                                targetZoom = targetZoom,
+                                finalMinZoom = finalMinZoom,
+                                density = context.resources.displayMetrics.density,
+                                onZoomUpdated = { currentZoom = it }
+                            )
+                        } else {
+                            miniMapAnimToken.intValue++
+                            map.controller.stopAnimation(false)
+                            map.setMinZoomLevel(finalMinZoom)
+                            map.controller.setZoom(targetZoom)
+                            map.controller.setCenter(GeoPoint(targetLat, targetLon))
+                            currentZoom = targetZoom
                         }
                         lastAppliedViewportKey = viewportKey
                     }
@@ -452,6 +566,7 @@ fun SharedMiniMapCard(
                 map.invalidate()
             }
         )
+        }
         if (showZoomControls) {
             Column(modifier = Modifier.align(Alignment.BottomEnd).padding(sizing.spacing(12.dp)), verticalArrangement = Arrangement.spacedBy(sizing.spacing(8.dp))) {
                 Surface(onClick = { zoomMiniMapAroundAntenna(1.0) }, shape = CircleShape, color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f), shadowElevation = 4.dp, modifier = Modifier.size(sizing.component(38.dp))) { Icon(Icons.Default.Add, null, modifier = Modifier.padding(sizing.spacing(6.dp))) }
@@ -482,6 +597,94 @@ fun SharedMiniMapCard(
                     modifier = Modifier.padding(sizing.spacing(7.dp))
                 )
             }
+        }
+    }
+}
+
+private fun animateMiniMapTo(
+    map: MapView,
+    coroutineScope: CoroutineScope,
+    animTokenRef: MutableIntState,
+    targetLat: Double,
+    targetLon: Double,
+    targetZoom: Double,
+    finalMinZoom: Double,
+    density: Float,
+    onZoomUpdated: (Double) -> Unit
+) {
+    val token = ++animTokenRef.intValue
+    map.controller.stopAnimation(false)
+
+    val startCenter = map.mapCenter
+    val startLat = startCenter.latitude
+    val startLon = startCenter.longitude
+    val startZoom = map.zoomLevelDouble
+    val movedDistanceMeters = FloatArray(1).also {
+        Location.distanceBetween(startLat, startLon, targetLat, targetLon, it)
+    }[0]
+    val shouldSwoop = movedDistanceMeters > 100f && map.width > 0 && map.height > 0
+    val outZoom = if (shouldSwoop) {
+        mapSwoopZoom(
+            fromLatitude = startLat,
+            fromLongitude = startLon,
+            toLatitude = targetLat,
+            toLongitude = targetLon,
+            currentZoom = startZoom,
+            targetZoom = targetZoom,
+            viewportWidthPixels = map.width,
+            viewportHeightPixels = map.height,
+            borderPixels = (56f * density).toInt()
+        )
+    } else {
+        targetZoom
+    }
+
+    if (!shouldSwoop || (targetZoom - outZoom < 0.1 && startZoom - outZoom < 0.1)) {
+        map.setMinZoomLevel(minOf(MINI_MAP_DEFAULT_MIN_ZOOM, startZoom, targetZoom))
+        map.controller.animateTo(GeoPoint(targetLat, targetLon), targetZoom, 500L)
+        onZoomUpdated(targetZoom)
+        coroutineScope.launch {
+            delay(520L)
+            if (animTokenRef.intValue == token) {
+                map.setMinZoomLevel(finalMinZoom)
+            }
+        }
+        return
+    }
+
+    map.setMinZoomLevel(minOf(MINI_MAP_DEFAULT_MIN_ZOOM, outZoom, targetZoom))
+    coroutineScope.launch {
+        val beganAtNs = withFrameNanos { it }
+        while (true) {
+            val nowNs = withFrameNanos { it }
+            if (animTokenRef.intValue != token) return@launch
+
+            val elapsed = (nowNs - beganAtNs) / 1_000_000.0 / MAP_SWOOP_DURATION_MS
+            val progress = elapsed.coerceIn(0.0, 1.0)
+            val glide = mapSwoopEase(progress)
+            val zoom = if (progress <= MAP_SWOOP_OUT_FRACTION) {
+                val phase = mapSwoopEase(progress / MAP_SWOOP_OUT_FRACTION)
+                startZoom + (outZoom - startZoom) * phase
+            } else {
+                val phase = mapSwoopEase(
+                    (progress - MAP_SWOOP_OUT_FRACTION) / (1.0 - MAP_SWOOP_OUT_FRACTION)
+                )
+                outZoom + (targetZoom - outZoom) * phase
+            }
+
+            map.controller.setZoom(zoom)
+            map.controller.setCenter(
+                GeoPoint(
+                    startLat + (targetLat - startLat) * glide,
+                    startLon + (targetLon - startLon) * glide
+                )
+            )
+            map.invalidate()
+            if (progress >= 1.0) break
+        }
+        if (animTokenRef.intValue == token) {
+            map.setMinZoomLevel(finalMinZoom)
+            onZoomUpdated(targetZoom)
         }
     }
 }

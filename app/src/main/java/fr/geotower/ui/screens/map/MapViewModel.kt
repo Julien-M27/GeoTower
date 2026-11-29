@@ -1031,6 +1031,14 @@ class MapViewModel(
 
     // =================================================================
 
+    fun clearCityFilter() {
+        searchJob?.cancel()
+        _isLoading.value = false
+        isCityLocked = false
+        cityPolygons = null
+        clearAdminAreaFilter()
+    }
+
     fun clearCityFilterAndReload(zoom: Double, latNorth: Double, lonEast: Double, latSouth: Double, lonWest: Double) {
         isCityLocked = false // ✅ ON DÉVERROUILLE
         cityPolygons = null

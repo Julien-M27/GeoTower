@@ -47,6 +47,7 @@ object AppConfig {
     const val DEFAULT_MAP_ROTATION_ENABLED = false
     const val DEFAULT_MAP_FOLLOW_ORIENTATION = false
     const val PREF_USE_MAPLIBRE_2D = "use_maplibre_2d"
+    const val PREF_MAPLIBRE_USE_VECTOR = "maplibre_use_vector"
     const val PREF_SHOW_AZIMUTH_LINES = "show_azimuths"
     const val PREF_SHOW_AZIMUTH_CONES = "show_azimuths_cone"
     const val PREF_KEEP_AZIMUTHS_WHEN_ZOOMED_OUT = "keep_azimuths_when_zoomed_out"
@@ -601,6 +602,7 @@ object AppConfig {
     var hasCompass = mutableStateOf(true) // Vrai par défaut, vérifié au lancement
     var supports3DMap = mutableStateOf(true) // Déterminé au démarrage selon le support OpenGL ES 3.0
     var useMapLibre2D = mutableStateOf(false) // Mode intermédiaire : moteur MapLibre en 2D (osmdroid reste actif par défaut et pour le hors-ligne .map)
+    var mapLibreUseVector = mutableStateOf(false) // En MapLibre 2D : false = calques raster (OSM/IGN/Esri), true = style vectoriel OpenFreeMap
 
     // --- AFFICHAGE DES SPEEDTESTS
     var siteShowSpeedtest = mutableStateOf(true)
@@ -628,6 +630,7 @@ object AppConfig {
         mapRotationEnabled.value = MapDisplayPrefs.mapRotationEnabled.read(prefs)
         mapFollowOrientation.value = MapDisplayPrefs.mapFollowOrientation.read(prefs)
         useMapLibre2D.value = prefs.getBoolean(PREF_USE_MAPLIBRE_2D, false)
+        mapLibreUseVector.value = prefs.getBoolean(PREF_MAPLIBRE_USE_VECTOR, false)
         mapLocationZoom.intValue = MapDisplayPrefs.locationZoom.read(prefs)
             .coerceIn(MIN_MAP_LOCATION_ZOOM, MAX_MAP_LOCATION_ZOOM)
         mapClusterStrength.intValue = MapDisplayPrefs.mapClusterStrength.read(prefs)
@@ -956,6 +959,14 @@ object AppConfig {
 
     fun isBottomNavActive(prefs: SharedPreferences): Boolean =
         prefs.getInt(PREF_APP_NAV_MODE, APP_NAV_MODE_STANDARD) == APP_NAV_MODE_BOTTOM_BAR
+
+    /**
+     * Indique si [tabId] est actuellement affiché comme onglet racine dans la barre de navigation
+     * inférieure. Si l'utilisateur l'a retiré de la barre (donc déplacé dans « Plus »), renvoie
+     * `false` afin que l'écran affiche son bouton retour et n'ajoute pas de marge pour la barre.
+     */
+    fun isBottomNavRootTab(tabId: String): Boolean =
+        isBottomNavActive() && tabId in bottomNavTabs.value
 
     fun setAppNavMode(context: Context, mode: Int) {
         appNavMode.intValue = mode

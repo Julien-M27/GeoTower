@@ -15,6 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -132,7 +133,6 @@ fun CityStatsDetailSheet(
     onRequestFrequencyStatus: (Set<String>) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val sizing = LocalGeoTowerUiStyle.current.sizing
 
     val stats by produceState<CityStatsData?>(
@@ -155,9 +155,8 @@ fun CityStatsDetailSheet(
     var expandedOps by remember { mutableStateOf(setOf<String>()) }
     var showActiveOnly by rememberSaveable { mutableStateOf(false) }
 
-    ModalBottomSheet(
+    PaneBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surface
     ) {
         Column(
@@ -167,12 +166,25 @@ fun CityStatsDetailSheet(
                 .padding(bottom = sizing.spacing(32.dp)),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(
-                text = stringResource(R.string.appstrings_city_stats_title),
-                style = sizing.textStyle(MaterialTheme.typography.titleLarge),
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
+            Box(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = stringResource(R.string.appstrings_city_stats_title),
+                    style = sizing.textStyle(MaterialTheme.typography.titleLarge),
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.align(Alignment.Center)
+                )
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.align(Alignment.CenterEnd)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = stringResource(R.string.appstrings_close),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
 
             Spacer(modifier = Modifier.height(sizing.spacing(24.dp)))
 
