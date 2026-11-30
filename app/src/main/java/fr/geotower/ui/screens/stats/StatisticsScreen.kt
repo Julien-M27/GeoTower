@@ -227,21 +227,25 @@ internal fun buildStatsMapFilterReference(
 }
 
 private fun openMapForStat(
+    context: Context,
     prefs: android.content.SharedPreferences,
     navController: NavController,
+    country: fr.geotower.data.db.DatabaseCountry,
     operatorKey: String,
     tech: String?,
     bandMask: Int?,
     displayMode: StatsDisplayMode
 ) {
+    fr.geotower.data.db.DatabaseCountryStore.requestMapViewportForCountry(context, country)
     val reference = buildStatsMapFilterReference(
         operatorKey = operatorKey,
         tech = tech,
         bandMask = bandMask,
         displayMode = displayMode
     )
-    MapFilterDefaults.applyReference(prefs, reference)
-    navController.navigate("map") {
+    val sessionId = java.util.UUID.randomUUID().toString()
+    MapFilterDefaults.beginTemporarySession(sessionId, prefs, reference)
+    navController.navigate("map?statsFilterId=${android.net.Uri.encode(sessionId)}") {
         launchSingleTop = true
     }
 }
@@ -703,6 +707,7 @@ fun StatisticsScreen(
                                 onClick = {
                                     if (!isSelected) {
                                         StatsCountryStore.selectedCountry.value = countryOption
+                                        fr.geotower.data.db.DatabaseCountryStore.requestMapViewportForCountry(context, countryOption)
                                     }
                                 },
                                 label = { Text(text = label, maxLines = 1) },
@@ -756,8 +761,10 @@ fun StatisticsScreen(
                             onClick = card.onClick,
                             onBarClick = { stat ->
                                 openMapForStat(
+                                    context = context,
                                     prefs = prefs,
                                     navController = navController,
+                                    country = selectedCountry,
                                     operatorKey = stat.colorKey,
                                     tech = card.techFilter,
                                     bandMask = null,
@@ -949,8 +956,10 @@ fun FrequencyStatsDetailScreen(navController: NavController, repository: AnfrRep
                                 displayMode = effectiveDisplayMode,
                                 onBarClick = { stat ->
                                     openMapForStat(
+                                        context = context,
                                         prefs = prefs,
                                         navController = navController,
+                                        country = selectedCountry,
                                         operatorKey = stat.colorKey,
                                         tech = normalizedTech,
                                         bandMask = band.mask,

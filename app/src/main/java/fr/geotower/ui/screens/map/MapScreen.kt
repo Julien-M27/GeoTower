@@ -1624,6 +1624,7 @@ fun MapScreen(
     focusLat: Double? = null,
     focusLon: Double? = null,
     compareSlot: String? = null,
+    statsFilterId: String? = null,
     // Mode simplifié : fourni par l'hôte qui porte le tiroir. Non nul ⇒ le bouton en haut à
     // gauche ouvre le menu au lieu de revenir en arrière (la carte est la racine du backstack).
     onOpenSimpleModeMenu: (() -> Unit)? = null,
@@ -3012,6 +3013,13 @@ fun MapScreen(
             if (SignalQuestUploadDraftStore.peek(draftId).isEmpty()) {
                 MapFilterDefaults.endSharedPhotoSession(draftId, prefs)
             }
+        }
+    }
+
+    DisposableEffect(statsFilterId) {
+        onDispose {
+            val sessionId = statsFilterId ?: return@onDispose
+            MapFilterDefaults.endTemporarySession(sessionId, prefs)
         }
     }
 
@@ -7551,10 +7559,40 @@ fun MapScreen(
             }
 
         val activeMapCountry by fr.geotower.data.db.DatabaseCountryStore.activeCountryState
+        val pendingCountryViewport by fr.geotower.data.db.DatabaseCountryStore.pendingMapCountryViewport
         var manualMapCountry by remember { mutableStateOf<fr.geotower.data.db.DatabaseCountry?>(null) }
         var isMapUsingOnlineDb by remember { mutableStateOf(false) }
         var mapSwitchCheckTrigger by remember { mutableIntStateOf(0) }
         var showMapSwitchToast by remember { mutableStateOf(false) }
+
+        LaunchedEffect(mapViewRef, mapLibreMapRef, pendingCountryViewport) {
+            val targetCountry = pendingCountryViewport ?: return@LaunchedEffect
+            if (mapViewRef == null && mapLibreMapRef == null) return@LaunchedEffect
+            fr.geotower.data.db.DatabaseCountryStore.consumePendingMapCountryViewport()
+            manualMapCountry = null
+            val targetPoint = GeoPoint(targetCountry.defaultMapLat, targetCountry.defaultMapLon)
+            val targetZoom = targetCountry.defaultMapZoom
+            currentLat = targetCountry.defaultMapLat
+            currentZoom = targetZoom
+            lastStableMapCenter = targetPoint
+            map3dLat = targetCountry.defaultMapLat
+            map3dLon = targetCountry.defaultMapLon
+            map3dZoom = (targetZoom - mapLibreZoomOffset).coerceAtLeast(1.0)
+            mapViewRef?.let { map ->
+                map.controller.stopAnimation(false)
+                map.controller.setCenter(targetPoint)
+                map.controller.setZoom(targetZoom)
+                map.loadVisibleAntennas(viewModel)
+                map.postInvalidateOnAnimation()
+            }
+            mapLibreMapRef?.let { mapLibre ->
+                val cameraPosition = org.maplibre.android.camera.CameraPosition.Builder()
+                    .target(org.maplibre.android.geometry.LatLng(targetCountry.defaultMapLat, targetCountry.defaultMapLon))
+                    .zoom(map3dZoom)
+                    .build()
+                mapLibre.moveCamera(org.maplibre.android.camera.CameraUpdateFactory.newCameraPosition(cameraPosition))
+            }
+        }
 
         LaunchedEffect(currentLat, map3dLon, manualMapCountry) {
             val targetCountry = manualMapCountry ?: run {

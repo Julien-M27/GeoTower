@@ -208,7 +208,7 @@ object MapFilterDefaults {
         captureFromCurrent(prefs)
     }
 
-    private val sharedPhotoSavedReferences = ConcurrentHashMap<String, Reference>()
+    private val temporarySavedReferences = ConcurrentHashMap<String, Reference>()
 
     /** Capture l'état courant des filtres (AppConfig) sous forme de [Reference]. */
     fun currentReference(): Reference = Reference(
@@ -270,21 +270,34 @@ object MapFilterDefaults {
     )
 
     /**
+     * Sauvegarde les filtres courants pour une session temporaire (photo partagée, aperçu stat)
+     * et applique [targetReference] jusqu'à l'appel à [endTemporarySession].
+     */
+    fun beginTemporarySession(sessionId: String, prefs: SharedPreferences, targetReference: Reference) {
+        if (sessionId.isBlank()) return
+        if (temporarySavedReferences.putIfAbsent(sessionId, currentReference()) == null) {
+            applyReference(prefs, targetReference)
+        }
+    }
+
+    /** Restaure les filtres précédemment sauvegardés à la fin d'une session temporaire. */
+    fun endTemporarySession(sessionId: String, prefs: SharedPreferences) {
+        if (sessionId.isBlank()) return
+        val saved = temporarySavedReferences.remove(sessionId) ?: return
+        applyReference(prefs, saved)
+    }
+
+    /**
      * Sauvegarde les filtres courants pour ce brouillon de photo partagée (une seule fois) et
      * réinitialise temporairement la carte sans aucun filtre.
      */
     fun beginSharedPhotoSession(draftId: String, prefs: SharedPreferences) {
-        if (draftId.isBlank()) return
-        if (sharedPhotoSavedReferences.putIfAbsent(draftId, currentReference()) == null) {
-            applyReference(prefs, factoryReference())
-        }
+        beginTemporarySession(draftId, prefs, factoryReference())
     }
 
     /** Restaure les filtres précédemment sauvegardés à la fin de la session de photo partagée. */
     fun endSharedPhotoSession(draftId: String, prefs: SharedPreferences) {
-        if (draftId.isBlank()) return
-        val saved = sharedPhotoSavedReferences.remove(draftId) ?: return
-        applyReference(prefs, saved)
+        endTemporarySession(draftId, prefs)
     }
 
     /**

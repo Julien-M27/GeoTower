@@ -1021,7 +1021,8 @@ class MainActivity : ComponentActivity() {
                 val bottomNavTabs = remember(rootTabsList) { rootTabsList.toSet() }
                 val isMapSubFlow = (currentRoute == "map" || currentRoute?.startsWith("map") == true) && (
                     !navBackStackEntry?.arguments?.getString("tripId").isNullOrBlank() ||
-                    !navBackStackEntry?.arguments?.getString("photoDraftId").isNullOrBlank()
+                    !navBackStackEntry?.arguments?.getString("photoDraftId").isNullOrBlank() ||
+                    !navBackStackEntry?.arguments?.getString("statsFilterId").isNullOrBlank()
                 )
                 val isRootTab = isBottomNavActive && currentRoute in bottomNavTabs && !isMapSubFlow
                 val isMapRoute = currentRoute == "map" || currentRoute?.startsWith("map") == true || currentRoute == "fh_map"
@@ -1199,7 +1200,7 @@ class MainActivity : ComponentActivity() {
 
                             // Carte
                             composable(
-                                route = "map?photoDraftId={photoDraftId}&tripId={tripId}&tripMode={tripMode}&focusLat={focusLat}&focusLon={focusLon}&compareSlot={compareSlot}",
+                                route = "map?photoDraftId={photoDraftId}&tripId={tripId}&tripMode={tripMode}&focusLat={focusLat}&focusLon={focusLon}&compareSlot={compareSlot}&statsFilterId={statsFilterId}",
                                 arguments = listOf(
                                     navArgument("photoDraftId") {
                                         type = NavType.StringType
@@ -1232,6 +1233,11 @@ class MainActivity : ComponentActivity() {
                                         type = NavType.StringType
                                         nullable = true
                                         defaultValue = null
+                                    },
+                                    navArgument("statsFilterId") {
+                                        type = NavType.StringType
+                                        nullable = true
+                                        defaultValue = null
                                     }
                                 )
                             ) { backStackEntry ->
@@ -1241,6 +1247,7 @@ class MainActivity : ComponentActivity() {
                                 val focusLat = backStackEntry.arguments?.getString("focusLat")?.toDoubleOrNull()
                                 val focusLon = backStackEntry.arguments?.getString("focusLon")?.toDoubleOrNull()
                                 val compareSlot = backStackEntry.arguments?.getString("compareSlot")
+                                val statsFilterId = backStackEntry.arguments?.getString("statsFilterId")
                                 Box(modifier = Modifier.padding(bottom = rootBottomPadding)) { // MapScreen edge-to-edge
                                     if (featureFlags.isScreenEnabled(RemoteFeatureFlags.Screens.MAP)) {
                                         // Mode simplifié : la carte est la racine, le tiroir remplace
@@ -1263,6 +1270,7 @@ class MainActivity : ComponentActivity() {
                                                     focusLat = focusLat,
                                                     focusLon = focusLon,
                                                     compareSlot = compareSlot,
+                                                    statsFilterId = statsFilterId,
                                                     onOpenSimpleModeMenu = {
                                                         drawerScope.launch { drawerState.open() }
                                                     }
@@ -1279,7 +1287,8 @@ class MainActivity : ComponentActivity() {
                                                 plannedTripMode = plannedTripMode,
                                                 focusLat = focusLat,
                                                 focusLon = focusLon,
-                                                compareSlot = compareSlot
+                                                compareSlot = compareSlot,
+                                                statsFilterId = statsFilterId
                                             )
                                         }
                                     } else {

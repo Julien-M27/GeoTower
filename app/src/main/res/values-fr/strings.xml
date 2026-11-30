@@ -3013,6 +3013,7 @@
     <string name="appstrings_release_v2142_summary_speedtests_ocr_max_priority_and_raw_text">Priorité aux débits principaux sur les valeurs MAX en OCR et affichage du texte OCR détecté dans les détails</string>
     <string name="appstrings_release_v2143_summary_speedtests_ocr_dual_pass_and_decimals">Double passe OCR à échelle réduite pour les grands chiffres et normalisation des décimales espacées dans les speedtests</string>
     <string name="appstrings_release_v2144_summary_speedtests_map_thumbnails_and_translations">Miniatures des speedtests géolocalisés sur la carte, partage et copie OCR, et traductions complètes de l\'interface</string>
+    <string name="appstrings_release_v2158_summary_stats_temp_filter_and_country_sync">Restauration automatique des filtres après aperçu statistique et synchronisation du pays</string>
     <string name="appstrings_release_v2157_summary_stats_bars_and_minimap_zoom">Barres de statistiques cliquables vers la carte filtrée et zoom minimal de la mini-carte</string>
     <string name="appstrings_release_v2156_summary_maplibre_share_and_trips">Partage d\'images carte sous MapLibre 2D et améliorations des trajets planifiés</string>
     <string name="appstrings_release_v2155_summary_changes_map_location_arrow">Flèche d\'orientation de position sur la carte des changements sous MapLibre 2D</string>
