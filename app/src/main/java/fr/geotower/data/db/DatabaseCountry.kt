@@ -78,6 +78,9 @@ object DatabaseCountryStore {
     private val _defaultCountryState = mutableStateOf(DatabaseCountry.FR)
     val defaultCountryState: State<DatabaseCountry> get() = _defaultCountryState
 
+    private val _pendingMapCountryViewport = mutableStateOf<DatabaseCountry?>(null)
+    val pendingMapCountryViewport: State<DatabaseCountry?> get() = _pendingMapCountryViewport
+
     fun getDefault(context: Context? = null): DatabaseCountry {
         if (!defaultInitialized && context != null) {
             synchronized(this) {
@@ -136,5 +139,23 @@ object DatabaseCountryStore {
         if (previous != country) {
             AppDatabase.closeDatabase()
         }
+    }
+
+    fun requestMapViewportForCountry(context: Context, country: DatabaseCountry) {
+        val appContext = context.applicationContext
+        setActive(appContext, country)
+        appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putFloat("last_map_lat", country.defaultMapLat.toFloat())
+            .putFloat("last_map_lon", country.defaultMapLon.toFloat())
+            .putFloat("last_map_zoom", country.defaultMapZoom.toFloat())
+            .apply()
+        _pendingMapCountryViewport.value = country
+    }
+
+    fun consumePendingMapCountryViewport(): DatabaseCountry? {
+        val target = _pendingMapCountryViewport.value
+        _pendingMapCountryViewport.value = null
+        return target
     }
 }

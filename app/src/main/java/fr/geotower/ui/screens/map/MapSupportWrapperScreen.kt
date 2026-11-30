@@ -63,6 +63,7 @@ fun MapSupportWrapperScreen(
     focusLat: Double? = null,
     focusLon: Double? = null,
     compareSlot: String? = null,
+    statsFilterId: String? = null,
     onOpenSimpleModeMenu: (() -> Unit)? = null
 ) {
     val splitDisplay = splitDisplayEnabled()
@@ -121,6 +122,7 @@ fun MapSupportWrapperScreen(
                 focusLat = focusLat,
                 focusLon = focusLon,
                 compareSlot = compareSlot,
+                statsFilterId = statsFilterId,
                 onOpenSimpleModeMenu = onOpenSimpleModeMenu,
                 onSupportClick = { supportId, operatorKey, _, _ ->
                     if (!compareSlot.isNullOrBlank()) {
