@@ -72,6 +72,8 @@ import kotlin.math.roundToInt
 private const val ANTENNAS_SOURCE_ID = "geotower-antennas-source"
 private const val ANTENNAS_LAYER_ID = "geotower-antennas-layer"
 private const val CLUSTERS_LAYER_ID = "geotower-clusters-layer"
+private const val RADIO_MARKERS_SOURCE_ID = "geotower-radio-markers-source"
+private const val RADIO_MARKERS_LAYER_ID = "geotower-radio-markers-layer"
 private const val FH_LINKS_SOURCE_ID = "geotower-fh-links-source"
 private const val FH_LINKS_LAYER_ID = "geotower-fh-links-layer"
 private const val MEASURE_LINES_SOURCE_ID = "geotower-measure-lines-source"
@@ -259,7 +261,8 @@ private fun drawAzimuthDots(
     density: Float,
     isFh: Boolean = false,
     satelliteContrast: Boolean = false,
-    isFlat2D: Boolean = false
+    isFlat2D: Boolean = false,
+    inactiveOperatorKeys: Set<String> = emptySet()
 ) {
     val rad = Math.toRadians((visualAngleDeg - 90.0))
     val dirX = Math.cos(rad).toFloat()
@@ -269,7 +272,11 @@ private fun drawAzimuthDots(
     val gap = dotRadius * 2.1f
 
     operatorKeys.forEachIndexed { index, opKey ->
-        val opColor = OperatorColors.colorInt(opKey)
+        val opColor = if (opKey in inactiveOperatorKeys) {
+            android.graphics.Color.rgb(196, 199, 204)
+        } else {
+            OperatorColors.colorInt(opKey)
+        }
         val dist = baseDist + (index * gap)
         val dotX = cx + dist * dirX
         val dotY = cy + dist * dirY
@@ -709,7 +716,8 @@ private fun createPylonAntennaMarkerBitmap(
     supportHeightMeters: Double,
     visualType: SupportVisualType = SupportVisualType.LATTICE,
     satelliteContrast: Boolean = false,
-    isFlat2D: Boolean = false
+    isFlat2D: Boolean = false,
+    inactiveOperatorKeys: Set<String> = emptySet()
 ): Bitmap {
     val rCircle = circleBitmap.width / 2f
     val beamLength = if (isFlat2D) 42f * density else 22f * density
@@ -773,9 +781,9 @@ private fun createPylonAntennaMarkerBitmap(
     // 2. Cônes d'azimut en arrière-plan (si activés)
     if (showCones) {
         azimuths.forEach { (az, ops) ->
-            val sortedOps = sortAzimuthOperatorKeys(ops, defaultOp)
+            val sortedOps = sortAzimuthOperatorKeys(ops, defaultOp).sortedBy { it in inactiveOperatorKeys }
             val mainOp = sortedOps.first()
-            val opColor = OperatorColors.colorInt(mainOp)
+            val opColor = if (mainOp in inactiveOperatorKeys) android.graphics.Color.rgb(196, 199, 204) else OperatorColors.colorInt(mainOp)
             val visualAngle = az - cameraBearing
             drawAzimuthCone(canvas, cx, cy, rCircle + beamLength, visualAngle, opColor, density)
         }
@@ -784,9 +792,9 @@ private fun createPylonAntennaMarkerBitmap(
     // 3. Traits et pastilles d'azimut mobiles (style officiel GeoTower)
     if (showLines) {
         azimuths.forEach { (az, ops) ->
-            val sortedOps = sortAzimuthOperatorKeys(ops, defaultOp)
+            val sortedOps = sortAzimuthOperatorKeys(ops, defaultOp).sortedBy { it in inactiveOperatorKeys }
             val mainOp = sortedOps.first()
-            val opColor = OperatorColors.colorInt(mainOp)
+            val opColor = if (mainOp in inactiveOperatorKeys) android.graphics.Color.rgb(196, 199, 204) else OperatorColors.colorInt(mainOp)
             val visualAngle = az - cameraBearing
             drawAzimuthLine(
                 canvas = canvas,
@@ -811,7 +819,8 @@ private fun createPylonAntennaMarkerBitmap(
                 density = density,
                 isFh = false,
                 satelliteContrast = satelliteContrast,
-                isFlat2D = isFlat2D
+                isFlat2D = isFlat2D,
+                inactiveOperatorKeys = inactiveOperatorKeys
             )
         }
     }
@@ -819,9 +828,9 @@ private fun createPylonAntennaMarkerBitmap(
     // 4. Traits et pastilles d'azimut FH (faisceaux hertziens en pointillés)
     if (showFh) {
         fhAzimuths.forEach { (az, ops) ->
-            val sortedOps = sortAzimuthOperatorKeys(ops, defaultOp)
+            val sortedOps = sortAzimuthOperatorKeys(ops, defaultOp).sortedBy { it in inactiveOperatorKeys }
             val mainOp = sortedOps.first()
-            val opColor = OperatorColors.colorInt(mainOp)
+            val opColor = if (mainOp in inactiveOperatorKeys) android.graphics.Color.rgb(196, 199, 204) else OperatorColors.colorInt(mainOp)
             val visualAngle = az - cameraBearing
             drawAzimuthLine(
                 canvas = canvas,
@@ -846,7 +855,8 @@ private fun createPylonAntennaMarkerBitmap(
                 density = density,
                 isFh = true,
                 satelliteContrast = satelliteContrast,
-                isFlat2D = isFlat2D
+                isFlat2D = isFlat2D,
+                inactiveOperatorKeys = inactiveOperatorKeys
             )
         }
     }
@@ -916,6 +926,7 @@ fun Map3DView(
     isFlat2D: Boolean = false,
     miniMapZoomScaling: Boolean = false,
     minMapZoom: Double = 2.0,
+    inactiveOperatorKeys: Set<String> = emptySet(),
     userToAntennaTarget: Pair<Double, Double>? = null,
     smoothLocationEngine: fr.geotower.utils.location.SmoothLocationEngine? = null,
     smoothWakeChannel: kotlinx.coroutines.channels.Channel<Unit>? = null,
@@ -1161,6 +1172,30 @@ fun Map3DView(
         val antennasSource = GeoJsonSource(ANTENNAS_SOURCE_ID)
         style.addSource(antennasSource)
 
+        val iconSizeExpr = if (isFlat2D) {
+            if (miniMapZoomScaling) {
+                val offset = fr.geotower.utils.MapEngineConfig.zoomOffset(context)
+                Expression.interpolate(
+                    Expression.linear(),
+                    Expression.zoom(),
+                    Expression.stop((14.25 - offset).toFloat(), 0.5f),
+                    Expression.stop((17.5 - offset).toFloat(), 1.0f)
+                )
+            } else {
+                Expression.literal(1.0f)
+            }
+        } else {
+            Expression.interpolate(
+                Expression.linear(),
+                Expression.zoom(),
+                Expression.stop(10f, 0.40f),
+                Expression.stop(13f, 0.55f),
+                Expression.stop(15f, 0.72f),
+                Expression.stop(17f, 0.88f),
+                Expression.stop(18f, 1.0f)
+            )
+        }
+
         // Pylônes d'antennes individuelles (ancrés au sol en 3D, centrés et taille 1:1 en 2D)
         val antennasLayer = SymbolLayer(ANTENNAS_LAYER_ID, ANTENNAS_SOURCE_ID).apply {
             setFilter(Expression.eq(Expression.get("isCluster"), Expression.literal(false)))
@@ -1172,31 +1207,7 @@ fun Map3DView(
                 PropertyFactory.iconPitchAlignment(if (isFlat2D) Property.ICON_PITCH_ALIGNMENT_MAP else Property.ICON_PITCH_ALIGNMENT_VIEWPORT),
                 PropertyFactory.iconRotationAlignment(if (isFlat2D) Property.ICON_ROTATION_ALIGNMENT_MAP else Property.ICON_ROTATION_ALIGNMENT_VIEWPORT),
                 // Échelle 1:1 en 2D (ou 0.5x–1.0x en mini-carte), proportionnée aux immeubles en 3D
-                PropertyFactory.iconSize(
-                    if (isFlat2D) {
-                        if (miniMapZoomScaling) {
-                            val offset = fr.geotower.utils.MapEngineConfig.zoomOffset(context)
-                            Expression.interpolate(
-                                Expression.linear(),
-                                Expression.zoom(),
-                                Expression.stop((14.25 - offset).toFloat(), 0.5f),
-                                Expression.stop((17.5 - offset).toFloat(), 1.0f)
-                            )
-                        } else {
-                            Expression.literal(1.0f)
-                        }
-                    } else {
-                        Expression.interpolate(
-                            Expression.linear(),
-                            Expression.zoom(),
-                            Expression.stop(10f, 0.40f),
-                            Expression.stop(13f, 0.55f),
-                            Expression.stop(15f, 0.72f),
-                            Expression.stop(17f, 0.88f),
-                            Expression.stop(18f, 1.0f)
-                        )
-                    }
-                )
+                PropertyFactory.iconSize(iconSizeExpr)
             )
         }
         style.addLayer(antennasLayer)
@@ -1227,6 +1238,26 @@ fun Map3DView(
             )
         }
         style.addLayer(clustersLayer)
+
+        // 3b. Couche des marqueurs radio annexes (FM, DAB+, TV, PMR…)
+        style.addSource(GeoJsonSource(RADIO_MARKERS_SOURCE_ID))
+        style.addLayer(
+            SymbolLayer(RADIO_MARKERS_LAYER_ID, RADIO_MARKERS_SOURCE_ID).apply {
+                setProperties(
+                    PropertyFactory.iconImage(Expression.get("icon")),
+                    PropertyFactory.iconAnchor(Property.ICON_ANCHOR_CENTER),
+                    PropertyFactory.iconAllowOverlap(true),
+                    PropertyFactory.iconIgnorePlacement(true),
+                    PropertyFactory.iconPitchAlignment(
+                        if (isFlat2D) Property.ICON_PITCH_ALIGNMENT_MAP else Property.ICON_PITCH_ALIGNMENT_VIEWPORT
+                    ),
+                    PropertyFactory.iconRotationAlignment(
+                        if (isFlat2D) Property.ICON_ROTATION_ALIGNMENT_MAP else Property.ICON_ROTATION_ALIGNMENT_VIEWPORT
+                    ),
+                    PropertyFactory.iconSize(if (isFlat2D && miniMapZoomScaling) iconSizeExpr else Expression.literal(1.0f))
+                )
+            }
+        )
 
         // 4. Couches de l'outil de mesure (lignes, sommets, pastilles de distance)
         style.addSource(GeoJsonSource(MEASURE_LINES_SOURCE_ID))
@@ -1919,6 +1950,7 @@ fun Map3DView(
         AppConfig.showAzimuthsCone.value,
         AppConfig.showTechnoFH.value,
         isFlat2D,
+        inactiveOperatorKeys,
         isStyleLoaded,
         styleGeneration,
         mapLibreMapInstance
@@ -2082,19 +2114,23 @@ fun Map3DView(
 
             // 2. Antennes physiques directes
             sitesToRenderIndividually.forEach { siteAntennas ->
-                val filteredSiteAntennas = siteAntennas.mapNotNull { antenna ->
-                    val activeOps = visibleOperatorKeysForAntenna(
-                        antenna = antenna,
-                        hsOperatorMap = hsOperatorMap,
-                        showSitesInService = showSitesInService,
-                        showSitesOutOfService = showSitesOutOfService,
-                        showProjectSites = showProjectSites,
-                        selectedOperatorKeys = selectedOperators
-                    )
-                    val notHiddenOps = activeOps.filterNot { operatorKey ->
-                        HiddenSitesStore.isHidden(context, antenna.physicalSiteKey(), operatorKey)
+                val filteredSiteAntennas = if (miniMapZoomScaling) {
+                    siteAntennas
+                } else {
+                    siteAntennas.mapNotNull { antenna ->
+                        val activeOps = visibleOperatorKeysForAntenna(
+                            antenna = antenna,
+                            hsOperatorMap = hsOperatorMap,
+                            showSitesInService = showSitesInService,
+                            showSitesOutOfService = showSitesOutOfService,
+                            showProjectSites = showProjectSites,
+                            selectedOperatorKeys = selectedOperators
+                        )
+                        val notHiddenOps = activeOps.filterNot { operatorKey ->
+                            HiddenSitesStore.isHidden(context, antenna.physicalSiteKey(), operatorKey)
+                        }
+                        if (notHiddenOps.isEmpty()) null else antenna.copy(operateur = notHiddenOps.joinToString(", "))
                     }
-                    if (notHiddenOps.isEmpty()) null else antenna.copy(operateur = notHiddenOps.joinToString(", "))
                 }
                 if (filteredSiteAntennas.isEmpty()) return@forEach
 
@@ -2141,7 +2177,8 @@ fun Map3DView(
                 val heightBucket = ((siteHeight / 2.0).roundToInt() * 2).coerceIn(8, 76)
                 val coneSig = if (showAzimuthCones) "1" else "0"
 
-                val iconKey = "${if (isFlat2D) "flat2d" else "pylon"}_ant_${visualType.name}_${isHs}_${satelliteMarkerContrast}_${clusterStrength}_${defaultOp}_${opsOnSite.joinToString("_")}_h${heightBucket}_b${effectiveBearingStep}_az[$azSig]_fh[$fhSig]_c$coneSig"
+                val inactSig = if (inactiveOperatorKeys.isEmpty()) "" else "_inact[${inactiveOperatorKeys.sorted().joinToString(",")}]"
+                val iconKey = "${if (isFlat2D) "flat2d" else "pylon"}_ant_${visualType.name}_${isHs}_${satelliteMarkerContrast}_${clusterStrength}_${defaultOp}_${opsOnSite.joinToString("_")}_h${heightBucket}_b${effectiveBearingStep}_az[$azSig]_fh[$fhSig]_c$coneSig$inactSig"
                 if (!images.containsKey(iconKey)) {
                     val cached = pylonMarkerCache.get(iconKey)
                     if (cached != null) {
@@ -2152,6 +2189,7 @@ fun Map3DView(
                             filteredSiteAntennas,
                             false,
                             defaultOp,
+                            inactiveOperatorKeys = inactiveOperatorKeys,
                             satelliteContrast = satelliteMarkerContrast,
                             clusterStrength = clusterStrength
                         )
@@ -2174,7 +2212,8 @@ fun Map3DView(
                             supportHeightMeters = siteHeight,
                             visualType = visualType,
                             satelliteContrast = satelliteMarkerContrast,
-                            isFlat2D = isFlat2D
+                            isFlat2D = isFlat2D,
+                            inactiveOperatorKeys = inactiveOperatorKeys
                         )
                         pylonMarkerCache.put(iconKey, finalBitmap)
                         images[iconKey] = finalBitmap
@@ -2203,6 +2242,61 @@ fun Map3DView(
         sitesMap = newSitesMap
         val source = style.getSourceAs<GeoJsonSource>(ANTENNAS_SOURCE_ID)
         source?.setGeoJson(collection)
+    }
+
+    // Marqueurs radio annexes (FM, DAB+, TV, PMR…)
+    LaunchedEffect(
+        radioMarkers,
+        AppConfig.radioMapCategoryMask(),
+        miniMapZoomScaling,
+        isStyleLoaded,
+        styleGeneration,
+        mapLibreMapInstance
+    ) {
+        val map = mapLibreMapInstance ?: return@LaunchedEffect
+        val style = map.style ?: return@LaunchedEffect
+        if (!isStyleLoaded) return@LaunchedEffect
+
+        val source = style.getSourceAs<GeoJsonSource>(RADIO_MARKERS_SOURCE_ID) ?: return@LaunchedEffect
+        val categoryMask = AppConfig.radioMapCategoryMask()
+        val visibleRadio = if (miniMapZoomScaling) {
+            radioMarkers
+        } else {
+            radioMarkers.filter { (it.serviceMask and categoryMask) != 0 }
+        }
+        if (visibleRadio.isEmpty()) {
+            source.setGeoJson(FeatureCollection.fromFeatures(emptyArray()))
+            return@LaunchedEffect
+        }
+
+        val (collection, imagesToAdd) = withContext(Dispatchers.Default) {
+            val features = ArrayList<Feature>(visibleRadio.size)
+            val images = HashMap<String, Bitmap>()
+            visibleRadio.forEach { marker ->
+                val count = if (marker.isCluster) marker.clusterCount else 1
+                val iconKey = "radio_${marker.serviceMask}_${marker.systemMask}_$count"
+                if (!images.containsKey(iconKey)) {
+                    images[iconKey] = MapUtils.createRadioMarkerIcon(
+                        context = context,
+                        serviceMask = marker.serviceMask,
+                        systemMask = marker.systemMask,
+                        count = count
+                    ).bitmap
+                }
+                val feat = Feature.fromGeometry(Point.fromLngLat(marker.longitude, marker.latitude)).apply {
+                    addStringProperty("icon", iconKey)
+                }
+                features.add(feat)
+            }
+            FeatureCollection.fromFeatures(features) to images
+        }
+
+        imagesToAdd.forEach { (id, bmp) ->
+            if (style.getImage(id) == null) {
+                style.addImage(id, bmp)
+            }
+        }
+        source.setGeoJson(collection)
     }
 
     val currentFhLinks by rememberUpdatedState(fhLinks)

@@ -2066,6 +2066,30 @@ class AnfrRepository(
         }
     }
 
+    suspend fun getDensestOperatorLocation(
+        operatorKey: String,
+        techMask: Int,
+        bandMask: Int,
+        activeOnly: Boolean,
+        regionMode: Int
+    ): Pair<Double, Double>? {
+        val normalizedKeys = normalizedSelectedOperatorKeys(setOf(operatorKey))
+        if (normalizedKeys.isEmpty()) return null
+
+        return queryLocalDatabase<Pair<Double, Double>?>(null) {
+            val operatorIds = resolveMatchingOperatorIds(normalizedKeys)
+            if (operatorIds.isEmpty()) return@queryLocalDatabase null
+            val row = getDensestOperatorLocation(
+                operatorIds = operatorIds,
+                techMask = techMask,
+                bandMask = bandMask,
+                activeOnly = if (activeOnly) 1 else 0,
+                regionMode = regionMode
+            ) ?: return@queryLocalDatabase null
+            row.avgLat to row.avgLon
+        }
+    }
+
     suspend fun getActiveSupportRadioCountsByOperator(operatorNames: List<String>): ActiveSupportRadioCounts {
         val normalizedNames = normalizeOperatorNames(operatorNames)
         if (normalizedNames.isEmpty()) return ActiveSupportRadioCounts(emptyMap(), emptyMap())

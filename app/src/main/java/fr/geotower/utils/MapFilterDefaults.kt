@@ -209,6 +209,7 @@ object MapFilterDefaults {
     }
 
     private val temporarySavedReferences = ConcurrentHashMap<String, Reference>()
+    private val temporarySessionLabels = ConcurrentHashMap<String, String>()
 
     /** Capture l'état courant des filtres (AppConfig) sous forme de [Reference]. */
     fun currentReference(): Reference = Reference(
@@ -273,16 +274,30 @@ object MapFilterDefaults {
      * Sauvegarde les filtres courants pour une session temporaire (photo partagée, aperçu stat)
      * et applique [targetReference] jusqu'à l'appel à [endTemporarySession].
      */
-    fun beginTemporarySession(sessionId: String, prefs: SharedPreferences, targetReference: Reference) {
+    fun beginTemporarySession(
+        sessionId: String,
+        prefs: SharedPreferences,
+        targetReference: Reference,
+        label: String? = null
+    ) {
         if (sessionId.isBlank()) return
+        if (!label.isNullOrBlank()) {
+            temporarySessionLabels[sessionId] = label
+        }
         if (temporarySavedReferences.putIfAbsent(sessionId, currentReference()) == null) {
             applyReference(prefs, targetReference)
         }
     }
 
+    fun getTemporarySessionLabel(sessionId: String?): String? {
+        if (sessionId.isNullOrBlank()) return null
+        return temporarySessionLabels[sessionId]
+    }
+
     /** Restaure les filtres précédemment sauvegardés à la fin d'une session temporaire. */
     fun endTemporarySession(sessionId: String, prefs: SharedPreferences) {
         if (sessionId.isBlank()) return
+        temporarySessionLabels.remove(sessionId)
         val saved = temporarySavedReferences.remove(sessionId) ?: return
         applyReference(prefs, saved)
     }
