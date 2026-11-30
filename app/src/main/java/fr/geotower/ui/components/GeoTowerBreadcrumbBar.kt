@@ -197,7 +197,11 @@ fun GeoTowerNavigationBreadcrumbBar(
         .mapNotNull { entry ->
             entry.toGeoTowerBreadcrumbItem(labels) {
                 onBackStackItemClick()
-                navController.popBackStack(entry.destination.id, false)
+                while (navController.currentBackStackEntry != null &&
+                    navController.currentBackStackEntry?.id != entry.id
+                ) {
+                    if (!navController.popBackStack()) break
+                }
             }
         }
         .filter { item ->
@@ -295,6 +299,7 @@ private fun rememberGeoTowerBreadcrumbLabels(): GeoTowerBreadcrumbLabels {
         emitters = stringResource(R.string.nav_near_antennas),
         compass = stringResource(R.string.nav_compass),
         stats = stringResource(R.string.nav_statistics),
+        statsMap = stringResource(R.string.nav_stats_map),
         settings = stringResource(R.string.nav_settings),
         about = stringResource(R.string.nav_about),
         diagnostic = stringResource(R.string.appstrings_diagnostic_title),
@@ -321,6 +326,7 @@ private data class GeoTowerBreadcrumbLabels(
     val emitters: String,
     val compass: String,
     val stats: String,
+    val statsMap: String,
     val settings: String,
     val about: String,
     val diagnostic: String,
@@ -349,7 +355,12 @@ private fun NavBackStackEntry.toGeoTowerBreadcrumbItem(
 ): GeoTowerBreadcrumbItem? {
     val route = destination.route ?: return null
     if (route.substringBefore('?') == "map") {
-        return GeoTowerBreadcrumbItem(labels.map, Icons.Default.Map, onClick, "map")
+        val isStatsMap = !arguments?.getString("statsFilterId").isNullOrBlank()
+        return if (isStatsMap) {
+            GeoTowerBreadcrumbItem(labels.statsMap, Icons.Default.BarChart, onClick, "map_stats")
+        } else {
+            GeoTowerBreadcrumbItem(labels.map, Icons.Default.Map, onClick, "map")
+        }
     }
     return when (route) {
         "home" -> GeoTowerBreadcrumbItem(labels.home, Icons.Default.Home, onClick, "home")
@@ -358,6 +369,11 @@ private fun NavBackStackEntry.toGeoTowerBreadcrumbItem(
         "more" -> GeoTowerBreadcrumbItem(labels.more, Icons.Default.MoreHoriz, onClick, "more")
         "compass" -> GeoTowerBreadcrumbItem(labels.compass, Icons.Default.Explore, onClick, "compass")
         "stats" -> GeoTowerBreadcrumbItem(labels.stats, Icons.Default.BarChart, onClick, "stats")
+        "stats/frequencies/{tech}" -> {
+            val tech = arguments?.getString("tech")?.takeIf { it.isNotBlank() }
+            val label = if (tech != null) "${labels.stats} ($tech)" else labels.stats
+            GeoTowerBreadcrumbItem(label, Icons.Default.BarChart, onClick, "stats/frequencies/$tech")
+        }
         "stats/departments" -> GeoTowerBreadcrumbItem(labels.departmentStats, Icons.Default.BarChart, onClick, "stats/departments")
         "stats/departments/{deptCode}" -> GeoTowerBreadcrumbItem(
             arguments?.getString("deptCode")?.takeIf { it.isNotBlank() } ?: labels.departmentStats,

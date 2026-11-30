@@ -8,6 +8,7 @@
     <string name="nav_map">Mapa de antenas</string>
     <string name="nav_compass">Brújula</string>
     <string name="nav_statistics">Estadísticas</string>
+    <string name="nav_stats_map">Mapa de estadísticas</string>
     <string name="nav_settings">Ajustes</string>
     <string name="nav_about">Acerca de</string>
     <string name="nav_help">Ayuda</string>
@@ -3011,6 +3012,7 @@
     <string name="appstrings_release_v2142_summary_speedtests_ocr_max_priority_and_raw_text">Prioridad a las velocidades principales frente a los picos MAX en OCR y visualización del texto OCR detectado en los detalles</string>
     <string name="appstrings_release_v2143_summary_speedtests_ocr_dual_pass_and_decimals">Doble pasada OCR a escala reducida para cifras grandes y normalización de decimales espaciados en speedtests</string>
     <string name="appstrings_release_v2144_summary_speedtests_map_thumbnails_and_translations">Miniaturas interactivas de speedtests en el mapa, compartir imagen y copiar OCR, y traducciones completas de la interfaz</string>
+    <string name="appstrings_release_v2160_summary_zoomed_out_azimuths_and_details">Azimuts fluidos al alejar el zoom (LOD muestreado) y ajustes en fichas de sitio y soporte</string>
     <string name="appstrings_release_v2159_summary_stats_densest_focus_and_maplibre">Centrado automático en la zona más densa desde las estadísticas y ajustes de MapLibre</string>
     <string name="appstrings_release_v2158_summary_stats_temp_filter_and_country_sync">Restauración automática de filtros tras la vista estadística y sincronización de país</string>
     <string name="appstrings_release_v2157_summary_stats_bars_and_minimap_zoom">Barras de estadísticas interactivas para abrir el mapa filtrado y zoom mínimo del minimapa</string>

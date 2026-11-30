@@ -8,6 +8,7 @@
     <string name="nav_map">Antennenkarte</string>
     <string name="nav_compass">Kompass</string>
     <string name="nav_statistics">Statistiken</string>
+    <string name="nav_stats_map">Statistikkarte</string>
     <string name="nav_settings">Einstellungen</string>
     <string name="nav_about">Über</string>
     <string name="nav_help">Hilfe</string>
@@ -3011,6 +3012,7 @@
     <string name="appstrings_release_v2142_summary_speedtests_ocr_max_priority_and_raw_text">Priorisierung der Hauptgeschwindigkeiten vor MAX-Spitzen in der OCR und Anzeige des erkannten OCR-Textes in den Details</string>
     <string name="appstrings_release_v2143_summary_speedtests_ocr_dual_pass_and_decimals">Zweiter OCR-Durchlauf mit reduzierter Skalierung für große Ziffern und Normalisierung getrennter Dezimalstellen bei Speedtests</string>
     <string name="appstrings_release_v2144_summary_speedtests_map_thumbnails_and_translations">Klickbare Speedtest-Vorschaubilder auf der Karte, Teilen/Kopieren von OCR-Text und vollständige Oberflächenübersetzungen</string>
+    <string name="appstrings_release_v2160_summary_zoomed_out_azimuths_and_details">Flüssige Azimut-Darstellung beim Herauszoomen (gesampeltes LOD) und Detailverbesserungen</string>
     <string name="appstrings_release_v2159_summary_stats_densest_focus_and_maplibre">Automatische Zentrierung auf das dichteste Gebiet aus den Statistiken und MapLibre-Anpassungen</string>
     <string name="appstrings_release_v2158_summary_stats_temp_filter_and_country_sync">Automatische Filterwiederherstellung nach Statistik-Kartenansicht und Ländersynchronisierung</string>
     <string name="appstrings_release_v2157_summary_stats_bars_and_minimap_zoom">Anklickbare Statistikbalken für die gefilterte Karte und Mindestzoom der Minikarte</string>

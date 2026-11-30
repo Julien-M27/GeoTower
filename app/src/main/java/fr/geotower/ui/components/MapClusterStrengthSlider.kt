@@ -45,11 +45,12 @@ import fr.geotower.utils.AppConfig
 import fr.geotower.utils.PreferenceStores
 import kotlin.math.roundToInt
 
+private const val MIN_CLUSTER_STRENGTH = 10
 private const val CLUSTER_STRENGTH_STEP = 10
-private const val CLUSTER_STRENGTH_STEPS_COUNT = (100 / CLUSTER_STRENGTH_STEP) - 1 // 9 pas discrets entre 0 et 100
+private const val CLUSTER_STRENGTH_STEPS_COUNT = ((100 - MIN_CLUSTER_STRENGTH) / CLUSTER_STRENGTH_STEP) - 1 // 8 pas discrets entre 10 et 100
 
 private fun snapClusterStrength(value: Float): Int =
-    ((value / CLUSTER_STRENGTH_STEP.toFloat()).roundToInt() * CLUSTER_STRENGTH_STEP).coerceIn(0, 100)
+    ((value / CLUSTER_STRENGTH_STEP.toFloat()).roundToInt() * CLUSTER_STRENGTH_STEP).coerceIn(MIN_CLUSTER_STRENGTH, 100)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -63,12 +64,12 @@ fun MapClusterStrengthSlider(
     val prefs = remember(context) {
         context.getSharedPreferences(PreferenceStores.APP, Context.MODE_PRIVATE)
     }
-    val currentStrength = AppConfig.mapClusterStrength.intValue.coerceIn(0, 100)
+    val currentStrength = AppConfig.mapClusterStrength.intValue.coerceIn(MIN_CLUSTER_STRENGTH, 100)
     val snappedInitial = snapClusterStrength(currentStrength.toFloat())
     var sliderValue by remember(snappedInitial) {
         mutableFloatStateOf(snappedInitial.toFloat())
     }
-    val displayedStrength = sliderValue.roundToInt().coerceIn(0, 100)
+    val displayedStrength = sliderValue.roundToInt().coerceIn(MIN_CLUSTER_STRENGTH, 100)
 
     fun updateStrength(value: Float) {
         val snapped = snapClusterStrength(value)
@@ -140,7 +141,7 @@ fun MapClusterStrengthSlider(
                 value = sliderValue,
                 onValueChange = ::updateStrength,
                 onValueChangeFinished = ::persistStrength,
-                valueRange = 0f..100f,
+                valueRange = MIN_CLUSTER_STRENGTH.toFloat()..100f,
                 steps = CLUSTER_STRENGTH_STEPS_COUNT,
                 modifier = Modifier.fillMaxWidth(),
                 thumb = {
@@ -169,7 +170,7 @@ fun MapClusterStrengthSlider(
                             cap = StrokeCap.Round
                         )
                         // Repère du réglage d'usine (100 %)
-                        val defaultRatio = AppConfig.DEFAULT_MAP_CLUSTER_STRENGTH / 100f
+                        val defaultRatio = (AppConfig.DEFAULT_MAP_CLUSTER_STRENGTH - MIN_CLUSTER_STRENGTH) / (100f - MIN_CLUSTER_STRENGTH)
                         drawCircle(
                             color = Color.Gray.copy(alpha = 0.6f),
                             radius = sizing.component(4.dp).toPx(),
@@ -183,7 +184,7 @@ fun MapClusterStrengthSlider(
                 value = sliderValue,
                 onValueChange = ::updateStrength,
                 onValueChangeFinished = ::persistStrength,
-                valueRange = 0f..100f,
+                valueRange = MIN_CLUSTER_STRENGTH.toFloat()..100f,
                 steps = CLUSTER_STRENGTH_STEPS_COUNT,
                 modifier = Modifier.fillMaxWidth()
             )

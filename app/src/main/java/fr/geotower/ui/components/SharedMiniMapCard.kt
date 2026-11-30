@@ -245,6 +245,9 @@ fun SharedMiniMapCard(
             val targetLat = userPathViewport?.centerLat ?: centerLat
             val targetLon = userPathViewport?.centerLon ?: centerLon
             val showUserToAntenna = effectiveViewMode == MiniMapViewMode.UserToAntenna && userLocation != null
+            val hasOperatorMarkerColors = remember(mappedAntennas) {
+                mappedAntennas.any { OperatorColors.keysFor(it.operateur).isNotEmpty() }
+            }
             fr.geotower.ui.screens.map.Map3DView(
                 centerLat = targetLat,
                 centerLon = targetLon,
@@ -258,7 +261,7 @@ fun SharedMiniMapCard(
                 sitesHs = sitesHs,
                 clusterStrength = AppConfig.mapClusterStrength.intValue,
                 satelliteMarkerContrast = MapUtils.isSatelliteBasemap(effectiveProvider, ignStyle) || miniStyleUri.contains("dark"),
-                radioMarkers = radioMarkers,
+                radioMarkers = if (hasOperatorMarkerColors) emptyList() else radioMarkers,
                 recenterTrigger = miniMapRecenterTrigger,
                 styleUri = miniStyleUri,
                 gesturesEnabled = allowGestures,

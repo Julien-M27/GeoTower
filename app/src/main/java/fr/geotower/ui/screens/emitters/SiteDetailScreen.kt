@@ -1205,6 +1205,10 @@ fun SiteDetailScreen(
                     )
                 }
                 if (showBreadcrumb) {
+                    @Suppress("RestrictedApi")
+                    val cameFromStatsMap = navController.currentBackStack.value.any { entry ->
+                        !entry.arguments?.getString("statsFilterId").isNullOrBlank()
+                    }
                     GeoTowerNavigationBreadcrumbBar(
                         navController = navController,
                         currentItem = GeoTowerBreadcrumbItem(
@@ -1213,41 +1217,45 @@ fun SiteDetailScreen(
                             key = "site_detail"
                         ),
                         currentRouteKeys = setOf("site_detail", "site_detail_from_map"),
-                        impliedParentItems = listOfNotNull(
-                        // Le mode simplifié et la barre inférieure n'ont pas d'accueil : le fil d'Ariane commence à la
-                        // carte (ou à « À proximité »), pas sur une page qui n'existe plus.
-                        if (AppConfig.simpleModeActive() || AppConfig.isBottomNavActive()) {
-                            null
+                        impliedParentItems = if (cameFromStatsMap) {
+                            emptyList()
                         } else {
-                            GeoTowerBreadcrumbItem(
-                                label = txtHomeTitle,
-                                icon = Icons.Default.Home,
-                                onClick = { navigateToBreadcrumbParent("home") },
-                                key = "home"
+                            listOfNotNull(
+                                // Le mode simplifié et la barre inférieure n'ont pas d'accueil : le fil d'Ariane commence à la
+                                // carte (ou à « À proximité »), pas sur une page qui n'existe plus.
+                                if (AppConfig.simpleModeActive() || AppConfig.isBottomNavActive()) {
+                                    null
+                                } else {
+                                    GeoTowerBreadcrumbItem(
+                                        label = txtHomeTitle,
+                                        icon = Icons.Default.Home,
+                                        onClick = { navigateToBreadcrumbParent("home") },
+                                        key = "home"
+                                    )
+                                },
+                                if (applyMapFilters) {
+                                    GeoTowerBreadcrumbItem(
+                                        label = txtMapTitle,
+                                        icon = Icons.Default.Map,
+                                        onClick = { navigateToBreadcrumbParent("map") },
+                                        key = "map"
+                                    )
+                                } else {
+                                    GeoTowerBreadcrumbItem(
+                                        label = txtNearbyTitle,
+                                        icon = Icons.Default.MyLocation,
+                                        onClick = { navigateToBreadcrumbParent("emitters") },
+                                        key = "emitters"
+                                    )
+                                },
+                                GeoTowerBreadcrumbItem(
+                                    label = txtSupportDetailTitle,
+                                    icon = Icons.Default.VerticalAlignTop,
+                                    onClick = { navigateToBreadcrumbParent(supportDetailRoute) },
+                                    key = "support_detail"
+                                )
                             )
                         },
-                        if (applyMapFilters) {
-                            GeoTowerBreadcrumbItem(
-                                label = txtMapTitle,
-                                icon = Icons.Default.Map,
-                                onClick = { navigateToBreadcrumbParent("map") },
-                                key = "map"
-                            )
-                        } else {
-                            GeoTowerBreadcrumbItem(
-                                label = txtNearbyTitle,
-                                icon = Icons.Default.MyLocation,
-                                onClick = { navigateToBreadcrumbParent("emitters") },
-                                key = "emitters"
-                            )
-                        },
-                        GeoTowerBreadcrumbItem(
-                            label = txtSupportDetailTitle,
-                            icon = Icons.Default.VerticalAlignTop,
-                            onClick = { navigateToBreadcrumbParent(supportDetailRoute) },
-                            key = "support_detail"
-                        )
-                        ),
                         onBackStackItemClick = {
                             if (isSplitScreen) onCloseSplitScreen()
                         },

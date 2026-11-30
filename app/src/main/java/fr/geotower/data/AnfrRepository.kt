@@ -1113,6 +1113,39 @@ class AnfrRepository(
     }
 
     /**
+     * Variante échantillonnée côté SQLite (via stride sur rowid + LIMIT) pour éviter de charger
+     * toute la base en RAM lors d'un grand dézoom (ex. France entière avec azimuts visibles).
+     */
+    suspend fun getSampledAntennasInBox(
+        latNorth: Double,
+        lonEast: Double,
+        latSouth: Double,
+        lonWest: Double,
+        stride: Int,
+        limit: Int
+    ): List<LocalisationEntity> {
+        if (shouldUseLiveApiFallback(RemoteFeatureFlags.Features.LIVE_API_FR_BBOX)) {
+            return hideHiddenSites(getLiveSitesInBox(latNorth, lonEast, latSouth, lonWest)).take(limit)
+        }
+        val bounds = mapQueryBounds(latNorth, lonEast, latSouth, lonWest)
+        val localisations = queryLocalDatabase(emptyList()) {
+            bounds.longitudeRanges
+                .flatMap { range ->
+                    getLocalisationsInBoxSampled(
+                        minLat = bounds.minLat,
+                        maxLat = bounds.maxLat,
+                        minLon = range.min,
+                        maxLon = range.max,
+                        stride = stride.coerceAtLeast(1),
+                        limit = limit.coerceAtLeast(1)
+                    )
+                }
+                .distinctBy { it.idAnfr }
+        }
+        return hideHiddenSites(localisations)
+    }
+
+    /**
      * Emprise d'un département ou d'une région, pour la recherche de la carte.
      *
      * Renvoie null quand la zone ne contient aucune station, ce qui couvre aussi le cas « pas de

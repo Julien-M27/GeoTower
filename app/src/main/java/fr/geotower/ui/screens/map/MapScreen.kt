@@ -3017,10 +3017,16 @@ fun MapScreen(
         }
     }
 
+    @Suppress("RestrictedApi")
     DisposableEffect(statsFilterId) {
         onDispose {
             val sessionId = statsFilterId ?: return@onDispose
-            MapFilterDefaults.endTemporarySession(sessionId, prefs)
+            val stillInBackStack = navController.currentBackStack.value.any { entry ->
+                entry.arguments?.getString("statsFilterId") == sessionId
+            }
+            if (!stillInBackStack) {
+                MapFilterDefaults.endTemporarySession(sessionId, prefs)
+            }
         }
     }
 
@@ -3215,6 +3221,9 @@ fun MapScreen(
 
         delay(PowerProfile.mapReloadDebounceMs)
         if (AppConfig.mapClusterStrength.intValue != clusterStrength) return@LaunchedEffect
+        if (isMapLibreShown) {
+            map3dViewportReloadTrigger++
+        }
         map.loadVisibleAntennas(viewModel)
     }
 
@@ -4774,15 +4783,33 @@ fun MapScreen(
         map.invalidate()
     }
 
+    val zoomedOutAzimuthsOverlay = remember {
+        ZoomedOutAzimuthsCanvasOverlay(
+            density = context.resources.displayMetrics.density,
+            onSiteTap = { siteAntennas ->
+                val map = mapViewRef ?: return@ZoomedOutAzimuthsCanvasOverlay
+                if (plannerPlan == null && !isMeasuringMode) {
+                    handleSupportTapFromMap(map, siteAntennas)
+                }
+            }
+        )
+    }
+
     suspend fun updateMarkers(map: MapView, antennasList: List<LocalisationEntity>, sitesHsList: List<SiteHsEntity> = emptyList()) {
+        val currentZoomForLod = map.zoomLevelDouble
         val selectedOperators = AppConfig.selectedOperatorKeys.value
         val showSitesInService = AppConfig.showSitesInService.value
         val showSitesOutOfService = AppConfig.showSitesOutOfService.value
         val showProjectSites = AppConfig.showProjectSites.value
         val frequencyFilter = FrequencyFilterSelection.fromMapConfig()
+        val isLikelyZoomedOutAzimuthLod = currentZoomForLod < 14.0 &&
+            AppConfig.showAzimuths.value &&
+            AppConfig.keepAzimuthsWhenZoomedOut.value &&
+            antennasList.size > ZoomedOutAzimuthLod.FULL_MARKER_THRESHOLD
         val shouldFilterAzimuthsByFrequency =
+            !isLikelyZoomedOutAzimuthLod &&
             !frequencyFilter.isFullyEnabled && (AppConfig.showAzimuths.value || AppConfig.showAzimuthsCone.value)
-        val missingAzimuthIds = if (AppConfig.showAzimuths.value || AppConfig.showAzimuthsCone.value) {
+        val missingAzimuthIds = if (!isLikelyZoomedOutAzimuthLod && (AppConfig.showAzimuths.value || AppConfig.showAzimuthsCone.value)) {
             antennasList.asSequence()
                 .filterNot { it.idAnfr.startsWith("CLUSTER_") }
                 .filter { it.azimuts.isNullOrBlank() }
@@ -4825,6 +4852,7 @@ fun MapScreen(
                     fhUnclusteredOverlay.items.clear()
                     markersOverlay.items.clear()
                     markersOverlay.invalidate()
+                    zoomedOutAzimuthsOverlay.clear()
                     map.invalidate()
                 }
                 return@withContext
@@ -5022,13 +5050,79 @@ fun MapScreen(
                     markersOverlay.invalidate()
                     macroOverlay.items.clear()
                     macroOverlay.items.addAll(clusterMarkers)
+                    zoomedOutAzimuthsOverlay.clear()
                     map.invalidate()
                 }
             } else {
                 // 🔍 MODE MICRO
                 // Même regroupement dans le mode micro : un site partagé doit rester un seul
                 // marqueur, y compris lorsque les coordonnées diffèrent de quelques mètres.
-                val groupedSites = antennasList.groupBy { it.physicalSiteKey() }.values.take(PowerProfile.mapMarkerCap)
+                val allGroupedSites = antennasList.groupBy { it.physicalSiteKey() }.values.toList()
+                val useZoomedOutAzimuthLod = currentZoomForLod < 14.0 &&
+                    AppConfig.showAzimuths.value &&
+                    AppConfig.keepAzimuthsWhenZoomedOut.value &&
+                    allGroupedSites.size > ZoomedOutAzimuthLod.FULL_MARKER_THRESHOLD
+
+                if (useZoomedOutAzimuthLod) {
+                    val maxSites = ZoomedOutAzimuthLod.maxSitesForZoom(currentZoomForLod, PowerProfile.isEco)
+                    val sampledSites = ZoomedOutAzimuthLod.sampleSpatially(
+                        items = allGroupedSites,
+                        maxSites = maxSites,
+                        latOf = { it.first().latitude },
+                        lonOf = { it.first().longitude },
+                        hasPriority = { site ->
+                            site.any { !it.azimuts.isNullOrBlank() || !it.azimutsFh.isNullOrBlank() }
+                        }
+                    )
+                    val defaultOperatorKey = OperatorColors.keyFor(AppConfig.defaultOperator.value)
+                    val includeFh = AppConfig.showTechnoFH.value
+                    val lodSites = ArrayList<ZoomedOutAzimuthSite>(sampledSites.size)
+                    sampledSites.forEach { siteAntennas ->
+                        val filteredSiteAntennas = siteAntennas.mapNotNull { antenna ->
+                            val activeOps = visibleOperatorKeysForAntenna(
+                                antenna = antenna,
+                                hsOperatorMap = hsOperatorMap,
+                                showSitesInService = showSitesInService,
+                                showSitesOutOfService = showSitesOutOfService,
+                                showProjectSites = showProjectSites,
+                                selectedOperatorKeys = selectedOperators
+                            )
+                            val notHiddenOps = activeOps.filterNot { operatorKey ->
+                                HiddenSitesStore.isHidden(context, antenna.physicalSiteKey(), operatorKey)
+                            }
+                            if (notHiddenOps.isEmpty()) null else visibleAntennaForMap(antenna, notHiddenOps)
+                        }
+                        if (filteredSiteAntennas.isEmpty()) return@forEach
+                        val isHs = filteredSiteAntennas.any { antenna ->
+                            hasVisibleHsOperator(antenna, hsColorOperatorMap)
+                        }
+                        ensureMapNotDisposed()
+                        lodSites.add(
+                            ZoomedOutAzimuthsCanvasOverlay.buildSite(
+                                filteredSiteAntennas = filteredSiteAntennas,
+                                isHs = isHs,
+                                defaultOperatorKey = defaultOperatorKey,
+                                primaryColor = safePrimaryColor,
+                                includeFh = includeFh
+                            )
+                        )
+                    }
+
+                    currentCoroutineContext().ensureActive()
+                    ensureMapNotDisposed()
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                        if (!mapViewUsable.get() || mapViewRef !== map) return@withContext
+                        macroOverlay.items.clear()
+                        fhUnclusteredOverlay.items.clear()
+                        markersOverlay.items.clear()
+                        markersOverlay.invalidate()
+                        zoomedOutAzimuthsOverlay.setSites(lodSites)
+                        map.invalidate()
+                    }
+                    return@withContext
+                }
+
+                val groupedSites = allGroupedSites.take(PowerProfile.mapMarkerCap)
 
                 // ✅ RETOUR À map : 1 seul marqueur définitif par pylône
                 val clusteredMarkers = ArrayList<org.osmdroid.views.overlay.Marker>(groupedSites.size)
@@ -5142,6 +5236,7 @@ fun MapScreen(
                     markersOverlay.items.clear()
                     markersOverlay.items.addAll(clusteredMarkers)
                     markersOverlay.invalidate()
+                    zoomedOutAzimuthsOverlay.clear()
                     map.invalidate()
                 }
             }
@@ -5224,6 +5319,9 @@ fun MapScreen(
             previouslyLoadedWithAzimuthDetails != shouldLoadWithAzimuthDetails
         ) {
             delay(PowerProfile.mapReloadDebounceMs)
+            if (isMapLibreShown) {
+                map3dViewportReloadTrigger++
+            }
             mapViewRef?.loadVisibleAntennas(viewModel)
         }
     }
@@ -5262,6 +5360,9 @@ fun MapScreen(
     }
 
     LaunchedEffect(AppConfig.radioMapCategoryMask()) {
+        if (isMapLibreShown) {
+            map3dViewportReloadTrigger++
+        }
         mapViewRef?.let { map ->
             map.loadVisibleAntennas(viewModel)
         }
@@ -5383,6 +5484,9 @@ fun MapScreen(
         AppConfig.f5G_4200.value,
         AppConfig.f5G_26000.value
     ) {
+        if (isMapLibreShown) {
+            map3dViewportReloadTrigger++
+        }
         mapViewRef?.let { map ->
             map.loadVisibleAntennas(viewModel)
         }
@@ -5942,6 +6046,7 @@ fun MapScreen(
                     overlays.add(signalQuestCoverageOverlay)
                     overlays.add(radioOverlay)
                     overlays.add(fhLinksOverlay)
+                    overlays.add(zoomedOutAzimuthsOverlay) // <-- Azimuts batchés avec LOD en dézoom
                     overlays.add(markersOverlay) // <-- Calque micro au milieu
                     overlays.add(fhUnclusteredOverlay) // <-- Antennes liées par FH non clusterisées
                     overlays.add(speedtestOverlay) // <-- Miniatures des speedtests géolocalisés
@@ -7592,6 +7697,7 @@ fun MapScreen(
                     .zoom(map3dZoom)
                     .build()
                 mapLibre.moveCamera(org.maplibre.android.camera.CameraUpdateFactory.newCameraPosition(cameraPosition))
+                map3dViewportReloadTrigger++
             }
         }
 
@@ -7630,6 +7736,9 @@ fun MapScreen(
         }
 
         LaunchedEffect(activeMapCountry) {
+            if (isMapLibreShown) {
+                map3dViewportReloadTrigger++
+            }
             mapViewRef?.loadVisibleAntennas(viewModel)
         }
 

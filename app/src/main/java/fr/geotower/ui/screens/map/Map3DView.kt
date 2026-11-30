@@ -74,8 +74,20 @@ private const val ANTENNAS_LAYER_ID = "geotower-antennas-layer"
 private const val CLUSTERS_LAYER_ID = "geotower-clusters-layer"
 private const val RADIO_MARKERS_SOURCE_ID = "geotower-radio-markers-source"
 private const val RADIO_MARKERS_LAYER_ID = "geotower-radio-markers-layer"
+private data class Map3dAntennaUpdate(
+    val collection: FeatureCollection,
+    val imagesToAdd: Map<String, Bitmap>,
+    val newSitesMap: Map<String, LocalisationEntity>,
+    val zoomedOutRaysCol: FeatureCollection,
+    val zoomedOutDotsCol: FeatureCollection
+)
+
 private const val FH_LINKS_SOURCE_ID = "geotower-fh-links-source"
 private const val FH_LINKS_LAYER_ID = "geotower-fh-links-layer"
+private const val ZOOMED_OUT_AZIMUTH_RAYS_SOURCE_ID = "geotower-zoomed-out-az-rays-source"
+private const val ZOOMED_OUT_AZIMUTH_RAYS_LAYER_ID = "geotower-zoomed-out-az-rays-layer"
+private const val ZOOMED_OUT_AZIMUTH_DOTS_SOURCE_ID = "geotower-zoomed-out-az-dots-source"
+private const val ZOOMED_OUT_AZIMUTH_DOTS_LAYER_ID = "geotower-zoomed-out-az-dots-layer"
 private const val MEASURE_LINES_SOURCE_ID = "geotower-measure-lines-source"
 private const val MEASURE_LINES_LAYER_ID = "geotower-measure-lines-layer"
 private const val MEASURE_POINTS_SOURCE_ID = "geotower-measure-points-source"
@@ -1124,6 +1136,30 @@ fun Map3DView(
         }
         style.addLayer(fhLinksLayer)
 
+        // 2b-bis. Azimuts LOD en mode dézoomé (rendu vectoriel GPU sans génération de bitmaps)
+        style.addSource(GeoJsonSource(ZOOMED_OUT_AZIMUTH_RAYS_SOURCE_ID))
+        style.addLayer(
+            LineLayer(ZOOMED_OUT_AZIMUTH_RAYS_LAYER_ID, ZOOMED_OUT_AZIMUTH_RAYS_SOURCE_ID).apply {
+                setProperties(
+                    PropertyFactory.lineColor(Expression.get("color")),
+                    PropertyFactory.lineWidth(1.8f),
+                    PropertyFactory.lineOpacity(0.85f),
+                    PropertyFactory.lineCap(Property.LINE_CAP_ROUND)
+                )
+            }
+        )
+        style.addSource(GeoJsonSource(ZOOMED_OUT_AZIMUTH_DOTS_SOURCE_ID))
+        style.addLayer(
+            CircleLayer(ZOOMED_OUT_AZIMUTH_DOTS_LAYER_ID, ZOOMED_OUT_AZIMUTH_DOTS_SOURCE_ID).apply {
+                setProperties(
+                    PropertyFactory.circleColor(Expression.get("color")),
+                    PropertyFactory.circleRadius(3.0f),
+                    PropertyFactory.circleStrokeColor("#FFFFFF"),
+                    PropertyFactory.circleStrokeWidth(0.75f)
+                )
+            }
+        )
+
         // 2c. Trait utilisateur -> antenne en mini-carte (style Osmdroid sous les marqueurs)
         style.addSource(GeoJsonSource(MINI_USER_PATH_SOURCE_ID))
         style.addLayer(
@@ -1947,6 +1983,7 @@ fun Map3DView(
         effectiveBearingStep,
         zoomClusterStep,
         AppConfig.showAzimuths.value,
+        AppConfig.keepAzimuthsWhenZoomedOut.value,
         AppConfig.showAzimuthsCone.value,
         AppConfig.showTechnoFH.value,
         isFlat2D,
@@ -1960,7 +1997,7 @@ fun Map3DView(
         if (!isStyleLoaded) return@LaunchedEffect
         val currentMapZoom = map.cameraPosition.zoom
 
-        val (collection, imagesToAdd, newSitesMap) = withContext(Dispatchers.Default) {
+        val (collection, imagesToAdd, newSitesMap, zoomedOutRaysCol, zoomedOutDotsCol) = withContext(Dispatchers.Default) {
             val selectedOperators = AppConfig.selectedOperatorKeys.value
             val showSitesInService = AppConfig.showSitesInService.value
             val showSitesOutOfService = AppConfig.showSitesOutOfService.value
@@ -1970,6 +2007,110 @@ fun Map3DView(
             val showAzimuthCones = PowerProfile.drawAzimuthCones
             val showFh = AppConfig.showTechnoFH.value
 
+            val clusterAntennas = antennas.filter { it.idAnfr.startsWith("CLUSTER_") }
+            val directAntennas = antennas.filterNot { it.idAnfr.startsWith("CLUSTER_") }
+
+            val equivalentOsmZoom = fr.geotower.utils.MapEngineConfig.mapLibreZoomToOsm(currentMapZoom, context)
+            val allGroupedDirectSites = directAntennas.groupBy { it.physicalSiteKey() }.values.toList()
+            val useZoomedOutAzimuthLod = !miniMapZoomScaling &&
+                clusterAntennas.isEmpty() &&
+                equivalentOsmZoom < 14.0 &&
+                showAzimuthLines &&
+                AppConfig.keepAzimuthsWhenZoomedOut.value &&
+                allGroupedDirectSites.size > ZoomedOutAzimuthLod.FULL_MARKER_THRESHOLD
+
+            if (useZoomedOutAzimuthLod) {
+                val maxSites = ZoomedOutAzimuthLod.maxSitesForZoom(equivalentOsmZoom, PowerProfile.isEco)
+                val sampledSites = ZoomedOutAzimuthLod.sampleSpatially(
+                    items = allGroupedDirectSites,
+                    maxSites = maxSites,
+                    latOf = { it.first().latitude },
+                    lonOf = { it.first().longitude },
+                    hasPriority = { site ->
+                        site.any { !it.azimuts.isNullOrBlank() || !it.azimutsFh.isNullOrBlank() }
+                    }
+                )
+                val sampledAntennas = sampledSites.flatten()
+                val hsOperatorMap = buildHsOperatorMap(sitesHs)
+                val zbPotentialHs = zbPotentialOutages(sampledAntennas, sitesHs)
+                val hsColorOperatorMap = if (zbPotentialHs.isEmpty()) {
+                    hsOperatorMap
+                } else {
+                    buildHsOperatorMap(sitesHs + zbPotentialHs)
+                }
+
+                val defaultOperatorKey = OperatorColors.keyFor(defaultOp)
+                val primaryColorInt = android.graphics.Color.parseColor("#3B5998")
+                val degPerDp = 360.0 / (512.0 * Math.pow(2.0, currentMapZoom))
+                val rayLenDeg = (16.0 * degPerDp).coerceIn(0.0004, 0.35)
+
+                val rayFeatures = ArrayList<Feature>(sampledSites.size * 3)
+                val dotFeatures = ArrayList<Feature>(sampledSites.size)
+                val siteLookup = HashMap<String, LocalisationEntity>(sampledSites.size)
+
+                sampledSites.forEach { siteAntennas ->
+                    val filteredSiteAntennas = siteAntennas.mapNotNull { antenna ->
+                        val activeOps = visibleOperatorKeysForAntenna(
+                            antenna = antenna,
+                            hsOperatorMap = hsOperatorMap,
+                            showSitesInService = showSitesInService,
+                            showSitesOutOfService = showSitesOutOfService,
+                            showProjectSites = showProjectSites,
+                            selectedOperatorKeys = selectedOperators
+                        )
+                        val notHiddenOps = activeOps.filterNot { operatorKey ->
+                            HiddenSitesStore.isHidden(context, antenna.physicalSiteKey(), operatorKey)
+                        }
+                        if (notHiddenOps.isEmpty()) null else antenna.copy(operateur = notHiddenOps.joinToString(", "))
+                    }
+                    if (filteredSiteAntennas.isEmpty()) return@forEach
+                    val mainAntenna = filteredSiteAntennas.first()
+                    if (mainAntenna.latitude == 0.0 && mainAntenna.longitude == 0.0) return@forEach
+
+                    val isHs = filteredSiteAntennas.any { antenna ->
+                        hasVisibleHsOperator(antenna, hsColorOperatorMap)
+                    }
+                    val built = ZoomedOutAzimuthsCanvasOverlay.buildSite(
+                        filteredSiteAntennas = filteredSiteAntennas,
+                        isHs = isHs,
+                        defaultOperatorKey = defaultOperatorKey,
+                        primaryColor = primaryColorInt,
+                        includeFh = showFh
+                    )
+                    val lonScale = 1.0 / kotlin.math.cos(Math.toRadians(built.lat)).coerceAtLeast(0.15)
+                    for (ray in built.rays) {
+                        val endLon = built.lon + ray.dx * rayLenDeg * lonScale
+                        // Note: ray.dy est en coordonnées écran (Y vers le bas), donc -ray.dy pour la latitude (nord vers le haut)
+                        val endLat = built.lat - ray.dy * rayLenDeg
+                        val lineFeat = Feature.fromGeometry(
+                            LineString.fromLngLats(
+                                listOf(
+                                    Point.fromLngLat(built.lon, built.lat),
+                                    Point.fromLngLat(endLon, endLat)
+                                )
+                            )
+                        )
+                        lineFeat.addStringProperty("color", String.format("#%06X", 0xFFFFFF and ray.colorInt))
+                        rayFeatures.add(lineFeat)
+                    }
+                    val dotFeat = Feature.fromGeometry(Point.fromLngLat(built.lon, built.lat))
+                    val dotColor = if (isHs) android.graphics.Color.parseColor("#E53935") else built.dotColorInt
+                    dotFeat.addStringProperty("color", String.format("#%06X", 0xFFFFFF and dotColor))
+                    dotFeat.addStringProperty("idAnfr", mainAntenna.idAnfr)
+                    dotFeat.addBooleanProperty("isCluster", false)
+                    dotFeatures.add(dotFeat)
+                    siteLookup[mainAntenna.idAnfr] = mainAntenna
+                }
+
+                return@withContext Map3dAntennaUpdate(
+                    FeatureCollection.fromFeatures(emptyList()),
+                    emptyMap(),
+                    siteLookup,
+                    FeatureCollection.fromFeatures(rayFeatures),
+                    FeatureCollection.fromFeatures(dotFeatures)
+                )
+            }
+
             val hsOperatorMap = buildHsOperatorMap(sitesHs)
             val zbPotentialHs = zbPotentialOutages(antennas, sitesHs)
             val hsColorOperatorMap = if (zbPotentialHs.isEmpty()) {
@@ -1977,9 +2118,6 @@ fun Map3DView(
             } else {
                 buildHsOperatorMap(sitesHs + zbPotentialHs)
             }
-
-            val clusterAntennas = antennas.filter { it.idAnfr.startsWith("CLUSTER_") }
-            val directAntennas = antennas.filterNot { it.idAnfr.startsWith("CLUSTER_") }
 
             // En 2D, les pylônes ne sont pas dessinés : inutile de requêter la table support
             val visibleAnfrIds = if (isFlat2D) emptyList() else directAntennas.map { it.idAnfr }.distinct()
@@ -2037,11 +2175,10 @@ fun Map3DView(
             }
 
             // 1.1 Regroupement micro à l'écran en MapLibre 2D (identique à RadiusMarkerClusterer d'Osmdroid)
-            val equivalentOsmZoom = fr.geotower.utils.MapEngineConfig.mapLibreZoomToOsm(currentMapZoom, context)
             val microClusterRadiusPx = Math.round(
                 MapClusterStrengthProfile.nearbyRadiusPx(equivalentOsmZoom, clusterStrength) * 0.5f
             )
-            val groupedDirectSites = directAntennas.groupBy { it.physicalSiteKey() }.values.take(PowerProfile.mapMarkerCap)
+            val groupedDirectSites = allGroupedDirectSites.take(PowerProfile.mapMarkerCap)
             val sitesToRenderIndividually = mutableListOf<List<LocalisationEntity>>()
             if (isFlat2D && clusterAntennas.isEmpty() && microClusterRadiusPx > 0 && groupedDirectSites.size > 1) {
                 val radiusDp = microClusterRadiusPx / density.coerceAtLeast(1f)
@@ -2229,7 +2366,13 @@ fun Map3DView(
                 siteLookup[mainAntenna.idAnfr] = mainAntenna
             }
 
-            Triple(FeatureCollection.fromFeatures(features), images, siteLookup)
+            Map3dAntennaUpdate(
+                FeatureCollection.fromFeatures(features),
+                images,
+                siteLookup,
+                FeatureCollection.fromFeatures(emptyList()),
+                FeatureCollection.fromFeatures(emptyList())
+            )
         }
 
         // Ajout des images manquantes au style MapLibre
@@ -2240,8 +2383,9 @@ fun Map3DView(
         }
 
         sitesMap = newSitesMap
-        val source = style.getSourceAs<GeoJsonSource>(ANTENNAS_SOURCE_ID)
-        source?.setGeoJson(collection)
+        style.getSourceAs<GeoJsonSource>(ANTENNAS_SOURCE_ID)?.setGeoJson(collection)
+        style.getSourceAs<GeoJsonSource>(ZOOMED_OUT_AZIMUTH_RAYS_SOURCE_ID)?.setGeoJson(zoomedOutRaysCol)
+        style.getSourceAs<GeoJsonSource>(ZOOMED_OUT_AZIMUTH_DOTS_SOURCE_ID)?.setGeoJson(zoomedOutDotsCol)
     }
 
     // Marqueurs radio annexes (FM, DAB+, TV, PMR…)
@@ -2492,7 +2636,7 @@ fun Map3DView(
                                 screenPoint.x + hitRadiusPx,
                                 screenPoint.y + hitRadiusPx
                             )
-                            val rendered = map.queryRenderedFeatures(hitRect, ANTENNAS_LAYER_ID, CLUSTERS_LAYER_ID)
+                            val rendered = map.queryRenderedFeatures(hitRect, ANTENNAS_LAYER_ID, ZOOMED_OUT_AZIMUTH_DOTS_LAYER_ID, CLUSTERS_LAYER_ID)
                             if (rendered.isNotEmpty()) {
                                 val maxHitSq = hitRadiusPx * hitRadiusPx
                                 val feat = rendered
@@ -2570,7 +2714,7 @@ fun Map3DView(
                                 screenPoint.x + hitRadiusPx,
                                 screenPoint.y + hitRadiusPx
                             )
-                            val rendered = map.queryRenderedFeatures(hitRect, ANTENNAS_LAYER_ID)
+                            val rendered = map.queryRenderedFeatures(hitRect, ANTENNAS_LAYER_ID, ZOOMED_OUT_AZIMUTH_DOTS_LAYER_ID)
                             if (rendered.isEmpty()) return@addOnMapLongClickListener false
                             val maxHitSq = hitRadiusPx * hitRadiusPx
                             val feat = rendered
