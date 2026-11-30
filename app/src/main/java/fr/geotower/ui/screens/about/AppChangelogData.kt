@@ -27,10 +27,16 @@ data class ChangelogMilestone(
 object AppChangelogRepository {
     val milestones: List<ChangelogMilestone> = listOf(
         ChangelogMilestone(
-            versionName = "2.1.58",
+            versionName = "2.1.59",
             releaseDate = "2026-11-30",
             isCurrent = true,
             badge = MilestoneBadge.CURRENT,
+            summary = "Centrage automatique sur la zone la plus dense depuis les statistiques et ajustements MapLibre",
+            itemResIds = listOf(R.string.appstrings_release_v2159_summary_stats_densest_focus_and_maplibre)
+        ),
+        ChangelogMilestone(
+            versionName = "2.1.58",
+            releaseDate = "2026-11-30",
             summary = "Restauration automatique des filtres après aperçu statistique et synchronisation du pays",
             itemResIds = listOf(R.string.appstrings_release_v2158_summary_stats_temp_filter_and_country_sync)
         ),

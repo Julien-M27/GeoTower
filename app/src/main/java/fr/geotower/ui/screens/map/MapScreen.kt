@@ -1776,6 +1776,7 @@ fun MapScreen(
     }
     val isSharedPhotoSelectionMode = pendingSharedPhotoDraftId != null && pendingSharedPhotoCount > 0
     val isComparatorSelectionMode = !compareSlot.isNullOrBlank()
+    val isStatsFilterMode = !statsFilterId.isNullOrBlank()
 
     fun isMapProviderEnabled(providerId: Int): Boolean {
         return when (providerId) {
@@ -7181,7 +7182,7 @@ fun MapScreen(
         )
         val useCompactCompassPlacement = configuration.screenHeightDp < 600
         val showCompassInMapHeader = showCompass && AppConfig.hasCompass.value &&
-            isLandscapeLayout && !isPlannerMode
+            (isStatsFilterMode || (isLandscapeLayout && !isPlannerMode))
         val compassEndPadding by animateDpAsState(
             targetValue = if (isLandscapeLayout && !useCompactCompassPlacement) {
                 (maxWidth * 0.12f).coerceIn(sizing.spacing(144.dp), sizing.spacing(320.dp))
@@ -7352,7 +7353,7 @@ fun MapScreen(
         val trackingDrawerHeight = (trackingButtonHeight * trackingRowCount.toFloat()) +
             (trackingButtonSpacing * (trackingRowCount - 1).toFloat())
         val isBottomNavActive = AppConfig.isBottomNavRootTab("map")
-        val isBottomNavBarVisible = isBottomNavActive && !isPlannerMode && !isSharedPhotoSelectionMode && !isComparatorSelectionMode
+        val isBottomNavBarVisible = isBottomNavActive && !isPlannerMode && !isSharedPhotoSelectionMode && !isComparatorSelectionMode && !isStatsFilterMode
         val systemNavBars = WindowInsets.navigationBars.asPaddingValues()
         val rawBottomNavPadding = systemNavBars.calculateBottomPadding()
 
@@ -7410,7 +7411,7 @@ fun MapScreen(
         // layout, son emprise est alors stable à cet endroit et Partager reste masqué sans laisser
         // un espace vide entre le bouton Retour et les contrôles de mesure.
         val showFloatingShareButton = showShareButton && !isComparatorSelectionMode &&
-            (!AppConfig.isBottomNavRootTab("map") || isSharedPhotoSelectionMode || isPlannerMode)
+            (!AppConfig.isBottomNavRootTab("map") || isSharedPhotoSelectionMode || isPlannerMode || isStatsFilterMode)
         val topLeftExtraButtonsCount = (if (is3DSupported) 1 else 0) + (if (showFloatingShareButton) 1 else 0)
         val topLeftButtonsHeight = mapControlButtonDiameter +
             (mapControlButtonDiameter + sizing.spacing(8.dp)) * topLeftExtraButtonsCount
@@ -7566,17 +7567,17 @@ fun MapScreen(
         var showMapSwitchToast by remember { mutableStateOf(false) }
 
         LaunchedEffect(mapViewRef, mapLibreMapRef, pendingCountryViewport) {
-            val targetCountry = pendingCountryViewport ?: return@LaunchedEffect
+            val targetViewport = pendingCountryViewport ?: return@LaunchedEffect
             if (mapViewRef == null && mapLibreMapRef == null) return@LaunchedEffect
             fr.geotower.data.db.DatabaseCountryStore.consumePendingMapCountryViewport()
             manualMapCountry = null
-            val targetPoint = GeoPoint(targetCountry.defaultMapLat, targetCountry.defaultMapLon)
-            val targetZoom = targetCountry.defaultMapZoom
-            currentLat = targetCountry.defaultMapLat
+            val targetPoint = GeoPoint(targetViewport.lat, targetViewport.lon)
+            val targetZoom = targetViewport.zoom
+            currentLat = targetViewport.lat
             currentZoom = targetZoom
             lastStableMapCenter = targetPoint
-            map3dLat = targetCountry.defaultMapLat
-            map3dLon = targetCountry.defaultMapLon
+            map3dLat = targetViewport.lat
+            map3dLon = targetViewport.lon
             map3dZoom = (targetZoom - mapLibreZoomOffset).coerceAtLeast(1.0)
             mapViewRef?.let { map ->
                 map.controller.stopAnimation(false)
@@ -7587,17 +7588,18 @@ fun MapScreen(
             }
             mapLibreMapRef?.let { mapLibre ->
                 val cameraPosition = org.maplibre.android.camera.CameraPosition.Builder()
-                    .target(org.maplibre.android.geometry.LatLng(targetCountry.defaultMapLat, targetCountry.defaultMapLon))
+                    .target(org.maplibre.android.geometry.LatLng(targetViewport.lat, targetViewport.lon))
                     .zoom(map3dZoom)
                     .build()
                 mapLibre.moveCamera(org.maplibre.android.camera.CameraUpdateFactory.newCameraPosition(cameraPosition))
             }
         }
 
-        LaunchedEffect(currentLat, map3dLon, manualMapCountry) {
+        LaunchedEffect(isMapLibreShown, currentLat, map3dLat, map3dLon, manualMapCountry) {
             val targetCountry = manualMapCountry ?: run {
-                val centerLon = mapViewRef?.mapCenter?.longitude ?: map3dLon
-                fr.geotower.data.db.DatabaseCountry.forCoordinates(currentLat, centerLon)
+                val centerLat = if (isMapLibreShown) map3dLat else currentLat
+                val centerLon = if (isMapLibreShown) map3dLon else (mapViewRef?.mapCenter?.longitude ?: map3dLon)
+                fr.geotower.data.db.DatabaseCountry.forCoordinates(centerLat, centerLon)
             }
             if (targetCountry != activeMapCountry) {
                 fr.geotower.data.db.DatabaseCountryStore.setActive(context, targetCountry)
@@ -7605,6 +7607,11 @@ fun MapScreen(
         }
 
         LaunchedEffect(activeMapCountry, mapSwitchCheckTrigger) {
+            if (isMapLibreShown) {
+                map3dViewportReloadTrigger++
+            } else {
+                mapViewRef?.loadVisibleAntennas(viewModel)
+            }
             val online = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 fr.geotower.data.api.LiveDatabaseStatus.isInUse(context, activeMapCountry)
             }
@@ -8044,8 +8051,8 @@ fun MapScreen(
             Box(modifier = Modifier.fillMaxWidth().padding(horizontal = sizing.spacing(16.dp))) {
                 // En mode simplifié la carte est la racine : le retour n'a plus de sens, le bouton
                 // ouvre le tiroir. La sélection de photo partagée garde en revanche son « annuler ».
-                val showSimpleModeMenuButton = onOpenSimpleModeMenu != null && !isSharedPhotoSelectionMode && !isComparatorSelectionMode
-                val showBackButton = !AppConfig.isBottomNavRootTab("map") || isSharedPhotoSelectionMode || isPlannerMode || isComparatorSelectionMode
+                val showSimpleModeMenuButton = onOpenSimpleModeMenu != null && !isSharedPhotoSelectionMode && !isComparatorSelectionMode && !isStatsFilterMode
+                val showBackButton = !AppConfig.isBottomNavRootTab("map") || isSharedPhotoSelectionMode || isPlannerMode || isComparatorSelectionMode || isStatsFilterMode
                 if (showSimpleModeMenuButton || showBackButton) {
                     SmallFloatingButton(
                         icon = if (showSimpleModeMenuButton) Icons.Default.Menu else Icons.AutoMirrored.Filled.ArrowBack,
@@ -8095,7 +8102,11 @@ fun MapScreen(
                         // Avec un trajet ouvert, la carte n'est plus « la carte des antennes » : elle
                         // sert la tournée, et son en-tête doit le dire.
                         Text(
-                            text = if (isPlannerMode) txtTripMapTitle else txtMapTitle,
+                            text = when {
+                                isStatsFilterMode -> stringResource(R.string.appstrings_stats_title)
+                                isPlannerMode -> txtTripMapTitle
+                                else -> txtMapTitle
+                            },
                             style = sizing.textStyle(MaterialTheme.typography.titleMedium),
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = sizing.spacing(24.dp), vertical = sizing.spacing(12.dp))
@@ -8134,7 +8145,7 @@ fun MapScreen(
                         // clique des marqueurs d'antennes pour poser des étapes, donc là que choisir
                         // lesquelles voir a un sens. En consultation et en suivi, on ne clique plus
                         // d'antennes et le panneau n'aurait rien à régler d'utile.
-                        if (!isPlannerMode || tripMode == TRIP_MODE_EDIT) {
+                        if (!isStatsFilterMode && (!isPlannerMode || tripMode == TRIP_MODE_EDIT)) {
                             SmallFloatingButton(
                                 icon = Icons.Default.Tune,
                                 desc = txtFilter
@@ -8150,10 +8161,40 @@ fun MapScreen(
                 }
             } // fin de la barre du haut habituelle
 
+            val statsFilterSummary = remember(statsFilterId) {
+                MapFilterDefaults.getTemporarySessionLabel(statsFilterId)
+            }
+            AnimatedVisibility(
+                visible = isStatsFilterMode && !statsFilterSummary.isNullOrBlank(),
+                enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
+                exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top)
+            ) {
+                Surface(
+                    modifier = Modifier.padding(start = sizing.spacing(88.dp), top = sizing.spacing(10.dp), end = sizing.spacing(88.dp)),
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.94f),
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    shadowElevation = 4.dp,
+                    border = BorderStroke(
+                        1.dp,
+                        MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.12f)
+                    )
+                ) {
+                    Text(
+                        text = statsFilterSummary.orEmpty(),
+                        modifier = Modifier.padding(horizontal = sizing.spacing(14.dp), vertical = sizing.spacing(8.dp)),
+                        fontSize = sizing.text(12.sp),
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
             AnimatedVisibility(
                 // Même règle que le bouton Filtres : annoncer des filtres actifs là où on ne peut
                 // pas les régler serait une impasse.
-                visible = activeMapFilterSummary != null && !isSearchActive &&
+                visible = activeMapFilterSummary != null && !isSearchActive && !isStatsFilterMode &&
                     !isSharedPhotoSelectionMode && !isComparatorSelectionMode && (!isPlannerMode || tripMode == TRIP_MODE_EDIT),
                 enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
                 exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top)
@@ -8408,7 +8449,7 @@ fun MapScreen(
                 }
             }
 
-            if (showToolbox && !isPlannerMode && !isComparatorSelectionMode && !isSharedPhotoSelectionMode) {
+            if (showToolbox && !isPlannerMode && !isComparatorSelectionMode && !isSharedPhotoSelectionMode && !isStatsFilterMode) {
                 val toolboxContent: @Composable () -> Unit = {
                     Box(modifier = recordToolboxBounds) {
                         AntennaMapToolBox(

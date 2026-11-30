@@ -266,6 +266,7 @@ fun SharedMiniMapCard(
                 isFlat2D = true,
                 miniMapZoomScaling = true,
                 minMapZoom = fr.geotower.utils.MapEngineConfig.osmZoomToMapLibre(minAllowedOsmZoom, context),
+                inactiveOperatorKeys = inactiveOperatorKeys,
                 userToAntennaTarget = if (showUserToAntenna) centerLat to centerLon else null,
                 onMapClick = { lat, lon -> currentOnMapTap?.invoke(lat, lon) },
                 onCameraChange = { _, _, _, _ -> },

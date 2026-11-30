@@ -127,6 +127,12 @@ data class CommuneSiteCountRow(
     @ColumnInfo(name = "count") val count: Int
 )
 
+data class OperatorDensestLocationRow(
+    @ColumnInfo(name = "avg_lat") val avgLat: Double,
+    @ColumnInfo(name = "avg_lon") val avgLon: Double,
+    @ColumnInfo(name = "cnt") val count: Int
+)
+
 @Dao
 interface GeoTowerDao {
 
@@ -2047,6 +2053,39 @@ interface GeoTowerDao {
         AND (l.band_mask & :bandMask) != 0
     """)
     suspend fun getSupportCountByOperatorAndBand(operatorNames: List<String>, bandMask: Int): Int
+
+    @Query("""
+        SELECT
+            AVG(l.latitude) AS avg_lat,
+            AVG(l.longitude) AS avg_lon,
+            COUNT(*) AS cnt
+        FROM localisation l
+        LEFT JOIN technique t ON l.id_anfr = t.id_anfr
+        LEFT JOIN ref_statut st ON t.statut_id = st.id
+        WHERE l.operateur_id IN (:operatorIds)
+        AND (:techMask = 0 OR (l.tech_mask & :techMask) != 0)
+        AND (:bandMask = 0 OR (l.band_mask & :bandMask) != 0)
+        AND (
+            :activeOnly = 0
+            OR COALESCE(t.has_active, 0) = 1
+            OR COALESCE(st.libelle, '') IN ('En service', 'Techniquement opérationnel', 'Techniquement operationnel')
+        )
+        AND (
+            :regionMode = 0
+            OR (:regionMode = 1 AND (l.latitude < 41.0 OR l.latitude > 52.0 OR l.longitude < -6.0 OR l.longitude > 10.5))
+            OR (:regionMode = 2 AND l.latitude BETWEEN 41.0 AND 52.0 AND l.longitude BETWEEN -6.0 AND 10.5)
+        )
+        GROUP BY CAST(ROUND(l.latitude) AS INTEGER), CAST(ROUND(l.longitude) AS INTEGER)
+        ORDER BY cnt DESC
+        LIMIT 1
+    """)
+    suspend fun getDensestOperatorLocation(
+        operatorIds: List<Int>,
+        techMask: Int,
+        bandMask: Int,
+        activeOnly: Int,
+        regionMode: Int
+    ): OperatorDensestLocationRow?
 
     @Query("""
         SELECT DISTINCT

@@ -65,6 +65,7 @@ import fr.geotower.utils.radioFrequencyLabel
 import androidx.compose.ui.res.stringResource
 import fr.geotower.R
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
@@ -226,25 +227,89 @@ internal fun buildStatsMapFilterReference(
     )
 }
 
-private fun openMapForStat(
+private fun techMaskForStatsTech(tech: String?): Int = when (tech?.let(::normalizeTech)) {
+    "2G" -> 1
+    "3G" -> 2
+    "4G" -> 4
+    "5G" -> 8
+    else -> 0
+}
+
+private fun regionModeForStat(
+    country: fr.geotower.data.db.DatabaseCountry,
+    stat: OperatorStatValue
+): Int {
+    if (country != fr.geotower.data.db.DatabaseCountry.FR) return 0
+    if (stat.regionSuffixRes != null) return 1
+    return if (OperatorColors.specForKey(stat.colorKey)?.region == OperatorRegion.METRO) 2 else 1
+}
+
+private fun formatStatsDetailSummary(
+    context: Context,
+    stat: OperatorStatValue,
+    scopeLabel: String,
+    displayMode: StatsDisplayMode
+): String {
+    val operatorLabel = stat.regionSuffixRes?.let { suffixRes ->
+        context.getString(
+            R.string.appstrings_operator_display_with_region,
+            stat.name,
+            context.getString(suffixRes)
+        )
+    } ?: stat.name
+    val countLabel = when (displayMode) {
+        StatsDisplayMode.Sites -> stat.totalCount.toString()
+        StatsDisplayMode.Active -> stat.activeCount.toString()
+        StatsDisplayMode.Both -> if (stat.totalCount == 0) "0" else "${stat.activeCount.coerceIn(0, stat.totalCount)}/${stat.totalCount}"
+    }
+    return "$operatorLabel • $scopeLabel • $countLabel"
+}
+
+private suspend fun openMapForStat(
     context: Context,
     prefs: android.content.SharedPreferences,
     navController: NavController,
+    repository: AnfrRepository,
     country: fr.geotower.data.db.DatabaseCountry,
-    operatorKey: String,
+    stat: OperatorStatValue,
+    scopeLabel: String,
     tech: String?,
     bandMask: Int?,
     displayMode: StatsDisplayMode
 ) {
-    fr.geotower.data.db.DatabaseCountryStore.requestMapViewportForCountry(context, country)
+    fr.geotower.data.db.DatabaseCountryStore.setActive(context, country)
+    val densestLocation = repository.getDensestOperatorLocation(
+        operatorKey = stat.colorKey,
+        techMask = techMaskForStatsTech(tech),
+        bandMask = bandMask ?: 0,
+        activeOnly = displayMode == StatsDisplayMode.Active,
+        regionMode = regionModeForStat(country, stat)
+    )
+    val targetLat = densestLocation?.first ?: country.defaultMapLat
+    val targetLon = densestLocation?.second ?: country.defaultMapLon
+    val targetZoom = if (densestLocation != null) 8.5 else country.defaultMapZoom
+
+    fr.geotower.data.db.DatabaseCountryStore.requestMapViewportForCountry(
+        context = context,
+        country = country,
+        lat = targetLat,
+        lon = targetLon,
+        zoom = targetZoom
+    )
     val reference = buildStatsMapFilterReference(
-        operatorKey = operatorKey,
+        operatorKey = stat.colorKey,
         tech = tech,
         bandMask = bandMask,
         displayMode = displayMode
     )
     val sessionId = java.util.UUID.randomUUID().toString()
-    MapFilterDefaults.beginTemporarySession(sessionId, prefs, reference)
+    val summaryLabel = formatStatsDetailSummary(
+        context = context,
+        stat = stat,
+        scopeLabel = scopeLabel,
+        displayMode = displayMode
+    )
+    MapFilterDefaults.beginTemporarySession(sessionId, prefs, reference, label = summaryLabel)
     navController.navigate("map?statsFilterId=${android.net.Uri.encode(sessionId)}") {
         launchSingleTop = true
     }
@@ -556,6 +621,7 @@ fun StatisticsScreen(
     val defaultOp = AppConfig.defaultOperator.value
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("GeoTowerPrefs", Context.MODE_PRIVATE) }
+    val coroutineScope = rememberCoroutineScope()
     val uiStyle = LocalGeoTowerUiStyle.current
     val sizing = uiStyle.sizing
 
@@ -760,16 +826,20 @@ fun StatisticsScreen(
                             displayMode = effectiveDisplayMode,
                             onClick = card.onClick,
                             onBarClick = { stat ->
-                                openMapForStat(
-                                    context = context,
-                                    prefs = prefs,
-                                    navController = navController,
-                                    country = selectedCountry,
-                                    operatorKey = stat.colorKey,
-                                    tech = card.techFilter,
-                                    bandMask = null,
-                                    displayMode = effectiveDisplayMode
-                                )
+                                coroutineScope.launch {
+                                    openMapForStat(
+                                        context = context,
+                                        prefs = prefs,
+                                        navController = navController,
+                                        repository = repository,
+                                        country = selectedCountry,
+                                        stat = stat,
+                                        scopeLabel = card.techFilter ?: card.title,
+                                        tech = card.techFilter,
+                                        bandMask = null,
+                                        displayMode = effectiveDisplayMode
+                                    )
+                                }
                             }
                         )
                     }
@@ -829,6 +899,7 @@ fun FrequencyStatsDetailScreen(navController: NavController, repository: AnfrRep
     val normalizedTech = remember(tech) { normalizeTech(tech) }
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("GeoTowerPrefs", Context.MODE_PRIVATE) }
+    val coroutineScope = rememberCoroutineScope()
 
     val mainBgColor = if (isDark && isOledMode) Color.Black else MaterialTheme.colorScheme.background
     val cardBgColor = MaterialTheme.colorScheme.surfaceVariant
@@ -955,16 +1026,20 @@ fun FrequencyStatsDetailScreen(navController: NavController, repository: AnfrRep
                                 bgColor = cardBgColor,
                                 displayMode = effectiveDisplayMode,
                                 onBarClick = { stat ->
-                                    openMapForStat(
-                                        context = context,
-                                        prefs = prefs,
-                                        navController = navController,
-                                        country = selectedCountry,
-                                        operatorKey = stat.colorKey,
-                                        tech = normalizedTech,
-                                        bandMask = band.mask,
-                                        displayMode = effectiveDisplayMode
-                                    )
+                                    coroutineScope.launch {
+                                        openMapForStat(
+                                            context = context,
+                                            prefs = prefs,
+                                            navController = navController,
+                                            repository = repository,
+                                            country = selectedCountry,
+                                            stat = stat,
+                                            scopeLabel = band.title,
+                                            tech = normalizedTech,
+                                            bandMask = band.mask,
+                                            displayMode = effectiveDisplayMode
+                                        )
+                                    }
                                 }
                             )
                         }

@@ -55,6 +55,13 @@ enum class DatabaseCountry(
     }
 }
 
+data class PendingMapViewport(
+    val country: DatabaseCountry,
+    val lat: Double = country.defaultMapLat,
+    val lon: Double = country.defaultMapLon,
+    val zoom: Double = country.defaultMapZoom
+)
+
 object DatabaseCountryStore {
     private const val PREFS_NAME = "GeoTowerPrefs"
     private const val KEY_ACTIVE_COUNTRY = "active_database_country"
@@ -78,8 +85,8 @@ object DatabaseCountryStore {
     private val _defaultCountryState = mutableStateOf(DatabaseCountry.FR)
     val defaultCountryState: State<DatabaseCountry> get() = _defaultCountryState
 
-    private val _pendingMapCountryViewport = mutableStateOf<DatabaseCountry?>(null)
-    val pendingMapCountryViewport: State<DatabaseCountry?> get() = _pendingMapCountryViewport
+    private val _pendingMapCountryViewport = mutableStateOf<PendingMapViewport?>(null)
+    val pendingMapCountryViewport: State<PendingMapViewport?> get() = _pendingMapCountryViewport
 
     fun getDefault(context: Context? = null): DatabaseCountry {
         if (!defaultInitialized && context != null) {
@@ -141,19 +148,30 @@ object DatabaseCountryStore {
         }
     }
 
-    fun requestMapViewportForCountry(context: Context, country: DatabaseCountry) {
+    fun requestMapViewportForCountry(
+        context: Context,
+        country: DatabaseCountry,
+        lat: Double = country.defaultMapLat,
+        lon: Double = country.defaultMapLon,
+        zoom: Double = country.defaultMapZoom
+    ) {
         val appContext = context.applicationContext
         setActive(appContext, country)
         appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
-            .putFloat("last_map_lat", country.defaultMapLat.toFloat())
-            .putFloat("last_map_lon", country.defaultMapLon.toFloat())
-            .putFloat("last_map_zoom", country.defaultMapZoom.toFloat())
+            .putFloat("last_map_lat", lat.toFloat())
+            .putFloat("last_map_lon", lon.toFloat())
+            .putFloat("last_map_zoom", zoom.toFloat())
             .apply()
-        _pendingMapCountryViewport.value = country
+        _pendingMapCountryViewport.value = PendingMapViewport(
+            country = country,
+            lat = lat,
+            lon = lon,
+            zoom = zoom
+        )
     }
 
-    fun consumePendingMapCountryViewport(): DatabaseCountry? {
+    fun consumePendingMapCountryViewport(): PendingMapViewport? {
         val target = _pendingMapCountryViewport.value
         _pendingMapCountryViewport.value = null
         return target
