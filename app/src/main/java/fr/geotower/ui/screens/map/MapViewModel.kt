@@ -441,6 +441,23 @@ class MapViewModel(
                             detailBackedBandMask = detailBackedBandMask,
                             selectedOperatorKeys = effectiveOperatorKeys
                         )
+                    } else if (keepDetailedAzimuths && zoom < 12.0 && cityPolygons == null &&
+                        !hasOperatorFilter && !isTimeSliderActive && !AppConfig.hideUndergroundSites.value
+                    ) {
+                        val (stride, limit) = when {
+                            zoom < 7.0 -> 97 to 12_000
+                            zoom < 8.5 -> 47 to 12_000
+                            zoom < 10.5 -> 19 to 12_000
+                            else -> 7 to 12_000
+                        }
+                        repository.getSampledAntennasInBox(
+                            latNorth = latNorth,
+                            lonEast = lonEast,
+                            latSouth = latSouth,
+                            lonWest = lonWest,
+                            stride = stride,
+                            limit = limit
+                        )
                     } else {
                         repository.getAntennasInBox(
                             latNorth,

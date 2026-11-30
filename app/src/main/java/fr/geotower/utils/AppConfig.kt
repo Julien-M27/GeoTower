@@ -633,7 +633,7 @@ object AppConfig {
         mapLibreUseVector.value = prefs.getBoolean(PREF_MAPLIBRE_USE_VECTOR, false)
         mapLocationZoom.intValue = MapDisplayPrefs.locationZoom.read(prefs)
             .coerceIn(MIN_MAP_LOCATION_ZOOM, MAX_MAP_LOCATION_ZOOM)
-        mapClusterStrength.intValue = MapDisplayPrefs.mapClusterStrength.read(prefs)
+        mapClusterStrength.intValue = MapDisplayPrefs.mapClusterStrength.read(prefs).coerceIn(10, 100)
             .coerceIn(0, 100)
         val legacyShowRadioSites = MapDisplayPrefs.showRadioSites.read(prefs)
         showRadioTv.value = prefs.getBoolean(PREF_SHOW_RADIO_TV, legacyShowRadioSites)

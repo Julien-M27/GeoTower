@@ -204,6 +204,41 @@ interface GeoTowerDao {
         maxLon: Double
     ): List<LocalisationEntity>
 
+    @Query("""
+        SELECT
+            l.id_anfr,
+            o.libelle AS operateur,
+            l.latitude,
+            l.longitude,
+            l.azimuts,
+            l.code_insee,
+            l.azimuts_fh,
+            l.tech_mask,
+            l.band_mask,
+            l.arcep_nidt,
+            l.is_zb,
+            COALESCE(st.libelle, '') AS statut,
+            COALESCE(t.has_active, 1) AS has_active,
+            COALESCE(NULLIF(t.date_service, ''), NULLIF(t.date_implantation, '')) AS date_service,
+            0 AS has_underground_support
+        FROM localisation l
+        LEFT JOIN ref_operateur o ON l.operateur_id = o.id
+        LEFT JOIN technique t ON l.id_anfr = t.id_anfr
+        LEFT JOIN ref_statut st ON t.statut_id = st.id
+        WHERE l.latitude BETWEEN :minLat AND :maxLat
+        AND l.longitude BETWEEN :minLon AND :maxLon
+        AND (:stride <= 1 OR (l.rowid % :stride) = 0)
+        LIMIT :limit
+    """)
+    suspend fun getLocalisationsInBoxSampled(
+        minLat: Double,
+        maxLat: Double,
+        minLon: Double,
+        maxLon: Double,
+        stride: Int,
+        limit: Int
+    ): List<LocalisationEntity>
+
     @Query("SELECT id, libelle FROM ref_operateur")
     suspend fun getAllOperators(): List<RefOperateurDbEntity>
 
