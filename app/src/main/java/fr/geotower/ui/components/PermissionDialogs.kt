@@ -2,11 +2,15 @@ package fr.geotower.ui.components
 
 import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -16,12 +20,14 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import fr.geotower.R
 import fr.geotower.utils.LocationReadiness
 import fr.geotower.utils.locationReadiness
@@ -119,6 +125,86 @@ fun rememberLocationFixAction(
                 )
                 LocationReadiness.ServicesOff -> openLocationSourceSettings(context)
                 LocationReadiness.Ready -> {}
+            }
+        }
+    }
+}
+
+/**
+ * Lanceur de sélection d'images avec demande préalable de READ_MEDIA_IMAGES / READ_EXTERNAL_STORAGE
+ * et ACCESS_MEDIA_LOCATION afin de préserver les coordonnées GPS EXIF d'origine.
+ */
+@Composable
+fun rememberGalleryImagePickerLauncher(
+    onImagesSelected: (List<Uri>) -> Unit
+): () -> Unit {
+    val context = LocalContext.current
+    val activity = LocalActivity.current
+    val currentOnImagesSelected by rememberUpdatedState(onImagesSelected)
+    var showMediaPermissionDialog by remember { mutableStateOf(false) }
+
+    val imagePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetMultipleContents()
+    ) { uris: List<Uri> ->
+        currentOnImagesSelected(uris)
+    }
+
+    val mediaPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { result ->
+        val allGranted = result.values.all { it }
+        if (allGranted) {
+            imagePickerLauncher.launch("image/*")
+        } else {
+            val canAskAgain = activity?.let { act ->
+                result.keys.any { perm ->
+                    ActivityCompat.shouldShowRequestPermissionRationale(act, perm)
+                }
+            } ?: false
+            if (!canAskAgain) {
+                showMediaPermissionDialog = true
+            } else {
+                imagePickerLauncher.launch("image/*")
+            }
+        }
+    }
+
+    if (showMediaPermissionDialog) {
+        PermissionSettingsDialog(
+            title = stringResource(R.string.permission_photos_settings_title),
+            message = stringResource(R.string.permission_photos_settings_desc),
+            icon = Icons.Default.PhotoLibrary,
+            confirmLabel = stringResource(R.string.permission_open_settings),
+            dismissLabel = stringResource(R.string.permission_continue_without),
+            onConfirm = {
+                showMediaPermissionDialog = false
+                openAppLocationSettings(context)
+            },
+            onDismiss = {
+                showMediaPermissionDialog = false
+                imagePickerLauncher.launch("image/*")
+            }
+        )
+    }
+
+    return remember(context, imagePickerLauncher, mediaPermissionLauncher) {
+        {
+            val requiredPermissions = buildList {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    add(Manifest.permission.READ_MEDIA_IMAGES)
+                } else {
+                    add(Manifest.permission.READ_EXTERNAL_STORAGE)
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    add(Manifest.permission.ACCESS_MEDIA_LOCATION)
+                }
+            }.filter {
+                ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED
+            }
+            if (requiredPermissions.isNotEmpty()) {
+                mediaPermissionLauncher.launch(requiredPermissions.toTypedArray())
+            } else {
+                imagePickerLauncher.launch("image/*")
             }
         }
     }

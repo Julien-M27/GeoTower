@@ -141,9 +141,7 @@ fun SpeedtestsScreen(
     var showDeleteSelectedConfirm by remember { mutableStateOf(false) }
     var focusedEntryId by rememberSaveable { mutableStateOf<String?>(null) }
 
-    val imagePickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetMultipleContents()
-    ) { uris: List<Uri> ->
+    val launchGalleryPicker = fr.geotower.ui.components.rememberGalleryImagePickerLauncher { uris ->
         if (uris.isNotEmpty() && !isImporting) {
             isImporting = true
             scope.launch {
@@ -153,66 +151,9 @@ fun SpeedtestsScreen(
         }
     }
 
-    val activity = LocalActivity.current
-    var showMediaPermissionDialog by remember { mutableStateOf(false) }
-
-    val mediaPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestMultiplePermissions()
-    ) { result ->
-        val allGranted = result.values.all { it }
-        if (allGranted) {
-            imagePickerLauncher.launch("image/*")
-        } else {
-            val canAskAgain = activity?.let { act ->
-                result.keys.any { perm ->
-                    ActivityCompat.shouldShowRequestPermissionRationale(act, perm)
-                }
-            } ?: false
-            if (!canAskAgain) {
-                showMediaPermissionDialog = true
-            } else {
-                imagePickerLauncher.launch("image/*")
-            }
-        }
-    }
-
-    if (showMediaPermissionDialog) {
-        fr.geotower.ui.components.PermissionSettingsDialog(
-            title = stringResource(R.string.permission_photos_settings_title),
-            message = stringResource(R.string.permission_photos_settings_desc),
-            icon = Icons.Default.PhotoLibrary,
-            confirmLabel = stringResource(R.string.permission_open_settings),
-            dismissLabel = stringResource(R.string.permission_continue_without),
-            onConfirm = {
-                showMediaPermissionDialog = false
-                fr.geotower.utils.openAppLocationSettings(context)
-            },
-            onDismiss = {
-                showMediaPermissionDialog = false
-                imagePickerLauncher.launch("image/*")
-            }
-        )
-    }
-
     val launchImagePicker: () -> Unit = {
         if (!isImporting) {
-            val requiredPermissions = buildList {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    add(Manifest.permission.READ_MEDIA_IMAGES)
-                } else {
-                    add(Manifest.permission.READ_EXTERNAL_STORAGE)
-                }
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    add(Manifest.permission.ACCESS_MEDIA_LOCATION)
-                }
-            }.filter {
-                ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED
-            }
-            if (requiredPermissions.isNotEmpty()) {
-                mediaPermissionLauncher.launch(requiredPermissions.toTypedArray())
-            } else {
-                imagePickerLauncher.launch("image/*")
-            }
+            launchGalleryPicker()
         }
     }
 

@@ -493,12 +493,9 @@ fun SiteDetailScreen(
     var showRncSheet by remember { mutableStateOf(false) }
     var showAnfrSheet by remember { mutableStateOf(false) }
 
-    val photoPickerLauncher = rememberLauncherForActivityResult<PickVisualMediaRequest, List<Uri>>(
-        contract = ActivityResultContracts.PickMultipleVisualMedia(),
-        onResult = { uris ->
-            navigateToUploadWithUris(uris)
-        }
-    )
+    val launchGalleryPicker = fr.geotower.ui.components.rememberGalleryImagePickerLauncher { uris ->
+        navigateToUploadWithUris(uris)
+    }
 
     val documentPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenMultipleDocuments(),
@@ -2495,7 +2492,7 @@ fun SiteDetailScreen(
                                     onClick = {
                                         safeClick {
                                             showImageSourceDialog = false
-                                            photoPickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                                            launchGalleryPicker()
                                         }
                                     },
                                     modifier = Modifier.fillMaxWidth().height(sizing.component(56.dp)),

@@ -331,9 +331,7 @@ fun SignalQuestUploadScreen(
     }
 
     // --- 1.5 LANCEURS GALERIE ET CAMERA ---
-    val photoPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickMultipleVisualMedia()
-    ) { uris ->
+    val launchGalleryPicker = fr.geotower.ui.components.rememberGalleryImagePickerLauncher { uris ->
         addSelectedUris(uris)
     }
 
@@ -961,7 +959,7 @@ fun SignalQuestUploadScreen(
                                 safeClick {
                                     showImageSourceDialog = false
                                     resetAddPhotoPull()
-                                    photoPickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                                    launchGalleryPicker()
                                 }
                             },
                             modifier = Modifier.fillMaxWidth().height(sizing.component(56.dp)),

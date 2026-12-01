@@ -818,10 +818,23 @@ object SignalQuestUploadQueue {
         return null
     }
 
+    private fun resolveOriginalMediaUri(context: Context, uri: Uri): Uri {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return uri
+        return runCatching {
+            MediaStore.setRequireOriginal(uri)
+        }.getOrDefault(uri)
+    }
+
     @Throws(IOException::class, SignalQuestUploadQueueException::class)
     private fun copyUriToInternalFile(context: Context, uri: Uri, targetFile: File): Long {
-        val input = context.contentResolver.openInputStream(uri)
-            ?: throw SignalQuestUploadQueueException(context.getString(R.string.signalquest_photo_inaccessible))
+        val effectiveUri = resolveOriginalMediaUri(context, uri)
+        val input = runCatching {
+            context.contentResolver.openInputStream(effectiveUri)
+        }.getOrNull() ?: if (effectiveUri != uri) {
+            context.contentResolver.openInputStream(uri)
+        } else {
+            null
+        } ?: throw SignalQuestUploadQueueException(context.getString(R.string.signalquest_photo_inaccessible))
 
         var copiedBytes = 0L
         input.use { source ->

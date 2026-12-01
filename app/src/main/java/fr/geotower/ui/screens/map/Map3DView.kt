@@ -2706,6 +2706,7 @@ fun Map3DView(
     val currentOnMeasurePointClick by rememberUpdatedState(onMeasurePointClick)
     val currentOnMeasureSegmentClick by rememberUpdatedState(onMeasureSegmentClick)
     val currentIsMeasuringMode by rememberUpdatedState(isMeasuringMode)
+    val currentIsFlat2D by rememberUpdatedState(isFlat2D)
     val currentOnUserInteraction by rememberUpdatedState(onUserInteraction)
     val currentOnRotationGesture by rememberUpdatedState(onRotationGesture)
     val currentOnCameraChange by rememberUpdatedState(onCameraChange)
@@ -2863,18 +2864,14 @@ fun Map3DView(
                             )
                             val rendered = map.queryRenderedFeatures(hitRect, ANTENNAS_LAYER_ID, ZOOMED_OUT_AZIMUTH_DOTS_LAYER_ID, CLUSTERS_LAYER_ID)
                             if (rendered.isNotEmpty()) {
-                                val maxHitSq = hitRadiusPx * hitRadiusPx
-                                val feat = rendered
-                                    .mapNotNull { candidate ->
-                                        val geom = candidate.geometry() as? Point ?: return@mapNotNull null
-                                        val pt = map.projection.toScreenLocation(LatLng(geom.latitude(), geom.longitude()))
-                                        val dx = pt.x - screenPoint.x
-                                        val dy = pt.y - screenPoint.y
-                                        val distSq = dx * dx + dy * dy
-                                        if (distSq <= maxHitSq) candidate to distSq else null
-                                    }
-                                    .minByOrNull { it.second }
-                                    ?.first
+                                val feat = pickBestRenderedFeature(
+                                    map = map,
+                                    rendered = rendered,
+                                    screenPoint = screenPoint,
+                                    hitRadiusPx = hitRadiusPx,
+                                    density = context.resources.displayMetrics.density,
+                                    isFlat2D = currentIsFlat2D
+                                )
                                 if (feat != null) {
                                     val isCluster = feat.getBooleanProperty("isCluster") ?: false
                                     if (isCluster) {
@@ -2955,18 +2952,14 @@ fun Map3DView(
                             )
                             val rendered = map.queryRenderedFeatures(hitRect, ANTENNAS_LAYER_ID, ZOOMED_OUT_AZIMUTH_DOTS_LAYER_ID)
                             if (rendered.isEmpty()) return@addOnMapLongClickListener false
-                            val maxHitSq = hitRadiusPx * hitRadiusPx
-                            val feat = rendered
-                                .mapNotNull { candidate ->
-                                    val geom = candidate.geometry() as? Point ?: return@mapNotNull null
-                                    val pt = map.projection.toScreenLocation(LatLng(geom.latitude(), geom.longitude()))
-                                    val dx = pt.x - screenPoint.x
-                                    val dy = pt.y - screenPoint.y
-                                    val distSq = dx * dx + dy * dy
-                                    if (distSq <= maxHitSq) candidate to distSq else null
-                                }
-                                .minByOrNull { it.second }
-                                ?.first ?: return@addOnMapLongClickListener false
+                            val feat = pickBestRenderedFeature(
+                                map = map,
+                                rendered = rendered,
+                                screenPoint = screenPoint,
+                                hitRadiusPx = hitRadiusPx,
+                                density = context.resources.displayMetrics.density,
+                                isFlat2D = currentIsFlat2D
+                            ) ?: return@addOnMapLongClickListener false
                             val idAnfr = feat.getStringProperty("idAnfr")
                             val match = sitesMap[idAnfr] ?: antennas.find { it.idAnfr == idAnfr } ?: return@addOnMapLongClickListener false
                             longClickHandler(match)
@@ -3242,4 +3235,37 @@ private fun safeAddStyleImages(
         style.addImages(toUpload)
     }
     return map.style === style && style.isFullyLoaded
+}
+
+/**
+ * Sélectionne le marqueur ou cluster le plus proche du point touché. En 3D, les pylônes sont
+ * ancrés par le bas (`ICON_ANCHOR_BOTTOM`) : le cercle cliquable se trouve au-dessus de la base.
+ */
+private fun pickBestRenderedFeature(
+    map: MapLibreMap,
+    rendered: List<Feature>,
+    screenPoint: android.graphics.PointF,
+    hitRadiusPx: Float,
+    density: Float,
+    isFlat2D: Boolean
+): Feature? {
+    val maxHitSq = hitRadiusPx * hitRadiusPx
+    val maxPylonAbovePx = 95f * density
+    return rendered
+        .mapNotNull { candidate ->
+            val geom = candidate.geometry() as? Point ?: return@mapNotNull null
+            val pt = map.projection.toScreenLocation(LatLng(geom.latitude(), geom.longitude()))
+            val dx = pt.x - screenPoint.x
+            val dy = pt.y - screenPoint.y
+            val distSq = dx * dx + dy * dy
+            val isCluster = candidate.getBooleanProperty("isCluster") ?: false
+            val matches = if (isFlat2D || isCluster) {
+                distSq <= maxHitSq
+            } else {
+                kotlin.math.abs(dx) <= hitRadiusPx && dy in -hitRadiusPx..maxPylonAbovePx
+            }
+            if (matches) candidate to distSq else null
+        }
+        .minByOrNull { it.second }
+        ?.first
 }
