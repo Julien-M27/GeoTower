@@ -27,10 +27,16 @@ data class ChangelogMilestone(
 object AppChangelogRepository {
     val milestones: List<ChangelogMilestone> = listOf(
         ChangelogMilestone(
-            versionName = "2.1.64",
+            versionName = "2.1.65",
             releaseDate = "2026-12-01",
             isCurrent = true,
             badge = MilestoneBadge.CURRENT,
+            summary = "Maintien de l'orientation verticale du macaron opérateur sur les pylônes en 3D",
+            itemResIds = listOf(R.string.appstrings_release_v2165_summary_3d_pylon_badge_orientation)
+        ),
+        ChangelogMilestone(
+            versionName = "2.1.64",
+            releaseDate = "2026-12-01",
             summary = "Action de désactivation dans la notification Garmin et préservation du réglage Suivi en direct",
             itemResIds = listOf(R.string.appstrings_release_v2164_summary_garmin_notification_and_live_tracking)
         ),

@@ -3012,6 +3012,7 @@
     <string name="appstrings_release_v2142_summary_speedtests_ocr_max_priority_and_raw_text">Prioridad a las velocidades principales frente a los picos MAX en OCR y visualización del texto OCR detectado en los detalles</string>
     <string name="appstrings_release_v2143_summary_speedtests_ocr_dual_pass_and_decimals">Doble pasada OCR a escala reducida para cifras grandes y normalización de decimales espaciados en speedtests</string>
     <string name="appstrings_release_v2144_summary_speedtests_map_thumbnails_and_translations">Miniaturas interactivas de speedtests en el mapa, compartir imagen y copiar OCR, y traducciones completas de la interfaz</string>
+    <string name="appstrings_release_v2165_summary_3d_pylon_badge_orientation">Orientación vertical fija del icono de operador en torres 3D al rotar el mapa</string>
     <string name="appstrings_release_v2164_summary_garmin_notification_and_live_tracking">Acción de desactivación en la notificación Garmin y conservación del ajuste de seguimiento en directo</string>
     <string name="appstrings_release_v2163_summary_garmin_nearby_devices_permission">Permiso de dispositivos cercanos para el reloj Garmin (inicio y ajustes)</string>
     <string name="appstrings_release_v2162_summary_media_exif_3d_tap_and_garmin">Selector de fotos unificado con conservación EXIF, selección 3D de torres y mayor fiabilidad del servicio Garmin</string>
