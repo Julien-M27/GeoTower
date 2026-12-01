@@ -44,7 +44,7 @@ object AppConfig {
     // carte s'aligne toute seule sur la boussole, comme en navigation.
     const val PREF_MAP_ROTATION_ENABLED = "map_rotation_enabled"
     const val PREF_MAP_FOLLOW_ORIENTATION = "map_follow_orientation"
-    const val DEFAULT_MAP_ROTATION_ENABLED = false
+    const val DEFAULT_MAP_ROTATION_ENABLED = true
     const val DEFAULT_MAP_FOLLOW_ORIENTATION = false
     const val PREF_USE_MAPLIBRE_2D = "use_maplibre_2d"
     const val PREF_MAPLIBRE_USE_VECTOR = "maplibre_use_vector"

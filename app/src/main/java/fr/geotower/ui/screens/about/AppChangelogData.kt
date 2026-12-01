@@ -27,10 +27,16 @@ data class ChangelogMilestone(
 object AppChangelogRepository {
     val milestones: List<ChangelogMilestone> = listOf(
         ChangelogMilestone(
-            versionName = "2.1.60",
-            releaseDate = "2026-11-30",
+            versionName = "2.1.61",
+            releaseDate = "2026-12-01",
             isCurrent = true,
             badge = MilestoneBadge.CURRENT,
+            summary = "Carte filtrée en écran partagé depuis les statistiques, rotation activée par défaut et améliorations multi-volets",
+            itemResIds = listOf(R.string.appstrings_release_v2161_summary_split_stats_map_and_rotation)
+        ),
+        ChangelogMilestone(
+            versionName = "2.1.60",
+            releaseDate = "2026-11-30",
             summary = "Azimuts fluides en grand dézoom (LOD échantillonné) et ajustements des fiches site/support",
             itemResIds = listOf(R.string.appstrings_release_v2160_summary_zoomed_out_azimuths_and_details)
         ),

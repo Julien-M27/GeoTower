@@ -580,6 +580,19 @@ internal fun RowScope.AnimatedSplitPane(
     visible: Boolean,
     content: @Composable () -> Unit
 ) {
+    AnimatedSplitPane(
+        visible = visible,
+        modifier = Modifier.weight(1f).fillMaxHeight(),
+        content = content
+    )
+}
+
+@Composable
+internal fun AnimatedSplitPane(
+    visible: Boolean,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
     AnimatedVisibility(
         visible = visible,
         enter = slideInHorizontally(
@@ -590,7 +603,7 @@ internal fun RowScope.AnimatedSplitPane(
             targetOffsetX = { it },
             animationSpec = tween(durationMillis = 400, easing = FastOutSlowInEasing)
         ),
-        modifier = Modifier.weight(1f).fillMaxHeight()
+        modifier = modifier
     ) {
         Row(modifier = Modifier.fillMaxSize()) {
             Box(

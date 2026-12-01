@@ -32,7 +32,7 @@ internal data class ReleaseNoteItem(
 @Composable
 internal fun currentReleaseNotes(): ReleaseNotes = releaseNotes {
     section(stringResource(R.string.nav_settings)) {
-        item(stringResource(R.string.appstrings_release_v2160_summary_zoomed_out_azimuths_and_details))
+        item(stringResource(R.string.appstrings_release_v2161_summary_split_stats_map_and_rotation))
     }
 }
 

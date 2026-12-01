@@ -209,6 +209,7 @@ object MapFilterDefaults {
     }
 
     private val temporarySavedReferences = ConcurrentHashMap<String, Reference>()
+    private val temporaryTargetReferences = ConcurrentHashMap<String, Reference>()
     private val temporarySessionLabels = ConcurrentHashMap<String, String>()
 
     /** Capture l'état courant des filtres (AppConfig) sous forme de [Reference]. */
@@ -281,11 +282,27 @@ object MapFilterDefaults {
         label: String? = null
     ) {
         if (sessionId.isBlank()) return
+        temporaryTargetReferences[sessionId] = targetReference
         if (!label.isNullOrBlank()) {
             temporarySessionLabels[sessionId] = label
         }
         if (temporarySavedReferences.putIfAbsent(sessionId, currentReference()) == null) {
             applyReference(prefs, targetReference)
+        }
+    }
+
+    fun ensureTemporarySessionApplied(sessionId: String?, prefs: SharedPreferences) {
+        if (sessionId.isNullOrBlank()) return
+        val target = temporaryTargetReferences[sessionId] ?: return
+        if (temporarySavedReferences.putIfAbsent(sessionId, currentReference()) == null || currentReference() != target) {
+            applyReference(prefs, target)
+        }
+    }
+
+    fun endAllLabeledTemporarySessions(prefs: SharedPreferences) {
+        val sessionIds = temporarySessionLabels.keys().toList()
+        sessionIds.forEach { sessionId ->
+            endTemporarySession(sessionId, prefs)
         }
     }
 
@@ -298,6 +315,7 @@ object MapFilterDefaults {
     fun endTemporarySession(sessionId: String, prefs: SharedPreferences) {
         if (sessionId.isBlank()) return
         temporarySessionLabels.remove(sessionId)
+        temporaryTargetReferences.remove(sessionId)
         val saved = temporarySavedReferences.remove(sessionId) ?: return
         applyReference(prefs, saved)
     }
