@@ -3012,6 +3012,7 @@
     <string name="appstrings_release_v2142_summary_speedtests_ocr_max_priority_and_raw_text">Priorisierung der Hauptgeschwindigkeiten vor MAX-Spitzen in der OCR und Anzeige des erkannten OCR-Textes in den Details</string>
     <string name="appstrings_release_v2143_summary_speedtests_ocr_dual_pass_and_decimals">Zweiter OCR-Durchlauf mit reduzierter Skalierung für große Ziffern und Normalisierung getrennter Dezimalstellen bei Speedtests</string>
     <string name="appstrings_release_v2144_summary_speedtests_map_thumbnails_and_translations">Klickbare Speedtest-Vorschaubilder auf der Karte, Teilen/Kopieren von OCR-Text und vollständige Oberflächenübersetzungen</string>
+    <string name="appstrings_release_v2163_summary_garmin_nearby_devices_permission">Berechtigung für Geräte in der Nähe zur Garmin-Uhr-Verbindung (Start und Einstellungen)</string>
     <string name="appstrings_release_v2162_summary_media_exif_3d_tap_and_garmin">Vereinheitlichte Fotoauswahl mit EXIF-Erhalt, verbesserte 3D-Mastenauswahl und stabilerer Garmin-Dienst</string>
     <string name="appstrings_release_v2161_summary_split_stats_map_and_rotation">Gefilterte Karte im geteilten Bildschirm aus den Statistiken, Standardrotation aktiviert und Mehrspalten-Verbesserungen</string>
     <string name="appstrings_release_v2160_summary_zoomed_out_azimuths_and_details">Flüssige Azimut-Darstellung beim Herauszoomen (gesampeltes LOD) und Detailverbesserungen</string>
@@ -3508,4 +3509,19 @@
     <string name="maplibre_2d_engine_desc">Flüssiges GPU-Rendering für Online-Karten. Für Offline-Karten (.map) bleibt Osmdroid aktiv.</string>
     <string name="maplibre_vector_style_title">Vektorstil (OpenFreeMap)</string>
     <string name="maplibre_vector_style_desc">Ersetzt klassische Kachelebenen (OSM, IGN, Satellit) durch Vektorstile.</string>
+    <string name="onboarding_nearby_devices_title">Geräte in der Nähe</string>
+    <string name="onboarding_nearby_devices_desc">Optional – nur erforderlich, wenn Sie eine Garmin-Uhr mit GeoTower verwenden.</string>
+    <string name="onboarding_nearby_devices_watch_title">Garmin-Uhr-Verbindung</string>
+    <string name="onboarding_nearby_devices_watch_desc">Ermöglicht GeoTower die Bluetooth-Kommunikation mit Ihrer Connect IQ-Uhr.</string>
+    <string name="onboarding_nearby_devices_bg_title">Sync bei ausgeschaltetem Bildschirm</string>
+    <string name="onboarding_nearby_devices_bg_desc">Hält die Bluetooth-Verbindung aktiv, wenn das Smartphone gesperrt in der Tasche ist.</string>
+    <string name="onboarding_nearby_devices_optional_title">100 % optional</string>
+    <string name="onboarding_nearby_devices_optional_desc">Sie können diese Berechtigung überspringen, wenn Sie keine Garmin-Uhr nutzen.</string>
+    <string name="onboarding_nearby_devices_denied_title">Geräte in der Nähe abgelehnt</string>
+    <string name="onboarding_nearby_devices_denied_desc">Ohne diese Berechtigung kann GeoTower keine Verbindung zu einer Garmin-Uhr herstellen. Sie können sie jederzeit in den Garmin-Einstellungen aktivieren.</string>
+    <string name="permission_nearby_devices_explain_title">Berechtigung für Geräte in der Nähe erforderlich</string>
+    <string name="permission_nearby_devices_explain_desc">GeoTower benötigt Zugriff auf Geräte in der Nähe (Bluetooth), um mit Ihrer Garmin-Uhr zu kommunizieren und die Verbindung bei ausgeschaltetem Bildschirm aktiv zu halten.</string>
+    <string name="permission_nearby_devices_settings_title">Geräte in der Nähe deaktiviert</string>
+    <string name="permission_nearby_devices_settings_desc">Die Berechtigung für Geräte in der Nähe ist in den Android-Einstellungen deaktiviert. Öffnen Sie die GeoTower-Einstellungen, um sie zu erlauben.</string>
+    <string name="permission_nearby_devices_banner_desc">Die Berechtigung für Geräte in der Nähe ist erforderlich, um mit Ihrer Garmin-Uhr zu kommunizieren.</string>
 </resources>
