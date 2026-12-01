@@ -31,6 +31,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Launch
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.Explore
@@ -2700,6 +2701,77 @@ fun MapSettingsSheet(
     val isOledMode by AppConfig.isOledMode
     val isDark = (themeMode == 2) || (themeMode == 0 && isSystemInDarkTheme())
     val sheetBgColor = if (isDark && isOledMode) Color.Black else MaterialTheme.colorScheme.surfaceContainerLow
+
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = sheetBgColor) {
+        MapSettingsContent(
+            showLocation = showLocation,
+            onLocationChange = onLocationChange,
+            showLocationMarker = showLocationMarker,
+            onLocationMarkerChange = onLocationMarkerChange,
+            showAzimuths = showAzimuths,
+            onAzimuthsChange = onAzimuthsChange,
+            keepAzimuthsWhenZoomedOut = keepAzimuthsWhenZoomedOut,
+            onKeepAzimuthsWhenZoomedOutChange = onKeepAzimuthsWhenZoomedOutChange,
+            showAzimuthsCone = showAzimuthsCone,
+            onAzimuthsConeChange = onAzimuthsConeChange,
+            showFhLinks = showFhLinks,
+            onFhLinksChange = onFhLinksChange,
+            showZoom = showZoom,
+            onZoomChange = onZoomChange,
+            showToolbox = showToolbox,
+            onToolboxChange = onToolboxChange,
+            showCompass = showCompass,
+            onCompassChange = onCompassChange,
+            mapRotation = mapRotation,
+            onMapRotationChange = onMapRotationChange,
+            followOrientation = followOrientation,
+            onFollowOrientationChange = onFollowOrientationChange,
+            showScale = showScale,
+            onScaleChange = onScaleChange,
+            showAttribution = showAttribution,
+            onAttributionChange = onAttributionChange,
+            showSpeedometer = showSpeedometer,
+            onSpeedometerChange = onSpeedometerChange,
+            measureReconnectOnDelete = measureReconnectOnDelete,
+            onMeasureReconnectChange = onMeasureReconnectChange,
+            routePreferShortest = routePreferShortest,
+            onRoutePreferShortestChange = onRoutePreferShortestChange,
+            onBack = onBack,
+            onFiltersClick = onFiltersClick,
+            useOneUi = useOneUi,
+            bubbleColor = bubbleColor,
+            isSidePane = false
+        )
+    }
+}
+
+@Composable
+fun MapSettingsContent(
+    showLocation: Boolean, onLocationChange: (Boolean) -> Unit,
+    showLocationMarker: Boolean, onLocationMarkerChange: (Boolean) -> Unit,
+    showAzimuths: Boolean, onAzimuthsChange: (Boolean) -> Unit,
+    keepAzimuthsWhenZoomedOut: Boolean, onKeepAzimuthsWhenZoomedOutChange: (Boolean) -> Unit,
+    showAzimuthsCone: Boolean, onAzimuthsConeChange: (Boolean) -> Unit,
+    showFhLinks: Boolean = AppConfig.showFhLinks.value,
+    onFhLinksChange: (Boolean) -> Unit = { AppConfig.showFhLinks.value = it },
+    showZoom: Boolean, onZoomChange: (Boolean) -> Unit,
+    showToolbox: Boolean, onToolboxChange: (Boolean) -> Unit,
+    showCompass: Boolean, onCompassChange: (Boolean) -> Unit,
+    mapRotation: Boolean, onMapRotationChange: (Boolean) -> Unit,
+    followOrientation: Boolean, onFollowOrientationChange: (Boolean) -> Unit,
+    showScale: Boolean, onScaleChange: (Boolean) -> Unit,
+    showAttribution: Boolean, onAttributionChange: (Boolean) -> Unit,
+    showSpeedometer: Boolean, onSpeedometerChange: (Boolean) -> Unit,
+    measureReconnectOnDelete: Boolean, onMeasureReconnectChange: (Boolean) -> Unit,
+    routePreferShortest: Boolean, onRoutePreferShortestChange: (Boolean) -> Unit,
+    onBack: () -> Unit,
+    onFiltersClick: (() -> Unit)? = null,
+    useOneUi: Boolean,
+    bubbleColor: Color,
+    isSidePane: Boolean = false
+) {
+    val themeMode by AppConfig.themeMode
+    val isDark = (themeMode == 2) || (themeMode == 0 && isSystemInDarkTheme())
     val showAnyAzimuths = showAzimuths || showAzimuthsCone
     var showAzimuthSettings by remember { mutableStateOf(false) }
     var showCompassSettings by remember { mutableStateOf(false) }
@@ -2715,23 +2787,23 @@ fun MapSettingsSheet(
     val scrollState = rememberScrollState()
     val sizing = LocalGeoTowerUiStyle.current.sizing
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = sheetBgColor) {
-        BackHandler {
-            when {
-                showAzimuthSettings -> showAzimuthSettings = false
-                showCompassSettings -> showCompassSettings = false
-                else -> onBack()
-            }
+    BackHandler {
+        when {
+            showAzimuthSettings -> showAzimuthSettings = false
+            showCompassSettings -> showCompassSettings = false
+            else -> onBack()
         }
-        Column(
-            modifier = Modifier
-                .navigationBarsPadding()
-                .settingsPopupFadingEdge(scrollState)
-                .verticalScroll(scrollState)
-                .padding(bottom = sizing.spacing(48.dp), start = sizing.spacing(24.dp), end = sizing.spacing(24.dp)),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Row(modifier = Modifier.fillMaxWidth().padding(bottom = sizing.spacing(24.dp)), verticalAlignment = Alignment.CenterVertically) {
+    }
+    Column(
+        modifier = Modifier
+            .navigationBarsPadding()
+            .settingsPopupFadingEdge(scrollState)
+            .verticalScroll(scrollState)
+            .padding(bottom = sizing.spacing(48.dp), start = sizing.spacing(24.dp), end = sizing.spacing(24.dp)),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Row(modifier = Modifier.fillMaxWidth().padding(bottom = sizing.spacing(24.dp)), verticalAlignment = Alignment.CenterVertically) {
+            if (!isSidePane || showAzimuthSettings || showCompassSettings) {
                 IconButton(onClick = {
                     when {
                         showAzimuthSettings -> showAzimuthSettings = false
@@ -2741,19 +2813,28 @@ fun MapSettingsSheet(
                 }) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, null)
                 }
-                Text(
-                    when {
-                        showAzimuthSettings -> stringResource(R.string.appstrings_map_azimuths_option)
-                        showCompassSettings -> stringResource(R.string.appstrings_map_compass_option)
-                        else -> stringResource(R.string.appstrings_page_map_settings)
-                    },
-                    style = sizing.textStyle(MaterialTheme.typography.titleLarge),
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f),
-                    textAlign = TextAlign.Center
-                )
+            } else {
                 Spacer(Modifier.width(sizing.spacing(48.dp)))
             }
+            Text(
+                when {
+                    showAzimuthSettings -> stringResource(R.string.appstrings_map_azimuths_option)
+                    showCompassSettings -> stringResource(R.string.appstrings_map_compass_option)
+                    else -> stringResource(R.string.appstrings_page_map_settings)
+                },
+                style = sizing.textStyle(MaterialTheme.typography.titleLarge),
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f),
+                textAlign = TextAlign.Center
+            )
+            if (isSidePane && !showAzimuthSettings && !showCompassSettings) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.appstrings_close))
+                }
+            } else {
+                Spacer(Modifier.width(sizing.spacing(48.dp)))
+            }
+        }
 
             val shape = oneUiActionButtonShape(useOneUi)
             val border = if (!useOneUi) BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)) else null
@@ -2925,7 +3006,6 @@ fun MapSettingsSheet(
             }
             Spacer(modifier = Modifier.height(sizing.spacing(32.dp)).navigationBarsPadding())
         }
-    }
 }
 
 @Composable

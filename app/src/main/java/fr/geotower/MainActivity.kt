@@ -131,7 +131,7 @@ import fr.geotower.ui.screens.stats.DEPARTMENT_STATS_ROUTE
 import fr.geotower.ui.screens.stats.DEPARTMENT_STAT_DETAIL_ROUTE
 import fr.geotower.ui.screens.stats.DepartmentStatDetailScreen
 import fr.geotower.ui.screens.stats.DepartmentStatsScreen
-import fr.geotower.ui.screens.stats.FrequencyStatsDetailScreen
+import fr.geotower.ui.screens.stats.FrequencyStatsWrapperScreen
 import fr.geotower.ui.screens.stats.StatisticsScreen
 import fr.geotower.ui.screens.stats.StatisticsWrapperScreen
 import fr.geotower.ui.screens.changes.ChangesMapScreen
@@ -1019,10 +1019,11 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 val bottomNavTabs = remember(rootTabsList) { rootTabsList.toSet() }
+                val isStatsFilterMapRoute = (currentRoute == "map" || currentRoute?.startsWith("map") == true) &&
+                    !navBackStackEntry?.arguments?.getString("statsFilterId").isNullOrBlank()
                 val isMapSubFlow = (currentRoute == "map" || currentRoute?.startsWith("map") == true) && (
                     !navBackStackEntry?.arguments?.getString("tripId").isNullOrBlank() ||
-                    !navBackStackEntry?.arguments?.getString("photoDraftId").isNullOrBlank() ||
-                    !navBackStackEntry?.arguments?.getString("statsFilterId").isNullOrBlank()
+                    !navBackStackEntry?.arguments?.getString("photoDraftId").isNullOrBlank()
                 )
                 val isRootTab = isBottomNavActive && currentRoute in bottomNavTabs && !isMapSubFlow
                 val isMapRoute = currentRoute == "map" || currentRoute?.startsWith("map") == true || currentRoute == "fh_map"
@@ -1037,6 +1038,10 @@ class MainActivity : ComponentActivity() {
                     { targetRoute ->
                         tabFocusManager.clearFocus(force = true)
                         tabKeyboardController?.hide()
+                        val activeStatsFilter = !navController.currentBackStackEntry?.arguments?.getString("statsFilterId").isNullOrBlank()
+                        if (activeStatsFilter) {
+                            navController.popBackStack()
+                        }
                         val currentDest = navController.currentDestination?.route?.substringBefore('?')
                         if (currentDest != targetRoute) {
                             val popped = runCatching {
@@ -1070,7 +1075,7 @@ class MainActivity : ComponentActivity() {
                     bottomBar = {
                         if (isRootTab) {
                             fr.geotower.ui.components.GeoTowerBottomNavBar(
-                                currentRoute = currentRoute,
+                                currentRoute = if (isStatsFilterMapRoute) "stats" else currentRoute,
                                 onNavigate = onNavigateTab
                             )
                         }
@@ -1366,6 +1371,8 @@ class MainActivity : ComponentActivity() {
                                         StatisticsWrapperScreen(
                                             navController = navController,
                                             repository = repository,
+                                            radioRepository = radioRepository,
+                                            mapViewModel = sharedMapViewModel,
                                             contentPadding = screenPadding
                                         )
                                     }
@@ -1480,9 +1487,11 @@ class MainActivity : ComponentActivity() {
                                         featureFlags.isScreenEnabled(RemoteFeatureFlags.Screens.STATS) &&
                                         featureFlags.isFeatureEnabled(RemoteFeatureFlags.Features.STATS_FREQUENCY_DETAILS)
                                     ) {
-                                        FrequencyStatsDetailScreen(
+                                        FrequencyStatsWrapperScreen(
                                             navController = navController,
                                             repository = repository,
+                                            radioRepository = radioRepository,
+                                            mapViewModel = sharedMapViewModel,
                                             tech = tech
                                         )
                                     } else {

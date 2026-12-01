@@ -25,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,6 +33,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+
+/**
+ * Fraction de largeur occupée par le panneau courant (aligné à gauche).
+ * Vaut `1f` en plein écran et `0.5f` lorsque le volet droit est ouvert en mode split.
+ */
+val LocalPaneWidthFraction = compositionLocalOf { 1f }
 
 /**
  * Overlay modal confiné au conteneur parent (ex. la moitié carte en mode split sur Fold ou tablette),
@@ -46,33 +53,41 @@ fun PaneScopedDialog(
     content: @Composable BoxScope.() -> Unit
 ) {
     BackHandler(enabled = dismissOnBackPress, onBack = onDismissRequest)
+    val paneWidthFraction = LocalPaneWidthFraction.current
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .zIndex(50f)
-            .background(Color.Black.copy(alpha = 0.52f))
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null
-            ) {
-                if (dismissOnClickOutside) {
-                    onDismissRequest()
-                }
-            },
-        contentAlignment = Alignment.Center
+            .zIndex(50f),
+        contentAlignment = Alignment.CenterStart
     ) {
         Box(
             modifier = Modifier
-                .padding(horizontal = 20.dp, vertical = 24.dp)
-                .widthIn(max = 480.dp)
+                .fillMaxWidth(paneWidthFraction)
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.52f))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = {}
-                ),
-            content = content
-        )
+                    indication = null
+                ) {
+                    if (dismissOnClickOutside) {
+                        onDismissRequest()
+                    }
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .padding(horizontal = 20.dp, vertical = 24.dp)
+                    .widthIn(max = 480.dp)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {}
+                    ),
+                content = content
+            )
+        }
     }
 }
 
@@ -146,6 +161,7 @@ fun PaneBottomSheet(
     content: @Composable () -> Unit
 ) {
     BackHandler(onBack = onDismissRequest)
+    val paneWidthFraction = LocalPaneWidthFraction.current
 
     val bottomBarPadding = LocalGeoTowerBottomBarPadding.current
     val systemNavBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -154,48 +170,55 @@ fun PaneBottomSheet(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .zIndex(50f)
-            .background(Color.Black.copy(alpha = 0.52f))
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onDismissRequest
-            ),
-        contentAlignment = Alignment.BottomCenter
+            .zIndex(50f),
+        contentAlignment = Alignment.BottomStart
     ) {
-        Surface(
-            modifier = modifier
-                .statusBarsPadding()
-                .padding(top = 48.dp)
-                .fillMaxWidth()
-                .widthIn(max = 640.dp)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(paneWidthFraction)
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.52f))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
-                    onClick = {}
+                    onClick = onDismissRequest
                 ),
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-            color = containerColor,
-            tonalElevation = 1.dp,
-            shadowElevation = 8.dp
+            contentAlignment = Alignment.BottomCenter
         ) {
-            Column(
-                modifier = Modifier
+            Surface(
+                modifier = modifier
+                    .statusBarsPadding()
+                    .padding(top = 48.dp)
                     .fillMaxWidth()
-                    .padding(bottom = effectiveBottomPadding),
-                horizontalAlignment = Alignment.CenterHorizontally
+                    .widthIn(max = 640.dp)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {}
+                    ),
+                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+                color = containerColor,
+                tonalElevation = 1.dp,
+                shadowElevation = 8.dp
             ) {
-                Box(
+                Column(
                     modifier = Modifier
-                        .padding(top = 12.dp, bottom = 12.dp)
-                        .width(32.dp)
-                        .height(4.dp)
-                        .background(
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                            shape = CircleShape
-                        )
-                )
-                content()
+                        .fillMaxWidth()
+                        .padding(bottom = effectiveBottomPadding),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .padding(top = 12.dp, bottom = 12.dp)
+                            .width(32.dp)
+                            .height(4.dp)
+                            .background(
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                                shape = CircleShape
+                            )
+                    )
+                    content()
+                }
             }
         }
     }

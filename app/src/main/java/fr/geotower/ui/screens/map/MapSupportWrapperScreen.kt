@@ -17,17 +17,21 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavController
 import fr.geotower.data.AnfrRepository
 import fr.geotower.data.RadioRepository
+import fr.geotower.ui.components.LocalPaneWidthFraction
 import fr.geotower.ui.screens.emitters.AnimatedSplitPane
 import fr.geotower.ui.screens.emitters.ElevationProfilePane
 import fr.geotower.ui.screens.emitters.SiteDetailPane
@@ -35,7 +39,12 @@ import fr.geotower.ui.screens.emitters.SiteDetailSidePane
 import fr.geotower.ui.screens.emitters.SupportSiteWrapperScreen
 import fr.geotower.ui.screens.emitters.TheoreticalCoveragePane
 import fr.geotower.ui.screens.emitters.ThroughputCalculatorPane
+import fr.geotower.ui.screens.settings.MapFiltersDefaultsContent
+import fr.geotower.ui.screens.settings.MapSettingsContent
+import fr.geotower.ui.theme.LocalGeoTowerUiStyle
 import fr.geotower.utils.AppConfig
+import fr.geotower.utils.MapDisplayPrefs
+import fr.geotower.utils.PreferenceStores
 
 @Composable
 private fun splitDisplayEnabled(): Boolean {
@@ -64,7 +73,8 @@ fun MapSupportWrapperScreen(
     focusLon: Double? = null,
     compareSlot: String? = null,
     statsFilterId: String? = null,
-    onOpenSimpleModeMenu: (() -> Unit)? = null
+    onOpenSimpleModeMenu: (() -> Unit)? = null,
+    onCloseSplitScreen: (() -> Unit)? = null
 ) {
     val splitDisplay = splitDisplayEnabled()
     var selectedSupportId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -72,19 +82,46 @@ fun MapSupportWrapperScreen(
     var selectedSiteId by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedSidePane by remember { mutableStateOf<SiteDetailSidePane?>(null) }
     var showFiltersPane by rememberSaveable { mutableStateOf(false) }
+    var showPageSettingsPane by rememberSaveable { mutableStateOf(false) }
+    var showFiltersDefaultsInSettingsPane by rememberSaveable { mutableStateOf(false) }
     var lastSplitWasFilters by remember { mutableStateOf(false) }
+    var lastSplitWasPageSettings by remember { mutableStateOf(false) }
+    var lastSplitSupportId by remember { mutableStateOf<String?>(null) }
+    var lastSplitSupportOperatorKey by remember { mutableStateOf<String?>(null) }
+    var lastSplitSiteId by remember { mutableStateOf<String?>(null) }
+    var lastSplitSidePane by remember { mutableStateOf<SiteDetailSidePane?>(null) }
 
-    LaunchedEffect(showFiltersPane, selectedSupportId) {
-        if (showFiltersPane) {
-            lastSplitWasFilters = true
-        } else if (selectedSupportId != null) {
-            lastSplitWasFilters = false
+    LaunchedEffect(
+        showFiltersPane,
+        showPageSettingsPane,
+        selectedSupportId,
+        selectedSupportOperatorKey,
+        selectedSiteId,
+        selectedSidePane
+    ) {
+        when {
+            showPageSettingsPane -> {
+                lastSplitWasPageSettings = true
+                lastSplitWasFilters = false
+            }
+            showFiltersPane -> {
+                lastSplitWasFilters = true
+                lastSplitWasPageSettings = false
+            }
+            selectedSupportId != null -> {
+                lastSplitWasFilters = false
+                lastSplitWasPageSettings = false
+                lastSplitSupportId = selectedSupportId
+                lastSplitSupportOperatorKey = selectedSupportOperatorKey
+                lastSplitSiteId = selectedSiteId
+                lastSplitSidePane = selectedSidePane
+            }
         }
     }
 
-    val isSplitActive = splitDisplay && (selectedSupportId != null || showFiltersPane)
-    val leftWidthFraction by animateFloatAsState(
-        targetValue = if (isSplitActive) 0.5f else 1f,
+    val isSplitActive = splitDisplay && (selectedSupportId != null || showFiltersPane || showPageSettingsPane)
+    val rightPaneFraction by animateFloatAsState(
+        targetValue = if (isSplitActive) 0.5f else 0f,
         animationSpec = tween(durationMillis = 400, easing = FastOutSlowInEasing),
         label = "map_support_split_anim"
     )
@@ -95,11 +132,14 @@ fun MapSupportWrapperScreen(
         selectedSiteId = null
         selectedSidePane = null
         lastSplitWasFilters = false
+        lastSplitWasPageSettings = false
     }
 
     // Gestion du bouton retour quand le volet latéral est ouvert
     BackHandler(enabled = isSplitActive) {
         when {
+            showFiltersDefaultsInSettingsPane -> showFiltersDefaultsInSettingsPane = false
+            showPageSettingsPane -> showPageSettingsPane = false
             showFiltersPane -> showFiltersPane = false
             selectedSidePane != null -> selectedSidePane = null
             selectedSiteId != null -> selectedSiteId = null
@@ -107,12 +147,8 @@ fun MapSupportWrapperScreen(
         }
     }
 
-    Row(modifier = Modifier.fillMaxSize()) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth(leftWidthFraction)
-                .fillMaxHeight()
-        ) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        CompositionLocalProvider(LocalPaneWidthFraction provides (1f - rightPaneFraction)) {
             MapScreen(
                 navController = navController,
                 viewModel = viewModel,
@@ -124,11 +160,14 @@ fun MapSupportWrapperScreen(
                 compareSlot = compareSlot,
                 statsFilterId = statsFilterId,
                 onOpenSimpleModeMenu = onOpenSimpleModeMenu,
+                onCloseSplitScreen = onCloseSplitScreen,
                 onSupportClick = { supportId, operatorKey, _, _ ->
                     if (!compareSlot.isNullOrBlank()) {
                         false
                     } else if (splitDisplay) {
                         showFiltersPane = false
+                        showPageSettingsPane = false
+                        showFiltersDefaultsInSettingsPane = false
                         selectedSupportId = supportId
                         selectedSupportOperatorKey = operatorKey
                         selectedSiteId = null
@@ -140,18 +179,56 @@ fun MapSupportWrapperScreen(
                 },
                 onFilterClick = {
                     if (splitDisplay) {
+                        showPageSettingsPane = false
+                        showFiltersDefaultsInSettingsPane = false
                         showFiltersPane = !showFiltersPane
                         true
                     } else {
                         false
                     }
-                }
+                },
+                onPageSettingsClick = {
+                    if (splitDisplay) {
+                        showFiltersPane = false
+                        showFiltersDefaultsInSettingsPane = false
+                        showPageSettingsPane = !showPageSettingsPane
+                        true
+                    } else {
+                        false
+                    }
+                },
+                splitRightFraction = rightPaneFraction,
+                targetSplitRightFraction = if (isSplitActive) 0.5f else 0f
             )
         }
 
-        AnimatedSplitPane(visible = isSplitActive) {
+        AnimatedSplitPane(
+            visible = isSplitActive,
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .fillMaxWidth(0.5f)
+                .fillMaxHeight()
+        ) {
             val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
             val alignedTopPadding = (statusBarTop - 8.dp).coerceAtLeast(44.dp)
+            if (showPageSettingsPane || (selectedSupportId == null && !showFiltersPane && lastSplitWasPageSettings)) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.surface)
+                        .padding(top = alignedTopPadding)
+                ) {
+                    MapPageSettingsSidePane(
+                        showFiltersDefaults = showFiltersDefaultsInSettingsPane,
+                        onShowFiltersDefaultsChange = { showFiltersDefaultsInSettingsPane = it },
+                        onDismiss = {
+                            showFiltersDefaultsInSettingsPane = false
+                            showPageSettingsPane = false
+                        }
+                    )
+                }
+                return@AnimatedSplitPane
+            }
             if (showFiltersPane || (selectedSupportId == null && lastSplitWasFilters)) {
                 Box(
                     modifier = Modifier
@@ -171,8 +248,10 @@ fun MapSupportWrapperScreen(
                 }
                 return@AnimatedSplitPane
             }
-            val supportId = selectedSupportId ?: return@AnimatedSplitPane
-            val siteId = selectedSiteId
+            val supportId = selectedSupportId ?: lastSplitSupportId ?: return@AnimatedSplitPane
+            val supportOperatorKey = if (selectedSupportId != null) selectedSupportOperatorKey else lastSplitSupportOperatorKey
+            val siteId = if (selectedSupportId != null) selectedSiteId else lastSplitSiteId
+            val sidePane = if (selectedSupportId != null) selectedSidePane else lastSplitSidePane
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -180,19 +259,19 @@ fun MapSupportWrapperScreen(
                     .padding(top = alignedTopPadding)
             ) {
                 when {
-                    siteId != null && selectedSidePane == SiteDetailSidePane.ElevationProfile -> ElevationProfilePane(
+                    siteId != null && sidePane == SiteDetailSidePane.ElevationProfile -> ElevationProfilePane(
                         navController = navController,
                         repository = repository,
                         antennaId = siteId,
                         onClose = { selectedSidePane = null }
                     )
-                    siteId != null && selectedSidePane == SiteDetailSidePane.ThroughputCalculator -> ThroughputCalculatorPane(
+                    siteId != null && sidePane == SiteDetailSidePane.ThroughputCalculator -> ThroughputCalculatorPane(
                         navController = navController,
                         repository = repository,
                         antennaId = siteId,
                         onClose = { selectedSidePane = null }
                     )
-                    siteId != null && selectedSidePane == SiteDetailSidePane.TheoreticalCoverage -> TheoreticalCoveragePane(
+                    siteId != null && sidePane == SiteDetailSidePane.TheoreticalCoverage -> TheoreticalCoveragePane(
                         navController = navController,
                         repository = repository,
                         antennaId = siteId,
@@ -216,7 +295,7 @@ fun MapSupportWrapperScreen(
                         repository = repository,
                         radioRepository = radioRepository,
                         supportId = supportId,
-                        highlightedOperatorKey = selectedSupportOperatorKey,
+                        highlightedOperatorKey = supportOperatorKey,
                         applyMapFilters = true,
                         photoDraftId = photoDraftId,
                         isSplitScreen = true,
@@ -229,5 +308,119 @@ fun MapSupportWrapperScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun MapPageSettingsSidePane(
+    showFiltersDefaults: Boolean,
+    onShowFiltersDefaultsChange: (Boolean) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val prefs = remember(context) {
+        context.getSharedPreferences(PreferenceStores.APP, android.content.Context.MODE_PRIVATE)
+    }
+    val uiStyle = LocalGeoTowerUiStyle.current
+
+    var showLocationBtn by remember { mutableStateOf(prefs.getBoolean("show_map_location", true)) }
+    var showZoomBtns by remember { mutableStateOf(prefs.getBoolean("show_map_zoom", true)) }
+    var showToolbox by remember { mutableStateOf(prefs.getBoolean("show_map_toolbox", true)) }
+    var showCompass by remember { mutableStateOf(prefs.getBoolean("show_map_compass", true)) }
+    var showScale by remember { mutableStateOf(prefs.getBoolean("show_map_scale", true)) }
+    var showAttribution by remember { mutableStateOf(prefs.getBoolean("show_map_attribution", true)) }
+
+    if (showFiltersDefaults) {
+        MapFiltersDefaultsContent(
+            onBack = { onShowFiltersDefaultsChange(false) }
+        )
+    } else {
+        MapSettingsContent(
+            showLocation = showLocationBtn,
+            onLocationChange = {
+                showLocationBtn = it
+                prefs.edit().putBoolean("show_map_location", it).apply()
+            },
+            showLocationMarker = AppConfig.showMapLocationMarker.value,
+            onLocationMarkerChange = {
+                AppConfig.showMapLocationMarker.value = it
+                prefs.edit().putBoolean(AppConfig.PREF_SHOW_MAP_LOCATION_MARKER, it).apply()
+            },
+            showAzimuths = AppConfig.showAzimuths.value,
+            onAzimuthsChange = {
+                AppConfig.showAzimuths.value = it
+                prefs.edit().putBoolean(AppConfig.PREF_SHOW_AZIMUTH_LINES, it).apply()
+            },
+            keepAzimuthsWhenZoomedOut = AppConfig.keepAzimuthsWhenZoomedOut.value,
+            onKeepAzimuthsWhenZoomedOutChange = {
+                AppConfig.keepAzimuthsWhenZoomedOut.value = it
+                prefs.edit().putBoolean(AppConfig.PREF_KEEP_AZIMUTHS_WHEN_ZOOMED_OUT, it).apply()
+            },
+            showAzimuthsCone = AppConfig.showAzimuthsCone.value,
+            onAzimuthsConeChange = {
+                AppConfig.showAzimuthsCone.value = it
+                prefs.edit().putBoolean(AppConfig.PREF_SHOW_AZIMUTH_CONES, it).apply()
+            },
+            showFhLinks = AppConfig.showFhLinks.value,
+            onFhLinksChange = {
+                AppConfig.showFhLinks.value = it
+                prefs.edit().putBoolean("show_fh_links", it).apply()
+            },
+            showZoom = showZoomBtns,
+            onZoomChange = {
+                showZoomBtns = it
+                prefs.edit().putBoolean("show_map_zoom", it).apply()
+            },
+            showToolbox = showToolbox,
+            onToolboxChange = {
+                showToolbox = it
+                prefs.edit().putBoolean("show_map_toolbox", it).apply()
+            },
+            showCompass = showCompass,
+            onCompassChange = {
+                showCompass = it
+                prefs.edit().putBoolean("show_map_compass", it).apply()
+            },
+            mapRotation = AppConfig.mapRotationEnabled.value,
+            onMapRotationChange = {
+                AppConfig.mapRotationEnabled.value = it
+                prefs.edit().putBoolean(AppConfig.PREF_MAP_ROTATION_ENABLED, it).apply()
+            },
+            followOrientation = AppConfig.mapFollowOrientation.value,
+            onFollowOrientationChange = {
+                AppConfig.mapFollowOrientation.value = it
+                prefs.edit().putBoolean(AppConfig.PREF_MAP_FOLLOW_ORIENTATION, it).apply()
+            },
+            showScale = showScale,
+            onScaleChange = {
+                showScale = it
+                prefs.edit().putBoolean("show_map_scale", it).apply()
+            },
+            showAttribution = showAttribution,
+            onAttributionChange = {
+                showAttribution = it
+                prefs.edit().putBoolean("show_map_attribution", it).apply()
+            },
+            showSpeedometer = AppConfig.showSpeedometer.value,
+            onSpeedometerChange = {
+                AppConfig.showSpeedometer.value = it
+                prefs.edit().putBoolean(MapDisplayPrefs.showSpeedometer.key, it).apply()
+            },
+            measureReconnectOnDelete = AppConfig.measureReconnectOnDelete.value,
+            onMeasureReconnectChange = {
+                AppConfig.measureReconnectOnDelete.value = it
+                prefs.edit().putBoolean(MapDisplayPrefs.measureReconnectOnDelete.key, it).apply()
+            },
+            routePreferShortest = AppConfig.routePreferShortest.value,
+            onRoutePreferShortestChange = {
+                AppConfig.routePreferShortest.value = it
+                prefs.edit().putBoolean(MapDisplayPrefs.routePreferShortest.key, it).apply()
+            },
+            onBack = onDismiss,
+            onFiltersClick = { onShowFiltersDefaultsChange(true) },
+            useOneUi = uiStyle.useOneUi,
+            bubbleColor = uiStyle.bubbleColor,
+            isSidePane = true
+        )
     }
 }

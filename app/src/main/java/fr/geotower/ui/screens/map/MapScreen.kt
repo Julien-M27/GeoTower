@@ -715,6 +715,93 @@ private fun MapView.clearCityFilterAndReloadVisible(viewModel: MapViewModel) {
     viewModel.clearCityFilterAndReload(zoomLevelDouble, box.latNorth, lonEast, box.latSouth, lonWest)
 }
 
+private fun buildMeasure3DSegments(
+    isMeasuringMode: Boolean,
+    measuredVertices: List<MeasureVertex>,
+    measuredLinkedToPrev: List<Boolean>,
+    measuredLoopClosed: Boolean,
+    measuredSites: Map<String, LocalisationEntity>,
+    myLoc: GeoPoint?,
+    profile: String?,
+    routeOpt: String,
+    measureRoutes: Map<String, MeasureRoute>
+): List<Measure3DSegment> {
+    if (!isMeasuringMode || (measuredVertices.size < 2 && measuredSites.isEmpty())) return emptyList()
+
+    fun toSegment3D(seg: MeasureSegment, toIndex: Int): Measure3DSegment {
+        val route = measureRouteAlignedOnSegment(
+            seg,
+            profile?.let { p -> measureRoutes[measureRouteCacheKey(seg, p, routeOpt)] } as? MeasureRoute.Ready
+        )
+        val pts: List<GeoPoint>
+        val distMeters: Double
+        if (route != null && route.points.size >= 2) {
+            pts = buildList {
+                add(seg.start)
+                addAll(route.points)
+                add(seg.end)
+            }
+            distMeters = route.distanceMeters
+        } else {
+            pts = listOf(seg.start, seg.end)
+            distMeters = seg.start.distanceToAsDouble(seg.end)
+        }
+        val mid = pts[pts.size / 2]
+        return Measure3DSegment(
+            toIndex = toIndex,
+            points = pts.map { it.latitude to it.longitude },
+            label = formatMeasureDistance(distMeters),
+            labelLat = mid.latitude,
+            labelLon = mid.longitude
+        )
+    }
+
+    val chainSegments = if (measuredVertices.size >= 2) {
+        measureSegments(measuredVertices, measuredLinkedToPrev, measuredLoopClosed, myLoc).map { seg ->
+            toSegment3D(seg, seg.toIndex)
+        }
+    } else {
+        emptyList()
+    }
+    val siteSegments = if (myLoc != null && measuredSites.isNotEmpty()) {
+        measuredSites.values.mapIndexed { idx, antenna ->
+            val antLoc = GeoPoint(antenna.latitude, antenna.longitude)
+            val seg = MeasureSegment(
+                startVertex = MeasureVertex.CurrentLocation,
+                endVertex = MeasureVertex.Fixed(antLoc),
+                start = myLoc,
+                end = antLoc,
+                toIndex = -2 - idx
+            )
+            toSegment3D(seg, -2 - idx)
+        }
+    } else {
+        emptyList()
+    }
+    return chainSegments + siteSegments
+}
+
+private fun buildMeasure3DPoints(
+    isMeasuringMode: Boolean,
+    measuredVertices: List<MeasureVertex>,
+    myLoc: GeoPoint?,
+    anchorReady: Boolean
+): List<Measure3DPoint> {
+    if (!isMeasuringMode) return emptyList()
+    return measuredVertices.mapIndexedNotNull { index, vertex ->
+        val geo = when (vertex) {
+            is MeasureVertex.Fixed -> vertex.point
+            MeasureVertex.CurrentLocation -> myLoc
+        } ?: return@mapIndexedNotNull null
+        Measure3DPoint(
+            index = index,
+            latitude = geo.latitude,
+            longitude = geo.longitude,
+            isAnchor = index == 0 && anchorReady
+        )
+    }
+}
+
 private fun encodeGeoPointPolygons(polygons: List<List<GeoPoint>>?): String? {
     return polygons?.takeIf { it.isNotEmpty() }?.joinToString("|") { polygon ->
         polygon.joinToString(";") { point -> "${point.latitude},${point.longitude}" }
@@ -1631,7 +1718,11 @@ fun MapScreen(
     // Grand écran (tablette / pliable) : interception du clic pour afficher la fiche dans un volet latéral.
     onSupportClick: ((supportId: String, operatorKey: String?, lat: Double, lon: Double) -> Boolean)? = null,
     // Grand écran (tablette / pliable) : interception du clic sur les filtres pour ouvrir un volet latéral.
-    onFilterClick: (() -> Boolean)? = null
+    onFilterClick: (() -> Boolean)? = null,
+    onPageSettingsClick: (() -> Boolean)? = null,
+    splitRightFraction: Float = 0f,
+    targetSplitRightFraction: Float = splitRightFraction,
+    onCloseSplitScreen: (() -> Unit)? = null
 ) {
     SecureScreenEffect(RemoteFeatureFlags.SecureScreens.MAP)
     val context = LocalContext.current
@@ -1886,6 +1977,7 @@ fun MapScreen(
         mutableFloatStateOf(-normalizeMapOrientation(prefs.getFloat(PREF_LAST_MAP_ORIENTATION, 0f)))
     }
     var map3dRecenterTrigger by remember { mutableLongStateOf(0L) }
+    var map3dPanTrigger by remember { mutableLongStateOf(0L) }
     var map3dViewportReloadTrigger by remember { mutableLongStateOf(0L) }
     var map3dFrameBounds by remember { mutableStateOf<DoubleArray?>(null) }
     var map3dFrameBoundsTrigger by remember { mutableLongStateOf(0L) }
@@ -2687,6 +2779,20 @@ fun MapScreen(
     var showCompass by remember { mutableStateOf(prefs.getBoolean("show_map_compass", true)) }
     var showScale by remember { mutableStateOf(prefs.getBoolean("show_map_scale", true)) }
     var showAttribution by remember { mutableStateOf(prefs.getBoolean("show_map_attribution", true)) }
+    DisposableEffect(prefs) {
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            when (key) {
+                "show_map_location" -> showLocationBtn = prefs.getBoolean("show_map_location", true)
+                "show_map_zoom" -> showZoomBtns = prefs.getBoolean("show_map_zoom", true)
+                "show_map_toolbox" -> showToolbox = prefs.getBoolean("show_map_toolbox", true)
+                "show_map_compass" -> showCompass = prefs.getBoolean("show_map_compass", true)
+                "show_map_scale" -> showScale = prefs.getBoolean("show_map_scale", true)
+                "show_map_attribution" -> showAttribution = prefs.getBoolean("show_map_attribution", true)
+            }
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
     val showLocationMarker by AppConfig.showMapLocationMarker
 
     // --- Orientation de la carte ---------------------------------------------------------------
@@ -3017,15 +3123,27 @@ fun MapScreen(
         }
     }
 
+    LaunchedEffect(statsFilterId) {
+        if (statsFilterId.isNullOrBlank()) {
+            MapFilterDefaults.endAllLabeledTemporarySessions(prefs)
+        } else {
+            MapFilterDefaults.ensureTemporarySessionApplied(statsFilterId, prefs)
+        }
+    }
+
     @Suppress("RestrictedApi")
-    DisposableEffect(statsFilterId) {
+    DisposableEffect(statsFilterId, onCloseSplitScreen) {
         onDispose {
             val sessionId = statsFilterId ?: return@onDispose
-            val stillInBackStack = navController.currentBackStack.value.any { entry ->
-                entry.arguments?.getString("statsFilterId") == sessionId
-            }
-            if (!stillInBackStack) {
+            if (onCloseSplitScreen != null) {
                 MapFilterDefaults.endTemporarySession(sessionId, prefs)
+            } else {
+                val stillInBackStack = navController.currentBackStack.value.any { entry ->
+                    entry.arguments?.getString("statsFilterId") == sessionId
+                }
+                if (!stillInBackStack) {
+                    MapFilterDefaults.endTemporarySession(sessionId, prefs)
+                }
             }
         }
     }
@@ -3228,6 +3346,15 @@ fun MapScreen(
     }
 
     fun triggerSiteFocusAnimation(target: GeoPoint) {
+        if (isMapLibreShown) {
+            map3dLat = target.latitude
+            map3dLon = target.longitude
+            map3dZoom = (18.0 - mapLibreZoomOffset).coerceIn(2.0, 20.0)
+            currentZoom = 18.0
+            currentLat = target.latitude
+            map3dRecenterTrigger++
+            map3dViewportReloadTrigger++
+        }
         val map = mapViewRef ?: return
         lastStableMapCenter = target
         map.controller.stopAnimation(false)
@@ -3364,6 +3491,9 @@ fun MapScreen(
             cancelSharedPhotoSelection()
         } else if (isSearchActive) {
             closeSearchAndReload()
+        } else if (onCloseSplitScreen != null) {
+            restoreOperatorSearchSelection()
+            onCloseSplitScreen()
         } else {
             restoreOperatorSearchSelection()
             safeBackNavigation.navigateBack()
@@ -4579,8 +4709,13 @@ fun MapScreen(
         }
 
         if (onSupportClick?.invoke(supportId, antenna.operateur, antenna.latitude, antenna.longitude) == true) {
+            if (isMapLibreShown) {
+                map3dLat = targetPoint.latitude
+                map3dLon = targetPoint.longitude
+                map3dPanTrigger++
+            }
             map.post {
-                map.controller.setCenter(targetPoint)
+                map.controller.animateTo(targetPoint, map.zoomLevelDouble, 400L)
             }
             return
         }
@@ -4649,8 +4784,13 @@ fun MapScreen(
         lastStableMapCenter = targetPoint
 
         if (onSupportClick?.invoke(marker.supportId, null, marker.latitude, marker.longitude) == true) {
+            if (isMapLibreShown) {
+                map3dLat = targetPoint.latitude
+                map3dLon = targetPoint.longitude
+                map3dPanTrigger++
+            }
             map.post {
-                map.controller.setCenter(targetPoint)
+                map.controller.animateTo(targetPoint, map.zoomLevelDouble, 400L)
             }
             return
         }
@@ -5356,6 +5496,13 @@ fun MapScreen(
         AppConfig.showSignalQuestCoveragePoints.value,
         AppConfig.selectedSignalQuestCoverageOperatorKeys.value
     ) {
+        if (isMapLibreShown) {
+            if (!canUseSignalQuestCoverage) {
+                viewModel.clearSignalQuestCoveragePoints()
+            } else {
+                map3dViewportReloadTrigger++
+            }
+        }
         mapViewRef?.loadVisibleSignalQuestCoverage(viewModel, canUseSignalQuestCoverage)
     }
 
@@ -5859,6 +6006,15 @@ fun MapScreen(
             }
         }
 
+        var osmdroidWidthPx by remember { mutableIntStateOf(0) }
+        LaunchedEffect(mapViewRef, splitRightFraction, osmdroidWidthPx) {
+            val map = mapViewRef ?: return@LaunchedEffect
+            val widthPx = if (osmdroidWidthPx > 0) osmdroidWidthPx else map.width
+            val offsetX = -(widthPx * splitRightFraction * 0.5f).roundToInt()
+            map.setMapCenterOffset(offsetX, 0)
+            map.invalidate()
+        }
+
         AndroidView(
             modifier = Modifier
                 .fillMaxSize()
@@ -5867,7 +6023,10 @@ fun MapScreen(
                 // mesurée sur les boutons de zoom, en coordonnées racine. Sans ce décalage, on
                 // diviserait une hauteur mesurée depuis le haut de l'écran par la hauteur de la
                 // carte — deux repères différents, donc un repère posé trop bas.
-                .onGloballyPositioned { mapTopInRootPx = it.positionInRoot().y.toInt() },
+                .onGloballyPositioned {
+                    mapTopInRootPx = it.positionInRoot().y.toInt()
+                    osmdroidWidthPx = it.size.width
+                },
             factory = { ctx ->
                 val initialTileSource = when (effectiveProvider) {
                     1 -> if (ignStyle == 2) MapUtils.EsriSource.SATELLITE else MapUtils.OSM_Source
@@ -6266,13 +6425,14 @@ fun MapScreen(
         // --- Vue carte MapLibre (3D ou 2D hybride) ---
         if (isMapLibreShown) {
             val userLoc = myCurrentLoc ?: locationOverlayRef?.myLocation
+            val showUserOnMap = showLocationMarker || tripMode == TRIP_MODE_FOLLOW
             Map3DView(
                 centerLat = map3dLat,
                 centerLon = map3dLon,
                 zoom = map3dZoom,
                 bearing = map3dBearing,
-                userLatitude = userLoc?.latitude,
-                userLongitude = userLoc?.longitude,
+                userLatitude = if (showUserOnMap) userLoc?.latitude else null,
+                userLongitude = if (showUserOnMap) userLoc?.longitude else null,
                 userHeading = azimuth,
                 primaryColorInt = safePrimaryColor,
                 antennas = filteredAntennas,
@@ -6281,7 +6441,10 @@ fun MapScreen(
                 satelliteMarkerContrast = satelliteMarkerContrast || is3dDark,
                 radioMarkers = radioMarkers,
                 fhLinks = fhLinks,
+                signalQuestCoveragePoints = signalQuestCoveragePoints,
+                speedtestEntries = if (showSpeedtestMapMarkers) speedtestEntries else emptyList(),
                 recenterTrigger = map3dRecenterTrigger,
+                panTrigger = map3dPanTrigger,
                 viewportReloadTrigger = map3dViewportReloadTrigger,
                 styleUri = effectiveMapLibreStyleUri,
                 tripPlan = plannerPlan,
@@ -6302,106 +6465,23 @@ fun MapScreen(
                 frameBounds = map3dFrameBounds,
                 frameBoundsTrigger = map3dFrameBoundsTrigger,
                 isMeasuringMode = isMeasuringMode,
-                measureSegments = if (isMeasuringMode && (measuredVertices.size >= 2 || measuredSites.isNotEmpty())) {
-                    val myLoc = myCurrentLoc ?: locationOverlayRef?.myLocation
-                    val profile = measureRouteProfile()
-                    val routeOpt = AppConfig.routeOptimization()
-                    val chainSegments = if (measuredVertices.size >= 2) {
-                        measureSegments(measuredVertices, measuredLinkedToPrev, measuredLoopClosed, myLoc).map { seg ->
-                            val route = measureRouteAlignedOnSegment(
-                                seg,
-                                profile
-                                    ?.let { p -> measureRoutes[measureRouteCacheKey(seg, p, routeOpt)] }
-                                    ?.let { it as? MeasureRoute.Ready }
-                            )
-                            val pts: List<GeoPoint>
-                            val distMeters: Double
-                            if (route != null && route.points.size >= 2) {
-                                pts = buildList {
-                                    add(seg.start)
-                                    addAll(route.points)
-                                    add(seg.end)
-                                }
-                                distMeters = route.distanceMeters
-                            } else {
-                                pts = listOf(seg.start, seg.end)
-                                distMeters = seg.start.distanceToAsDouble(seg.end)
-                            }
-                            val mid = pts[pts.size / 2]
-                            Measure3DSegment(
-                                toIndex = seg.toIndex,
-                                points = pts.map { it.latitude to it.longitude },
-                                label = formatMeasureDistance(distMeters),
-                                labelLat = mid.latitude,
-                                labelLon = mid.longitude
-                            )
-                        }
-                    } else {
-                        emptyList()
-                    }
-                    val siteSegments = if (myLoc != null && measuredSites.isNotEmpty()) {
-                        measuredSites.values.mapIndexed { idx, antenna ->
-                            val antLoc = GeoPoint(antenna.latitude, antenna.longitude)
-                            val seg = MeasureSegment(
-                                startVertex = MeasureVertex.CurrentLocation,
-                                endVertex = MeasureVertex.Fixed(antLoc),
-                                start = myLoc,
-                                end = antLoc,
-                                toIndex = -2 - idx
-                            )
-                            val route = measureRouteAlignedOnSegment(
-                                seg,
-                                profile
-                                    ?.let { p -> measureRoutes[measureRouteCacheKey(seg, p, routeOpt)] }
-                                    ?.let { it as? MeasureRoute.Ready }
-                            )
-                            val pts: List<GeoPoint>
-                            val distMeters: Double
-                            if (route != null && route.points.size >= 2) {
-                                pts = buildList {
-                                    add(myLoc)
-                                    addAll(route.points)
-                                    add(antLoc)
-                                }
-                                distMeters = route.distanceMeters
-                            } else {
-                                pts = listOf(myLoc, antLoc)
-                                distMeters = myLoc.distanceToAsDouble(antLoc)
-                            }
-                            val mid = pts[pts.size / 2]
-                            Measure3DSegment(
-                                toIndex = -2 - idx,
-                                points = pts.map { it.latitude to it.longitude },
-                                label = formatMeasureDistance(distMeters),
-                                labelLat = mid.latitude,
-                                labelLon = mid.longitude
-                            )
-                        }
-                    } else {
-                        emptyList()
-                    }
-                    chainSegments + siteSegments
-                } else {
-                    emptyList()
-                },
-                measurePoints = if (isMeasuringMode) {
-                    val myLoc = myCurrentLoc ?: locationOverlayRef?.myLocation
-                    val anchorReady = !measuredLoopClosed && isMeasureLoopClosable()
-                    measuredVertices.mapIndexedNotNull { index, vertex ->
-                        val geo = when (vertex) {
-                            is MeasureVertex.Fixed -> vertex.point
-                            MeasureVertex.CurrentLocation -> myLoc
-                        } ?: return@mapIndexedNotNull null
-                        Measure3DPoint(
-                            index = index,
-                            latitude = geo.latitude,
-                            longitude = geo.longitude,
-                            isAnchor = index == 0 && anchorReady
-                        )
-                    }
-                } else {
-                    emptyList()
-                },
+                measureSegments = buildMeasure3DSegments(
+                    isMeasuringMode = isMeasuringMode,
+                    measuredVertices = measuredVertices,
+                    measuredLinkedToPrev = measuredLinkedToPrev,
+                    measuredLoopClosed = measuredLoopClosed,
+                    measuredSites = measuredSites,
+                    myLoc = myCurrentLoc ?: locationOverlayRef?.myLocation,
+                    profile = measureRouteProfile(),
+                    routeOpt = AppConfig.routeOptimization(),
+                    measureRoutes = measureRoutes
+                ),
+                measurePoints = buildMeasure3DPoints(
+                    isMeasuringMode = isMeasuringMode,
+                    measuredVertices = measuredVertices,
+                    myLoc = myCurrentLoc ?: locationOverlayRef?.myLocation,
+                    anchorReady = !measuredLoopClosed && isMeasureLoopClosable()
+                ),
                 onMeasurePointClick = { index ->
                     if (index == 0 && !measuredLoopClosed && isMeasureLoopClosable()) {
                         toggleMeasureLoop()
@@ -6426,6 +6506,14 @@ fun MapScreen(
                 onFhLinkClick = { link ->
                     selectedFhLink = link
                 },
+                onSignalQuestCoverageClick = { pt ->
+                    selectedCoveragePoint = pt
+                },
+                onSpeedtestClick = { entry ->
+                    navController.navigate("speedtests/${android.net.Uri.encode(entry.id)}") {
+                        launchSingleTop = true
+                    }
+                },
                 onMapClick = { lat, lon ->
                     if (plannerPlan != null && tripMode == TRIP_MODE_EDIT) {
                         addTripStep(lat, lon, "", TripStep.KIND_MANUAL)
@@ -6446,6 +6534,11 @@ fun MapScreen(
                     isTrackingActive = false
                     if (tripMode == TRIP_MODE_FOLLOW) {
                         navCameraLocked = false
+                    }
+                },
+                onRotationGesture = {
+                    if (AppConfig.mapFollowOrientation.value) {
+                        setFollowOrientation(false)
                     }
                 },
                 onCameraChange = { lat, lon, zoom, bearing ->
@@ -6473,6 +6566,15 @@ fun MapScreen(
                         latSouth = latSouth,
                         lonWest = lonWest
                     )
+                    if (canUseSignalQuestCoverage) {
+                        viewModel.loadSignalQuestCoveragePointsInBox(
+                            zoom = zoom,
+                            latNorth = latNorth,
+                            lonEast = lonEast,
+                            latSouth = latSouth,
+                            lonWest = lonWest
+                        )
+                    }
                 },
                 onSiteClick = { site ->
                     if (plannerPlan != null && tripMode == TRIP_MODE_EDIT) {
@@ -6504,6 +6606,8 @@ fun MapScreen(
                     }
                 },
                 onMapLibreReady = { mapLibreMapRef = it },
+                splitRightFraction = splitRightFraction,
+                targetSplitRightFraction = targetSplitRightFraction,
                 modifier = Modifier.fillMaxSize()
             )
         }
@@ -7118,7 +7222,8 @@ fun MapScreen(
 
         BoxWithConstraints(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth((1f - splitRightFraction).coerceIn(0.1f, 1f))
+                .fillMaxHeight()
                 .onGloballyPositioned { boxTopInRootPx = it.positionInRoot().y }
         ) {
         // ✅ 1. OUVRE LA CONDITION ICI POUR PROTÉGER TA VRAIE INTERFACE
@@ -7458,7 +7563,7 @@ fun MapScreen(
         val trackingDrawerHeight = (trackingButtonHeight * trackingRowCount.toFloat()) +
             (trackingButtonSpacing * (trackingRowCount - 1).toFloat())
         val isBottomNavActive = AppConfig.isBottomNavRootTab("map")
-        val isBottomNavBarVisible = isBottomNavActive && !isPlannerMode && !isSharedPhotoSelectionMode && !isComparatorSelectionMode && !isStatsFilterMode
+        val isBottomNavBarVisible = isBottomNavActive && onCloseSplitScreen == null && !isPlannerMode && !isSharedPhotoSelectionMode && !isComparatorSelectionMode
         val systemNavBars = WindowInsets.navigationBars.asPaddingValues()
         val rawBottomNavPadding = systemNavBars.calculateBottomPadding()
 
@@ -8160,8 +8265,8 @@ fun MapScreen(
             Box(modifier = Modifier.fillMaxWidth().padding(horizontal = sizing.spacing(16.dp))) {
                 // En mode simplifié la carte est la racine : le retour n'a plus de sens, le bouton
                 // ouvre le tiroir. La sélection de photo partagée garde en revanche son « annuler ».
-                val showSimpleModeMenuButton = onOpenSimpleModeMenu != null && !isSharedPhotoSelectionMode && !isComparatorSelectionMode && !isStatsFilterMode
-                val showBackButton = !AppConfig.isBottomNavRootTab("map") || isSharedPhotoSelectionMode || isPlannerMode || isComparatorSelectionMode || isStatsFilterMode
+                val showSimpleModeMenuButton = onOpenSimpleModeMenu != null && onCloseSplitScreen == null && !isSharedPhotoSelectionMode && !isComparatorSelectionMode && !isStatsFilterMode
+                val showBackButton = onCloseSplitScreen != null || !AppConfig.isBottomNavRootTab("map") || isSharedPhotoSelectionMode || isPlannerMode || isComparatorSelectionMode || isStatsFilterMode
                 if (showSimpleModeMenuButton || showBackButton) {
                     SmallFloatingButton(
                         icon = if (showSimpleModeMenuButton) Icons.Default.Menu else Icons.AutoMirrored.Filled.ArrowBack,
@@ -8176,6 +8281,9 @@ fun MapScreen(
                             cancelSharedPhotoSelection()
                         } else if (showSimpleModeMenuButton) {
                             safeClick { onOpenSimpleModeMenu.invoke() }
+                        } else if (onCloseSplitScreen != null) {
+                            restoreOperatorSearchSelection()
+                            onCloseSplitScreen()
                         } else {
                             restoreOperatorSearchSelection()
                             safeBackNavigation.navigateBack()
@@ -8611,7 +8719,13 @@ fun MapScreen(
                         }
                     },
                             onOpenLayers = { safeClick { if (canUseLayerSelector) showLayerSheet = true } },
-                            onOpenSettings = { safeClick { showMapPageSettingsSheet = true } },
+                            onOpenSettings = {
+                                safeClick {
+                                    if (onPageSettingsClick?.invoke() != true) {
+                                        showMapPageSettingsSheet = true
+                                    }
+                                }
+                            },
                             onOpenTrips = { safeClick { if (canUseTrips) navController.navigate("trips") } },
                             onOpenCompassPage = { safeClick { if (canUseCompassPage) navController.navigate("compass") } },
                             showSearch = canUseMapSearch,
@@ -8713,7 +8827,11 @@ fun MapScreen(
                                     map3dZoom = (map3dZoom + 1.0).coerceAtMost(20.0)
                                     map3dRecenterTrigger++
                                 } else {
-                                    mapViewRef?.controller?.zoomIn()
+                                    mapViewRef?.let { map ->
+                                        val focusX = (map.width * (1f - splitRightFraction) * 0.5f).roundToInt()
+                                        val focusY = map.height / 2
+                                        map.controller.zoomInFixing(focusX, focusY)
+                                    }
                                 }
                             }
                         )
@@ -8735,7 +8853,11 @@ fun MapScreen(
                                     map3dZoom = (map3dZoom - 1.0).coerceAtLeast(2.0)
                                     map3dRecenterTrigger++
                                 } else {
-                                    mapViewRef?.controller?.zoomOut()
+                                    mapViewRef?.let { map ->
+                                        val focusX = (map.width * (1f - splitRightFraction) * 0.5f).roundToInt()
+                                        val focusY = map.height / 2
+                                        map.controller.zoomOutFixing(focusX, focusY)
+                                    }
                                 }
                             }
                         )
@@ -9224,8 +9346,9 @@ fun MapScreen(
             if (showAttribution) {
                 // On crédite le fond RÉELLEMENT affiché (effectiveProvider) : la bascule
                 // silencieuse en hors-ligne change les tuiles sans toucher à mapProvider.
-                val attributionText = if (is3DMode) "© OpenFreeMap © OpenStreetMap" else MapUtils.MapAttribution.text(effectiveProvider, ignStyle)
-                val attributionUrl = if (is3DMode) "https://openfreemap.org" else MapUtils.MapAttribution.url(effectiveProvider, ignStyle)
+                val usesOpenFreeMapVector = is3DMode || (isMapLibre2DActive && mapLibreUseVector)
+                val attributionText = if (usesOpenFreeMapVector) "© OpenFreeMap © OpenStreetMap" else MapUtils.MapAttribution.text(effectiveProvider, ignStyle)
+                val attributionUrl = if (usesOpenFreeMapVector) "https://openfreemap.org" else MapUtils.MapAttribution.url(effectiveProvider, ignStyle)
 
                 Surface(
                     color = Color.White.copy(alpha = 0.8f),
@@ -9605,181 +9728,54 @@ fun MapScreen(
                 onDismiss = { showActiveFiltersDialog = false }
             )
         }
-        if (showMapPageSettingsSheet) {
-            fr.geotower.ui.screens.settings.MapSettingsSheet(
-                showLocation = showLocationBtn,
-                onLocationChange = {
-                    showLocationBtn = it
-                    prefs.edit().putBoolean("show_map_location", it).apply()
-                },
-                showLocationMarker = showLocationMarker,
-                onLocationMarkerChange = {
-                    AppConfig.showMapLocationMarker.value = it
-                    prefs.edit().putBoolean(AppConfig.PREF_SHOW_MAP_LOCATION_MARKER, it).apply()
-                },
-                showAzimuths = AppConfig.showAzimuths.value,
-                onAzimuthsChange = {
-                    AppConfig.showAzimuths.value = it
-                    prefs.edit().putBoolean(AppConfig.PREF_SHOW_AZIMUTH_LINES, it).apply()
-                },
-                keepAzimuthsWhenZoomedOut = AppConfig.keepAzimuthsWhenZoomedOut.value,
-                onKeepAzimuthsWhenZoomedOutChange = {
-                    AppConfig.keepAzimuthsWhenZoomedOut.value = it
-                    prefs.edit().putBoolean(AppConfig.PREF_KEEP_AZIMUTHS_WHEN_ZOOMED_OUT, it).apply()
-                },
-                showAzimuthsCone = AppConfig.showAzimuthsCone.value,
-                onAzimuthsConeChange = {
-                    AppConfig.showAzimuthsCone.value = it
-                    prefs.edit().putBoolean(AppConfig.PREF_SHOW_AZIMUTH_CONES, it).apply()
-                },
-                showFhLinks = AppConfig.showFhLinks.value,
-                onFhLinksChange = {
-                    AppConfig.showFhLinks.value = it
-                    prefs.edit().putBoolean("show_fh_links", it).apply()
-                },
-                showZoom = showZoomBtns,
-                onZoomChange = {
-                    showZoomBtns = it
-                    prefs.edit().putBoolean("show_map_zoom", it).apply()
-                },
-                showToolbox = showToolbox,
-                onToolboxChange = {
-                    showToolbox = it
-                    prefs.edit().putBoolean("show_map_toolbox", it).apply()
-                },
-                showCompass = showCompass,
-                onCompassChange = {
-                    showCompass = it
-                    prefs.edit().putBoolean("show_map_compass", it).apply()
-                },
-                mapRotation = mapRotationEnabled,
-                onMapRotationChange = {
-                    AppConfig.mapRotationEnabled.value = it
-                    prefs.edit().putBoolean(AppConfig.PREF_MAP_ROTATION_ENABLED, it).apply()
-                },
-                followOrientation = AppConfig.mapFollowOrientation.value,
-                onFollowOrientationChange = applyFollowOrientation,
-                showScale = showScale,
-                onScaleChange = {
-                    showScale = it
-                    prefs.edit().putBoolean("show_map_scale", it).apply()
-                },
-                showAttribution = showAttribution,
-                onAttributionChange = {
-                    showAttribution = it
-                    prefs.edit().putBoolean("show_map_attribution", it).apply()
-                },
-                showSpeedometer = AppConfig.showSpeedometer.value,
-                onSpeedometerChange = {
-                    AppConfig.showSpeedometer.value = it
-                    prefs.edit().putBoolean(MapDisplayPrefs.showSpeedometer.key, it).apply()
-                },
-                measureReconnectOnDelete = AppConfig.measureReconnectOnDelete.value,
-                onMeasureReconnectChange = {
-                    AppConfig.measureReconnectOnDelete.value = it
-                    prefs.edit().putBoolean(MapDisplayPrefs.measureReconnectOnDelete.key, it).apply()
-                },
-                routePreferShortest = AppConfig.routePreferShortest.value,
-                onRoutePreferShortestChange = {
-                    AppConfig.routePreferShortest.value = it
-                    prefs.edit().putBoolean(MapDisplayPrefs.routePreferShortest.key, it).apply()
-                },
-                onDismiss = { showMapPageSettingsSheet = false },
-                onBack = { showMapPageSettingsSheet = false },
-                onFiltersClick = {
-                    safeClick {
-                        showMapPageSettingsSheet = false
-                        showMapFiltersDefaultsSheet = true
-                    }
-                },
-                sheetState = pageSettingsSheetState,
-                useOneUi = uiStyle.useOneUi,
-                bubbleColor = uiStyle.bubbleColor
-            )
-        }
-        if (showMapFiltersDefaultsSheet) {
-            fr.geotower.ui.screens.settings.MapFiltersDefaultsSheet(
-                onDismiss = { showMapFiltersDefaultsSheet = false },
-                sheetState = pageSettingsSheetState,
-                onBack = {
-                    safeClick {
-                        showMapFiltersDefaultsSheet = false
-                        showMapPageSettingsSheet = true
-                    }
-                }
-            )
-        }
+        MapPageSettingsSheets(
+            showMapPageSettingsSheet = showMapPageSettingsSheet,
+            onShowMapPageSettingsSheetChange = { showMapPageSettingsSheet = it },
+            showMapFiltersDefaultsSheet = showMapFiltersDefaultsSheet,
+            onShowMapFiltersDefaultsSheetChange = { showMapFiltersDefaultsSheet = it },
+            prefs = prefs,
+            showLocationBtn = showLocationBtn,
+            onShowLocationBtnChange = { showLocationBtn = it },
+            showLocationMarker = showLocationMarker,
+            showZoomBtns = showZoomBtns,
+            onShowZoomBtnsChange = { showZoomBtns = it },
+            showToolbox = showToolbox,
+            onShowToolboxChange = { showToolbox = it },
+            showCompass = showCompass,
+            onShowCompassChange = { showCompass = it },
+            mapRotationEnabled = mapRotationEnabled,
+            applyFollowOrientation = applyFollowOrientation,
+            showScale = showScale,
+            onShowScaleChange = { showScale = it },
+            showAttribution = showAttribution,
+            onShowAttributionChange = { showAttribution = it },
+            pageSettingsSheetState = pageSettingsSheetState,
+            useOneUi = uiStyle.useOneUi,
+            bubbleColor = uiStyle.bubbleColor
+        )
     }
     if (showColorWarningDialog) {
-        PaneAlertDialog(
-            onDismissRequest = { showColorWarningDialog = false },
-            containerColor = MaterialTheme.colorScheme.surface,
-            title = {
-                Text(
-                    text = txtWarningTitle,
-                    fontWeight = FontWeight.Bold,
-                    style = sizing.textStyle(MaterialTheme.typography.titleLarge)
-                )
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(sizing.spacing(16.dp))) {
-                    Text(text = txtLightColorWarning)
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable { dontShowAgainChecked = !dontShowAgainChecked }
-                            .padding(vertical = sizing.spacing(4.dp))
-                    ) {
-                        Checkbox(
-                            checked = dontShowAgainChecked,
-                            onCheckedChange = { dontShowAgainChecked = it },
-                            colors = CheckboxDefaults.colors(checkedColor = MaterialTheme.colorScheme.primary)
-                        )
-                        Spacer(modifier = Modifier.width(sizing.spacing(8.dp)))
-                        Text(text = txtDoNotShowAgain, style = sizing.textStyle(MaterialTheme.typography.bodyMedium))
-                    }
+        LightColorWarningDialog(
+            title = txtWarningTitle,
+            message = txtLightColorWarning,
+            doNotShowAgainLabel = txtDoNotShowAgain,
+            understoodLabel = txtUnderstood,
+            dontShowAgainChecked = dontShowAgainChecked,
+            onDontShowAgainChange = { dontShowAgainChecked = it },
+            onConfirm = {
+                if (dontShowAgainChecked) {
+                    prefs.edit().putBoolean("hide_light_color_warning", true).apply()
+                    hideColorWarning = true
                 }
+                showColorWarningDialog = false
             },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        if (dontShowAgainChecked) {
-                            prefs.edit().putBoolean("hide_light_color_warning", true).apply()
-                            hideColorWarning = true
-                        }
-                        showColorWarningDialog = false
-                    },
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
-                ) {
-                    Text(text = txtUnderstood, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary)
-                }
-            }
+            onDismiss = { showColorWarningDialog = false }
         )
     }
     if (showMeasureSearchBlockedDialog) {
-        PaneAlertDialog(
-            onDismissRequest = { showMeasureSearchBlockedDialog = false },
-            containerColor = MaterialTheme.colorScheme.surface,
-            title = {
-                Text(
-                    text = stringResource(R.string.appstrings_measure_search_blocked_title),
-                    fontWeight = FontWeight.Bold,
-                    style = sizing.textStyle(MaterialTheme.typography.titleLarge)
-                )
-            },
-            text = { Text(text = stringResource(R.string.appstrings_measure_search_blocked_message)) },
-            confirmButton = {
-                Button(
-                    onClick = { showMeasureSearchBlockedDialog = false },
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
-                ) {
-                    Text(text = txtUnderstood, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary)
-                }
-            }
+        MeasureSearchBlockedDialog(
+            understoodLabel = txtUnderstood,
+            onDismiss = { showMeasureSearchBlockedDialog = false }
         )
     }
     if (supportChoices.isNotEmpty()) {
@@ -9821,134 +9817,13 @@ fun MapScreen(
         )
     }
     if (showCityStatsPopup) {
-        PaneScopedDialog(
-            onDismissRequest = { showCityStatsPopup = false }
-        ) {
-            Surface(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = sizing.spacing(8.dp)),
-                shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surface,
-                shadowElevation = 8.dp
-            ) {
-                Column(
-                    modifier = Modifier.padding(sizing.spacing(24.dp)),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(sizing.spacing(16.dp))
-                ) {
-                    val cityStats = if (statsLoading) null else declaredSiteStats(statsAntennas)
-
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(sizing.spacing(4.dp))
-                    ) {
-                        Text(
-                            text = stringResource(R.string.appstrings_city_stats_title),
-                            style = sizing.textStyle(MaterialTheme.typography.titleMedium),
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            textAlign = TextAlign.Center
-                        )
-
-                        // Une commune est identifiable d'un coup d'œil sur la carte, un département
-                        // beaucoup moins : on rappelle la zone sur laquelle portent les compteurs.
-                        currentAdminArea?.let { area ->
-                            Text(
-                                text = area.name,
-                                style = sizing.textStyle(MaterialTheme.typography.bodyMedium),
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center
-                            )
-                        }
-                    }
-
-                    Card(
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.primaryContainer
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(sizing.spacing(20.dp)).fillMaxWidth(),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    imageVector = Icons.Default.Smartphone,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                                Spacer(modifier = Modifier.width(sizing.spacing(8.dp)))
-                                Text(
-                                    text = stringResource(R.string.appstrings_mobile_telephony),
-                                    style = sizing.textStyle(MaterialTheme.typography.titleMedium),
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.height(sizing.spacing(16.dp)))
-
-                            if (statsLoading) {
-                                LoadingIndicator(
-                                    modifier = Modifier.size(sizing.component(48.dp)),
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                )
-                            } else {
-                                val stats = cityStats ?: DeclaredSiteStats(activeCount = 0, totalCount = 0)
-                                val statsText = if (stats.totalCount == 0) "0" else "${stats.activeCount}/${stats.totalCount}"
-                                val statsFontSize = when {
-                                    statsText.length >= 11 -> 36.sp
-                                    statsText.length >= 9 -> 42.sp
-                                    statsText.length >= 7 -> 46.sp
-                                    else -> 52.sp
-                                }
-
-                                Text(
-                                    text = statsText,
-                                    modifier = Modifier.fillMaxWidth(),
-                                    fontSize = statsFontSize,
-                                    fontWeight = FontWeight.Black,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Clip,
-                                    softWrap = false,
-                                    textAlign = TextAlign.Center
-                                )
-                                if (stats.totalCount > 0) {
-                                    Text(
-                                        text = stringResource(R.string.appstrings_active_declared_sites_label),
-                                        style = sizing.textStyle(MaterialTheme.typography.labelLarge),
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.82f)
-                                    )
-                                }
-                            }
-
-                            if ((cityStats?.totalCount ?: 0) > 0) {
-                                Spacer(modifier = Modifier.height(sizing.spacing(16.dp)))
-
-                                Button(
-                                    onClick = { showCityStatsDetail = true },
-                                    shape = RoundedCornerShape(12.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = MaterialTheme.colorScheme.primary,
-                                        contentColor = MaterialTheme.colorScheme.onPrimary
-                                    )
-                                ) {
-                                    Text(stringResource(R.string.appstrings_details), fontWeight = FontWeight.Bold)
-                                }
-                            }
-                        }
-                    }
-
-                    TextButton(onClick = { showCityStatsPopup = false }) {
-                        Text(stringResource(R.string.appstrings_close), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            }
-        }
+        CityStatsPopupDialog(
+            statsLoading = statsLoading,
+            statsAntennas = statsAntennas,
+            adminAreaName = currentAdminArea?.name,
+            onShowDetails = { showCityStatsDetail = true },
+            onDismiss = { showCityStatsPopup = false }
+        )
     }
     if (showCityStatsDetail) {
         fr.geotower.ui.components.CityStatsDetailSheet(
@@ -9966,7 +9841,11 @@ fun MapScreen(
         )
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth((1f - splitRightFraction).coerceIn(0.1f, 1f))
+            .fillMaxHeight()
+    ) {
         SnackbarHost(
             hostState = hiddenSitesSnackbarHostState,
             modifier = Modifier
@@ -10409,6 +10288,360 @@ private fun ActiveMapFiltersBanner(
             overflow = TextOverflow.Ellipsis
         )
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MapPageSettingsSheets(
+    showMapPageSettingsSheet: Boolean,
+    onShowMapPageSettingsSheetChange: (Boolean) -> Unit,
+    showMapFiltersDefaultsSheet: Boolean,
+    onShowMapFiltersDefaultsSheetChange: (Boolean) -> Unit,
+    prefs: android.content.SharedPreferences,
+    showLocationBtn: Boolean,
+    onShowLocationBtnChange: (Boolean) -> Unit,
+    showLocationMarker: Boolean,
+    showZoomBtns: Boolean,
+    onShowZoomBtnsChange: (Boolean) -> Unit,
+    showToolbox: Boolean,
+    onShowToolboxChange: (Boolean) -> Unit,
+    showCompass: Boolean,
+    onShowCompassChange: (Boolean) -> Unit,
+    mapRotationEnabled: Boolean,
+    applyFollowOrientation: (Boolean) -> Unit,
+    showScale: Boolean,
+    onShowScaleChange: (Boolean) -> Unit,
+    showAttribution: Boolean,
+    onShowAttributionChange: (Boolean) -> Unit,
+    pageSettingsSheetState: androidx.compose.material3.SheetState,
+    useOneUi: Boolean,
+    bubbleColor: Color
+) {
+    val safeClick = rememberSafeClick()
+    if (showMapPageSettingsSheet) {
+        fr.geotower.ui.screens.settings.MapSettingsSheet(
+            showLocation = showLocationBtn,
+            onLocationChange = {
+                onShowLocationBtnChange(it)
+                prefs.edit().putBoolean("show_map_location", it).apply()
+            },
+            showLocationMarker = showLocationMarker,
+            onLocationMarkerChange = {
+                AppConfig.showMapLocationMarker.value = it
+                prefs.edit().putBoolean(AppConfig.PREF_SHOW_MAP_LOCATION_MARKER, it).apply()
+            },
+            showAzimuths = AppConfig.showAzimuths.value,
+            onAzimuthsChange = {
+                AppConfig.showAzimuths.value = it
+                prefs.edit().putBoolean(AppConfig.PREF_SHOW_AZIMUTH_LINES, it).apply()
+            },
+            keepAzimuthsWhenZoomedOut = AppConfig.keepAzimuthsWhenZoomedOut.value,
+            onKeepAzimuthsWhenZoomedOutChange = {
+                AppConfig.keepAzimuthsWhenZoomedOut.value = it
+                prefs.edit().putBoolean(AppConfig.PREF_KEEP_AZIMUTHS_WHEN_ZOOMED_OUT, it).apply()
+            },
+            showAzimuthsCone = AppConfig.showAzimuthsCone.value,
+            onAzimuthsConeChange = {
+                AppConfig.showAzimuthsCone.value = it
+                prefs.edit().putBoolean(AppConfig.PREF_SHOW_AZIMUTH_CONES, it).apply()
+            },
+            showFhLinks = AppConfig.showFhLinks.value,
+            onFhLinksChange = {
+                AppConfig.showFhLinks.value = it
+                prefs.edit().putBoolean("show_fh_links", it).apply()
+            },
+            showZoom = showZoomBtns,
+            onZoomChange = {
+                onShowZoomBtnsChange(it)
+                prefs.edit().putBoolean("show_map_zoom", it).apply()
+            },
+            showToolbox = showToolbox,
+            onToolboxChange = {
+                onShowToolboxChange(it)
+                prefs.edit().putBoolean("show_map_toolbox", it).apply()
+            },
+            showCompass = showCompass,
+            onCompassChange = {
+                onShowCompassChange(it)
+                prefs.edit().putBoolean("show_map_compass", it).apply()
+            },
+            mapRotation = mapRotationEnabled,
+            onMapRotationChange = {
+                AppConfig.mapRotationEnabled.value = it
+                prefs.edit().putBoolean(AppConfig.PREF_MAP_ROTATION_ENABLED, it).apply()
+            },
+            followOrientation = AppConfig.mapFollowOrientation.value,
+            onFollowOrientationChange = applyFollowOrientation,
+            showScale = showScale,
+            onScaleChange = {
+                onShowScaleChange(it)
+                prefs.edit().putBoolean("show_map_scale", it).apply()
+            },
+            showAttribution = showAttribution,
+            onAttributionChange = {
+                onShowAttributionChange(it)
+                prefs.edit().putBoolean("show_map_attribution", it).apply()
+            },
+            showSpeedometer = AppConfig.showSpeedometer.value,
+            onSpeedometerChange = {
+                AppConfig.showSpeedometer.value = it
+                prefs.edit().putBoolean(MapDisplayPrefs.showSpeedometer.key, it).apply()
+            },
+            measureReconnectOnDelete = AppConfig.measureReconnectOnDelete.value,
+            onMeasureReconnectChange = {
+                AppConfig.measureReconnectOnDelete.value = it
+                prefs.edit().putBoolean(MapDisplayPrefs.measureReconnectOnDelete.key, it).apply()
+            },
+            routePreferShortest = AppConfig.routePreferShortest.value,
+            onRoutePreferShortestChange = {
+                AppConfig.routePreferShortest.value = it
+                prefs.edit().putBoolean(MapDisplayPrefs.routePreferShortest.key, it).apply()
+            },
+            onDismiss = { onShowMapPageSettingsSheetChange(false) },
+            onBack = { onShowMapPageSettingsSheetChange(false) },
+            onFiltersClick = {
+                safeClick {
+                    onShowMapPageSettingsSheetChange(false)
+                    onShowMapFiltersDefaultsSheetChange(true)
+                }
+            },
+            sheetState = pageSettingsSheetState,
+            useOneUi = useOneUi,
+            bubbleColor = bubbleColor
+        )
+    }
+    if (showMapFiltersDefaultsSheet) {
+        fr.geotower.ui.screens.settings.MapFiltersDefaultsSheet(
+            onDismiss = { onShowMapFiltersDefaultsSheetChange(false) },
+            sheetState = pageSettingsSheetState,
+            onBack = {
+                safeClick {
+                    onShowMapFiltersDefaultsSheetChange(false)
+                    onShowMapPageSettingsSheetChange(true)
+                }
+            }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun CityStatsPopupDialog(
+    statsLoading: Boolean,
+    statsAntennas: List<LocalisationEntity>,
+    adminAreaName: String?,
+    onShowDetails: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val sizing = LocalGeoTowerUiSizing.current
+    PaneScopedDialog(onDismissRequest = onDismiss) {
+        Surface(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = sizing.spacing(8.dp)),
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surface,
+            shadowElevation = 8.dp
+        ) {
+            Column(
+                modifier = Modifier.padding(sizing.spacing(24.dp)),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(sizing.spacing(16.dp))
+            ) {
+                val cityStats = if (statsLoading) null else declaredSiteStats(statsAntennas)
+
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(sizing.spacing(4.dp))
+                ) {
+                    Text(
+                        text = stringResource(R.string.appstrings_city_stats_title),
+                        style = sizing.textStyle(MaterialTheme.typography.titleMedium),
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center
+                    )
+
+                    adminAreaName?.let { areaName ->
+                        Text(
+                            text = areaName,
+                            style = sizing.textStyle(MaterialTheme.typography.bodyMedium),
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(sizing.spacing(20.dp)).fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.Smartphone,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                            Spacer(modifier = Modifier.width(sizing.spacing(8.dp)))
+                            Text(
+                                text = stringResource(R.string.appstrings_mobile_telephony),
+                                style = sizing.textStyle(MaterialTheme.typography.titleMedium),
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(sizing.spacing(16.dp)))
+
+                        if (statsLoading) {
+                            LoadingIndicator(
+                                modifier = Modifier.size(sizing.component(48.dp)),
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            )
+                        } else {
+                            val stats = cityStats ?: DeclaredSiteStats(activeCount = 0, totalCount = 0)
+                            val statsText = if (stats.totalCount == 0) "0" else "${stats.activeCount}/${stats.totalCount}"
+                            val statsFontSize = when {
+                                statsText.length >= 11 -> 36.sp
+                                statsText.length >= 9 -> 42.sp
+                                statsText.length >= 7 -> 46.sp
+                                else -> 52.sp
+                            }
+
+                            Text(
+                                text = statsText,
+                                modifier = Modifier.fillMaxWidth(),
+                                fontSize = statsFontSize,
+                                fontWeight = FontWeight.Black,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                maxLines = 1,
+                                overflow = TextOverflow.Clip,
+                                softWrap = false,
+                                textAlign = TextAlign.Center
+                            )
+                            if (stats.totalCount > 0) {
+                                Text(
+                                    text = stringResource(R.string.appstrings_active_declared_sites_label),
+                                    style = sizing.textStyle(MaterialTheme.typography.labelLarge),
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.82f)
+                                )
+                            }
+                        }
+
+                        if ((cityStats?.totalCount ?: 0) > 0) {
+                            Spacer(modifier = Modifier.height(sizing.spacing(16.dp)))
+
+                            Button(
+                                onClick = onShowDetails,
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary
+                                )
+                            ) {
+                                Text(stringResource(R.string.appstrings_details), fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+
+                TextButton(onClick = onDismiss) {
+                    Text(stringResource(R.string.appstrings_close), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LightColorWarningDialog(
+    title: String,
+    message: String,
+    doNotShowAgainLabel: String,
+    understoodLabel: String,
+    dontShowAgainChecked: Boolean,
+    onDontShowAgainChange: (Boolean) -> Unit,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val sizing = LocalGeoTowerUiSizing.current
+    PaneAlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface,
+        title = {
+            Text(
+                text = title,
+                fontWeight = FontWeight.Bold,
+                style = sizing.textStyle(MaterialTheme.typography.titleLarge)
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(sizing.spacing(16.dp))) {
+                Text(text = message)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { onDontShowAgainChange(!dontShowAgainChecked) }
+                        .padding(vertical = sizing.spacing(4.dp))
+                ) {
+                    Checkbox(
+                        checked = dontShowAgainChecked,
+                        onCheckedChange = onDontShowAgainChange,
+                        colors = CheckboxDefaults.colors(checkedColor = MaterialTheme.colorScheme.primary)
+                    )
+                    Spacer(modifier = Modifier.width(sizing.spacing(8.dp)))
+                    Text(text = doNotShowAgainLabel, style = sizing.textStyle(MaterialTheme.typography.bodyMedium))
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onConfirm,
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+            ) {
+                Text(text = understoodLabel, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary)
+            }
+        }
+    )
+}
+
+@Composable
+private fun MeasureSearchBlockedDialog(
+    understoodLabel: String,
+    onDismiss: () -> Unit
+) {
+    val sizing = LocalGeoTowerUiSizing.current
+    PaneAlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface,
+        title = {
+            Text(
+                text = stringResource(R.string.appstrings_measure_search_blocked_title),
+                fontWeight = FontWeight.Bold,
+                style = sizing.textStyle(MaterialTheme.typography.titleLarge)
+            )
+        },
+        text = { Text(text = stringResource(R.string.appstrings_measure_search_blocked_message)) },
+        confirmButton = {
+            Button(
+                onClick = onDismiss,
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+            ) {
+                Text(text = understoodLabel, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary)
+            }
+        }
+    )
 }
 
 @Composable

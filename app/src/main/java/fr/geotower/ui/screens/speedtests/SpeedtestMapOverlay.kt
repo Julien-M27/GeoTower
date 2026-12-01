@@ -77,6 +77,14 @@ class SpeedtestMapOverlay : FolderOverlay() {
         context: Context,
         entry: SpeedtestEntryEntity
     ): BitmapDrawable {
+        return BitmapDrawable(context.resources, buildSpeedtestMarkerBitmap(context, entry))
+    }
+
+    companion object {
+        fun buildSpeedtestMarkerBitmap(
+            context: Context,
+            entry: SpeedtestEntryEntity
+        ): Bitmap {
         val density = context.resources.displayMetrics.density
         fun dp(value: Float): Float = value * density
 
@@ -143,7 +151,7 @@ class SpeedtestMapOverlay : FolderOverlay() {
             canvas.drawRoundRect(thumbRect, dp(6f), dp(6f), fallbackPaint)
         }
 
-        return BitmapDrawable(context.resources, output)
+        return output
     }
 
     private fun decodeSampledBitmap(path: String, targetPx: Int): Bitmap? {
@@ -159,5 +167,6 @@ class SpeedtestMapOverlay : FolderOverlay() {
             val opts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
             BitmapFactory.decodeFile(path, opts)
         }.getOrNull()
+    }
     }
 }

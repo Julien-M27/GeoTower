@@ -63,77 +63,83 @@ fun MapFiltersDefaultsSheet(
     sheetState: SheetState,
     onBack: (() -> Unit)? = null
 ) {
-    val context = LocalContext.current
-    val prefs = context.getSharedPreferences(PreferenceStores.APP, Context.MODE_PRIVATE)
     val themeMode by AppConfig.themeMode
     val isOledMode by AppConfig.isOledMode
     val isDark = (themeMode == 2) || (themeMode == 0 && isSystemInDarkTheme())
     val bg = if (isDark && isOledMode) Color.Black else MaterialTheme.colorScheme.surfaceContainerLow
+
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = bg) {
+        ModalSheetSystemBars()
+        MapFiltersDefaultsContent(onBack = onBack)
+    }
+}
+
+@Composable
+fun MapFiltersDefaultsContent(
+    onBack: (() -> Unit)? = null
+) {
+    val context = LocalContext.current
+    val prefs = context.getSharedPreferences(PreferenceStores.APP, Context.MODE_PRIVATE)
     val scrollState = rememberScrollState()
     val sizing = LocalGeoTowerUiStyle.current.sizing
 
-    // Tout changement de filtre effectué dans cette page devient le nouveau défaut.
-    // drop(1) ignore l'état initial : ouvrir puis fermer sans rien changer ne fige rien.
     LaunchedEffect(Unit) {
         snapshotFlow { MapFilterDefaults.currentSignature() }
             .drop(1)
             .collect { MapFilterDefaults.captureFromCurrent(prefs) }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = bg) {
-        ModalSheetSystemBars()
-        if (onBack != null) BackHandler(onBack = onBack)
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .settingsPopupFadingEdge(scrollState)
-                .verticalScroll(scrollState)
-                .padding(start = sizing.spacing(24.dp), end = sizing.spacing(24.dp), bottom = sizing.spacing(48.dp))
-        ) {
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                if (onBack != null) {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null) }
-                } else {
-                    Spacer(Modifier.width(sizing.spacing(48.dp)))
-                }
-                Text(
-                    text = stringResource(R.string.appstrings_map_filters_defaults_title),
-                    style = sizing.textStyle(MaterialTheme.typography.titleLarge),
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f),
-                    textAlign = TextAlign.Center
-                )
+    if (onBack != null) BackHandler(onBack = onBack)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .settingsPopupFadingEdge(scrollState)
+            .verticalScroll(scrollState)
+            .padding(start = sizing.spacing(24.dp), end = sizing.spacing(24.dp), bottom = sizing.spacing(48.dp))
+    ) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (onBack != null) {
+                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null) }
+            } else {
                 Spacer(Modifier.width(sizing.spacing(48.dp)))
             }
-
             Text(
-                text = stringResource(R.string.appstrings_map_filters_defaults_desc),
-                style = sizing.textStyle(MaterialTheme.typography.bodySmall),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = sizing.spacing(4.dp), bottom = sizing.spacing(20.dp)),
+                text = stringResource(R.string.appstrings_map_filters_defaults_title),
+                style = sizing.textStyle(MaterialTheme.typography.titleLarge),
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f),
                 textAlign = TextAlign.Center
             )
-
-            // La disposition complète du panneau de filtres de la carte, réutilisée telle quelle.
-            MapFiltersControls(modifier = Modifier.fillMaxWidth())
-
-            Spacer(Modifier.height(sizing.spacing(24.dp)))
-            TextButton(
-                onClick = { MapFilterDefaults.resetToFactory(prefs) },
-                modifier = Modifier.align(Alignment.CenterHorizontally)
-            ) {
-                Icon(Icons.Default.Refresh, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.width(sizing.spacing(8.dp)))
-                Text(
-                    text = stringResource(R.string.appstrings_reset_to_default),
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-            Spacer(Modifier.height(sizing.spacing(16.dp)))
+            Spacer(Modifier.width(sizing.spacing(48.dp)))
         }
+
+        Text(
+            text = stringResource(R.string.appstrings_map_filters_defaults_desc),
+            style = sizing.textStyle(MaterialTheme.typography.bodySmall),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = sizing.spacing(4.dp), bottom = sizing.spacing(20.dp)),
+            textAlign = TextAlign.Center
+        )
+
+        // La disposition complète du panneau de filtres de la carte, réutilisée telle quelle.
+        MapFiltersControls(modifier = Modifier.fillMaxWidth())
+
+        Spacer(Modifier.height(sizing.spacing(24.dp)))
+        TextButton(
+            onClick = { MapFilterDefaults.resetToFactory(prefs) },
+            modifier = Modifier.align(Alignment.CenterHorizontally)
+        ) {
+            Icon(Icons.Default.Refresh, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(sizing.spacing(8.dp)))
+            Text(
+                text = stringResource(R.string.appstrings_reset_to_default),
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+        Spacer(Modifier.height(sizing.spacing(16.dp)))
     }
 }

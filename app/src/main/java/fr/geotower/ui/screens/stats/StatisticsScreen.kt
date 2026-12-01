@@ -275,7 +275,8 @@ private suspend fun openMapForStat(
     scopeLabel: String,
     tech: String?,
     bandMask: Int?,
-    displayMode: StatsDisplayMode
+    displayMode: StatsDisplayMode,
+    onOpenStatsMap: ((String) -> Unit)? = null
 ) {
     fr.geotower.data.db.DatabaseCountryStore.setActive(context, country)
     val densestLocation = repository.getDensestOperatorLocation(
@@ -310,8 +311,12 @@ private suspend fun openMapForStat(
         displayMode = displayMode
     )
     MapFilterDefaults.beginTemporarySession(sessionId, prefs, reference, label = summaryLabel)
-    navController.navigate("map?statsFilterId=${android.net.Uri.encode(sessionId)}") {
-        launchSingleTop = true
+    if (onOpenStatsMap != null) {
+        onOpenStatsMap(sessionId)
+    } else {
+        navController.navigate("map?statsFilterId=${android.net.Uri.encode(sessionId)}") {
+            launchSingleTop = true
+        }
     }
 }
 
@@ -611,7 +616,8 @@ fun StatisticsScreen(
     navController: NavController,
     repository: AnfrRepository,
     onOpenChangesMap: (() -> Unit)? = null,
-    isChangesMapOpen: Boolean = false
+    isChangesMapOpen: Boolean = false,
+    onOpenStatsMap: ((String) -> Unit)? = null
 ) {
     SecureScreenEffect(RemoteFeatureFlags.SecureScreens.STATS)
     val themeMode by AppConfig.themeMode
@@ -837,7 +843,8 @@ fun StatisticsScreen(
                                         scopeLabel = card.techFilter ?: card.title,
                                         tech = card.techFilter,
                                         bandMask = null,
-                                        displayMode = effectiveDisplayMode
+                                        displayMode = effectiveDisplayMode,
+                                        onOpenStatsMap = onOpenStatsMap
                                     )
                                 }
                             }
@@ -889,7 +896,12 @@ fun StatisticsScreen(
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun FrequencyStatsDetailScreen(navController: NavController, repository: AnfrRepository, tech: String) {
+fun FrequencyStatsDetailScreen(
+    navController: NavController,
+    repository: AnfrRepository,
+    tech: String,
+    onOpenStatsMap: ((String) -> Unit)? = null
+) {
     val sizing = LocalGeoTowerUiStyle.current.sizing
     val themeMode by AppConfig.themeMode
     val isOledMode by AppConfig.isOledMode
@@ -1037,7 +1049,8 @@ fun FrequencyStatsDetailScreen(navController: NavController, repository: AnfrRep
                                             scopeLabel = band.title,
                                             tech = normalizedTech,
                                             bandMask = band.mask,
-                                            displayMode = effectiveDisplayMode
+                                            displayMode = effectiveDisplayMode,
+                                            onOpenStatsMap = onOpenStatsMap
                                         )
                                     }
                                 }

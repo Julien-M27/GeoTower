@@ -1,6 +1,7 @@
 package fr.geotower.ui.screens.map
 
 import android.graphics.Bitmap
+import androidx.compose.ui.graphics.nativeCanvas
 import android.graphics.Canvas
 import android.graphics.RectF
 import android.graphics.drawable.BitmapDrawable
@@ -84,6 +85,10 @@ private data class Map3dAntennaUpdate(
 
 private const val FH_LINKS_SOURCE_ID = "geotower-fh-links-source"
 private const val FH_LINKS_LAYER_ID = "geotower-fh-links-layer"
+private const val SIGNALQUEST_COVERAGE_SOURCE_ID = "geotower-sq-coverage-source"
+private const val SIGNALQUEST_COVERAGE_LAYER_ID = "geotower-sq-coverage-layer"
+private const val SPEEDTESTS_SOURCE_ID = "geotower-speedtests-source"
+private const val SPEEDTESTS_LAYER_ID = "geotower-speedtests-layer"
 private const val ZOOMED_OUT_AZIMUTH_RAYS_SOURCE_ID = "geotower-zoomed-out-az-rays-source"
 private const val ZOOMED_OUT_AZIMUTH_RAYS_LAYER_ID = "geotower-zoomed-out-az-rays-layer"
 private const val ZOOMED_OUT_AZIMUTH_DOTS_SOURCE_ID = "geotower-zoomed-out-az-dots-source"
@@ -920,9 +925,12 @@ fun Map3DView(
     satelliteMarkerContrast: Boolean = false,
     radioMarkers: List<RadioMapMarker> = emptyList(),
     fhLinks: List<FhLinkItem> = emptyList(),
+    signalQuestCoveragePoints: List<fr.geotower.ui.screens.map.SignalQuestCoveragePoint> = emptyList(),
+    speedtestEntries: List<fr.geotower.data.speedtest.SpeedtestEntryEntity> = emptyList(),
     measureSegments: List<Measure3DSegment> = emptyList(),
     measurePoints: List<Measure3DPoint> = emptyList(),
     recenterTrigger: Long = 0L,
+    panTrigger: Long = 0L,
     viewportReloadTrigger: Long = 0L,
     styleUri: String = "https://tiles.openfreemap.org/styles/liberty",
     tripPlan: TripPlan? = null,
@@ -949,15 +957,20 @@ fun Map3DView(
     isMeasuringMode: Boolean = false,
     onStepClick: ((Int) -> Unit)? = null,
     onFhLinkClick: ((FhLinkItem) -> Unit)? = null,
+    onSignalQuestCoverageClick: ((fr.geotower.ui.screens.map.SignalQuestCoveragePoint) -> Unit)? = null,
+    onSpeedtestClick: ((fr.geotower.data.speedtest.SpeedtestEntryEntity) -> Unit)? = null,
     onMeasurePointClick: ((Int) -> Unit)? = null,
     onMeasureSegmentClick: ((Int) -> Unit)? = null,
     onMapClick: ((lat: Double, lon: Double) -> Unit)? = null,
     onUserInteraction: (() -> Unit)? = null,
+    onRotationGesture: (() -> Unit)? = null,
     onCameraChange: (lat: Double, lon: Double, zoom: Double, bearing: Float) -> Unit,
     onViewportChanged: (zoom: Double, latNorth: Double, lonEast: Double, latSouth: Double, lonWest: Double) -> Unit,
     onSiteClick: (LocalisationEntity) -> Unit,
     onSiteLongClick: ((LocalisationEntity) -> Unit)? = null,
     onMapLibreReady: ((MapLibreMap) -> Unit)? = null,
+    splitRightFraction: Float = 0f,
+    targetSplitRightFraction: Float = splitRightFraction,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -983,26 +996,47 @@ fun Map3DView(
     var styleGeneration by remember { mutableIntStateOf(0) }
     var sitesMap by remember { mutableStateOf<Map<String, LocalisationEntity>>(emptyMap()) }
     var currentLoadedStyleUri by remember { mutableStateOf<String?>(null) }
+    val currentSplitRightFraction by rememberUpdatedState(splitRightFraction)
+    val currentTargetSplitRightFraction by rememberUpdatedState(targetSplitRightFraction)
+
+    fun currentRightPaddingPx(): Double {
+        val width = mapView.width
+        return if (width > 0) (width * currentSplitRightFraction).toDouble() else 0.0
+    }
+
+    fun targetRightPaddingPx(): Double {
+        val width = mapView.width
+        return if (width > 0) (width * currentTargetSplitRightFraction).toDouble() else 0.0
+    }
+
+    fun ensure3DBuildingsLayer(style: Style, flat2D: Boolean, isDark: Boolean) {
+        if (!flat2D) {
+            val existing = style.getLayer("building-3d")
+            if (existing == null && style.getSource("openmaptiles") != null) {
+                val b3d = FillExtrusionLayer("building-3d", "openmaptiles").apply {
+                    sourceLayer = "building"
+                    minZoom = 14f
+                    setFilter(Expression.not(Expression.has("hide_3d")))
+                    setProperties(
+                        PropertyFactory.fillExtrusionBase(Expression.get("render_min_height")),
+                        PropertyFactory.fillExtrusionHeight(Expression.get("render_height")),
+                        PropertyFactory.fillExtrusionColor(if (isDark) "#2c333d" else "#d8d3c5"),
+                        PropertyFactory.fillExtrusionOpacity(0.85f),
+                        PropertyFactory.fillExtrusionVerticalGradient(true)
+                    )
+                }
+                style.addLayer(b3d)
+            } else {
+                existing?.setProperties(PropertyFactory.visibility(Property.VISIBLE))
+            }
+        } else {
+            style.getLayer("building-3d")?.setProperties(PropertyFactory.visibility(Property.NONE))
+        }
+    }
 
     fun setup3DStyle(style: Style, isDark: Boolean) {
         // 0. Bâtiments 3D extrudés (uniquement en mode 3D ; masqués en 2D plat)
-        if (!isFlat2D && style.getLayer("building-3d") == null && style.getSource("openmaptiles") != null) {
-            val b3d = FillExtrusionLayer("building-3d", "openmaptiles").apply {
-                sourceLayer = "building"
-                minZoom = 14f
-                setFilter(Expression.not(Expression.has("hide_3d")))
-                setProperties(
-                    PropertyFactory.fillExtrusionBase(Expression.get("render_min_height")),
-                    PropertyFactory.fillExtrusionHeight(Expression.get("render_height")),
-                    PropertyFactory.fillExtrusionColor(if (isDark) "#2c333d" else "#d8d3c5"),
-                    PropertyFactory.fillExtrusionOpacity(0.85f),
-                    PropertyFactory.fillExtrusionVerticalGradient(true)
-                )
-            }
-            style.addLayer(b3d)
-        } else if (isFlat2D) {
-            style.getLayer("building-3d")?.setProperties(PropertyFactory.visibility(Property.NONE))
-        }
+        ensure3DBuildingsLayer(style, isFlat2D, isDark)
 
         // 1. Couches pour l'itinéraire et les étapes de tournée
         // Trajet d'approche
@@ -1123,7 +1157,18 @@ fun Map3DView(
         }
         style.addLayer(stepsLayer)
 
-        // 2b. Liaisons FH (sous les pylônes 3D)
+        // 2b. Points de couverture SignalQuest + Liaisons FH (sous les pylônes 3D)
+        style.addSource(GeoJsonSource(SIGNALQUEST_COVERAGE_SOURCE_ID))
+        style.addLayer(
+            CircleLayer(SIGNALQUEST_COVERAGE_LAYER_ID, SIGNALQUEST_COVERAGE_SOURCE_ID).apply {
+                setProperties(
+                    PropertyFactory.circleRadius(3.6f),
+                    PropertyFactory.circleColor(Expression.get("color")),
+                    PropertyFactory.circlePitchAlignment(Property.CIRCLE_PITCH_ALIGNMENT_MAP)
+                )
+            }
+        )
+
         val fhLinksSource = GeoJsonSource(FH_LINKS_SOURCE_ID)
         style.addSource(fhLinksSource)
         val fhLinksLayer = LineLayer(FH_LINKS_LAYER_ID, FH_LINKS_SOURCE_ID).apply {
@@ -1295,6 +1340,19 @@ fun Map3DView(
             }
         )
 
+        // 3b. Miniatures des speedtests géolocalisés
+        style.addSource(GeoJsonSource(SPEEDTESTS_SOURCE_ID))
+        style.addLayer(
+            SymbolLayer(SPEEDTESTS_LAYER_ID, SPEEDTESTS_SOURCE_ID).apply {
+                setProperties(
+                    PropertyFactory.iconImage(Expression.get("iconId")),
+                    PropertyFactory.iconAnchor(Property.ICON_ANCHOR_BOTTOM),
+                    PropertyFactory.iconAllowOverlap(true),
+                    PropertyFactory.iconIgnorePlacement(true)
+                )
+            }
+        )
+
         // 4. Couches de l'outil de mesure (lignes, sommets, pastilles de distance)
         style.addSource(GeoJsonSource(MEASURE_LINES_SOURCE_ID))
         style.addLayer(
@@ -1418,12 +1476,24 @@ fun Map3DView(
 
     val targetTilt = if (isFlat2D) 0.0 else 55.0
 
+    LaunchedEffect(gesturesEnabled, rotationEnabled, isFlat2D, mapLibreMapInstance) {
+        val map = mapLibreMapInstance ?: return@LaunchedEffect
+        map.uiSettings.isScrollGesturesEnabled = gesturesEnabled
+        map.uiSettings.isZoomGesturesEnabled = gesturesEnabled
+        map.uiSettings.isDoubleTapGesturesEnabled = gesturesEnabled
+        map.uiSettings.isQuickZoomGesturesEnabled = gesturesEnabled
+        map.uiSettings.isTiltGesturesEnabled = gesturesEnabled && !isFlat2D
+        map.uiSettings.isRotateGesturesEnabled = gesturesEnabled && rotationEnabled
+    }
+
     // Bascule fluide entre MapLibre 2D (0°) et 3D (55°)
     LaunchedEffect(isFlat2D, isStyleLoaded, styleGeneration, mapLibreMapInstance) {
         val map = mapLibreMapInstance ?: return@LaunchedEffect
-        map.uiSettings.isTiltGesturesEnabled = !isFlat2D
         if (isStyleLoaded) {
             val style = map.style
+            if (style != null) {
+                ensure3DBuildingsLayer(style, isFlat2D, styleUri.contains("dark"))
+            }
             (style?.getLayer(ANTENNAS_LAYER_ID) as? SymbolLayer)?.setProperties(
                 PropertyFactory.iconAnchor(if (isFlat2D) Property.ICON_ANCHOR_CENTER else Property.ICON_ANCHOR_BOTTOM),
                 PropertyFactory.iconPitchAlignment(if (isFlat2D) Property.ICON_PITCH_ALIGNMENT_MAP else Property.ICON_PITCH_ALIGNMENT_VIEWPORT),
@@ -1479,6 +1549,51 @@ fun Map3DView(
 
     var swoopToken by remember { mutableIntStateOf(0) }
     var isSwoopActive by remember { mutableStateOf(false) }
+    var isRecenterAnimating by remember { mutableStateOf(false) }
+    var smoothOverlayTick by remember { mutableIntStateOf(0) }
+    var isSmoothMoving by remember { mutableStateOf(false) }
+
+    LaunchedEffect(mapLibreMapInstance, splitRightFraction, mapView.width) {
+        val map = mapLibreMapInstance ?: return@LaunchedEffect
+        val rightPadding = currentRightPaddingPx()
+        @Suppress("DEPRECATION")
+        map.setPadding(0, 0, rightPadding.toInt(), 0)
+        if (!isRecenterAnimating && !isSwoopActive) {
+            val cam = map.cameraPosition
+            map.moveCamera(
+                CameraUpdateFactory.newCameraPosition(
+                    CameraPosition.Builder(cam)
+                        .padding(0.0, 0.0, rightPadding, 0.0)
+                        .build()
+                )
+            )
+        }
+    }
+
+    // Glissement doux vers la cible sans « swoop » (ex. sélection d'un site en mode split).
+    LaunchedEffect(panTrigger) {
+        val map = mapLibreMapInstance ?: return@LaunchedEffect
+        if (panTrigger <= 0L) return@LaunchedEffect
+        val cam = map.cameraPosition
+        val targetPadding = targetRightPaddingPx()
+        @Suppress("DEPRECATION")
+        map.setPadding(0, 0, targetPadding.toInt(), 0)
+        swoopToken++
+        isRecenterAnimating = true
+        map.animateCamera(
+            CameraUpdateFactory.newCameraPosition(
+                CameraPosition.Builder(cam)
+                    .target(LatLng(centerLat, centerLon))
+                    .padding(0.0, 0.0, targetPadding, 0.0)
+                    .build()
+            ),
+            400,
+            object : MapLibreMap.CancelableCallback {
+                override fun onCancel() { isRecenterAnimating = false }
+                override fun onFinish() { isRecenterAnimating = false }
+            }
+        )
+    }
 
     // Recentrage caméra (avec survol parabolique « swoop » identique à Osmdroid)
     LaunchedEffect(recenterTrigger) {
@@ -1523,6 +1638,7 @@ fun Map3DView(
         val startZoom = cam.zoom
         if (!shouldSwoop || (targetZoom - outZoom < 0.1 && startZoom - outZoom < 0.1)) {
             swoopToken++
+            isRecenterAnimating = true
             map.animateCamera(
                 CameraUpdateFactory.newCameraPosition(
                     CameraPosition.Builder()
@@ -1530,8 +1646,13 @@ fun Map3DView(
                         .zoom(targetZoom)
                         .tilt(targetTilt)
                         .bearing(bearing.toDouble())
+                        .padding(0.0, 0.0, currentRightPaddingPx(), 0.0)
                         .build()
-                )
+                ),
+                object : MapLibreMap.CancelableCallback {
+                    override fun onCancel() { isRecenterAnimating = false }
+                    override fun onFinish() { isRecenterAnimating = false }
+                }
             )
             return@LaunchedEffect
         }
@@ -1574,6 +1695,7 @@ fun Map3DView(
                             .zoom(currentZoom)
                             .tilt(targetTilt)
                             .bearing(startBearing + deltaBearing * glide)
+                            .padding(0.0, 0.0, currentRightPaddingPx(), 0.0)
                             .build()
                     )
                 )
@@ -1606,7 +1728,7 @@ fun Map3DView(
         }
     }
 
-    // Boucle 60 fps pour le déplacement fluide (position + caméra suivie) en mode MapLibre
+    // Boucle 120 Hz pour le déplacement fluide sans surcharger MapLibre de GeoJSON à chaque image
     LaunchedEffect(
         smoothLocationEngine,
         smoothWakeChannel,
@@ -1617,14 +1739,29 @@ fun Map3DView(
         tripMode,
         navCameraLocked
     ) {
-        val engine = smoothLocationEngine ?: return@LaunchedEffect
+        val engine = smoothLocationEngine ?: run {
+            isSmoothMoving = false
+            return@LaunchedEffect
+        }
         val map = mapLibreMapInstance ?: return@LaunchedEffect
         val style = map.style ?: return@LaunchedEffect
         if (!isStyleLoaded) return@LaunchedEffect
 
-        val source = style.getSourceAs<GeoJsonSource>(USER_LOCATION_SOURCE_ID) ?: return@LaunchedEffect
+        val userArrowLayer = style.getLayer(USER_ARROW_LAYER_ID)
+        val userSource = style.getSourceAs<GeoJsonSource>(USER_LOCATION_SOURCE_ID)
         while (true) {
             if (engine.isIdle(android.os.SystemClock.elapsedRealtime())) {
+                if (isSmoothMoving) {
+                    isSmoothMoving = false
+                    val pos = engine.sample(android.os.SystemClock.elapsedRealtime())
+                    if (pos != null && userSource != null) {
+                        val feat = Feature.fromGeometry(Point.fromLngLat(pos.longitude, pos.latitude)).apply {
+                            addNumberProperty("bearing", currentUserHeading)
+                        }
+                        userSource.setGeoJson(FeatureCollection.fromFeatures(listOf(feat)))
+                    }
+                    userArrowLayer?.setProperties(PropertyFactory.visibility(Property.VISIBLE))
+                }
                 if (smoothWakeChannel != null) {
                     smoothWakeChannel.receive()
                 } else {
@@ -1633,24 +1770,32 @@ fun Map3DView(
                 continue
             }
 
+            if (!isSmoothMoving) {
+                isSmoothMoving = true
+                userArrowLayer?.setProperties(PropertyFactory.visibility(Property.NONE))
+            }
+
             withFrameNanos { }
             val pos = engine.sample(android.os.SystemClock.elapsedRealtime()) ?: continue
             val heading = currentUserHeading
-            val feature = Feature.fromGeometry(Point.fromLngLat(pos.longitude, pos.latitude)).apply {
-                addNumberProperty("bearing", heading)
-            }
-            source.setGeoJson(FeatureCollection.fromFeatures(listOf(feature)))
+            smoothOverlayTick++
 
-            if (!isSwoopActive && followUserLocation && tripMode != TRIP_MODE_FOLLOW) {
-                map.moveCamera(
-                    CameraUpdateFactory.newCameraPosition(
-                        CameraPosition.Builder(map.cameraPosition)
-                            .target(LatLng(pos.latitude, pos.longitude))
-                            .tilt(targetTilt)
-                            .build()
+            if (!isSwoopActive && !isRecenterAnimating && followUserLocation && tripMode != TRIP_MODE_FOLLOW) {
+                val cam = map.cameraPosition
+                val projected = map.projection.toScreenLocation(LatLng(pos.latitude, pos.longitude))
+                val cx = mapView.width * (1f - currentSplitRightFraction) / 2f
+                val cy = mapView.height / 2f
+                if (kotlin.math.abs(projected.x - cx) >= 1f || kotlin.math.abs(projected.y - cy) >= 1f) {
+                    map.moveCamera(
+                        CameraUpdateFactory.newCameraPosition(
+                            CameraPosition.Builder(cam)
+                                .target(LatLng(pos.latitude, pos.longitude))
+                                .tilt(targetTilt)
+                                .build()
+                        )
                     )
-                )
-            } else if (!isSwoopActive && tripMode == TRIP_MODE_FOLLOW && navCameraLocked) {
+                }
+            } else if (!isSwoopActive && !isRecenterAnimating && tripMode == TRIP_MODE_FOLLOW && navCameraLocked) {
                 val cam = map.cameraPosition
                 val targetZoom = if (cam.zoom < 15.0) 17.5 else cam.zoom
                 map.moveCamera(
@@ -1660,6 +1805,7 @@ fun Map3DView(
                             .zoom(targetZoom)
                             .bearing(heading.toDouble())
                             .tilt(targetTilt)
+                            .padding(0.0, 0.0, currentRightPaddingPx(), 0.0)
                             .build()
                     )
                 )
@@ -1844,6 +1990,7 @@ fun Map3DView(
                     .zoom(targetZoom)
                     .bearing(userHeading.toDouble())
                     .tilt(targetTilt)
+                    .padding(0.0, 0.0, currentRightPaddingPx(), 0.0)
                     .build()
             ),
             800
@@ -2077,25 +2224,29 @@ fun Map3DView(
                         primaryColor = primaryColorInt,
                         includeFh = showFh
                     )
-                    val lonScale = 1.0 / kotlin.math.cos(Math.toRadians(built.lat)).coerceAtLeast(0.15)
+                    if (!built.lat.isFinite() || !built.lon.isFinite()) return@forEach
+                    val safeLat = built.lat.coerceIn(-89.999, 89.999)
+                    val safeLon = built.lon.coerceIn(-180.0, 180.0)
+                    val lonScale = 1.0 / kotlin.math.cos(Math.toRadians(safeLat)).coerceAtLeast(0.15)
                     for (ray in built.rays) {
-                        val endLon = built.lon + ray.dx * rayLenDeg * lonScale
+                        val endLon = (safeLon + ray.dx * rayLenDeg * lonScale).coerceIn(-180.0, 180.0)
                         // Note: ray.dy est en coordonnées écran (Y vers le bas), donc -ray.dy pour la latitude (nord vers le haut)
-                        val endLat = built.lat - ray.dy * rayLenDeg
+                        val endLat = (safeLat - ray.dy * rayLenDeg).coerceIn(-89.999, 89.999)
+                        if (!endLat.isFinite() || !endLon.isFinite()) continue
                         val lineFeat = Feature.fromGeometry(
                             LineString.fromLngLats(
                                 listOf(
-                                    Point.fromLngLat(built.lon, built.lat),
+                                    Point.fromLngLat(safeLon, safeLat),
                                     Point.fromLngLat(endLon, endLat)
                                 )
                             )
                         )
-                        lineFeat.addStringProperty("color", String.format("#%06X", 0xFFFFFF and ray.colorInt))
+                        lineFeat.addStringProperty("color", String.format(java.util.Locale.US, "#%06X", 0xFFFFFF and ray.colorInt))
                         rayFeatures.add(lineFeat)
                     }
-                    val dotFeat = Feature.fromGeometry(Point.fromLngLat(built.lon, built.lat))
+                    val dotFeat = Feature.fromGeometry(Point.fromLngLat(safeLon, safeLat))
                     val dotColor = if (isHs) android.graphics.Color.parseColor("#E53935") else built.dotColorInt
-                    dotFeat.addStringProperty("color", String.format("#%06X", 0xFFFFFF and dotColor))
+                    dotFeat.addStringProperty("color", String.format(java.util.Locale.US, "#%06X", 0xFFFFFF and dotColor))
                     dotFeat.addStringProperty("idAnfr", mainAntenna.idAnfr)
                     dotFeat.addBooleanProperty("isCluster", false)
                     dotFeatures.add(dotFeat)
@@ -2375,12 +2526,8 @@ fun Map3DView(
             )
         }
 
-        // Ajout des images manquantes au style MapLibre
-        imagesToAdd.forEach { (iconId, bitmap) ->
-            if (style.getImage(iconId) == null) {
-                style.addImage(iconId, bitmap)
-            }
-        }
+        // Ajout des images manquantes au style MapLibre (après vérification que le style est toujours actif)
+        if (!safeAddStyleImages(map, style, imagesToAdd)) return@LaunchedEffect
 
         sitesMap = newSitesMap
         style.getSourceAs<GeoJsonSource>(ANTENNAS_SOURCE_ID)?.setGeoJson(collection)
@@ -2435,12 +2582,70 @@ fun Map3DView(
             FeatureCollection.fromFeatures(features) to images
         }
 
-        imagesToAdd.forEach { (id, bmp) ->
-            if (style.getImage(id) == null) {
-                style.addImage(id, bmp)
+        if (!safeAddStyleImages(map, style, imagesToAdd)) return@LaunchedEffect
+        source.setGeoJson(collection)
+    }
+
+    val currentSignalQuestPoints by rememberUpdatedState(signalQuestCoveragePoints)
+    val currentSpeedtestEntries by rememberUpdatedState(speedtestEntries)
+    val currentOnSignalQuestCoverageClick by rememberUpdatedState(onSignalQuestCoverageClick)
+    val currentOnSpeedtestClick by rememberUpdatedState(onSpeedtestClick)
+
+    LaunchedEffect(isStyleLoaded, styleGeneration, signalQuestCoveragePoints) {
+        if (!isStyleLoaded) return@LaunchedEffect
+        val map = mapLibreMapInstance ?: return@LaunchedEffect
+        val style = map.style ?: return@LaunchedEffect
+        val source = style.getSourceAs<GeoJsonSource>(SIGNALQUEST_COVERAGE_SOURCE_ID) ?: return@LaunchedEffect
+
+        val collection = withContext(Dispatchers.Default) {
+            val features = signalQuestCoveragePoints.mapIndexed { index, pt ->
+                val colorInt = when {
+                    pt.signalStrength == null -> android.graphics.Color.GRAY
+                    pt.signalStrength >= -80f -> android.graphics.Color.parseColor("#1B7F2E")
+                    pt.signalStrength >= -95f -> android.graphics.Color.parseColor("#66BB6A")
+                    pt.signalStrength >= -105f -> android.graphics.Color.parseColor("#FDD835")
+                    pt.signalStrength >= -115f -> android.graphics.Color.parseColor("#FB8C00")
+                    else -> android.graphics.Color.parseColor("#E53935")
+                }
+                val colorHex = String.format(java.util.Locale.US, "#%06X", 0xFFFFFF and colorInt)
+                Feature.fromGeometry(Point.fromLngLat(pt.longitude, pt.latitude)).apply {
+                    addStringProperty("color", colorHex)
+                    addNumberProperty("sqIndex", index)
+                }
+            }
+            FeatureCollection.fromFeatures(features)
+        }
+        if (map.style !== style || !style.isFullyLoaded) return@LaunchedEffect
+        source.setGeoJson(collection)
+    }
+
+    LaunchedEffect(isStyleLoaded, styleGeneration, speedtestEntries) {
+        if (!isStyleLoaded) return@LaunchedEffect
+        val map = mapLibreMapInstance ?: return@LaunchedEffect
+        val style = map.style ?: return@LaunchedEffect
+        val source = style.getSourceAs<GeoJsonSource>(SPEEDTESTS_SOURCE_ID) ?: return@LaunchedEffect
+
+        val geolocated = speedtestEntries.filter { entry ->
+            val lat = entry.latitude
+            val lon = entry.longitude
+            lat != null && lon != null && lat.isFinite() && lon.isFinite()
+        }
+        val bitmaps = withContext(Dispatchers.IO) {
+            geolocated.associate { entry ->
+                val iconId = "geotower-st-${entry.id}"
+                iconId to fr.geotower.ui.screens.speedtests.SpeedtestMapOverlay.buildSpeedtestMarkerBitmap(context, entry)
             }
         }
-        source.setGeoJson(collection)
+        if (!safeAddStyleImages(map, style, bitmaps)) return@LaunchedEffect
+        val features = geolocated.mapIndexedNotNull { index, entry ->
+            val lat = entry.latitude ?: return@mapIndexedNotNull null
+            val lon = entry.longitude ?: return@mapIndexedNotNull null
+            Feature.fromGeometry(Point.fromLngLat(lon, lat)).apply {
+                addStringProperty("iconId", "geotower-st-${entry.id}")
+                addNumberProperty("stIndex", index)
+            }
+        }
+        source.setGeoJson(FeatureCollection.fromFeatures(features))
     }
 
     val currentFhLinks by rememberUpdatedState(fhLinks)
@@ -2490,6 +2695,7 @@ fun Map3DView(
             }
             FeatureCollection.fromFeatures(features)
         }
+        if (map.style !== style || !style.isFullyLoaded) return@LaunchedEffect
         source.setGeoJson(collection)
     }
 
@@ -2501,6 +2707,7 @@ fun Map3DView(
     val currentOnMeasureSegmentClick by rememberUpdatedState(onMeasureSegmentClick)
     val currentIsMeasuringMode by rememberUpdatedState(isMeasuringMode)
     val currentOnUserInteraction by rememberUpdatedState(onUserInteraction)
+    val currentOnRotationGesture by rememberUpdatedState(onRotationGesture)
     val currentOnCameraChange by rememberUpdatedState(onCameraChange)
     val currentOnViewportChanged by rememberUpdatedState(onViewportChanged)
 
@@ -2511,8 +2718,8 @@ fun Map3DView(
         if (hasLoadedInitialViewport && viewportReloadTrigger <= 0L) return@LaunchedEffect
         val map = mapLibreMapInstance ?: return@LaunchedEffect
         val cam = map.cameraPosition
-        val bounds = map.projection.visibleRegion.latLngBounds
-        if (bounds.latitudeNorth > bounds.latitudeSouth) {
+        val bounds = safeVisibleLatLngBounds(map)
+        if (bounds != null) {
             hasLoadedInitialViewport = true
             currentOnViewportChanged(
                 fr.geotower.utils.MapEngineConfig.mapLibreZoomToOsm(cam.zoom, context),
@@ -2584,6 +2791,7 @@ fun Map3DView(
                             .zoom(zoom.coerceIn(2.0, 20.0))
                             .tilt(targetTilt)
                             .bearing(bearing.toDouble())
+                            .padding(0.0, 0.0, currentRightPaddingPx(), 0.0)
                             .build()
                         map.cameraPosition = initialPosition
 
@@ -2628,6 +2836,23 @@ fun Map3DView(
                                 }
                             }
 
+                            // 1b. Clic sur une miniature speedtest (hors mode mesure)
+                            if (!currentIsMeasuringMode && currentOnSpeedtestClick != null) {
+                                val renderedSpeedtests = map.queryRenderedFeatures(rect, SPEEDTESTS_LAYER_ID)
+                                if (renderedSpeedtests.isNotEmpty()) {
+                                    val stIndex = renderedSpeedtests[0].getNumberProperty("stIndex")?.toInt()
+                                    val geolocated = currentSpeedtestEntries.filter {
+                                        val lat = it.latitude; val lon = it.longitude
+                                        lat != null && lon != null && lat.isFinite() && lon.isFinite()
+                                    }
+                                    val clickedSt = stIndex?.let { geolocated.getOrNull(it) }
+                                    if (clickedSt != null) {
+                                        currentOnSpeedtestClick?.invoke(clickedSt)
+                                        return@addOnMapClickListener true
+                                    }
+                                }
+                            }
+
                             // 2. Clic sur antennes ou clusters (hitbox ronde 22dp centrée sur le marqueur, identique à Osmdroid)
                             val hitRadiusPx = 22f * context.resources.displayMetrics.density
                             val hitRect = RectF(
@@ -2664,6 +2889,7 @@ fun Map3DView(
                                                             .zoom(cam.zoom + 1.5)
                                                             .tilt(cam.tilt)
                                                             .bearing(cam.bearing)
+                                                            .padding(0.0, 0.0, currentRightPaddingPx(), 0.0)
                                                             .build()
                                                     )
                                                 )
@@ -2690,6 +2916,19 @@ fun Map3DView(
                                     if (clickedLink != null && currentOnFhLinkClick != null) {
                                         currentOnFhLinkClick?.invoke(clickedLink)
                                         return@addOnMapClickListener true
+                                    }
+                                }
+
+                                // 2c. Clic sur un point de couverture SignalQuest
+                                if (currentOnSignalQuestCoverageClick != null) {
+                                    val renderedSq = map.queryRenderedFeatures(rect, SIGNALQUEST_COVERAGE_LAYER_ID)
+                                    if (renderedSq.isNotEmpty()) {
+                                        val sqIndex = renderedSq[0].getNumberProperty("sqIndex")?.toInt()
+                                        val clickedSq = sqIndex?.let { currentSignalQuestPoints.getOrNull(it) }
+                                        if (clickedSq != null) {
+                                            currentOnSignalQuestCoverageClick?.invoke(clickedSq)
+                                            return@addOnMapClickListener true
+                                        }
                                     }
                                 }
                             }
@@ -2738,7 +2977,41 @@ fun Map3DView(
                         map.addOnCameraMoveStartedListener { reason ->
                             if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) {
                                 swoopToken++
+                                isRecenterAnimating = false
                                 currentOnUserInteraction?.invoke()
+                            }
+                        }
+
+                        // Détection de la rotation à deux doigts pour libérer le mode boussole
+                        map.addOnRotateListener(object : MapLibreMap.OnRotateListener {
+                            override fun onRotateBegin(detector: org.maplibre.android.gestures.RotateGestureDetector) {
+                                currentOnRotationGesture?.invoke()
+                            }
+
+                            override fun onRotate(detector: org.maplibre.android.gestures.RotateGestureDetector) {}
+
+                            override fun onRotateEnd(detector: org.maplibre.android.gestures.RotateGestureDetector) {}
+                        })
+
+                        var lastReportedMoveBearing = bearing
+
+                        map.addOnCameraMoveListener {
+                            if (isSmoothMoving) {
+                                smoothOverlayTick++
+                            }
+                            val cam = map.cameraPosition
+                            val target = cam.target
+                            val currentBearing = cam.bearing.toFloat()
+                            val rawDiff = kotlin.math.abs(currentBearing - lastReportedMoveBearing) % 360f
+                            val angularDiff = if (rawDiff > 180f) 360f - rawDiff else rawDiff
+                            if (target != null && angularDiff >= 0.5f) {
+                                lastReportedMoveBearing = currentBearing
+                                currentOnCameraChange(
+                                    target.latitude,
+                                    target.longitude,
+                                    cam.zoom,
+                                    currentBearing
+                                )
                             }
                         }
 
@@ -2747,15 +3020,15 @@ fun Map3DView(
                             val cam = map.cameraPosition
                             val target = cam.target
                             if (target != null) {
+                                lastReportedMoveBearing = cam.bearing.toFloat()
                                 currentOnCameraChange(
                                     target.latitude,
                                     target.longitude,
                                     cam.zoom,
                                     cam.bearing.toFloat()
                                 )
-                                val visibleRegion = map.projection.visibleRegion
-                                val bounds = visibleRegion.latLngBounds
-                                if (bounds.latitudeNorth > bounds.latitudeSouth) {
+                                val bounds = safeVisibleLatLngBounds(map)
+                                if (bounds != null) {
                                     currentOnViewportChanged(
                                         fr.geotower.utils.MapEngineConfig.mapLibreZoomToOsm(cam.zoom, context),
                                         bounds.latitudeNorth,
@@ -2770,6 +3043,30 @@ fun Map3DView(
                 }
             }
         )
+
+        // Couche Compose 120 Hz pour le repère de localisation fluide (zéro GeoJSON par image)
+        if (smoothLocationEngine != null && isSmoothMoving) {
+            val density = context.resources.displayMetrics.density
+            val markerPainter = remember(density, primaryColorInt) {
+                LocationMarkerPainter(density, primaryColorInt)
+            }
+            androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
+                @Suppress("UNUSED_EXPRESSION")
+                smoothOverlayTick
+                val map = mapLibreMapInstance ?: return@Canvas
+                val pos = smoothLocationEngine.sample(android.os.SystemClock.elapsedRealtime())
+                    ?: return@Canvas
+                val pt = map.projection.toScreenLocation(LatLng(pos.latitude, pos.longitude))
+                val camBearing = map.cameraPosition.bearing.toFloat()
+                markerPainter.draw(
+                    canvas = drawContext.canvas.nativeCanvas,
+                    x = pt.x,
+                    y = pt.y,
+                    rotationDegrees = currentUserHeading - camBearing,
+                    showDirection = true
+                )
+            }
+        }
 
         // Fil animé des chevrons de direction directement dans la couche MapLibre : ainsi les
         // chevrons partagent la même projection et la même passe OpenGL que le tracé, sans jamais
@@ -2904,4 +3201,45 @@ private fun createMeasure3DLabelBitmap(context: android.content.Context, text: S
         paint
     )
     return bitmap
+}
+
+/**
+ * Retourne les bornes visibles MapLibre de manière sûre, même lors d'un dézoom extrême ou d'une
+ * inclinaison 3D où les coins supérieurs dépassent l'horizon.
+ */
+private fun safeVisibleLatLngBounds(map: MapLibreMap): LatLngBounds? {
+    val bounds = try {
+        map.projection.visibleRegion.latLngBounds
+    } catch (_: Throwable) {
+        return null
+    }
+    val north = bounds.latitudeNorth
+    val south = bounds.latitudeSouth
+    val east = bounds.longitudeEast
+    val west = bounds.longitudeWest
+    if (!north.isFinite() || !south.isFinite() || !east.isFinite() || !west.isFinite()) return null
+    if (north <= south) return null
+    return bounds
+}
+
+/**
+ * Ajoute les bitmaps manquants au style MapLibre uniquement si le style est toujours actif et chargé
+ * et que les bitmaps n'ont pas été recyclés.
+ */
+private fun safeAddStyleImages(
+    map: MapLibreMap,
+    style: Style,
+    images: Map<String, Bitmap>
+): Boolean {
+    if (map.style !== style || !style.isFullyLoaded) return false
+    val toUpload = HashMap<String, Bitmap>()
+    images.forEach { (id, bmp) ->
+        if (!bmp.isRecycled && style.getImage(id) == null) {
+            toUpload[id] = bmp
+        }
+    }
+    if (toUpload.isNotEmpty()) {
+        style.addImages(toUpload)
+    }
+    return map.style === style && style.isFullyLoaded
 }
