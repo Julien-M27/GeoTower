@@ -27,10 +27,16 @@ data class ChangelogMilestone(
 object AppChangelogRepository {
     val milestones: List<ChangelogMilestone> = listOf(
         ChangelogMilestone(
-            versionName = "2.1.61",
+            versionName = "2.1.62",
             releaseDate = "2026-12-01",
             isCurrent = true,
             badge = MilestoneBadge.CURRENT,
+            summary = "Sélecteur photo unifié avec conservation EXIF, sélection 3D des pylônes et fiabilisation du service Garmin",
+            itemResIds = listOf(R.string.appstrings_release_v2162_summary_media_exif_3d_tap_and_garmin)
+        ),
+        ChangelogMilestone(
+            versionName = "2.1.61",
+            releaseDate = "2026-12-01",
             summary = "Carte filtrée en écran partagé depuis les statistiques, rotation activée par défaut et améliorations multi-volets",
             itemResIds = listOf(R.string.appstrings_release_v2161_summary_split_stats_map_and_rotation)
         ),

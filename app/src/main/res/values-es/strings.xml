@@ -3012,6 +3012,7 @@
     <string name="appstrings_release_v2142_summary_speedtests_ocr_max_priority_and_raw_text">Prioridad a las velocidades principales frente a los picos MAX en OCR y visualización del texto OCR detectado en los detalles</string>
     <string name="appstrings_release_v2143_summary_speedtests_ocr_dual_pass_and_decimals">Doble pasada OCR a escala reducida para cifras grandes y normalización de decimales espaciados en speedtests</string>
     <string name="appstrings_release_v2144_summary_speedtests_map_thumbnails_and_translations">Miniaturas interactivas de speedtests en el mapa, compartir imagen y copiar OCR, y traducciones completas de la interfaz</string>
+    <string name="appstrings_release_v2162_summary_media_exif_3d_tap_and_garmin">Selector de fotos unificado con conservación EXIF, selección 3D de torres y mayor fiabilidad del servicio Garmin</string>
     <string name="appstrings_release_v2161_summary_split_stats_map_and_rotation">Mapa filtrado en pantalla dividida desde estadísticas, rotación activada por defecto y mejoras multipanel</string>
     <string name="appstrings_release_v2160_summary_zoomed_out_azimuths_and_details">Azimuts fluidos al alejar el zoom (LOD muestreado) y ajustes en fichas de sitio y soporte</string>
     <string name="appstrings_release_v2159_summary_stats_densest_focus_and_maplibre">Centrado automático en la zona más densa desde las estadísticas y ajustes de MapLibre</string>

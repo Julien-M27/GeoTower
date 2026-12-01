@@ -73,23 +73,43 @@ class GarminCompanionService : Service() {
         }
     }
 
-    override fun onCreate() {
-        super.onCreate()
+    private var isForegroundActive = false
+
+    private fun promoteToForeground(): Boolean {
         createNotificationChannel()
         val notification = buildNotification()
-        try {
+        return try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+                startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
             } else {
                 startForeground(NOTIFICATION_ID, notification)
             }
-            AppFileLog.i("GarminBridge", "GarminCompanionService actif en premier plan")
+            if (!isForegroundActive) {
+                AppFileLog.i("GarminBridge", "GarminCompanionService actif en premier plan")
+            }
+            isForegroundActive = true
+            true
         } catch (e: Exception) {
+            isForegroundActive = false
             AppFileLog.e("GarminBridge", "Erreur startForeground GarminCompanionService", e)
+            false
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        if (!promoteToForeground()) {
+            stopSelf()
         }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val wasForegroundActive = isForegroundActive
+        if (!wasForegroundActive && !promoteToForeground()) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+
         val durationMs = GarminCompanionManager.backgroundDurationMs.value
         val startTime = GarminCompanionManager.serviceStartTimeMs.value
         autoStopHandler.removeCallbacks(autoStopRunnable)
@@ -109,12 +129,14 @@ class GarminCompanionService : Service() {
                 tickerHandler.postDelayed(tickerRunnable, 30_000L)
             }
         }
-        updateNotification()
+        if (wasForegroundActive) {
+            updateNotification()
+        }
         return START_STICKY
     }
 
     override fun onDestroy() {
-        super.onDestroy()
+        isForegroundActive = false
         autoStopHandler.removeCallbacks(autoStopRunnable)
         tickerHandler.removeCallbacks(tickerRunnable)
         AppFileLog.i("GarminBridge", "GarminCompanionService arrêté")
@@ -122,13 +144,11 @@ class GarminCompanionService : Service() {
             val durationMs = GarminCompanionManager.backgroundDurationMs.value
             val startTime = GarminCompanionManager.serviceStartTimeMs.value
             val isExpired = durationMs > 0L && startTime > 0L && (System.currentTimeMillis() - startTime) >= durationMs
-            if (!isExpired) {
-                AppFileLog.i("GarminBridge", "Relance automatique du service GarminCompanionService")
-                start(applicationContext)
-            } else {
+            if (isExpired) {
                 GarminCompanionManager.setBackgroundServiceEnabled(applicationContext, false)
             }
         }
+        super.onDestroy()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null

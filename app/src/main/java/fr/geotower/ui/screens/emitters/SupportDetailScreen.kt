@@ -730,10 +730,9 @@ fun SupportDetailScreen(
         localPhotoDraftId = SignalQuestUploadDraftStore.put(uris.map { it.toString() })
     }
 
-    val photoPickerLauncher = rememberLauncherForActivityResult<PickVisualMediaRequest, List<Uri>>(
-        contract = ActivityResultContracts.PickMultipleVisualMedia(),
-        onResult = { uris -> startLocalPhotoDraft(uris) }
-    )
+    val launchGalleryPicker = fr.geotower.ui.components.rememberGalleryImagePickerLauncher { uris ->
+        startLocalPhotoDraft(uris)
+    }
 
     val documentPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenMultipleDocuments(),
@@ -1606,7 +1605,7 @@ fun SupportDetailScreen(
                                 onClick = {
                                     safeClick {
                                         showImageSourceDialog = false
-                                        photoPickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                                        launchGalleryPicker()
                                     }
                                 },
                                 modifier = Modifier.fillMaxWidth().height(sizing.component(56.dp)),
