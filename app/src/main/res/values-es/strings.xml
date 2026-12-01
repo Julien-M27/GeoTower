@@ -3012,6 +3012,7 @@
     <string name="appstrings_release_v2142_summary_speedtests_ocr_max_priority_and_raw_text">Prioridad a las velocidades principales frente a los picos MAX en OCR y visualización del texto OCR detectado en los detalles</string>
     <string name="appstrings_release_v2143_summary_speedtests_ocr_dual_pass_and_decimals">Doble pasada OCR a escala reducida para cifras grandes y normalización de decimales espaciados en speedtests</string>
     <string name="appstrings_release_v2144_summary_speedtests_map_thumbnails_and_translations">Miniaturas interactivas de speedtests en el mapa, compartir imagen y copiar OCR, y traducciones completas de la interfaz</string>
+    <string name="appstrings_release_v2163_summary_garmin_nearby_devices_permission">Permiso de dispositivos cercanos para el reloj Garmin (inicio y ajustes)</string>
     <string name="appstrings_release_v2162_summary_media_exif_3d_tap_and_garmin">Selector de fotos unificado con conservación EXIF, selección 3D de torres y mayor fiabilidad del servicio Garmin</string>
     <string name="appstrings_release_v2161_summary_split_stats_map_and_rotation">Mapa filtrado en pantalla dividida desde estadísticas, rotación activada por defecto y mejoras multipanel</string>
     <string name="appstrings_release_v2160_summary_zoomed_out_azimuths_and_details">Azimuts fluidos al alejar el zoom (LOD muestreado) y ajustes en fichas de sitio y soporte</string>
@@ -3508,4 +3509,19 @@
     <string name="maplibre_2d_engine_desc">Renderizado GPU fluido para mapas en línea. Osmdroid sigue activo para los mapas sin conexión (.map).</string>
     <string name="maplibre_vector_style_title">Estilo vectorial (OpenFreeMap)</string>
     <string name="maplibre_vector_style_desc">Sustituye las capas clásicas (OSM, IGN, Satélite) por estilos vectoriales.</string>
+    <string name="onboarding_nearby_devices_title">Dispositivos cercanos</string>
+    <string name="onboarding_nearby_devices_desc">Opcional: solo necesario si usas un reloj Garmin con GeoTower.</string>
+    <string name="onboarding_nearby_devices_watch_title">Enlace con reloj Garmin</string>
+    <string name="onboarding_nearby_devices_watch_desc">Permite a GeoTower comunicarse por Bluetooth con tu reloj Connect IQ.</string>
+    <string name="onboarding_nearby_devices_bg_title">Enlace con pantalla apagada</string>
+    <string name="onboarding_nearby_devices_bg_desc">Mantiene la conexión Bluetooth activa cuando el teléfono está bloqueado en el bolsillo.</string>
+    <string name="onboarding_nearby_devices_optional_title">100 % opcional</string>
+    <string name="onboarding_nearby_devices_optional_desc">Puedes omitir este permiso si no utilizas un reloj Garmin.</string>
+    <string name="onboarding_nearby_devices_denied_title">Dispositivos cercanos denegados</string>
+    <string name="onboarding_nearby_devices_denied_desc">Sin este permiso, GeoTower no podrá conectarse a un reloj Garmin. Podrás activarlo más tarde en los ajustes de Garmin.</string>
+    <string name="permission_nearby_devices_explain_title">Permiso de dispositivos cercanos necesario</string>
+    <string name="permission_nearby_devices_explain_desc">GeoTower necesita acceso a dispositivos cercanos (Bluetooth) para comunicarse con tu reloj Garmin y mantener el enlace con la pantalla apagada.</string>
+    <string name="permission_nearby_devices_settings_title">Dispositivos cercanos desactivados</string>
+    <string name="permission_nearby_devices_settings_desc">El permiso de dispositivos cercanos está desactivado en los ajustes de Android. Abre los ajustes de GeoTower para permitirlo y usar el enlace Garmin.</string>
+    <string name="permission_nearby_devices_banner_desc">Se requiere el permiso de dispositivos cercanos para comunicarse con tu reloj Garmin.</string>
 </resources>

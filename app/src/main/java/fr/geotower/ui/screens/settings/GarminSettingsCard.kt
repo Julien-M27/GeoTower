@@ -1,8 +1,19 @@
 package fr.geotower.ui.screens.settings
 
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
 import android.widget.Toast
+import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.res.stringResource
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import fr.geotower.R
+import fr.geotower.ui.components.PermissionSettingsDialog
+import fr.geotower.utils.openAppLocationSettings
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -24,6 +35,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
@@ -105,7 +117,44 @@ fun GarminSettingsCard(
         mutableStateOf(if (showDialog) AppFileLog.readText(context) else "")
     }
 
+    val activity = LocalActivity.current
+    var hasBluetoothConnect by remember { mutableStateOf(hasNearbyDevicesPermission(context)) }
+    var showNearbyExplainDialog by remember { mutableStateOf(false) }
+    var showNearbySettingsDialog by remember { mutableStateOf(false) }
+    var pendingEnableBackgroundService by remember { mutableStateOf(false) }
+
+    val nearbyPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        hasBluetoothConnect = granted || hasNearbyDevicesPermission(context)
+        if (granted) {
+            if (isGcmInstalled) {
+                GarminCompanionManager.refreshConnectedDevices()
+            }
+            if (pendingEnableBackgroundService) {
+                pendingEnableBackgroundService = false
+                GarminCompanionManager.setBackgroundServiceEnabled(context, true)
+            }
+        } else {
+            pendingEnableBackgroundService = false
+            val canAskAgain = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                (activity?.let {
+                    ActivityCompat.shouldShowRequestPermissionRationale(it, Manifest.permission.BLUETOOTH_CONNECT)
+                } ?: false)
+            if (!canAskAgain) {
+                showNearbySettingsDialog = true
+            }
+        }
+    }
+
+    fun requestNearbyDevicesPermission(enableBgAfter: Boolean) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        pendingEnableBackgroundService = enableBgAfter
+        showNearbyExplainDialog = true
+    }
+
     androidx.compose.runtime.LaunchedEffect(showDialog) {
+        hasBluetoothConnect = hasNearbyDevicesPermission(context)
         if (showDialog) {
             diskLogText = AppFileLog.readText(context)
             if (isGcmInstalled) {
@@ -220,6 +269,43 @@ fun GarminSettingsCard(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     // Statut de connexion et SDK
+                    if (!hasBluetoothConnect) {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.6f),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Default.Bluetooth,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.error,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.permission_nearby_devices_banner_desc),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onErrorContainer
+                                    )
+                                }
+                                Button(
+                                    onClick = { requestNearbyDevicesPermission(enableBgAfter = false) },
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                    modifier = Modifier.align(Alignment.End)
+                                ) {
+                                    Text(stringResource(R.string.common_authorize))
+                                }
+                            }
+                        }
+                    }
+
                     Surface(
                         shape = RoundedCornerShape(8.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
@@ -396,7 +482,11 @@ fun GarminSettingsCard(
                                 GeoTowerSwitch(
                                     checked = isBgEnabled,
                                     onCheckedChange = { checked ->
-                                        GarminCompanionManager.setBackgroundServiceEnabled(context, checked)
+                                        if (checked && !hasNearbyDevicesPermission(context)) {
+                                            requestNearbyDevicesPermission(enableBgAfter = true)
+                                        } else {
+                                            GarminCompanionManager.setBackgroundServiceEnabled(context, checked)
+                                        }
                                     },
                                     useOneUi = useOneUi
                                 )
@@ -652,6 +742,73 @@ fun GarminSettingsCard(
             }
         )
     }
+
+    if (showNearbyExplainDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                showNearbyExplainDialog = false
+                pendingEnableBackgroundService = false
+            },
+            icon = {
+                Icon(
+                    Icons.Default.Bluetooth,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            },
+            title = {
+                Text(
+                    text = stringResource(R.string.permission_nearby_devices_explain_title),
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(stringResource(R.string.permission_nearby_devices_explain_desc))
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showNearbyExplainDialog = false
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            nearbyPermissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
+                        }
+                    }
+                ) {
+                    Text(stringResource(R.string.common_authorize), fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showNearbyExplainDialog = false
+                        pendingEnableBackgroundService = false
+                    }
+                ) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+            }
+        )
+    }
+
+    if (showNearbySettingsDialog) {
+        PermissionSettingsDialog(
+            title = stringResource(R.string.permission_nearby_devices_settings_title),
+            message = stringResource(R.string.permission_nearby_devices_settings_desc),
+            icon = Icons.Default.Bluetooth,
+            onConfirm = {
+                showNearbySettingsDialog = false
+                openAppLocationSettings(context)
+            },
+            onDismiss = {
+                showNearbySettingsDialog = false
+            }
+        )
+    }
+}
+
+private fun hasNearbyDevicesPermission(context: Context): Boolean {
+    return Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+        ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
 }
 
 private fun extractLastCrash(fullLog: String): String? {

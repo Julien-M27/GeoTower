@@ -37,6 +37,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudDownload
@@ -45,6 +46,7 @@ import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Watch
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Smartphone
 import androidx.compose.material.icons.outlined.Storage
@@ -128,6 +130,7 @@ private enum class OnboardingStep {
     DisplayMode,
     Location,
     Notifications,
+    NearbyDevices,
     LiveTracking,
     Appearance,
     Mapping,
@@ -155,6 +158,9 @@ private fun rememberOnboardingSteps(): List<OnboardingStep> = remember {
         }
         add(OnboardingStep.Location)
         add(OnboardingStep.Notifications)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            add(OnboardingStep.NearbyDevices)
+        }
         add(OnboardingStep.LiveTracking)
         add(OnboardingStep.Appearance)
         add(OnboardingStep.Mapping)
@@ -222,8 +228,10 @@ fun FirstStartScreen(
 
     var showLocationPermissionDialog by remember { mutableStateOf(false) }
     var showNotificationPermissionDialog by remember { mutableStateOf(false) }
+    var showNearbyDevicesPermissionDialog by remember { mutableStateOf(false) }
     var isLocationPermissionHandled by remember { mutableStateOf(false) }
     var isNotificationPermissionHandled by remember { mutableStateOf(Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) }
+    var isNearbyDevicesPermissionHandled by remember { mutableStateOf(Build.VERSION.SDK_INT < Build.VERSION_CODES.S) }
 
     val locationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
@@ -249,6 +257,16 @@ fun FirstStartScreen(
             isNotificationPermissionHandled = true
         } else {
             showNotificationPermissionDialog = true
+        }
+    }
+
+    val nearbyDevicesPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        if (isGranted) {
+            isNearbyDevicesPermissionHandled = true
+        } else {
+            showNearbyDevicesPermissionDialog = true
         }
     }
 
@@ -374,6 +392,7 @@ fun FirstStartScreen(
                             OnboardingStep.DisplayMode -> StepDisplayModeDesign(useOneUi = useOneUi)
                             OnboardingStep.Location -> StepLocationPermissionDesign()
                             OnboardingStep.Notifications -> StepNotificationsPermissionDesign()
+                            OnboardingStep.NearbyDevices -> StepNearbyDevicesPermissionDesign()
                             // Le suivi live ne nécessite ni opérateur ni permission de notification :
                             // il vient après l'étape des notifications, mais n'en dépend pas.
                             OnboardingStep.LiveTracking -> StepLiveTrackingDesign(
@@ -413,17 +432,22 @@ fun FirstStartScreen(
                 Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
                     ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
             val isNotificationStepReady = hasNotificationPermission || isNotificationPermissionHandled
+            val hasNearbyDevicesPermission =
+                Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
+            val isNearbyDevicesStepReady = hasNearbyDevicesPermission || isNearbyDevicesPermissionHandled
 
             val currentStepKind = steps[currentStep]
             val isLastStep = currentStep == steps.lastIndex
             // Une étape de permission « pas encore réglée » : le bouton demande l'autorisation au
-            // lieu d'avancer. Les deux seules du parcours, d'où ce raccourci commun.
+            // lieu d'avancer.
             val awaitsLocation = currentStepKind == OnboardingStep.Location && !isLocationStepReady
             val awaitsNotifications = currentStepKind == OnboardingStep.Notifications && !isNotificationStepReady
+            val awaitsNearbyDevices = currentStepKind == OnboardingStep.NearbyDevices && !isNearbyDevicesStepReady
 
             val buttonText = when {
                 currentStep == 0 -> stringResource(R.string.onboarding_start_configuration)
-                awaitsLocation || awaitsNotifications -> stringResource(R.string.common_authorize)
+                awaitsLocation || awaitsNotifications || awaitsNearbyDevices -> stringResource(R.string.common_authorize)
                 isLastStep -> stringResource(R.string.onboarding_lets_go)
                 else -> stringResource(R.string.common_next)
             }
@@ -440,6 +464,11 @@ fun FirstStartScreen(
 
                             awaitsNotifications ->
                                 notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+
+                            awaitsNearbyDevices ->
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                    nearbyDevicesPermissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
+                                }
 
                             isLastStep -> {
                                 // FIN DE L'ONBOARDING : Vérification de l'opérateur
@@ -518,6 +547,24 @@ fun FirstStartScreen(
             onRetry = {
                 showNotificationPermissionDialog = false
                 notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        )
+    }
+
+    if (showNearbyDevicesPermissionDialog) {
+        OnboardingPermissionDeniedDialog(
+            title = { Text(text = stringResource(R.string.onboarding_nearby_devices_denied_title), fontWeight = FontWeight.Bold) },
+            text = { Text(stringResource(R.string.onboarding_nearby_devices_denied_desc)) },
+            shape = cardShape,
+            onContinue = {
+                showNearbyDevicesPermissionDialog = false
+                isNearbyDevicesPermissionHandled = true
+            },
+            onRetry = {
+                showNearbyDevicesPermissionDialog = false
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    nearbyDevicesPermissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
+                }
             }
         )
     }
@@ -1238,6 +1285,48 @@ fun StepNotificationsPermissionDesign() {
                 icon = Icons.Default.Check,
                 title = stringResource(R.string.onboarding_notifications_control_title),
                 description = stringResource(R.string.onboarding_notifications_control_desc)
+            )
+        }
+    }
+}
+
+@Composable
+fun StepNearbyDevicesPermissionDesign() {
+    val sizing = LocalGeoTowerUiStyle.current.sizing
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+        Spacer(modifier = Modifier.height(sizing.spacing(16.dp)))
+        Icon(Icons.Default.Bluetooth, null, modifier = Modifier.size(sizing.component(80.dp)), tint = MaterialTheme.colorScheme.primary)
+        Spacer(modifier = Modifier.height(sizing.spacing(24.dp)))
+
+        Text(stringResource(R.string.onboarding_nearby_devices_title), style = sizing.textStyle(MaterialTheme.typography.headlineMedium), fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        Spacer(modifier = Modifier.height(sizing.spacing(8.dp)))
+        Text(
+            text = stringResource(R.string.onboarding_nearby_devices_desc),
+            textAlign = TextAlign.Center,
+            style = sizing.textStyle(MaterialTheme.typography.bodyLarge),
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        Spacer(modifier = Modifier.height(sizing.spacing(24.dp)))
+
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(sizing.spacing(12.dp))
+        ) {
+            PermissionDetailItem(
+                icon = Icons.Default.Watch,
+                title = stringResource(R.string.onboarding_nearby_devices_watch_title),
+                description = stringResource(R.string.onboarding_nearby_devices_watch_desc)
+            )
+            PermissionDetailItem(
+                icon = Icons.Default.Bluetooth,
+                title = stringResource(R.string.onboarding_nearby_devices_bg_title),
+                description = stringResource(R.string.onboarding_nearby_devices_bg_desc)
+            )
+            PermissionDetailItem(
+                icon = Icons.Default.Check,
+                title = stringResource(R.string.onboarding_nearby_devices_optional_title),
+                description = stringResource(R.string.onboarding_nearby_devices_optional_desc)
             )
         }
     }

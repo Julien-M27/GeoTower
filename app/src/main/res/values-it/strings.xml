@@ -3012,6 +3012,7 @@
     <string name="appstrings_release_v2142_summary_speedtests_ocr_max_priority_and_raw_text">Priorità alle velocità principali rispetto ai picchi MAX in OCR e visualizzazione del testo OCR rilevato nei dettagli</string>
     <string name="appstrings_release_v2143_summary_speedtests_ocr_dual_pass_and_decimals">Doppia passata OCR in scala ridotta per le cifre grandi e normalizzazione dei decimali spaziati negli speedtest</string>
     <string name="appstrings_release_v2144_summary_speedtests_map_thumbnails_and_translations">Miniature cliccabili degli speedtest sulla mappa, condivisione e copia OCR, e traduzioni complete dell\'interfaccia</string>
+    <string name="appstrings_release_v2163_summary_garmin_nearby_devices_permission">Autorizzazione dispositivi nelle vicinanze per l\'orologio Garmin (avvio e impostazioni)</string>
     <string name="appstrings_release_v2162_summary_media_exif_3d_tap_and_garmin">Selettore foto unificato con conservazione EXIF, selezione 3D dei tralicci e maggiore affidabilità del servizio Garmin</string>
     <string name="appstrings_release_v2161_summary_split_stats_map_and_rotation">Mappa filtrata a schermo diviso dalle statistiche, rotazione attiva per impostazione predefinita e miglioramenti multi-pannello</string>
     <string name="appstrings_release_v2160_summary_zoomed_out_azimuths_and_details">Azimut fluidi a zoom ridotto (LOD campionato) e miglioramenti alle schede sito/supporto</string>
@@ -3493,7 +3494,7 @@
     <string name="garmin_timer_chrono_unlimited">⏱️ Cronometro: %1$02d:%2$02d:%3$02d (Illimitato)</string>
     <string name="garmin_timer_countdown_remaining">⏳ Conto alla rovescia: %1$02d:%2$02d:%3$02d rimanenti (su %4$dh)</string>
     <string name="garmin_timer_chrono_waiting">⏱️ Cronometro: 00:00:00 (in attesa di attivazione)</string>
-    <string name="garmin_timer_countdown_waiting">⏳ Conto alla rovescia: %1 (inizierà all\'attivazione)</string>
+    <string name="garmin_timer_countdown_waiting">⏳ Conto alla rovescia: %1$02d:00:00 (inizierà all\'attivazione)</string>
     <string name="garmin_status_gcm_not_installed">Garmin Connect non installato</string>
     <string name="garmin_status_ready_gcm">Pronto (Garmin Connect attivo)</string>
     <string name="garmin_status_sdk_stopped">SDK arrestato</string>
@@ -3508,4 +3509,19 @@
     <string name="maplibre_2d_engine_desc">Rendering GPU fluido per le mappe online. Osmdroid resta attivo per le mappe offline (.map).</string>
     <string name="maplibre_vector_style_title">Stile vettoriale (OpenFreeMap)</string>
     <string name="maplibre_vector_style_desc">Sostituisce i livelli classici (OSM, IGN, Satellite) con gli stili vettoriali.</string>
+    <string name="onboarding_nearby_devices_title">Dispositivi nelle vicinanze</string>
+    <string name="onboarding_nearby_devices_desc">Facoltativo — necessario solo se usi un orologio Garmin con GeoTower.</string>
+    <string name="onboarding_nearby_devices_watch_title">Collegamento orologio Garmin</string>
+    <string name="onboarding_nearby_devices_watch_desc">Consente a GeoTower di comunicare via Bluetooth con il tuo orologio Connect IQ.</string>
+    <string name="onboarding_nearby_devices_bg_title">Collegamento a schermo spento</string>
+    <string name="onboarding_nearby_devices_bg_desc">Mantiene attiva la connessione Bluetooth quando il telefono è bloccato in tasca.</string>
+    <string name="onboarding_nearby_devices_optional_title">100% facoltativo</string>
+    <string name="onboarding_nearby_devices_optional_desc">Puoi saltare questa autorizzazione se non usi un orologio Garmin.</string>
+    <string name="onboarding_nearby_devices_denied_title">Dispositivi nelle vicinanze negati</string>
+    <string name="onboarding_nearby_devices_denied_desc">Senza questa autorizzazione, GeoTower non può connettersi a un orologio Garmin. Potrai attivarla in seguito dalle impostazioni Garmin.</string>
+    <string name="permission_nearby_devices_explain_title">Autorizzazione dispositivi nelle vicinanze richiesta</string>
+    <string name="permission_nearby_devices_explain_desc">GeoTower necessita dell\'accesso ai dispositivi nelle vicinanze (Bluetooth) per comunicare con il tuo orologio Garmin e mantenere il collegamento a schermo spento.</string>
+    <string name="permission_nearby_devices_settings_title">Dispositivi nelle vicinanze disattivati</string>
+    <string name="permission_nearby_devices_settings_desc">L\'autorizzazione per i dispositivi nelle vicinanze è disattivata nelle impostazioni Android. Apri le impostazioni di GeoTower per consentirla.</string>
+    <string name="permission_nearby_devices_banner_desc">L\'autorizzazione per i dispositivi nelle vicinanze è necessaria per comunicare con il tuo orologio Garmin.</string>
 </resources>
