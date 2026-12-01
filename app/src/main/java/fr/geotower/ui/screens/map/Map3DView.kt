@@ -881,7 +881,14 @@ private fun createPylonAntennaMarkerBitmap(
     // 5. Macaron officiel GeoTower au sommet (recouvre la jonction des traits et du mât)
     val circleLeft = cx - rCircle
     val circleTop = cy - rCircle
-    canvas.drawBitmap(circleBitmap, circleLeft, circleTop, null)
+    if (!isFlat2D && cameraBearing != 0f) {
+        canvas.save()
+        canvas.rotate(-cameraBearing, cx, cy)
+        canvas.drawBitmap(circleBitmap, circleLeft, circleTop, null)
+        canvas.restore()
+    } else {
+        canvas.drawBitmap(circleBitmap, circleLeft, circleTop, null)
+    }
 
     return bitmap
 }

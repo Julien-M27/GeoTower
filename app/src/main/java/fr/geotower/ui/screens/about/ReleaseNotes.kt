@@ -32,7 +32,7 @@ internal data class ReleaseNoteItem(
 @Composable
 internal fun currentReleaseNotes(): ReleaseNotes = releaseNotes {
     section(stringResource(R.string.nav_settings)) {
-        item(stringResource(R.string.appstrings_release_v2164_summary_garmin_notification_and_live_tracking))
+        item(stringResource(R.string.appstrings_release_v2165_summary_3d_pylon_badge_orientation))
     }
 }
 
