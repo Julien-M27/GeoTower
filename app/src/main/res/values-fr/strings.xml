@@ -3014,6 +3014,7 @@
     <string name="appstrings_release_v2142_summary_speedtests_ocr_max_priority_and_raw_text">Priorité aux débits principaux sur les valeurs MAX en OCR et affichage du texte OCR détecté dans les détails</string>
     <string name="appstrings_release_v2143_summary_speedtests_ocr_dual_pass_and_decimals">Double passe OCR à échelle réduite pour les grands chiffres et normalisation des décimales espacées dans les speedtests</string>
     <string name="appstrings_release_v2144_summary_speedtests_map_thumbnails_and_translations">Miniatures des speedtests géolocalisés sur la carte, partage et copie OCR, et traductions complètes de l\'interface</string>
+    <string name="appstrings_release_v2164_summary_garmin_notification_and_live_tracking">Action de désactivation dans la notification Garmin et préservation du réglage Suivi en direct</string>
     <string name="appstrings_release_v2163_summary_garmin_nearby_devices_permission">Permission Appareils à proximité pour la montre Garmin (démarrage et paramètres)</string>
     <string name="appstrings_release_v2162_summary_media_exif_3d_tap_and_garmin">Sélecteur photo unifié avec conservation EXIF, sélection 3D des pylônes et fiabilisation du service Garmin</string>
     <string name="appstrings_release_v2161_summary_split_stats_map_and_rotation">Carte filtrée en écran partagé depuis les statistiques, rotation activée par défaut et améliorations multi-volets</string>
@@ -3526,4 +3527,5 @@
     <string name="permission_nearby_devices_settings_title">Appareils à proximité désactivés</string>
     <string name="permission_nearby_devices_settings_desc">L\'autorisation Appareils à proximité est désactivée dans les paramètres Android. Ouvrez les paramètres de GeoTower pour l\'autoriser et activer la liaison Garmin.</string>
     <string name="permission_nearby_devices_banner_desc">L\'autorisation Appareils à proximité est requise pour communiquer avec votre montre Garmin.</string>
+    <string name="garmin_notif_stop_now">Désactiver maintenant</string>
 </resources>

@@ -1,9 +1,11 @@
 package fr.geotower.services.garmin
 
+import android.Manifest
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.location.Location
 import android.os.Build
 import androidx.core.content.ContextCompat
@@ -148,18 +150,27 @@ object GarminCompanionManager {
     private val _serviceStartTimeMs = MutableStateFlow(0L)
     val serviceStartTimeMs: StateFlow<Long> = _serviceStartTimeMs.asStateFlow()
 
+    fun hasNearbyDevicesPermission(context: Context): Boolean {
+        return Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
+    }
+
     fun setBackgroundServiceEnabled(context: Context, enabled: Boolean) {
         val appCtx = context.applicationContext
-        _isBackgroundServiceEnabled.value = enabled
-        val now = if (enabled) System.currentTimeMillis() else 0L
+        val effectiveEnabled = enabled && hasNearbyDevicesPermission(appCtx)
+        if (enabled && !effectiveEnabled) {
+            log("GarminBridge", "Activation liaison montre refusée : autorisation Appareils à proximité manquante")
+        }
+        _isBackgroundServiceEnabled.value = effectiveEnabled
+        val now = if (effectiveEnabled) System.currentTimeMillis() else 0L
         _serviceStartTimeMs.value = now
         val prefs = appCtx.getSharedPreferences("geotower_prefs", Context.MODE_PRIVATE)
         prefs.edit()
-            .putBoolean(PREF_GARMIN_BACKGROUND_SERVICE, enabled)
+            .putBoolean(PREF_GARMIN_BACKGROUND_SERVICE, effectiveEnabled)
             .putLong(PREF_GARMIN_SERVICE_START_TIME, now)
             .apply()
-        log("GarminBridge", "Liaison montre écran éteint configurée : $enabled (start: $now)")
-        if (enabled) {
+        log("GarminBridge", "Liaison montre écran éteint configurée : $effectiveEnabled (start: $now)")
+        if (effectiveEnabled) {
             GarminCompanionService.start(appCtx)
         } else {
             GarminCompanionService.stop(appCtx)
@@ -260,7 +271,12 @@ object GarminCompanionManager {
         _backgroundDurationMs.value = durationMs
         _serviceStartTimeMs.value = startTime
 
-        if (bgEnabled && durationMs > 0L && startTime > 0L && (System.currentTimeMillis() - startTime) >= durationMs) {
+        if (bgEnabled && !hasNearbyDevicesPermission(appCtx)) {
+            _isBackgroundServiceEnabled.value = false
+            _serviceStartTimeMs.value = 0L
+            prefs.edit().putBoolean(PREF_GARMIN_BACKGROUND_SERVICE, false).putLong(PREF_GARMIN_SERVICE_START_TIME, 0L).apply()
+            log("GarminBridge", "Liaison montre désactivée : autorisation Appareils à proximité manquante")
+        } else if (bgEnabled && durationMs > 0L && startTime > 0L && (System.currentTimeMillis() - startTime) >= durationMs) {
             _isBackgroundServiceEnabled.value = false
             _serviceStartTimeMs.value = 0L
             prefs.edit().putBoolean(PREF_GARMIN_BACKGROUND_SERVICE, false).putLong(PREF_GARMIN_SERVICE_START_TIME, 0L).apply()
