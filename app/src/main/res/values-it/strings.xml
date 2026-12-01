@@ -3012,6 +3012,7 @@
     <string name="appstrings_release_v2142_summary_speedtests_ocr_max_priority_and_raw_text">Priorità alle velocità principali rispetto ai picchi MAX in OCR e visualizzazione del testo OCR rilevato nei dettagli</string>
     <string name="appstrings_release_v2143_summary_speedtests_ocr_dual_pass_and_decimals">Doppia passata OCR in scala ridotta per le cifre grandi e normalizzazione dei decimali spaziati negli speedtest</string>
     <string name="appstrings_release_v2144_summary_speedtests_map_thumbnails_and_translations">Miniature cliccabili degli speedtest sulla mappa, condivisione e copia OCR, e traduzioni complete dell\'interfaccia</string>
+    <string name="appstrings_release_v2164_summary_garmin_notification_and_live_tracking">Azione di disattivazione nella notifica Garmin e conservazione dell\'impostazione tracciamento</string>
     <string name="appstrings_release_v2163_summary_garmin_nearby_devices_permission">Autorizzazione dispositivi nelle vicinanze per l\'orologio Garmin (avvio e impostazioni)</string>
     <string name="appstrings_release_v2162_summary_media_exif_3d_tap_and_garmin">Selettore foto unificato con conservazione EXIF, selezione 3D dei tralicci e maggiore affidabilità del servizio Garmin</string>
     <string name="appstrings_release_v2161_summary_split_stats_map_and_rotation">Mappa filtrata a schermo diviso dalle statistiche, rotazione attiva per impostazione predefinita e miglioramenti multi-pannello</string>
@@ -3524,4 +3525,5 @@
     <string name="permission_nearby_devices_settings_title">Dispositivi nelle vicinanze disattivati</string>
     <string name="permission_nearby_devices_settings_desc">L\'autorizzazione per i dispositivi nelle vicinanze è disattivata nelle impostazioni Android. Apri le impostazioni di GeoTower per consentirla.</string>
     <string name="permission_nearby_devices_banner_desc">L\'autorizzazione per i dispositivi nelle vicinanze è necessaria per comunicare con il tuo orologio Garmin.</string>
+    <string name="garmin_notif_stop_now">Disattiva ora</string>
 </resources>

@@ -48,7 +48,6 @@ import fr.geotower.data.models.LocalisationEntity
 import fr.geotower.data.hidden.HiddenSitesStore
 import fr.geotower.data.models.SiteHsEntity
 import fr.geotower.utils.AppLogger
-import fr.geotower.utils.AppConfig
 import fr.geotower.utils.DeviceProfile
 import fr.geotower.utils.LiveTrackingPrefs
 import fr.geotower.utils.NotificationIconResources
@@ -137,7 +136,7 @@ class LiveTrackingService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_END_SERVICE -> return stopTrackingAndSelf(disableLiveTracking = true)
+            ACTION_END_SERVICE -> return stopTrackingAndSelf()
             ACTION_PAUSE_SERVICE -> return pauseTracking()
             ACTION_RESUME_SERVICE -> return resumeTracking()
         }
@@ -1346,18 +1345,11 @@ class LiveTrackingService : Service() {
         }
     }
 
-    private fun stopTrackingAndSelf(disableLiveTracking: Boolean = false): Int {
+    private fun stopTrackingAndSelf(): Int {
         trackingState = LiveTrackingSessionState.reduce(
             state = trackingState,
             action = LiveTrackingSessionState.Action.END,
         )
-        if (disableLiveTracking) {
-            AppConfig.enableLiveTracking.value = false
-            getSharedPreferences(PreferenceStores.APP, Context.MODE_PRIVATE)
-                .edit()
-                .putBoolean(AppConfig.PREF_ENABLE_LIVE_TRACKING, false)
-                .apply()
-        }
         processingJob?.cancel()
         liveSitePhotoJob?.cancel()
         liveSitePhotoLoadingKey = null

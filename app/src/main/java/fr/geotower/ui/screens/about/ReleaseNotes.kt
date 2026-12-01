@@ -32,7 +32,7 @@ internal data class ReleaseNoteItem(
 @Composable
 internal fun currentReleaseNotes(): ReleaseNotes = releaseNotes {
     section(stringResource(R.string.nav_settings)) {
-        item(stringResource(R.string.appstrings_release_v2163_summary_garmin_nearby_devices_permission))
+        item(stringResource(R.string.appstrings_release_v2164_summary_garmin_notification_and_live_tracking))
     }
 }
 

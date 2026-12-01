@@ -14,7 +14,9 @@ import android.os.IBinder
 import android.os.Looper
 import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
+import androidx.core.graphics.drawable.IconCompat
 import fr.geotower.MainActivity
+import fr.geotower.R
 import fr.geotower.utils.AppFileLog
 import fr.geotower.utils.NotificationIconResources
 
@@ -31,6 +33,7 @@ class GarminCompanionService : Service() {
     companion object {
         const val CHANNEL_ID = "garmin_companion_channel_v2"
         const val NOTIFICATION_ID = 9650
+        const val ACTION_STOP_LINK = "fr.geotower.services.garmin.ACTION_STOP_LINK"
 
         fun start(context: Context) {
             val intent = Intent(context, GarminCompanionService::class.java)
@@ -99,13 +102,22 @@ class GarminCompanionService : Service() {
     override fun onCreate() {
         super.onCreate()
         if (!promoteToForeground()) {
+            GarminCompanionManager.setBackgroundServiceEnabled(applicationContext, false)
             stopSelf()
         }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP_LINK) {
+            AppFileLog.i("GarminBridge", "Arrêt demandé depuis la notification")
+            GarminCompanionManager.setBackgroundServiceEnabled(applicationContext, false)
+            stopSelf()
+            return START_NOT_STICKY
+        }
+
         val wasForegroundActive = isForegroundActive
         if (!wasForegroundActive && !promoteToForeground()) {
+            GarminCompanionManager.setBackgroundServiceEnabled(applicationContext, false)
             stopSelf()
             return START_NOT_STICKY
         }
@@ -207,6 +219,18 @@ class GarminCompanionService : Service() {
         )
     }
 
+    private fun getStopPendingIntent(): PendingIntent {
+        val stopIntent = Intent(this, GarminCompanionService::class.java).apply {
+            action = ACTION_STOP_LINK
+        }
+        return PendingIntent.getService(
+            this,
+            1,
+            stopIntent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+    }
+
     private fun getNotificationTitle(): String {
         val activeName = GarminCompanionManager.activeWatch.value?.name
         return if (!activeName.isNullOrBlank()) {
@@ -225,6 +249,7 @@ class GarminCompanionService : Service() {
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setOngoing(true)
             .setSilent(true)
+            .addAction(0, getString(R.string.garmin_notif_stop_now), getStopPendingIntent())
 
         NotificationIconResources.applyTo(builder, this)
         return builder.build()
@@ -251,6 +276,13 @@ class GarminCompanionService : Service() {
             .setCategory(Notification.CATEGORY_PROGRESS)
             .setStyle(progressStyle)
             .setColor(0xFF00A0E2.toInt())
+            .addAction(
+                Notification.Action.Builder(
+                    IconCompat.createWithResource(this, R.drawable.ic_notification_action_transparent).toIcon(this),
+                    getString(R.string.garmin_notif_stop_now),
+                    getStopPendingIntent()
+                ).build()
+            )
 
         NotificationIconResources.applyTo(nativeBuilder, this)
 
@@ -291,6 +323,7 @@ class GarminCompanionService : Service() {
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .setProgress(100, progress, false)
             .setColor(0xFF00A0E2.toInt())
+            .addAction(0, getString(R.string.garmin_notif_stop_now), getStopPendingIntent())
 
         NotificationIconResources.applyTo(builder, this)
         return builder.build().apply {

@@ -118,7 +118,8 @@ fun GarminSettingsCard(
     }
 
     val activity = LocalActivity.current
-    var hasBluetoothConnect by remember { mutableStateOf(hasNearbyDevicesPermission(context)) }
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    var hasBluetoothConnect by remember { mutableStateOf(GarminCompanionManager.hasNearbyDevicesPermission(context)) }
     var showNearbyExplainDialog by remember { mutableStateOf(false) }
     var showNearbySettingsDialog by remember { mutableStateOf(false) }
     var pendingEnableBackgroundService by remember { mutableStateOf(false) }
@@ -126,7 +127,7 @@ fun GarminSettingsCard(
     val nearbyPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
-        hasBluetoothConnect = granted || hasNearbyDevicesPermission(context)
+        hasBluetoothConnect = granted || GarminCompanionManager.hasNearbyDevicesPermission(context)
         if (granted) {
             if (isGcmInstalled) {
                 GarminCompanionManager.refreshConnectedDevices()
@@ -153,8 +154,18 @@ fun GarminSettingsCard(
         showNearbyExplainDialog = true
     }
 
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                hasBluetoothConnect = GarminCompanionManager.hasNearbyDevicesPermission(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     androidx.compose.runtime.LaunchedEffect(showDialog) {
-        hasBluetoothConnect = hasNearbyDevicesPermission(context)
+        hasBluetoothConnect = GarminCompanionManager.hasNearbyDevicesPermission(context)
         if (showDialog) {
             diskLogText = AppFileLog.readText(context)
             if (isGcmInstalled) {
@@ -423,6 +434,12 @@ fun GarminSettingsCard(
                     val selectedDuration by GarminCompanionManager.backgroundDurationMs.collectAsStateWithLifecycle()
                     val startTime by GarminCompanionManager.serviceStartTimeMs.collectAsStateWithLifecycle()
 
+                    androidx.compose.runtime.LaunchedEffect(hasBluetoothConnect, isBgEnabled) {
+                        if (!hasBluetoothConnect && isBgEnabled) {
+                            GarminCompanionManager.setBackgroundServiceEnabled(context, false)
+                        }
+                    }
+
                     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
                     androidx.compose.runtime.LaunchedEffect(isBgEnabled) {
                         while (isBgEnabled) {
@@ -480,9 +497,9 @@ fun GarminSettingsCard(
                                     )
                                 }
                                 GeoTowerSwitch(
-                                    checked = isBgEnabled,
+                                    checked = isBgEnabled && hasBluetoothConnect,
                                     onCheckedChange = { checked ->
-                                        if (checked && !hasNearbyDevicesPermission(context)) {
+                                        if (checked && !GarminCompanionManager.hasNearbyDevicesPermission(context)) {
                                             requestNearbyDevicesPermission(enableBgAfter = true)
                                         } else {
                                             GarminCompanionManager.setBackgroundServiceEnabled(context, checked)
@@ -804,11 +821,6 @@ fun GarminSettingsCard(
             }
         )
     }
-}
-
-private fun hasNearbyDevicesPermission(context: Context): Boolean {
-    return Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
-        ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
 }
 
 private fun extractLastCrash(fullLog: String): String? {

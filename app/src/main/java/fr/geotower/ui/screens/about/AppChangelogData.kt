@@ -27,10 +27,16 @@ data class ChangelogMilestone(
 object AppChangelogRepository {
     val milestones: List<ChangelogMilestone> = listOf(
         ChangelogMilestone(
-            versionName = "2.1.63",
+            versionName = "2.1.64",
             releaseDate = "2026-12-01",
             isCurrent = true,
             badge = MilestoneBadge.CURRENT,
+            summary = "Action de désactivation dans la notification Garmin et préservation du réglage Suivi en direct",
+            itemResIds = listOf(R.string.appstrings_release_v2164_summary_garmin_notification_and_live_tracking)
+        ),
+        ChangelogMilestone(
+            versionName = "2.1.63",
+            releaseDate = "2026-12-01",
             summary = "Permission Appareils à proximité pour la montre Garmin (démarrage et paramètres)",
             itemResIds = listOf(R.string.appstrings_release_v2163_summary_garmin_nearby_devices_permission)
         ),
