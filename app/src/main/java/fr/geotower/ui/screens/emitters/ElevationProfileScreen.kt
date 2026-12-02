@@ -388,12 +388,17 @@ fun ElevationProfileScreen(
         }
     ) { padding ->
         val scrollState = rememberScrollState()
+        val bottomContentPadding = fr.geotower.ui.components.geoTowerBottomContentPadding()
         val contentModifier = Modifier
             .padding(top = padding.calculateTopPadding())
             .fillMaxSize()
             .background(mainBgColor)
-            .navigationBarsPadding()
-            .padding(sizing.spacing(16.dp))
+            .padding(
+                start = sizing.spacing(16.dp),
+                top = sizing.spacing(16.dp),
+                end = sizing.spacing(16.dp),
+                bottom = sizing.spacing(16.dp) + bottomContentPadding
+            )
 
         val isOfflineProfileError = profileError == PROFILE_ERROR_OFFLINE
         val isPendingProfileError = profileError == PROFILE_ERROR_OFFLINE_PENDING

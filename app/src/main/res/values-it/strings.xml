@@ -2482,6 +2482,8 @@
     <string name="department_stats_option_search">Campo di ricerca</string>
     <string name="department_stats_option_current">Il tuo dipartimento in cima</string>
     <string name="department_stats_option_summary">Riepilogo sotto ogni dipartimento</string>
+    <string name="department_stats_view_on_map">Vedi antenne sulla mappa</string>
+    <string name="department_stats_map_filter_clear">Cancella filtro dipartimento</string>
 
     <!-- Release notes 2.0.4 -->
     <string name="appstrings_release_v204_department_stats">Nuova pagina «Per dipartimento» nelle Statistiche: supporti, stazioni e antenne di ogni dipartimento, con le densità per km² e per mille abitanti</string>
@@ -3012,6 +3014,7 @@
     <string name="appstrings_release_v2142_summary_speedtests_ocr_max_priority_and_raw_text">Priorità alle velocità principali rispetto ai picchi MAX in OCR e visualizzazione del testo OCR rilevato nei dettagli</string>
     <string name="appstrings_release_v2143_summary_speedtests_ocr_dual_pass_and_decimals">Doppia passata OCR in scala ridotta per le cifre grandi e normalizzazione dei decimali spaziati negli speedtest</string>
     <string name="appstrings_release_v2144_summary_speedtests_map_thumbnails_and_translations">Miniature cliccabili degli speedtest sulla mappa, condivisione e copia OCR, e traduzioni complete dell\'interfaccia</string>
+    <string name="appstrings_release_v2166_summary_department_map_and_ui_polish">Visualizzazione delle antenne per dipartimento sulla mappa, selettore supporto unificato e miglioramenti UI</string>
     <string name="appstrings_release_v2165_summary_3d_pylon_badge_orientation">Orientamento verticale fisso del simbolo operatore sui tralicci 3D durante la rotazione</string>
     <string name="appstrings_release_v2164_summary_garmin_notification_and_live_tracking">Azione di disattivazione nella notifica Garmin e conservazione dell\'impostazione tracciamento</string>
     <string name="appstrings_release_v2163_summary_garmin_nearby_devices_permission">Autorizzazione dispositivi nelle vicinanze per l\'orologio Garmin (avvio e impostazioni)</string>

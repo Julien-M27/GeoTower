@@ -352,6 +352,7 @@ class MapViewModel(
                 // les filtres d'opérateur ou de statut. Dès qu'un filtre est actif, on charge
                 // les lignes détaillées afin que la carte reste cohérente avec tous les autres écrans.
                 if (zoom < 14.0 && !keepDetailedAzimuths && cityPolygons == null &&
+                    (adminAreaFilter == null || adminAreaFilter?.polygons != null) &&
                     !hasSiteDisplayFilter && !hasFrequencyFilter && !hasOperatorFilter &&
                     !isTimeSliderActive && !hasHiddenSites
                 ) {

@@ -2482,6 +2482,8 @@
     <string name="department_stats_option_search">Suchfeld</string>
     <string name="department_stats_option_current">Dein Departement oben</string>
     <string name="department_stats_option_summary">Zusammenfassung unter jedem Departement</string>
+    <string name="department_stats_view_on_map">Antennen auf der Karte anzeigen</string>
+    <string name="department_stats_map_filter_clear">Departement-Filter löschen</string>
 
     <!-- Release notes 2.0.4 -->
     <string name="appstrings_release_v204_department_stats">Neue Seite „Nach Departement“ in den Statistiken: Masten, Stationen und Antennen jedes Departements, mit Dichten pro km² und pro tausend Einwohner</string>
@@ -3012,6 +3014,7 @@
     <string name="appstrings_release_v2142_summary_speedtests_ocr_max_priority_and_raw_text">Priorisierung der Hauptgeschwindigkeiten vor MAX-Spitzen in der OCR und Anzeige des erkannten OCR-Textes in den Details</string>
     <string name="appstrings_release_v2143_summary_speedtests_ocr_dual_pass_and_decimals">Zweiter OCR-Durchlauf mit reduzierter Skalierung für große Ziffern und Normalisierung getrennter Dezimalstellen bei Speedtests</string>
     <string name="appstrings_release_v2144_summary_speedtests_map_thumbnails_and_translations">Klickbare Speedtest-Vorschaubilder auf der Karte, Teilen/Kopieren von OCR-Text und vollständige Oberflächenübersetzungen</string>
+    <string name="appstrings_release_v2166_summary_department_map_and_ui_polish">Antennen pro Département direkt auf der Karte anzeigen, einheitliche Mastauswahl und UI-Verbesserungen</string>
     <string name="appstrings_release_v2165_summary_3d_pylon_badge_orientation">Aufrechte Ausrichtung des Betreiber-Symbols auf 3D-Masten bei Kartendrehung</string>
     <string name="appstrings_release_v2164_summary_garmin_notification_and_live_tracking">Deaktivierungsaktion in der Garmin-Benachrichtigung und Erhalt der Live-Tracking-Einstellung</string>
     <string name="appstrings_release_v2163_summary_garmin_nearby_devices_permission">Berechtigung für Geräte in der Nähe zur Garmin-Uhr-Verbindung (Start und Einstellungen)</string>

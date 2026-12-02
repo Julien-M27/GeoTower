@@ -2140,7 +2140,14 @@ fun SiteDetailScreen(
                 )
                 // Inséré : la marge de barre système est portée par la fiche support.
                 if (!embedded) {
-                    Spacer(modifier = Modifier.height(sizing.component(24.dp)).navigationBarsPadding())
+                    Spacer(
+                        modifier = Modifier.height(
+                            fr.geotower.ui.components.geoTowerBottomContentPadding(
+                                defaultBottomPadding = sizing.spacing(16.dp),
+                                bottomBarExtraPadding = 0.dp
+                            )
+                        )
+                    )
                 }
             }
 
@@ -2682,9 +2689,13 @@ fun RadioSiteDetailScreen(
                                 .geoTowerFadingEdge(scrollState)
                                 .pageScrollbar(PageScrollPrefs.SITE, scrollState)
                                 .verticalScroll(scrollState)
-                                .navigationBarsPadding()
                         }
-                        ).padding(horizontal = sizing.spacing(16.dp), vertical = sizing.spacing(12.dp)),
+                        ).padding(
+                            start = sizing.spacing(16.dp),
+                            top = sizing.spacing(12.dp),
+                            end = sizing.spacing(16.dp),
+                            bottom = sizing.spacing(12.dp) + if (embedded) 0.dp else fr.geotower.ui.components.geoTowerBottomContentPadding()
+                        ),
                     verticalArrangement = Arrangement.spacedBy(sizing.spacing(12.dp))
                 ) {
                     // Inséré : la ligne dépliable de la carte « Autres usages » porte déjà la même

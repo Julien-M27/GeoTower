@@ -433,7 +433,7 @@ fun SpeedtestsScreen(
                                         start = sizing.spacing(12.dp),
                                         end = sizing.spacing(12.dp),
                                         top = sizing.spacing(8.dp),
-                                        bottom = sizing.spacing(88.dp)
+                                        bottom = sizing.spacing(88.dp) + fr.geotower.ui.components.geoTowerBottomContentPadding()
                                     )
                                 ) {
                                     itemsIndexed(filteredEntries, key = { _, item -> item.id }) { index, entry ->
@@ -491,7 +491,7 @@ fun SpeedtestsScreen(
                                     start = sizing.spacing(12.dp),
                                     end = sizing.spacing(16.dp),
                                     top = sizing.spacing(8.dp),
-                                    bottom = sizing.spacing(88.dp)
+                                    bottom = sizing.spacing(88.dp) + fr.geotower.ui.components.geoTowerBottomContentPadding()
                                 )
                             ) {
                                 itemsIndexed(filteredEntries, key = { _, item -> item.id }) { index, entry ->

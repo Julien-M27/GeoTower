@@ -1002,14 +1002,17 @@ fun SupportDetailScreen(
                     )
                 }
 
+                val bottomContentPadding = fr.geotower.ui.components.geoTowerBottomContentPadding(
+                    defaultBottomPadding = sizing.spacing(32.dp),
+                    bottomBarExtraPadding = sizing.spacing(16.dp)
+                )
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .geoTowerFadingEdge(scrollState)
                         .pageScrollbar(PageScrollPrefs.SUPPORT, scrollState)
                         .verticalScroll(scrollState)
-                        .navigationBarsPadding()
-                        .padding(top = sizing.spacing(16.dp), bottom = sizing.spacing(32.dp)),
+                        .padding(top = sizing.spacing(16.dp), bottom = bottomContentPadding),
                     // Comme la fiche site : l'écart entre deux cartes est porté par chaque
                     // CustomizableBlock, pour qu'un bloc masqué ne laisse aucun trou.
                     verticalArrangement = Arrangement.Top
@@ -1149,6 +1152,10 @@ fun SupportDetailScreen(
                 }
             } else {
                 val mainInfo = antennas.first()
+                val bottomContentPadding = fr.geotower.ui.components.geoTowerBottomContentPadding(
+                    defaultBottomPadding = sizing.spacing(32.dp),
+                    bottomBarExtraPadding = sizing.spacing(16.dp)
+                )
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -1156,8 +1163,7 @@ fun SupportDetailScreen(
                         .pageScrollbar(PageScrollPrefs.SUPPORT, scrollState)
                         .verticalScroll(scrollState)
                         // 🚨 AJOUT : Ajoute un espace à la fin du défilement pour ne pas cacher le dernier élément sous les boutons
-                        .navigationBarsPadding()
-                        .padding(top = sizing.spacing(16.dp), bottom = sizing.spacing(32.dp)),
+                        .padding(top = sizing.spacing(16.dp), bottom = bottomContentPadding),
                     // Comme la fiche site : l'écart entre deux cartes est porté par chaque
                     // CustomizableBlock, pour qu'un bloc masqué ne laisse aucun trou.
                     verticalArrangement = Arrangement.Top

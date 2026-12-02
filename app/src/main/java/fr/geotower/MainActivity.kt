@@ -129,8 +129,8 @@ import fr.geotower.ui.screens.emitters.SiteComparatorScreen
 import fr.geotower.ui.screens.emitters.ThroughputCalculatorScreen
 import fr.geotower.ui.screens.stats.DEPARTMENT_STATS_ROUTE
 import fr.geotower.ui.screens.stats.DEPARTMENT_STAT_DETAIL_ROUTE
-import fr.geotower.ui.screens.stats.DepartmentStatDetailScreen
-import fr.geotower.ui.screens.stats.DepartmentStatsScreen
+import fr.geotower.ui.screens.stats.DepartmentStatDetailWrapperScreen
+import fr.geotower.ui.screens.stats.DepartmentStatsWrapperScreen
 import fr.geotower.ui.screens.stats.FrequencyStatsWrapperScreen
 import fr.geotower.ui.screens.stats.StatisticsScreen
 import fr.geotower.ui.screens.stats.StatisticsWrapperScreen
@@ -1205,7 +1205,7 @@ class MainActivity : ComponentActivity() {
 
                             // Carte
                             composable(
-                                route = "map?photoDraftId={photoDraftId}&tripId={tripId}&tripMode={tripMode}&focusLat={focusLat}&focusLon={focusLon}&compareSlot={compareSlot}&statsFilterId={statsFilterId}",
+                                route = "map?photoDraftId={photoDraftId}&tripId={tripId}&tripMode={tripMode}&focusLat={focusLat}&focusLon={focusLon}&compareSlot={compareSlot}&statsFilterId={statsFilterId}&adminArea={adminArea}",
                                 arguments = listOf(
                                     navArgument("photoDraftId") {
                                         type = NavType.StringType
@@ -1243,6 +1243,11 @@ class MainActivity : ComponentActivity() {
                                         type = NavType.StringType
                                         nullable = true
                                         defaultValue = null
+                                    },
+                                    navArgument("adminArea") {
+                                        type = NavType.StringType
+                                        nullable = true
+                                        defaultValue = null
                                     }
                                 )
                             ) { backStackEntry ->
@@ -1253,6 +1258,7 @@ class MainActivity : ComponentActivity() {
                                 val focusLon = backStackEntry.arguments?.getString("focusLon")?.toDoubleOrNull()
                                 val compareSlot = backStackEntry.arguments?.getString("compareSlot")
                                 val statsFilterId = backStackEntry.arguments?.getString("statsFilterId")
+                                val adminArea = backStackEntry.arguments?.getString("adminArea")
                                 Box(modifier = Modifier.padding(bottom = rootBottomPadding)) { // MapScreen edge-to-edge
                                     if (featureFlags.isScreenEnabled(RemoteFeatureFlags.Screens.MAP)) {
                                         // Mode simplifié : la carte est la racine, le tiroir remplace
@@ -1276,6 +1282,7 @@ class MainActivity : ComponentActivity() {
                                                     focusLon = focusLon,
                                                     compareSlot = compareSlot,
                                                     statsFilterId = statsFilterId,
+                                                    adminArea = adminArea,
                                                     onOpenSimpleModeMenu = {
                                                         drawerScope.launch { drawerState.open() }
                                                     }
@@ -1293,7 +1300,8 @@ class MainActivity : ComponentActivity() {
                                                 focusLat = focusLat,
                                                 focusLon = focusLon,
                                                 compareSlot = compareSlot,
-                                                statsFilterId = statsFilterId
+                                                statsFilterId = statsFilterId,
+                                                adminArea = adminArea
                                             )
                                         }
                                     } else {
@@ -1415,10 +1423,18 @@ class MainActivity : ComponentActivity() {
 
                             // Statistiques par département (tables dept_stat_* de la base)
                             composable(DEPARTMENT_STATS_ROUTE) {
-                                Box(modifier = Modifier.padding(screenPadding)) {
-                                    if (featureFlags.isScreenEnabled(RemoteFeatureFlags.Screens.STATS)) {
-                                        DepartmentStatsScreen(navController = navController, repository = repository)
-                                    } else {
+                                if (featureFlags.isScreenEnabled(RemoteFeatureFlags.Screens.STATS)) {
+                                    Box(modifier = Modifier.padding(bottom = rootBottomPadding)) {
+                                        DepartmentStatsWrapperScreen(
+                                            navController = navController,
+                                            repository = repository,
+                                            radioRepository = radioRepository,
+                                            mapViewModel = sharedMapViewModel,
+                                            contentPadding = screenPadding
+                                        )
+                                    }
+                                } else {
+                                    Box(modifier = Modifier.padding(screenPadding)) {
                                         DisabledFeatureRoute(navController, txtUnavailable)
                                     }
                                 }
@@ -1429,14 +1445,19 @@ class MainActivity : ComponentActivity() {
                                 arguments = listOf(navArgument("deptCode") { type = NavType.StringType })
                             ) { backStackEntry ->
                                 val deptCode = backStackEntry.arguments?.getString("deptCode").orEmpty()
-                                Box(modifier = Modifier.padding(screenPadding)) {
-                                    if (featureFlags.isScreenEnabled(RemoteFeatureFlags.Screens.STATS)) {
-                                        DepartmentStatDetailScreen(
+                                if (featureFlags.isScreenEnabled(RemoteFeatureFlags.Screens.STATS)) {
+                                    Box(modifier = Modifier.padding(bottom = rootBottomPadding)) {
+                                        DepartmentStatDetailWrapperScreen(
                                             navController = navController,
                                             repository = repository,
-                                            deptCode = deptCode
+                                            radioRepository = radioRepository,
+                                            mapViewModel = sharedMapViewModel,
+                                            deptCode = deptCode,
+                                            contentPadding = screenPadding
                                         )
-                                    } else {
+                                    }
+                                } else {
+                                    Box(modifier = Modifier.padding(screenPadding)) {
                                         DisabledFeatureRoute(navController, txtUnavailable)
                                     }
                                 }

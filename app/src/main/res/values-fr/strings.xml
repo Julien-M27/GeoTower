@@ -2548,6 +2548,8 @@
     <string name="department_stats_option_search">Champ de recherche</string>
     <string name="department_stats_option_current">Votre département en tête</string>
     <string name="department_stats_option_summary">Résumé sous chaque département</string>
+    <string name="department_stats_view_on_map">Voir les antennes sur la carte</string>
+    <string name="department_stats_map_filter_clear">Effacer le filtre département</string>
 
     <!-- Release notes 2.0.4 -->
     <string name="appstrings_release_v204_department_stats">Nouvelle page « Par département » dans les Statistiques : supports, stations et antennes de chaque département, avec les densités par km² et pour mille habitants</string>
@@ -3014,6 +3016,7 @@
     <string name="appstrings_release_v2142_summary_speedtests_ocr_max_priority_and_raw_text">Priorité aux débits principaux sur les valeurs MAX en OCR et affichage du texte OCR détecté dans les détails</string>
     <string name="appstrings_release_v2143_summary_speedtests_ocr_dual_pass_and_decimals">Double passe OCR à échelle réduite pour les grands chiffres et normalisation des décimales espacées dans les speedtests</string>
     <string name="appstrings_release_v2144_summary_speedtests_map_thumbnails_and_translations">Miniatures des speedtests géolocalisés sur la carte, partage et copie OCR, et traductions complètes de l\'interface</string>
+    <string name="appstrings_release_v2166_summary_department_map_and_ui_polish">Affichage des antennes par département sur la carte, sélecteur de support unifié et améliorations d\'interface</string>
     <string name="appstrings_release_v2165_summary_3d_pylon_badge_orientation">Maintien de l\'orientation verticale du macaron opérateur sur les pylônes en 3D</string>
     <string name="appstrings_release_v2164_summary_garmin_notification_and_live_tracking">Action de désactivation dans la notification Garmin et préservation du réglage Suivi en direct</string>
     <string name="appstrings_release_v2163_summary_garmin_nearby_devices_permission">Permission Appareils à proximité pour la montre Garmin (démarrage et paramètres)</string>

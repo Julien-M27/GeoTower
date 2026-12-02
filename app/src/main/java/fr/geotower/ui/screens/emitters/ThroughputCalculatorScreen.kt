@@ -684,7 +684,6 @@ private fun ThroughputContent(
             .padding(top = padding.calculateTopPadding())
             .fillMaxSize()
             .background(mainBgColor)
-            .navigationBarsPadding()
     ) {
     Column(
         modifier = Modifier
@@ -692,7 +691,12 @@ private fun ThroughputContent(
             .geoTowerFadingEdge(scrollState)
             .pageScrollbar(PageScrollPrefs.THROUGHPUT_CALCULATOR, scrollState)
             .verticalScroll(scrollState)
-            .padding(sizing.spacing(16.dp)),
+            .padding(
+                start = sizing.spacing(16.dp),
+                top = sizing.spacing(16.dp),
+                end = sizing.spacing(16.dp),
+                bottom = sizing.spacing(16.dp) + fr.geotower.ui.components.geoTowerBottomContentPadding()
+            ),
         verticalArrangement = Arrangement.spacedBy(sizing.spacing(16.dp))
     ) {
         blockOrder.forEach { block ->

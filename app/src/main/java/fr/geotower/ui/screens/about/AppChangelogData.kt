@@ -27,10 +27,16 @@ data class ChangelogMilestone(
 object AppChangelogRepository {
     val milestones: List<ChangelogMilestone> = listOf(
         ChangelogMilestone(
-            versionName = "2.1.65",
-            releaseDate = "2026-12-01",
+            versionName = "2.1.66",
+            releaseDate = "2026-12-02",
             isCurrent = true,
             badge = MilestoneBadge.CURRENT,
+            summary = "Affichage des antennes par département sur la carte, sélecteur de support unifié et améliorations d'interface",
+            itemResIds = listOf(R.string.appstrings_release_v2166_summary_department_map_and_ui_polish)
+        ),
+        ChangelogMilestone(
+            versionName = "2.1.65",
+            releaseDate = "2026-12-01",
             summary = "Maintien de l'orientation verticale du macaron opérateur sur les pylônes en 3D",
             itemResIds = listOf(R.string.appstrings_release_v2165_summary_3d_pylon_badge_orientation)
         ),

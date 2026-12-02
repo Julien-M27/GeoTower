@@ -112,6 +112,7 @@ fun ChangesMapScreen(
     var selectedWeek by remember { mutableStateOf<ChangesWeekItem?>(null) }
     var allPoints by remember { mutableStateOf<List<ChangeMapPoint>>(emptyList()) }
     var selectedPoint by remember { mutableStateOf<ChangeMapPoint?>(null) }
+    var coLocatedPointChoices by remember { mutableStateOf<List<ChangeMapPoint>>(emptyList()) }
 
     // Mémorisation de la caméra et du support sélectionné pour restaurer la vue au retour de la fiche
     var savedLat by rememberSaveable { mutableDoubleStateOf(Double.NaN) }
@@ -266,7 +267,7 @@ fun ChangesMapScreen(
             val clusterStrength = AppConfig.mapClusterStrength.intValue
 
             val newMarkers = clusteredItems.map { item ->
-                val isCluster = item.points.size > 1
+                val isCluster = item.isSpatialCluster()
                 object : Marker(map) {
                     override fun hitTest(event: android.view.MotionEvent, mapView: MapView): Boolean {
                         val pj = mapView.projection ?: return false
@@ -306,16 +307,21 @@ fun ChangesMapScreen(
                         val pt = item.points.first()
                         icon = ChangesMarkerPainter.createMarker(
                             context = context,
-                            operators = pt.operators(),
+                            operators = item.operators,
                             changeType = pt.primaryChangeType(),
                             satelliteContrast = isSatellite
                         )
                         setOnMarkerClickListener { _, _ ->
-                            selectedPoint = pt
-                            savedLat = pt.latitude
-                            savedLon = pt.longitude
-                            savedSelectedSupportId = pt.supportId ?: pt.changes.firstOrNull()?.stationId
-                            map.controller.animateTo(GeoPoint(pt.latitude, pt.longitude))
+                            if (item.points.size > 1) {
+                                coLocatedPointChoices = item.points
+                                map.controller.animateTo(GeoPoint(item.latitude, item.longitude))
+                            } else {
+                                selectedPoint = pt
+                                savedLat = pt.latitude
+                                savedLon = pt.longitude
+                                savedSelectedSupportId = pt.supportId ?: pt.changes.firstOrNull()?.stationId
+                                map.controller.animateTo(GeoPoint(pt.latitude, pt.longitude))
+                            }
                             true
                         }
                     }
@@ -367,6 +373,9 @@ fun ChangesMapScreen(
                         savedLat = pt.latitude
                         savedLon = pt.longitude
                         savedSelectedSupportId = pt.supportId ?: pt.changes.firstOrNull()?.stationId
+                    },
+                    onCoLocatedPointsSelected = { choices ->
+                        coLocatedPointChoices = choices
                     },
                     modifier = Modifier.fillMaxSize()
                 )
@@ -713,8 +722,13 @@ fun ChangesMapScreen(
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .navigationBarsPadding()
-                    .padding(end = sizing.spacing(16.dp), bottom = sizing.spacing(24.dp)),
+                    .padding(
+                        end = sizing.spacing(16.dp),
+                        bottom = fr.geotower.ui.components.geoTowerBottomContentPadding(
+                            defaultBottomPadding = sizing.spacing(24.dp),
+                            bottomBarExtraPadding = sizing.spacing(12.dp)
+                        )
+                    ),
                 horizontalAlignment = Alignment.End,
                 verticalArrangement = Arrangement.spacedBy(sizing.spacing(12.dp))
             ) {
@@ -884,8 +898,13 @@ fun ChangesMapScreen(
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
-                    .navigationBarsPadding()
-                    .padding(start = sizing.spacing(16.dp), bottom = sizing.spacing(16.dp)),
+                    .padding(
+                        start = sizing.spacing(16.dp),
+                        bottom = fr.geotower.ui.components.geoTowerBottomContentPadding(
+                            defaultBottomPadding = sizing.spacing(16.dp),
+                            bottomBarExtraPadding = sizing.spacing(12.dp)
+                        )
+                    ),
                 horizontalAlignment = Alignment.Start,
                 verticalArrangement = Arrangement.spacedBy(sizing.spacing(4.dp))
             ) {
@@ -980,6 +999,26 @@ fun ChangesMapScreen(
                         }
                     }
                 }
+            }
+
+            // Dialogue de choix du support lorsque plusieurs supports partagent les mêmes coordonnées
+            if (coLocatedPointChoices.isNotEmpty()) {
+                fr.geotower.ui.components.SupportChoiceDialog(
+                    choices = coLocatedPointChoices,
+                    supportIdOf = { pt ->
+                        pt.supportId ?: pt.changes.firstOrNull()?.stationId.orEmpty()
+                    },
+                    operatorKeysOf = { pt -> pt.operators() },
+                    detailOf = { pt -> pt.address?.trim()?.takeIf { it.isNotEmpty() } },
+                    onSelect = { pt ->
+                        coLocatedPointChoices = emptyList()
+                        selectedPoint = pt
+                        savedLat = pt.latitude
+                        savedLon = pt.longitude
+                        savedSelectedSupportId = pt.supportId ?: pt.changes.firstOrNull()?.stationId
+                    },
+                    onDismiss = { coLocatedPointChoices = emptyList() }
+                )
             }
 
             // Bottom sheet au clic sur un marker
@@ -1300,12 +1339,22 @@ private fun SmallFloatingCircleButton(
     }
 }
 
-private data class ChangeClusterItem(
+internal data class ChangeClusterItem(
     val latitude: Double,
     val longitude: Double,
     val points: List<ChangeMapPoint>,
     val operators: List<String>
-)
+) {
+    /**
+     * Vrai si cet élément agrège plusieurs sites physiques distincts (un vrai cluster spatial)
+     * et non plusieurs supports superposés aux mêmes coordonnées.
+     */
+    fun isSpatialCluster(): Boolean =
+        points.size > 1 && points.distinctBy { it.physicalSiteKey() }.size > 1
+}
+
+private fun ChangeMapPoint.physicalSiteKey(): String =
+    "${Math.round(latitude * 10000.0)}_${Math.round(longitude * 10000.0)}"
 
 private class MutableCluster(firstPoint: ChangeMapPoint) {
     var count: Int = 1
@@ -1333,16 +1382,23 @@ private class MutableCluster(firstPoint: ChangeMapPoint) {
     )
 }
 
-private fun clusterChangePoints(points: List<ChangeMapPoint>, zoom: Double): List<ChangeClusterItem> {
+internal fun clusterChangePoints(points: List<ChangeMapPoint>, zoom: Double): List<ChangeClusterItem> {
     if (zoom >= 16.5 || points.size <= 1) {
-        return points.map { pt ->
-            ChangeClusterItem(
-                latitude = pt.latitude,
-                longitude = pt.longitude,
-                points = listOf(pt),
-                operators = pt.operators()
-            )
-        }
+        return points
+            .groupBy { it.physicalSiteKey() }
+            .values
+            .map { group ->
+                val distinctGroup = group.distinctBy {
+                    it.supportId ?: "${it.latitude}_${it.longitude}_${it.changes.firstOrNull()?.stationId}"
+                }
+                val first = distinctGroup.first()
+                ChangeClusterItem(
+                    latitude = first.latitude,
+                    longitude = first.longitude,
+                    points = distinctGroup,
+                    operators = distinctGroup.flatMap { it.operators() }.distinct()
+                )
+            }
     }
 
     // Séparation minimale garantie sur l'écran : 60 dp pour éviter tout chevauchement
@@ -1438,6 +1494,7 @@ private fun ChangesMapLibreView(
     onUserLocationChanged: (android.location.Location?) -> Unit,
     onCameraChanged: (lat: Double, lon: Double, osmZoom: Double) -> Unit,
     onPointSelected: (ChangeMapPoint) -> Unit,
+    onCoLocatedPointsSelected: (List<ChangeMapPoint>) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -1466,6 +1523,7 @@ private fun ChangesMapLibreView(
     val currentEffectiveZoom by rememberUpdatedState(effectiveZoom)
     val currentOnCameraChanged by rememberUpdatedState(onCameraChanged)
     val currentOnPointSelected by rememberUpdatedState(onPointSelected)
+    val currentOnCoLocatedPointsSelected by rememberUpdatedState(onCoLocatedPointsSelected)
     val currentOnMapReady by rememberUpdatedState(onMapReady)
     val currentOnUserLocationChanged by rememberUpdatedState(onUserLocationChanged)
 
@@ -1624,18 +1682,18 @@ private fun ChangesMapLibreView(
             val mapLookup = HashMap<String, ChangeClusterItem>(clusteredItems.size)
 
             clusteredItems.forEachIndexed { index, item ->
-                val isCluster = item.points.size > 1
+                val isCluster = item.isSpatialCluster()
                 val itemId = if (isCluster) {
                     "c_${index}_${item.points.size}"
                 } else {
                     val pt = item.points.first()
-                    "p_${pt.supportId ?: index}_${pt.latitude}_${pt.longitude}"
+                    "p_${pt.supportId ?: index}_${pt.latitude}_${pt.longitude}_${item.points.size}"
                 }
                 val iconKey = if (isCluster) {
                     "chg_cluster_${item.points.size}_${item.operators.joinToString("_")}_${defaultOp}_${isSatellite}_${clusterStrength}"
                 } else {
                     val pt = item.points.first()
-                    val ops = pt.operators()
+                    val ops = item.operators
                     val type = pt.primaryChangeType()
                     "chg_pt_${ops.joinToString("_")}_${type.name}_${isSatellite}"
                 }
@@ -1654,7 +1712,7 @@ private fun ChangesMapLibreView(
                         val pt = item.points.first()
                         ChangesMarkerPainter.createMarker(
                             context = context,
-                            operators = pt.operators(),
+                            operators = item.operators,
                             changeType = pt.primaryChangeType(),
                             satelliteContrast = isSatellite
                         )
@@ -1732,13 +1790,20 @@ private fun ChangesMapLibreView(
 
                         val itemId = feat.getStringProperty("itemId") ?: return@addOnMapClickListener false
                         val item = itemsLookup[itemId] ?: return@addOnMapClickListener false
-                        if (item.points.size > 1) {
+                        if (item.isSpatialCluster()) {
                             val targetOsmZoom = (fr.geotower.utils.MapEngineConfig.mapLibreZoomToOsm(map.cameraPosition.zoom, context) + 2.0)
                                 .coerceAtMost(19.0)
                             map.animateCamera(
                                 org.maplibre.android.camera.CameraUpdateFactory.newLatLngZoom(
                                     org.maplibre.android.geometry.LatLng(item.latitude, item.longitude),
                                     fr.geotower.utils.MapEngineConfig.osmZoomToMapLibre(targetOsmZoom, context)
+                                )
+                            )
+                        } else if (item.points.size > 1) {
+                            currentOnCoLocatedPointsSelected(item.points)
+                            map.animateCamera(
+                                org.maplibre.android.camera.CameraUpdateFactory.newLatLng(
+                                    org.maplibre.android.geometry.LatLng(item.latitude, item.longitude)
                                 )
                             )
                         } else {

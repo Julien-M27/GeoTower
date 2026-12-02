@@ -394,15 +394,16 @@ fun AboutScreen(navController: NavController) {
                 val sidebarScrollState = rememberScrollState()
                 Row(modifier = Modifier.width(width).fillMaxHeight().background(mainBgColor)) {
                     Column(
-                        // 🚨 CORRECTION 2 : Ajout du navigationBarsPadding
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
-                            .navigationBarsPadding()
                             .verticalScroll(sidebarScrollState)
                             // Même resserrage que l'en-tête du volet de contenu, pour que la ligne
                             // retour/menu et le titre restent sur le même axe.
-                            .padding(top = sizing.spacing(4.dp), bottom = sizing.spacing(24.dp))
+                            .padding(
+                                top = sizing.spacing(4.dp),
+                                bottom = sizing.spacing(24.dp) + fr.geotower.ui.components.geoTowerBottomContentPadding()
+                            )
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -560,9 +561,11 @@ fun AboutScreen(navController: NavController) {
                             .geoTowerFadingEdge(scrollState)
                             .pageScrollbar(PageScrollPrefs.ABOUT, scrollState)
                             .verticalScroll(scrollState)
-                            .padding(horizontal = sizing.spacing(if (isExpanded) 48.dp else 24.dp))
-                            // 🚨 CORRECTION 3 : Ajout de la marge de sécurité
-                            .navigationBarsPadding()
+                            .padding(
+                                start = sizing.spacing(if (isExpanded) 48.dp else 24.dp),
+                                end = sizing.spacing(if (isExpanded) 48.dp else 24.dp),
+                                bottom = fr.geotower.ui.components.geoTowerBottomContentPadding()
+                            )
                     ) {
                         if (isScrollingPage) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
