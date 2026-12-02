@@ -2482,6 +2482,8 @@
     <string name="department_stats_option_search">Campo de búsqueda</string>
     <string name="department_stats_option_current">Tu departamento en la parte superior</string>
     <string name="department_stats_option_summary">Resumen bajo cada departamento</string>
+    <string name="department_stats_view_on_map">Ver antenas en el mapa</string>
+    <string name="department_stats_map_filter_clear">Borrar filtro de departamento</string>
 
     <!-- Release notes 2.0.4 -->
     <string name="appstrings_release_v204_department_stats">Nueva página «Por departamento» en Estadísticas: soportes, estaciones y antenas de cada departamento, con las densidades por km² y por mil habitantes</string>
@@ -3012,6 +3014,7 @@
     <string name="appstrings_release_v2142_summary_speedtests_ocr_max_priority_and_raw_text">Prioridad a las velocidades principales frente a los picos MAX en OCR y visualización del texto OCR detectado en los detalles</string>
     <string name="appstrings_release_v2143_summary_speedtests_ocr_dual_pass_and_decimals">Doble pasada OCR a escala reducida para cifras grandes y normalización de decimales espaciados en speedtests</string>
     <string name="appstrings_release_v2144_summary_speedtests_map_thumbnails_and_translations">Miniaturas interactivas de speedtests en el mapa, compartir imagen y copiar OCR, y traducciones completas de la interfaz</string>
+    <string name="appstrings_release_v2166_summary_department_map_and_ui_polish">Vista directa de antenas por departamento en el mapa, selector de soporte unificado y mejoras de interfaz</string>
     <string name="appstrings_release_v2165_summary_3d_pylon_badge_orientation">Orientación vertical fija del icono de operador en torres 3D al rotar el mapa</string>
     <string name="appstrings_release_v2164_summary_garmin_notification_and_live_tracking">Acción de desactivación en la notificación Garmin y conservación del ajuste de seguimiento en directo</string>
     <string name="appstrings_release_v2163_summary_garmin_nearby_devices_permission">Permiso de dispositivos cercanos para el reloj Garmin (inicio y ajustes)</string>

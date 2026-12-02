@@ -297,7 +297,7 @@ private fun HelpSummary(
             start = sizing.spacing(20.dp),
             top = sizing.spacing(20.dp),
             end = sizing.spacing(20.dp),
-            bottom = sizing.spacing(20.dp) + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+            bottom = sizing.spacing(20.dp) + fr.geotower.ui.components.geoTowerBottomContentPadding()
         ),
         verticalArrangement = Arrangement.spacedBy(sizing.spacing(14.dp))
     ) {
@@ -463,7 +463,7 @@ private fun HelpTopicDetail(
             start = sizing.spacing(20.dp),
             top = sizing.spacing(20.dp),
             end = sizing.spacing(20.dp),
-            bottom = sizing.spacing(20.dp) + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+            bottom = sizing.spacing(20.dp) + fr.geotower.ui.components.geoTowerBottomContentPadding()
         ),
         verticalArrangement = Arrangement.spacedBy(sizing.spacing(16.dp))
     ) {

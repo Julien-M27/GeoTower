@@ -60,20 +60,254 @@ fun StatisticsWrapperScreen(
     mapViewModel: MapViewModel,
     contentPadding: PaddingValues = PaddingValues(0.dp)
 ) {
-    StatsSplitPaneHost(
-        navController = navController,
-        repository = repository,
-        radioRepository = radioRepository,
-        mapViewModel = mapViewModel,
-        contentPadding = contentPadding
-    ) { onOpenChangesMap, isChangesMapOpen, onOpenStatsMap ->
-        StatisticsScreen(
-            navController = navController,
-            repository = repository,
-            onOpenChangesMap = onOpenChangesMap,
-            isChangesMapOpen = isChangesMapOpen,
-            onOpenStatsMap = onOpenStatsMap
-        )
+    val splitDisplay = splitDisplayEnabled()
+    val context = LocalContext.current
+    val prefs = remember(context) { context.getSharedPreferences("GeoTowerPrefs", Context.MODE_PRIVATE) }
+    var isChangesMapSplitOpen by rememberSaveable { mutableStateOf(false) }
+    var activeStatsFilterId by rememberSaveable { mutableStateOf<String?>(null) }
+    var isDepartmentStatsOpen by rememberSaveable { mutableStateOf(false) }
+    var selectedDeptCode by rememberSaveable { mutableStateOf<String?>(null) }
+    var activeDeptAdminArea by rememberSaveable { mutableStateOf<String?>(null) }
+
+    val isChangesSplitActive = splitDisplay && isChangesMapSplitOpen
+    val isStatsSplitActive = splitDisplay && !activeStatsFilterId.isNullOrBlank()
+    val isDeptSplitActive = splitDisplay && isDepartmentStatsOpen
+    val isSplitActive = isChangesSplitActive || isStatsSplitActive || isDeptSplitActive
+    val leftWidthFraction by animateFloatAsState(
+        targetValue = if (isSplitActive) 0.5f else 1f,
+        animationSpec = tween(durationMillis = 400, easing = FastOutSlowInEasing),
+        label = "stats_split_anim"
+    )
+    val layoutDirection = LocalLayoutDirection.current
+
+    fun closeStatsSplit() {
+        val currentId = activeStatsFilterId
+        activeStatsFilterId = null
+        if (!currentId.isNullOrBlank()) {
+            MapFilterDefaults.endTemporarySession(currentId, prefs)
+        }
+    }
+
+    fun closeDeptSplit() {
+        activeDeptAdminArea = null
+        selectedDeptCode = null
+        isDepartmentStatsOpen = false
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            val currentId = activeStatsFilterId
+            if (!currentId.isNullOrBlank()) {
+                MapFilterDefaults.endTemporarySession(currentId, prefs)
+            }
+        }
+    }
+
+    BackHandler(enabled = isSplitActive) {
+        when {
+            !activeDeptAdminArea.isNullOrBlank() -> activeDeptAdminArea = null
+            selectedDeptCode != null -> selectedDeptCode = null
+            isDepartmentStatsOpen -> isDepartmentStatsOpen = false
+            else -> {
+                isChangesMapSplitOpen = false
+                closeStatsSplit()
+            }
+        }
+    }
+
+    val isDeptMapRight = isDeptSplitActive && !activeDeptAdminArea.isNullOrBlank()
+    val isDeptDetailRight = isDeptSplitActive && !isDeptMapRight && selectedDeptCode != null
+    val isDeptListRight = isDeptSplitActive && !isDeptMapRight && !isDeptDetailRight
+
+    Row(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(leftWidthFraction)
+                .fillMaxHeight()
+                .padding(
+                    start = contentPadding.calculateStartPadding(layoutDirection),
+                    top = contentPadding.calculateTopPadding(),
+                    end = if (isSplitActive) 0.dp else contentPadding.calculateEndPadding(layoutDirection),
+                    bottom = contentPadding.calculateBottomPadding()
+                )
+        ) {
+            when {
+                isDeptMapRight && selectedDeptCode != null -> {
+                    DepartmentStatDetailScreen(
+                        navController = navController,
+                        repository = repository,
+                        deptCode = selectedDeptCode!!,
+                        onOpenDepartmentMap = { code -> activeDeptAdminArea = "D:$code" },
+                        onBackOverride = {
+                            activeDeptAdminArea = null
+                            selectedDeptCode = null
+                        }
+                    )
+                }
+                isDeptMapRight -> {
+                    DepartmentStatsScreen(
+                        navController = navController,
+                        repository = repository,
+                        selectedDeptCode = selectedDeptCode,
+                        onSelectDepartment = { code ->
+                            activeDeptAdminArea = null
+                            selectedDeptCode = code
+                        },
+                        onOpenDepartmentMap = { code ->
+                            selectedDeptCode = null
+                            activeDeptAdminArea = "D:$code"
+                        },
+                        onBackOverride = { closeDeptSplit() }
+                    )
+                }
+                isDeptDetailRight -> {
+                    DepartmentStatsScreen(
+                        navController = navController,
+                        repository = repository,
+                        selectedDeptCode = selectedDeptCode,
+                        onSelectDepartment = { code ->
+                            activeDeptAdminArea = null
+                            selectedDeptCode = code
+                        },
+                        onOpenDepartmentMap = { code ->
+                            selectedDeptCode = code
+                            activeDeptAdminArea = "D:$code"
+                        },
+                        onBackOverride = { closeDeptSplit() }
+                    )
+                }
+                else -> {
+                    StatisticsScreen(
+                        navController = navController,
+                        repository = repository,
+                        onOpenChangesMap = {
+                            if (splitDisplay) {
+                                closeStatsSplit()
+                                closeDeptSplit()
+                                isChangesMapSplitOpen = !isChangesMapSplitOpen
+                            } else {
+                                navController.navigate(CHANGES_MAP_ROUTE)
+                            }
+                        },
+                        isChangesMapOpen = isChangesSplitActive,
+                        isDepartmentStatsOpen = isDeptSplitActive,
+                        onOpenStatsMap = if (splitDisplay) {
+                            { newSessionId ->
+                                val previousId = activeStatsFilterId
+                                isChangesMapSplitOpen = false
+                                closeDeptSplit()
+                                activeStatsFilterId = newSessionId
+                                if (!previousId.isNullOrBlank() && previousId != newSessionId) {
+                                    MapFilterDefaults.endTemporarySession(previousId, prefs)
+                                }
+                            }
+                        } else {
+                            null
+                        },
+                        onOpenDepartmentStats = if (splitDisplay) {
+                            {
+                                isChangesMapSplitOpen = false
+                                closeStatsSplit()
+                                activeDeptAdminArea = null
+                                selectedDeptCode = null
+                                isDepartmentStatsOpen = !isDepartmentStatsOpen
+                            }
+                        } else {
+                            null
+                        }
+                    )
+                }
+            }
+        }
+
+        AnimatedSplitPane(visible = isChangesSplitActive) {
+            ChangesMapScreen(
+                navController = navController,
+                isSplitScreen = true,
+                onCloseSplitScreen = { isChangesMapSplitOpen = false },
+                onOpenSupportDetail = { supId ->
+                    navController.navigate("support_detail/$supId")
+                }
+            )
+        }
+
+        AnimatedSplitPane(visible = isStatsSplitActive) {
+            val statsId = activeStatsFilterId
+            if (!statsId.isNullOrBlank()) {
+                MapSupportWrapperScreen(
+                    navController = navController,
+                    viewModel = mapViewModel,
+                    repository = repository,
+                    radioRepository = radioRepository,
+                    statsFilterId = statsId,
+                    onCloseSplitScreen = { closeStatsSplit() }
+                )
+            }
+        }
+
+        AnimatedSplitPane(visible = isDeptListRight) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(
+                        top = contentPadding.calculateTopPadding(),
+                        end = contentPadding.calculateEndPadding(layoutDirection),
+                        bottom = contentPadding.calculateBottomPadding()
+                    )
+            ) {
+                DepartmentStatsScreen(
+                    navController = navController,
+                    repository = repository,
+                    selectedDeptCode = selectedDeptCode,
+                    onSelectDepartment = { code ->
+                        activeDeptAdminArea = null
+                        selectedDeptCode = code
+                    },
+                    onOpenDepartmentMap = { code ->
+                        selectedDeptCode = null
+                        activeDeptAdminArea = "D:$code"
+                    },
+                    onBackOverride = { isDepartmentStatsOpen = false }
+                )
+            }
+        }
+
+        AnimatedSplitPane(visible = isDeptDetailRight) {
+            val deptCode = selectedDeptCode
+            if (deptCode != null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(
+                            top = contentPadding.calculateTopPadding(),
+                            end = contentPadding.calculateEndPadding(layoutDirection),
+                            bottom = contentPadding.calculateBottomPadding()
+                        )
+                ) {
+                    DepartmentStatDetailScreen(
+                        navController = navController,
+                        repository = repository,
+                        deptCode = deptCode,
+                        onOpenDepartmentMap = { code -> activeDeptAdminArea = "D:$code" },
+                        onBackOverride = { selectedDeptCode = null }
+                    )
+                }
+            }
+        }
+
+        AnimatedSplitPane(visible = isDeptMapRight) {
+            val area = activeDeptAdminArea
+            if (!area.isNullOrBlank()) {
+                MapSupportWrapperScreen(
+                    navController = navController,
+                    viewModel = mapViewModel,
+                    repository = repository,
+                    radioRepository = radioRepository,
+                    adminArea = area,
+                    onCloseSplitScreen = { activeDeptAdminArea = null }
+                )
+            }
+        }
     }
 }
 
@@ -215,6 +449,188 @@ private fun StatsSplitPaneHost(
                     radioRepository = radioRepository,
                     statsFilterId = statsId,
                     onCloseSplitScreen = { closeStatsSplit() }
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Enveloppe [DepartmentStatsScreen] pour les grands écrans (tablette, fold déplié) :
+ * la liste reste à gauche et la fiche du département ou la carte filtrée s'ouvre à droite.
+ */
+@Composable
+fun DepartmentStatsWrapperScreen(
+    navController: NavController,
+    repository: AnfrRepository,
+    radioRepository: RadioRepository,
+    mapViewModel: MapViewModel,
+    contentPadding: PaddingValues = PaddingValues(0.dp)
+) {
+    val splitDisplay = splitDisplayEnabled()
+    var selectedDeptCode by rememberSaveable { mutableStateOf<String?>(null) }
+    var activeAdminArea by rememberSaveable { mutableStateOf<String?>(null) }
+
+    val isDeptDetailSplitActive = splitDisplay && selectedDeptCode != null && activeAdminArea.isNullOrBlank()
+    val isMapSplitActive = splitDisplay && !activeAdminArea.isNullOrBlank()
+    val isSplitActive = isDeptDetailSplitActive || isMapSplitActive
+    val leftWidthFraction by animateFloatAsState(
+        targetValue = if (isSplitActive) 0.5f else 1f,
+        animationSpec = tween(durationMillis = 400, easing = FastOutSlowInEasing),
+        label = "dept_stats_split_anim"
+    )
+    val layoutDirection = LocalLayoutDirection.current
+
+    BackHandler(enabled = isSplitActive) {
+        if (!activeAdminArea.isNullOrBlank()) {
+            activeAdminArea = null
+        } else {
+            selectedDeptCode = null
+        }
+    }
+
+    Row(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(leftWidthFraction)
+                .fillMaxHeight()
+                .padding(
+                    start = contentPadding.calculateStartPadding(layoutDirection),
+                    top = contentPadding.calculateTopPadding(),
+                    end = if (isSplitActive) 0.dp else contentPadding.calculateEndPadding(layoutDirection),
+                    bottom = contentPadding.calculateBottomPadding()
+                )
+        ) {
+            DepartmentStatsScreen(
+                navController = navController,
+                repository = repository,
+                selectedDeptCode = if (isSplitActive) selectedDeptCode else null,
+                onSelectDepartment = if (splitDisplay) {
+                    { deptCode ->
+                        activeAdminArea = null
+                        selectedDeptCode = deptCode
+                    }
+                } else {
+                    null
+                },
+                onOpenDepartmentMap = if (splitDisplay) {
+                    { deptCode ->
+                        selectedDeptCode = deptCode
+                        activeAdminArea = "D:$deptCode"
+                    }
+                } else {
+                    null
+                }
+            )
+        }
+
+        AnimatedSplitPane(visible = isDeptDetailSplitActive) {
+            val deptCode = selectedDeptCode
+            if (deptCode != null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(
+                            top = contentPadding.calculateTopPadding(),
+                            end = contentPadding.calculateEndPadding(layoutDirection),
+                            bottom = contentPadding.calculateBottomPadding()
+                        )
+                ) {
+                    DepartmentStatDetailScreen(
+                        navController = navController,
+                        repository = repository,
+                        deptCode = deptCode,
+                        onOpenDepartmentMap = { code ->
+                            activeAdminArea = "D:$code"
+                        },
+                        onBackOverride = {
+                            selectedDeptCode = null
+                        }
+                    )
+                }
+            }
+        }
+
+        AnimatedSplitPane(visible = isMapSplitActive) {
+            val area = activeAdminArea
+            if (!area.isNullOrBlank()) {
+                MapSupportWrapperScreen(
+                    navController = navController,
+                    viewModel = mapViewModel,
+                    repository = repository,
+                    radioRepository = radioRepository,
+                    adminArea = area,
+                    onCloseSplitScreen = { activeAdminArea = null }
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Enveloppe [DepartmentStatDetailScreen] pour ouvrir la carte filtrée sur le département
+ * en volet latéral sur grand écran (tablette, fold déplié).
+ */
+@Composable
+fun DepartmentStatDetailWrapperScreen(
+    navController: NavController,
+    repository: AnfrRepository,
+    radioRepository: RadioRepository,
+    mapViewModel: MapViewModel,
+    deptCode: String,
+    contentPadding: PaddingValues = PaddingValues(0.dp)
+) {
+    val splitDisplay = splitDisplayEnabled()
+    var activeAdminArea by rememberSaveable { mutableStateOf<String?>(null) }
+
+    val isMapSplitActive = splitDisplay && !activeAdminArea.isNullOrBlank()
+    val leftWidthFraction by animateFloatAsState(
+        targetValue = if (isMapSplitActive) 0.5f else 1f,
+        animationSpec = tween(durationMillis = 400, easing = FastOutSlowInEasing),
+        label = "dept_detail_split_anim"
+    )
+    val layoutDirection = LocalLayoutDirection.current
+
+    BackHandler(enabled = isMapSplitActive) {
+        activeAdminArea = null
+    }
+
+    Row(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(leftWidthFraction)
+                .fillMaxHeight()
+                .padding(
+                    start = contentPadding.calculateStartPadding(layoutDirection),
+                    top = contentPadding.calculateTopPadding(),
+                    end = if (isMapSplitActive) 0.dp else contentPadding.calculateEndPadding(layoutDirection),
+                    bottom = contentPadding.calculateBottomPadding()
+                )
+        ) {
+            DepartmentStatDetailScreen(
+                navController = navController,
+                repository = repository,
+                deptCode = deptCode,
+                onOpenDepartmentMap = if (splitDisplay) {
+                    { code ->
+                        activeAdminArea = "D:$code"
+                    }
+                } else {
+                    null
+                }
+            )
+        }
+
+        AnimatedSplitPane(visible = isMapSplitActive) {
+            val area = activeAdminArea
+            if (!area.isNullOrBlank()) {
+                MapSupportWrapperScreen(
+                    navController = navController,
+                    viewModel = mapViewModel,
+                    repository = repository,
+                    radioRepository = radioRepository,
+                    adminArea = area,
+                    onCloseSplitScreen = { activeAdminArea = null }
                 )
             }
         }

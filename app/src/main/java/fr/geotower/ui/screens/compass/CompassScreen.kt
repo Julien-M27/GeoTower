@@ -615,6 +615,7 @@ fun CompassScreen(
                         Modifier
                             .pageScrollbar(PageScrollPrefs.COMPASS, contentScrollState)
                             .verticalScroll(contentScrollState)
+                            .padding(bottom = fr.geotower.ui.components.geoTowerBottomContentPadding())
                     } else {
                         Modifier
                     }
@@ -626,7 +627,12 @@ fun CompassScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = sizing.spacing(24.dp), vertical = sizing.spacing(12.dp)),
+                        .padding(
+                            start = sizing.spacing(24.dp),
+                            top = sizing.spacing(12.dp),
+                            end = sizing.spacing(24.dp),
+                            bottom = sizing.spacing(12.dp) + fr.geotower.ui.components.geoTowerBottomContentPadding()
+                        ),
                     horizontalArrangement = Arrangement.spacedBy(sizing.spacing(24.dp)),
                     verticalAlignment = Alignment.CenterVertically
                 ) {

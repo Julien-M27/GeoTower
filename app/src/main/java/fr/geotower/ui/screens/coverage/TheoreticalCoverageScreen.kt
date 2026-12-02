@@ -363,14 +363,19 @@ fun TheoreticalCoverageScreen(
         }
     ) { padding ->
         val scrollState = rememberScrollState()
-        Box(modifier = Modifier.padding(padding).fillMaxSize()) {
+        Box(modifier = Modifier.padding(top = padding.calculateTopPadding()).fillMaxSize()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .geoTowerFadingEdge(scrollState)
                 .pageScrollbar(PageScrollPrefs.COVERAGE, scrollState)
                 .verticalScroll(scrollState)
-                .padding(sizing.spacing(16.dp)),
+                .padding(
+                    start = sizing.spacing(16.dp),
+                    top = sizing.spacing(16.dp),
+                    end = sizing.spacing(16.dp),
+                    bottom = sizing.spacing(16.dp) + fr.geotower.ui.components.geoTowerBottomContentPadding()
+                ),
             verticalArrangement = Arrangement.spacedBy(sizing.spacing(16.dp))
         ) {
             // La mini-carte n'est créée QU'UNE FOIS le site chargé : sinon son AndroidView est créé

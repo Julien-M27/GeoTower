@@ -2482,6 +2482,8 @@
     <string name="department_stats_option_search">Search field</string>
     <string name="department_stats_option_current">Your department, pinned</string>
     <string name="department_stats_option_summary">Summary under each department</string>
+    <string name="department_stats_view_on_map">View antennas on map</string>
+    <string name="department_stats_map_filter_clear">Clear department filter</string>
 
     <!-- Release notes 2.0.4 -->
     <string name="appstrings_release_v204_department_stats">New "By department" page in Statistics: supports, stations and antennas of each department, with densities per km² and per thousand inhabitants</string>
@@ -3012,6 +3014,7 @@
     <string name="appstrings_release_v2142_summary_speedtests_ocr_max_priority_and_raw_text">Prioritized main speed values over chart MAX peaks in OCR and added raw OCR text viewer in speedtest details</string>
     <string name="appstrings_release_v2143_summary_speedtests_ocr_dual_pass_and_decimals">Dual-scale OCR pass for large display digits and spaced decimal normalization in speedtests</string>
     <string name="appstrings_release_v2144_summary_speedtests_map_thumbnails_and_translations">Clickable speedtest thumbnails on the map, speedtest image sharing and OCR copy, and complete UI translations</string>
+    <string name="appstrings_release_v2166_summary_department_map_and_ui_polish">View department antennas directly on the map, unified support picker, and UI refinements</string>
     <string name="appstrings_release_v2165_summary_3d_pylon_badge_orientation">Keep operator badge upright on 3D pylon markers when rotating the map</string>
     <string name="appstrings_release_v2164_summary_garmin_notification_and_live_tracking">Disable action in Garmin notification and preserved Live Tracking preference on stop</string>
     <string name="appstrings_release_v2163_summary_garmin_nearby_devices_permission">Nearby devices permission flow for Garmin watch support (onboarding and settings)</string>

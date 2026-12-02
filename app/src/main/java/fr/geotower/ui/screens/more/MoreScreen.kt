@@ -369,7 +369,10 @@ fun MoreScreen(navController: NavController) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = innerPadding.calculateTopPadding(), bottom = sizing.component(88.dp))
+                .padding(
+                    top = innerPadding.calculateTopPadding(),
+                    bottom = maxOf(sizing.component(88.dp), fr.geotower.ui.components.geoTowerBottomContentPadding())
+                )
         ) {
             fr.geotower.ui.components.HomeStatusBanners(navController = navController)
 

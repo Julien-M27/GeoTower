@@ -3,6 +3,7 @@ package fr.geotower.ui.screens.stats
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -39,6 +40,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -134,6 +136,18 @@ private fun formatRatio(value: Double?, decimals: Int): String =
 
 private fun DepartmentStatRow.displayName(): String = deptName?.takeIf { it.isNotBlank() } ?: deptCode
 
+private fun canOpenDepartmentOnMap(
+    country: fr.geotower.data.db.DatabaseCountry,
+    deptCode: String
+): Boolean = country == fr.geotower.data.db.DatabaseCountry.FR &&
+    fr.geotower.utils.FrenchAdminAreas.match("dept:$deptCode") != null
+
+private fun openDepartmentOnMap(navController: NavController, deptCode: String) {
+    navController.navigate("map?adminArea=${android.net.Uri.encode("D:$deptCode")}") {
+        launchSingleTop = true
+    }
+}
+
 private fun DepartmentStatRow.displayTitle(): String {
     val name = deptName?.takeIf { it.isNotBlank() } ?: return deptCode
     return "$deptCode — $name"
@@ -198,6 +212,7 @@ private fun operatorSortIndex(rawName: String, defaultOperatorKey: String?): Int
 fun DepartmentStatsEntryCard(
     bgColor: Color,
     isCanada: Boolean = false,
+    isSelected: Boolean = false,
     onClick: () -> Unit
 ) {
     val sizing = LocalGeoTowerUiStyle.current.sizing
@@ -209,6 +224,7 @@ fun DepartmentStatsEntryCard(
         onClick = { safeClick("stats_departments_entry") { onClick() } },
         color = bgColor,
         shape = shape,
+        border = if (isSelected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = sizing.spacing(16.dp))
@@ -250,7 +266,7 @@ fun DepartmentStatsEntryCard(
                 imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(sizing.component(20.dp))
+                modifier = Modifier.size(sizing.component(16.dp))
             )
         }
     }
@@ -262,7 +278,14 @@ fun DepartmentStatsEntryCard(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DepartmentStatsScreen(navController: NavController, repository: AnfrRepository) {
+fun DepartmentStatsScreen(
+    navController: NavController,
+    repository: AnfrRepository,
+    selectedDeptCode: String? = null,
+    onSelectDepartment: ((String) -> Unit)? = null,
+    onOpenDepartmentMap: ((String) -> Unit)? = null,
+    onBackOverride: (() -> Unit)? = null
+) {
     SecureScreenEffect(RemoteFeatureFlags.SecureScreens.STATS)
     val context = LocalContext.current
     val appContext = context.applicationContext
@@ -297,7 +320,9 @@ fun DepartmentStatsScreen(navController: NavController, repository: AnfrReposito
     var currentDeptCode by remember { mutableStateOf<String?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
 
-    BackHandler(enabled = !safeBackNavigation.isLocked) { safeBackNavigation.navigateBack() }
+    BackHandler(enabled = onBackOverride == null && !safeBackNavigation.isLocked) {
+        safeBackNavigation.navigateBack()
+    }
 
     LaunchedEffect(appContext, refreshTrigger, selectedCountry) {
         if (DepartmentStatsCache.country != selectedCountry) {
@@ -350,9 +375,9 @@ fun DepartmentStatsScreen(navController: NavController, repository: AnfrReposito
                 } else {
                     stringResource(R.string.department_stats_title)
                 },
-                onBack = { safeBackNavigation.navigateBack() },
+                onBack = { onBackOverride?.invoke() ?: safeBackNavigation.navigateBack() },
                 backgroundColor = pageColor,
-                backEnabled = !safeBackNavigation.isLocked,
+                backEnabled = onBackOverride != null || !safeBackNavigation.isLocked,
                 actions = {
                     PageCustomizationHint(
                         page = PageScrollPrefs.DEPARTMENT_STATS,
@@ -398,8 +423,7 @@ fun DepartmentStatsScreen(navController: NavController, repository: AnfrReposito
                         start = sizing.spacing(16.dp),
                         top = sizing.spacing(8.dp),
                         end = sizing.spacing(16.dp),
-                        bottom = sizing.spacing(16.dp) +
-                            WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                        bottom = sizing.spacing(16.dp) + fr.geotower.ui.components.geoTowerBottomContentPadding()
                     ),
                     verticalArrangement = Arrangement.spacedBy(sizing.spacing(10.dp))
                 ) {
@@ -465,13 +489,32 @@ fun DepartmentStatsScreen(navController: NavController, repository: AnfrReposito
                             item {
                                 DepartmentRow(
                                     row = currentDepartment,
-                                    cardColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
+                                    cardColor = if (selectedDeptCode == currentDepartment.deptCode) {
+                                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
+                                    } else {
+                                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+                                    },
                                     cardShape = cardShape,
                                     showSummary = showSummary,
                                     leadingIcon = Icons.Default.MyLocation,
+                                    onOpenMap = if (canOpenDepartmentOnMap(selectedCountry, currentDepartment.deptCode)) {
+                                        {
+                                            safeClick("dept_map_current") {
+                                                if (onOpenDepartmentMap != null) {
+                                                    onOpenDepartmentMap(currentDepartment.deptCode)
+                                                } else {
+                                                    openDepartmentOnMap(navController, currentDepartment.deptCode)
+                                                }
+                                            }
+                                        }
+                                    } else null,
                                     onClick = {
                                         safeClick("dept_stats_current") {
-                                            navController.navigate(departmentStatDetailRoute(currentDepartment.deptCode))
+                                            if (onSelectDepartment != null) {
+                                                onSelectDepartment(currentDepartment.deptCode)
+                                            } else {
+                                                navController.navigate(departmentStatDetailRoute(currentDepartment.deptCode))
+                                            }
                                         }
                                     }
                                 )
@@ -491,12 +534,31 @@ fun DepartmentStatsScreen(navController: NavController, repository: AnfrReposito
                             items(filtered, key = { it.deptCode }) { row ->
                                 DepartmentRow(
                                     row = row,
-                                    cardColor = cardColor,
+                                    cardColor = if (selectedDeptCode == row.deptCode) {
+                                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                                    } else {
+                                        cardColor
+                                    },
                                     cardShape = cardShape,
                                     showSummary = showSummary,
+                                    onOpenMap = if (canOpenDepartmentOnMap(selectedCountry, row.deptCode)) {
+                                        {
+                                            safeClick("dept_map_${row.deptCode}") {
+                                                if (onOpenDepartmentMap != null) {
+                                                    onOpenDepartmentMap(row.deptCode)
+                                                } else {
+                                                    openDepartmentOnMap(navController, row.deptCode)
+                                                }
+                                            }
+                                        }
+                                    } else null,
                                     onClick = {
                                         safeClick("dept_stats_${row.deptCode}") {
-                                            navController.navigate(departmentStatDetailRoute(row.deptCode))
+                                            if (onSelectDepartment != null) {
+                                                onSelectDepartment(row.deptCode)
+                                            } else {
+                                                navController.navigate(departmentStatDetailRoute(row.deptCode))
+                                            }
                                         }
                                     }
                                 )
@@ -535,7 +597,8 @@ private fun DepartmentRow(
     cardShape: Shape,
     onClick: () -> Unit,
     showSummary: Boolean = true,
-    leadingIcon: ImageVector? = null
+    leadingIcon: ImageVector? = null,
+    onOpenMap: (() -> Unit)? = null
 ) {
     val sizing = LocalGeoTowerUiStyle.current.sizing
     Surface(
@@ -582,6 +645,15 @@ private fun DepartmentRow(
                     )
                 }
             }
+            if (onOpenMap != null) {
+                IconButton(onClick = onOpenMap) {
+                    Icon(
+                        imageVector = Icons.Default.Map,
+                        contentDescription = stringResource(R.string.department_stats_view_on_map),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
         }
     }
 }
@@ -595,7 +667,9 @@ private fun DepartmentRow(
 fun DepartmentStatDetailScreen(
     navController: NavController,
     repository: AnfrRepository,
-    deptCode: String
+    deptCode: String,
+    onOpenDepartmentMap: ((String) -> Unit)? = null,
+    onBackOverride: (() -> Unit)? = null
 ) {
     SecureScreenEffect(RemoteFeatureFlags.SecureScreens.STATS)
     val context = LocalContext.current
@@ -625,7 +699,7 @@ fun DepartmentStatDetailScreen(
     val cardShape = if (AppConfig.useOneUiDesign) RoundedCornerShape(24.dp) else RoundedCornerShape(12.dp)
 
     val selectedCountry by StatsCountryStore.selectedCountry
-    var department by remember(selectedCountry) {
+    var department by remember(deptCode, selectedCountry) {
         mutableStateOf(
             if (DepartmentStatsCache.country == selectedCountry) {
                 DepartmentStatsCache.departments?.firstOrNull { it.deptCode == deptCode }
@@ -634,7 +708,7 @@ fun DepartmentStatDetailScreen(
             }
         )
     }
-    var matrix by remember(selectedCountry) {
+    var matrix by remember(deptCode, selectedCountry) {
         mutableStateOf(
             if (DepartmentStatsCache.country == selectedCountry) {
                 DepartmentStatsCache.matrixByDept[deptCode] ?: emptyList()
@@ -643,12 +717,14 @@ fun DepartmentStatDetailScreen(
             }
         )
     }
-    var isLoading by remember(selectedCountry) { mutableStateOf(department == null || matrix.isEmpty()) }
+    var isLoading by remember(deptCode, selectedCountry) { mutableStateOf(department == null || matrix.isEmpty()) }
     var isRefreshing by remember { mutableStateOf(false) }
     var refreshTrigger by remember { mutableIntStateOf(0) }
     var showActiveOnly by rememberSaveable { mutableStateOf(false) }
 
-    BackHandler(enabled = !safeBackNavigation.isLocked) { safeBackNavigation.navigateBack() }
+    BackHandler(enabled = onBackOverride == null && !safeBackNavigation.isLocked) {
+        safeBackNavigation.navigateBack()
+    }
 
     LaunchedEffect(deptCode, refreshTrigger, selectedCountry) {
         // Au rafraichissement, on relit tout : la base a pu changer depuis l'ouverture de la fiche.
@@ -683,9 +759,9 @@ fun DepartmentStatDetailScreen(
         topBar = {
             GeoTowerBackTopBar(
                 title = department?.displayTitle() ?: deptCode,
-                onBack = { safeBackNavigation.navigateBack() },
+                onBack = { onBackOverride?.invoke() ?: safeBackNavigation.navigateBack() },
                 backgroundColor = pageColor,
-                backEnabled = !safeBackNavigation.isLocked,
+                backEnabled = onBackOverride != null || !safeBackNavigation.isLocked,
                 actions = {
                     PageCustomizationHint(
                         page = PageScrollPrefs.DEPARTMENT_STATS,
@@ -728,8 +804,7 @@ fun DepartmentStatDetailScreen(
                             start = sizing.spacing(16.dp),
                             end = sizing.spacing(16.dp),
                             top = sizing.spacing(8.dp),
-                            bottom = sizing.spacing(16.dp) +
-                                WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                            bottom = sizing.spacing(16.dp) + fr.geotower.ui.components.geoTowerBottomContentPadding()
                         ),
                     // Arrangement.Top : l'espacement des blocs est porté par CustomizableBlock, qui le
                     // fait disparaître avec le bloc quand il est masqué (voir sa documentation).
@@ -763,6 +838,27 @@ fun DepartmentStatDetailScreen(
                             showActiveOnly = showActiveOnly,
                             onChange = { showActiveOnly = it }
                         )
+                        if (canOpenDepartmentOnMap(selectedCountry, deptCode)) {
+                            Spacer(modifier = Modifier.height(sizing.spacing(8.dp)))
+                            FilledTonalButton(
+                                onClick = {
+                                    if (onOpenDepartmentMap != null) {
+                                        onOpenDepartmentMap(deptCode)
+                                    } else {
+                                        openDepartmentOnMap(navController, deptCode)
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Map,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(sizing.component(18.dp))
+                                )
+                                Spacer(modifier = Modifier.width(sizing.spacing(8.dp)))
+                                Text(stringResource(R.string.department_stats_view_on_map))
+                            }
+                        }
                         Spacer(modifier = Modifier.height(sizing.spacing(12.dp)))
 
                         blockOrder.forEach { blockId ->

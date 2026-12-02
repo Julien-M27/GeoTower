@@ -73,6 +73,7 @@ fun MapSupportWrapperScreen(
     focusLon: Double? = null,
     compareSlot: String? = null,
     statsFilterId: String? = null,
+    adminArea: String? = null,
     onOpenSimpleModeMenu: (() -> Unit)? = null,
     onCloseSplitScreen: (() -> Unit)? = null
 ) {
@@ -159,6 +160,7 @@ fun MapSupportWrapperScreen(
                 focusLon = focusLon,
                 compareSlot = compareSlot,
                 statsFilterId = statsFilterId,
+                adminArea = adminArea,
                 onOpenSimpleModeMenu = onOpenSimpleModeMenu,
                 onCloseSplitScreen = onCloseSplitScreen,
                 onSupportClick = { supportId, operatorKey, _, _ ->

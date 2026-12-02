@@ -91,6 +91,24 @@ import fr.geotower.utils.PowerProfile
 
 val LocalGeoTowerBottomBarPadding = compositionLocalOf { 0.dp }
 
+/**
+ * Retourne la marge inférieure à réserver au bas des contenus défilants pour éviter
+ * qu'ils ne restent masqués sous la barre de navigation inférieure (ou système).
+ */
+@Composable
+fun geoTowerBottomContentPadding(
+    defaultBottomPadding: Dp = 0.dp,
+    bottomBarExtraPadding: Dp = defaultBottomPadding
+): Dp {
+    val bottomBarPadding = LocalGeoTowerBottomBarPadding.current
+    val systemNavBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    return if (bottomBarPadding > 0.dp) {
+        maxOf(bottomBarPadding, systemNavBarPadding) + bottomBarExtraPadding
+    } else {
+        systemNavBarPadding + defaultBottomPadding
+    }
+}
+
 enum class BottomNavTab(
     val id: String,
     val route: String,

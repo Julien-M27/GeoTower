@@ -3226,20 +3226,27 @@ private fun safeVisibleLatLngBounds(map: MapLibreMap): LatLngBounds? {
  * Ajoute les bitmaps manquants au style MapLibre uniquement si le style est toujours actif et chargé
  * et que les bitmaps n'ont pas été recyclés.
  */
+private const val STYLE_IMAGE_UPLOAD_BATCH_SIZE = 16
+
 private fun safeAddStyleImages(
     map: MapLibreMap,
     style: Style,
     images: Map<String, Bitmap>
 ): Boolean {
     if (map.style !== style || !style.isFullyLoaded) return false
-    val toUpload = HashMap<String, Bitmap>()
-    images.forEach { (id, bmp) ->
-        if (!bmp.isRecycled && style.getImage(id) == null) {
-            toUpload[id] = bmp
+    val batch = HashMap<String, Bitmap>(STYLE_IMAGE_UPLOAD_BATCH_SIZE)
+    for ((id, bmp) in images) {
+        if (bmp.isRecycled || style.getImage(id) != null) continue
+        batch[id] = bmp
+        if (batch.size >= STYLE_IMAGE_UPLOAD_BATCH_SIZE) {
+            if (map.style !== style || !style.isFullyLoaded) return false
+            style.addImages(batch)
+            batch.clear()
         }
     }
-    if (toUpload.isNotEmpty()) {
-        style.addImages(toUpload)
+    if (batch.isNotEmpty()) {
+        if (map.style !== style || !style.isFullyLoaded) return false
+        style.addImages(batch)
     }
     return map.style === style && style.isFullyLoaded
 }

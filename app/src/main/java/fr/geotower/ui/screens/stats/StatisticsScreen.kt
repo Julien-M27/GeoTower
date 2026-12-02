@@ -617,7 +617,9 @@ fun StatisticsScreen(
     repository: AnfrRepository,
     onOpenChangesMap: (() -> Unit)? = null,
     isChangesMapOpen: Boolean = false,
-    onOpenStatsMap: ((String) -> Unit)? = null
+    onOpenStatsMap: ((String) -> Unit)? = null,
+    onOpenDepartmentStats: (() -> Unit)? = null,
+    isDepartmentStatsOpen: Boolean = false
 ) {
     SecureScreenEffect(RemoteFeatureFlags.SecureScreens.STATS)
     val themeMode by AppConfig.themeMode
@@ -817,6 +819,22 @@ fun StatisticsScreen(
                     }
                 }
 
+                item(key = "department_stats_entry") {
+                    Spacer(modifier = Modifier.height(sizing.spacing(16.dp)))
+                    DepartmentStatsEntryCard(
+                        bgColor = cardBgColor,
+                        isCanada = isCanadaStats,
+                        isSelected = isDepartmentStatsOpen,
+                        onClick = {
+                            if (onOpenDepartmentStats != null) {
+                                onOpenDepartmentStats()
+                            } else {
+                                navController.navigate(DEPARTMENT_STATS_ROUTE)
+                            }
+                        }
+                    )
+                }
+
                 items(
                     items = visibleCards,
                     key = { it.blockId }
@@ -850,15 +868,6 @@ fun StatisticsScreen(
                             }
                         )
                     }
-                }
-
-                item(key = "department_stats_entry") {
-                    Spacer(modifier = Modifier.height(sizing.spacing(16.dp)))
-                    DepartmentStatsEntryCard(
-                        bgColor = cardBgColor,
-                        isCanada = isCanadaStats,
-                        onClick = { navController.navigate(DEPARTMENT_STATS_ROUTE) }
-                    )
                 }
 
                 item(key = "customization_footer") {

@@ -1451,12 +1451,11 @@ fun SettingsScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxWidth()
-                                .navigationBarsPadding()
                                 // Le fondu bas signale les entrées cachées sans ajouter un
                                 // contrôle visuel permanent dans ce volet de navigation.
                                 .geoTowerFadingEdge(sidebarScrollState, requireScrollableContent = true)
                                 .verticalScroll(sidebarScrollState)
-                                .padding(bottom = sizing.spacing(16.dp))
+                                .padding(bottom = sizing.spacing(16.dp) + fr.geotower.ui.components.geoTowerBottomContentPadding())
                         ) {
                             // Mode « pages » : première entrée = l'accueil des sections, sur lequel on
                             // arrive en ouvrant les réglages. Sans elle, la barre latérale n'offrirait
@@ -1637,9 +1636,11 @@ fun SettingsScreen(
                             .geoTowerFadingEdge(scrollState)
                             .pageScrollbar(PageScrollPrefs.SETTINGS, scrollState)
                             .verticalScroll(scrollState)
-                            .padding(horizontal = if (isExpanded) sizing.spacing(48.dp) else sizing.spacing(24.dp))
-                            // 🚨 CORRECTION 3 : Marge pour pouvoir scroller jusqu'au bout
-                            .navigationBarsPadding()
+                            .padding(
+                                start = if (isExpanded) sizing.spacing(48.dp) else sizing.spacing(24.dp),
+                                end = if (isExpanded) sizing.spacing(48.dp) else sizing.spacing(24.dp),
+                                bottom = fr.geotower.ui.components.geoTowerBottomContentPadding()
+                            )
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
                             SettingsSearchBar(

@@ -1712,6 +1712,7 @@ fun MapScreen(
     focusLon: Double? = null,
     compareSlot: String? = null,
     statsFilterId: String? = null,
+    adminArea: String? = null,
     // Mode simplifié : fourni par l'hôte qui porte le tiroir. Non nul ⇒ le bouton en haut à
     // gauche ouvre le menu au lieu de revenir en arrière (la carte est la racine du backstack).
     onOpenSimpleModeMenu: (() -> Unit)? = null,
@@ -1868,6 +1869,7 @@ fun MapScreen(
     val isSharedPhotoSelectionMode = pendingSharedPhotoDraftId != null && pendingSharedPhotoCount > 0
     val isComparatorSelectionMode = !compareSlot.isNullOrBlank()
     val isStatsFilterMode = !statsFilterId.isNullOrBlank()
+    val isAdminAreaStatsMode = !adminArea.isNullOrBlank()
 
     fun isMapProviderEnabled(providerId: Int): Boolean {
         return when (providerId) {
@@ -3123,6 +3125,29 @@ fun MapScreen(
         }
     }
 
+    val adminAreaSessionId = adminArea?.takeIf { it.isNotBlank() && statsFilterId.isNullOrBlank() }?.let { "admin_area:$it" }
+    LaunchedEffect(adminAreaSessionId) {
+        val sessionId = adminAreaSessionId ?: return@LaunchedEffect
+        MapFilterDefaults.beginTemporarySession(sessionId, prefs, MapFilterDefaults.factoryReference())
+    }
+
+    @Suppress("RestrictedApi")
+    DisposableEffect(adminAreaSessionId, onCloseSplitScreen) {
+        onDispose {
+            val sessionId = adminAreaSessionId ?: return@onDispose
+            if (onCloseSplitScreen != null) {
+                MapFilterDefaults.endTemporarySession(sessionId, prefs)
+            } else {
+                val stillInBackStack = navController.currentBackStack.value.any { entry ->
+                    entry.arguments?.getString("adminArea") == adminArea
+                }
+                if (!stillInBackStack) {
+                    MapFilterDefaults.endTemporarySession(sessionId, prefs)
+                }
+            }
+        }
+    }
+
     LaunchedEffect(statsFilterId) {
         if (statsFilterId.isNullOrBlank()) {
             MapFilterDefaults.endAllLabeledTemporarySessions(prefs)
@@ -3471,12 +3496,16 @@ fun MapScreen(
             map3dFrameBoundsTrigger++
         } else {
             mapViewRef?.let { map ->
-                map.zoomToBoundingBox(
-                    org.osmdroid.util.BoundingBox(latNorth, lonEast, latSouth, lonWest),
-                    true,
-                    100
-                )
-                map.invalidate()
+                val bbox = org.osmdroid.util.BoundingBox(latNorth, lonEast, latSouth, lonWest)
+                if (map.width > 0 && map.height > 0) {
+                    map.zoomToBoundingBox(bbox, true, 100)
+                    map.invalidate()
+                } else {
+                    map.post {
+                        map.zoomToBoundingBox(bbox, true, 100)
+                        map.invalidate()
+                    }
+                }
             }
         }
     }
@@ -3990,6 +4019,42 @@ fun MapScreen(
         if (isTrackingActive) {
             isTrackingActive = false
             locationOverlayRef?.disableFollowLocation()
+        }
+    }
+
+    var appliedInitialAdminArea by rememberSaveable(adminArea) { mutableStateOf<String?>(null) }
+    LaunchedEffect(adminArea, mapViewRef, isMapLibreShown) {
+        val code = adminArea?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
+        if (appliedInitialAdminArea == code) return@LaunchedEffect
+        if (!isMapLibreShown && mapViewRef == null) return@LaunchedEffect
+        val area = decodeAdminArea(code) ?: return@LaunchedEffect
+        val extent = viewModel.findAdminAreaExtent(area.departmentCodes) ?: return@LaunchedEffect
+        appliedInitialAdminArea = code
+        searchBoundaryOverlay.items.clear()
+        setCurrentAdminAreaSearch(
+            area,
+            SearchAreaBounds(
+                latNorth = extent.latNorth,
+                lonEast = extent.lonEast,
+                latSouth = extent.latSouth,
+                lonWest = extent.lonWest
+            )
+        )
+        releaseLocationFollowForSearch()
+        frameMapForSearch(
+            latNorth = extent.latNorth,
+            lonEast = extent.lonEast,
+            latSouth = extent.latSouth,
+            lonWest = extent.lonWest
+        )
+    }
+
+    DisposableEffect(adminArea) {
+        onDispose {
+            if (!adminArea.isNullOrBlank()) {
+                viewModel.clearAdminAreaFilter()
+                viewModel.clearAdminAreaOutline()
+            }
         }
     }
 
@@ -4684,7 +4749,7 @@ fun MapScreen(
     }
 
     // ✅ AJOUT DU PARAMÈTRE sitesHsList
-    fun openSupportDetailFromMap(map: MapView, antenna: LocalisationEntity) {
+    fun openSupportDetailFromMap(map: MapView?, antenna: LocalisationEntity) {
         val supportId = antenna.idAnfr.takeIf { it.isNotBlank() }
         if (supportId == null) {
             AppLogger.w("GeoTowerMap", "Cannot open support detail for blank idAnfr")
@@ -4699,8 +4764,12 @@ fun MapScreen(
         val targetPoint = GeoPoint(antenna.latitude, antenna.longitude)
         lastStableMapCenter = targetPoint
 
+        val runOnUi: (() -> Unit) -> Unit = { action ->
+            if (map != null) map.post(action) else action()
+        }
+
         if (isComparatorSelectionMode) {
-            map.post {
+            runOnUi {
                 navController.previousBackStackEntry?.savedStateHandle?.set("comparator_picked_slot", compareSlot)
                 navController.previousBackStackEntry?.savedStateHandle?.set("comparator_picked_site_id", supportId)
                 navController.popBackStack()
@@ -4714,13 +4783,13 @@ fun MapScreen(
                 map3dLon = targetPoint.longitude
                 map3dPanTrigger++
             }
-            map.post {
+            map?.post {
                 map.controller.animateTo(targetPoint, map.zoomLevelDouble, 400L)
             }
             return
         }
 
-        map.post {
+        runOnUi {
             try {
                 val isIdSearch = submittedSearchQuery?.let { q -> q.startsWith("#") || (q.isNotBlank() && q.all { it.isDigit() }) } == true
                 val fromMapParam = if (isIdSearch) "false" else "true"
@@ -4739,7 +4808,7 @@ fun MapScreen(
     // Décide, au clic sur un marqueur, s'il faut ouvrir directement le support ou
     // demander lequel regarder quand plusieurs supports physiques distincts partagent
     // exactement les mêmes coordonnées (erreurs de saisie ANFR).
-    fun handleSupportTapFromMap(map: MapView, siteAntennas: List<LocalisationEntity>) {
+    fun handleSupportTapFromMap(map: MapView?, siteAntennas: List<LocalisationEntity>) {
         val distinct = siteAntennas.distinctBy { it.idAnfr }
         val firstAntenna = distinct.firstOrNull() ?: return
         // Un seul id_anfr => aucune ambiguïté possible, on évite toute requête.
@@ -6590,9 +6659,10 @@ fun MapScreen(
                         addMeasureVertex(MeasureVertex.Fixed(GeoPoint(site.latitude, site.longitude)))
                         mapViewRef?.let { refreshMeasureLayers(it) }
                     } else {
-                        mapViewRef?.let { map ->
-                            openSupportDetailFromMap(map, site)
-                        }
+                        val siteAntennas = filteredAntennas.filter {
+                            !it.idAnfr.startsWith("CLUSTER_") && it.physicalSiteKey() == site.physicalSiteKey()
+                        }.ifEmpty { listOf(site) }
+                        handleSupportTapFromMap(mapViewRef, siteAntennas)
                     }
                 },
                 onSiteLongClick = { site ->
@@ -7562,29 +7632,13 @@ fun MapScreen(
             (if (canUseMeasureRouting) 1 else 0)
         val trackingDrawerHeight = (trackingButtonHeight * trackingRowCount.toFloat()) +
             (trackingButtonSpacing * (trackingRowCount - 1).toFloat())
-        val isBottomNavActive = AppConfig.isBottomNavRootTab("map")
-        val isBottomNavBarVisible = isBottomNavActive && onCloseSplitScreen == null && !isPlannerMode && !isSharedPhotoSelectionMode && !isComparatorSelectionMode
-        val systemNavBars = WindowInsets.navigationBars.asPaddingValues()
-        val rawBottomNavPadding = systemNavBars.calculateBottomPadding()
+        val bottomBarPadding = fr.geotower.ui.components.LocalGeoTowerBottomBarPadding.current
+        val isBottomNavBarVisible = bottomBarPadding > 0.dp
 
-        val mapBottomControlsBasePadding = when {
-            isBottomNavBarVisible && uiStyle.useOneUi -> {
-                val oneUiBottomInset = if (rawBottomNavPadding > 24.dp) {
-                    (rawBottomNavPadding * 0.4f).coerceAtMost(16.dp)
-                } else {
-                    (rawBottomNavPadding * 0.15f).coerceAtMost(4.dp)
-                }
-                sizing.component(58.dp) + sizing.spacing(28.dp) + oneUiBottomInset
-            }
-            isBottomNavBarVisible -> {
-                val standardBottomInset = if (rawBottomNavPadding > 24.dp) {
-                    (rawBottomNavPadding * 0.4f).coerceAtMost(16.dp)
-                } else {
-                    (rawBottomNavPadding * 0.15f).coerceAtMost(3.dp)
-                }
-                sizing.component(64.dp) + standardBottomInset + sizing.spacing(12.dp)
-            }
-            else -> sizing.spacing(32.dp)
+        val mapBottomControlsBasePadding = if (isBottomNavBarVisible) {
+            bottomBarPadding + sizing.spacing(12.dp)
+        } else {
+            sizing.spacing(32.dp)
         }
         val applyNavBarsPadding = !isBottomNavBarVisible
 
@@ -8362,7 +8416,7 @@ fun MapScreen(
                         // clique des marqueurs d'antennes pour poser des étapes, donc là que choisir
                         // lesquelles voir a un sens. En consultation et en suivi, on ne clique plus
                         // d'antennes et le panneau n'aurait rien à régler d'utile.
-                        if (!isStatsFilterMode && (!isPlannerMode || tripMode == TRIP_MODE_EDIT)) {
+                        if (!isStatsFilterMode && !isAdminAreaStatsMode && (!isPlannerMode || tripMode == TRIP_MODE_EDIT)) {
                             SmallFloatingButton(
                                 icon = Icons.Default.Tune,
                                 desc = txtFilter
@@ -8409,9 +8463,76 @@ fun MapScreen(
             }
 
             AnimatedVisibility(
+                visible = currentAdminArea != null && !isSearchActive && !isStatsFilterMode,
+                enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
+                exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top)
+            ) {
+                currentAdminArea?.let { area ->
+                    Surface(
+                        modifier = Modifier.padding(start = sizing.spacing(88.dp), top = sizing.spacing(10.dp), end = sizing.spacing(88.dp)),
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.94f),
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        shadowElevation = 4.dp,
+                        border = BorderStroke(
+                            1.dp,
+                            MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.12f)
+                        )
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(
+                                start = sizing.spacing(14.dp),
+                                end = sizing.spacing(8.dp),
+                                top = sizing.spacing(6.dp),
+                                bottom = sizing.spacing(6.dp)
+                            ),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(sizing.spacing(6.dp))
+                        ) {
+                            Text(
+                                text = "${area.name} (${area.code})",
+                                fontSize = sizing.text(12.sp),
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = stringResource(R.string.department_stats_map_filter_clear),
+                                modifier = Modifier
+                                    .size(sizing.component(18.dp))
+                                    .clickable {
+                                        setCurrentCitySearch(null, null)
+                                        searchBoundaryOverlay.items.clear()
+                                        if (!adminArea.isNullOrBlank()) {
+                                            viewModel.clearCityFilter()
+                                            restoreOperatorSearchSelection()
+                                            if (onCloseSplitScreen != null) {
+                                                onCloseSplitScreen()
+                                            } else {
+                                                safeBackNavigation.navigateBack()
+                                            }
+                                        } else if (isMapLibreShown) {
+                                            viewModel.clearCityFilter()
+                                            map3dViewportReloadTrigger++
+                                        } else {
+                                            mapViewRef?.let { map ->
+                                                map.clearCityFilterAndReloadVisible(viewModel)
+                                                map.invalidate()
+                                            }
+                                        }
+                                    }
+                            )
+                        }
+                    }
+                }
+            }
+
+            AnimatedVisibility(
                 // Même règle que le bouton Filtres : annoncer des filtres actifs là où on ne peut
                 // pas les régler serait une impasse.
-                visible = activeMapFilterSummary != null && !isSearchActive && !isStatsFilterMode &&
+                visible = activeMapFilterSummary != null && !isSearchActive && !isStatsFilterMode && !isAdminAreaStatsMode &&
                     !isSharedPhotoSelectionMode && !isComparatorSelectionMode && (!isPlannerMode || tripMode == TRIP_MODE_EDIT),
                 enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
                 exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top)
@@ -8666,7 +8787,7 @@ fun MapScreen(
                 }
             }
 
-            if (showToolbox && !isPlannerMode && !isComparatorSelectionMode && !isSharedPhotoSelectionMode && !isStatsFilterMode) {
+            if (showToolbox && !isPlannerMode && !isComparatorSelectionMode && !isSharedPhotoSelectionMode && !isStatsFilterMode && !isAdminAreaStatsMode) {
                 val toolboxContent: @Composable () -> Unit = {
                     Box(modifier = recordToolboxBounds) {
                         AntennaMapToolBox(
@@ -9007,24 +9128,10 @@ fun MapScreen(
             }
         }
 
-        val mapBottomSliderPadding = when {
-            isBottomNavBarVisible && uiStyle.useOneUi -> {
-                val oneUiBottomInset = if (rawBottomNavPadding > 24.dp) {
-                    (rawBottomNavPadding * 0.4f).coerceAtMost(16.dp)
-                } else {
-                    (rawBottomNavPadding * 0.15f).coerceAtMost(4.dp)
-                }
-                sizing.component(58.dp) + sizing.spacing(24.dp) + oneUiBottomInset
-            }
-            isBottomNavBarVisible -> {
-                val standardBottomInset = if (rawBottomNavPadding > 24.dp) {
-                    (rawBottomNavPadding * 0.4f).coerceAtMost(16.dp)
-                } else {
-                    (rawBottomNavPadding * 0.15f).coerceAtMost(3.dp)
-                }
-                sizing.component(64.dp) + standardBottomInset + sizing.spacing(12.dp)
-            }
-            else -> 0.dp
+        val mapBottomSliderPadding = if (isBottomNavBarVisible) {
+            bottomBarPadding + sizing.spacing(12.dp)
+        } else {
+            0.dp
         }
 
         // Le slider temporel s'efface pendant l'édition d'un trajet : les deux barres occupent le
@@ -9779,11 +9886,14 @@ fun MapScreen(
         )
     }
     if (supportChoices.isNotEmpty()) {
-        SupportChoiceDialog(
+        fr.geotower.ui.components.SupportChoiceDialog(
             choices = supportChoices,
+            supportIdOf = { it.supportId },
+            operatorKeysOf = { it.operatorKeys },
+            detailOf = { it.nature },
             onSelect = { choice ->
                 supportChoices = emptyList()
-                mapViewRef?.let { openSupportDetailFromMap(it, choice.representative) }
+                openSupportDetailFromMap(mapViewRef, choice.representative)
             },
             onDismiss = { supportChoices = emptyList() }
         )
@@ -12269,102 +12379,6 @@ private fun HiddenSiteDialog(
             }
         }
     )
-}
-
-@Composable
-private fun SupportChoiceDialog(
-    choices: List<SupportChoice>,
-    onSelect: (SupportChoice) -> Unit,
-    onDismiss: () -> Unit
-) {
-    val sizing = LocalGeoTowerUiSizing.current
-    PaneAlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surface,
-        title = {
-            Text(
-                text = stringResource(R.string.appstrings_support_picker_title, choices.size),
-                fontWeight = FontWeight.Bold,
-                style = sizing.textStyle(MaterialTheme.typography.titleLarge)
-            )
-        },
-        text = {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(sizing.spacing(10.dp)),
-                modifier = Modifier.verticalScroll(rememberScrollState())
-            ) {
-                Text(
-                    text = stringResource(R.string.appstrings_support_picker_message),
-                    style = sizing.textStyle(MaterialTheme.typography.bodyMedium),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                choices.forEach { choice ->
-                    SupportChoiceRow(choice = choice, onClick = { onSelect(choice) })
-                }
-            }
-        },
-        confirmButton = {},
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(text = stringResource(R.string.appstrings_cancel))
-            }
-        }
-    )
-}
-
-@Composable
-private fun SupportChoiceRow(choice: SupportChoice, onClick: () -> Unit) {
-    val sizing = LocalGeoTowerUiSizing.current
-    val subtitle = buildString {
-        append(stringResource(R.string.appstrings_support_prefix))
-        append(' ')
-        append(choice.supportId)
-        choice.nature?.trim()?.takeIf { it.isNotEmpty() }?.let {
-            append(" · ")
-            append(it)
-        }
-    }
-    val operatorLabel = choice.operatorKeys
-        .mapNotNull { key -> OperatorColors.specForKey(key)?.label ?: key.takeIf { it.isNotBlank() } }
-        .distinct()
-        .joinToString(" · ")
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = sizing.spacing(12.dp), vertical = sizing.spacing(10.dp))
-        ) {
-            OperatorGrid(operators = choice.operatorKeys)
-            Spacer(modifier = Modifier.width(sizing.spacing(12.dp)))
-            Column(modifier = Modifier.weight(1f)) {
-                if (operatorLabel.isNotBlank()) {
-                    Text(
-                        text = operatorLabel,
-                        style = sizing.textStyle(MaterialTheme.typography.titleSmall),
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(modifier = Modifier.height(sizing.spacing(3.dp)))
-                }
-                Text(
-                    text = subtitle,
-                    style = sizing.textStyle(MaterialTheme.typography.bodySmall),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
 }
 
 @Composable
