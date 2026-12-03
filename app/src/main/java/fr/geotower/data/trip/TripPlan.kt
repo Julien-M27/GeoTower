@@ -88,6 +88,44 @@ data class TripPlan(
     /** Photos parties depuis l'ensemble de la tournée : ce qu'elle a produit sur le terrain. */
     fun photosSentTotal(): Int = steps.sumOf { it.photosSentCount }
 
+    /** Vrai si le trajet a été effectué (marqué terminé ou au moins une étape visitée). */
+    fun isPerformed(): Boolean = status == STATUS_DONE || visitedCount() > 0
+
+    /** Vrai si toutes les étapes ont été visitées ou si le trajet est marqué terminé. */
+    fun isCompleted(): Boolean =
+        status == STATUS_DONE || (steps.isNotEmpty() && visitedCount() == relevantStepCount())
+
+    /** Date de réalisation la plus récente (dernière étape visitée, sinon dernière mise à jour). */
+    fun completedAtMillis(): Long =
+        steps.mapNotNull { it.visitedAtMillis }.maxOrNull() ?: updatedAtMillis
+
+    /**
+     * Met à jour les étapes après avoir coché/décoché une visite, et ajuste automatiquement le
+     * statut : un trajet dont toutes les étapes sont visitées passe à [STATUS_DONE] (sauf s'il est
+     * archivé), et un trajet terminé dont on décoche une étape retrouve son statut planifié ou
+     * brouillon.
+     */
+    fun withUpdatedStepVisits(updatedSteps: List<TripStep>): TripPlan {
+        val nextStatus = when {
+            status == STATUS_ARCHIVED -> STATUS_ARCHIVED
+            updatedSteps.isNotEmpty() && updatedSteps.all { it.visitedAtMillis != null } -> STATUS_DONE
+            status == STATUS_DONE -> if (plannedAtMillis != null) STATUS_PLANNED else STATUS_DRAFT
+            else -> status
+        }
+        return copy(steps = updatedSteps, status = nextStatus)
+    }
+
+    /** Réinitialise la progression du trajet sans supprimer son tracé ni ses étapes. */
+    fun resetProgress(): TripPlan {
+        val clearedSteps = steps.map { it.copy(visitedAtMillis = null) }
+        val nextStatus = when {
+            status == STATUS_ARCHIVED -> STATUS_ARCHIVED
+            plannedAtMillis != null -> STATUS_PLANNED
+            else -> STATUS_DRAFT
+        }
+        return copy(steps = clearedSteps, status = nextStatus)
+    }
+
     /**
      * Brouillon sans la moindre étape : rien n'y a été posé, il n'a pas à être conservé. Le statut
      * compte autant que les étapes — une tournée datée, terminée ou archivée reste un choix de

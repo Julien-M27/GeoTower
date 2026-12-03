@@ -129,45 +129,6 @@ private data class HelpUiStyle(
     val cardBorder: BorderStroke?
 )
 
-private enum class HelpVisual(val id: String) {
-    Home("home"),
-    Nearby("nearby"),
-    Map("map"),
-    Support("support"),
-    Site("site"),
-    Elevation("elevation"),
-    Throughput("throughput"),
-    Photos("photos"),
-    Share("share"),
-    Settings("settings"),
-    Data("data"),
-    About("about")
-}
-
-private enum class HelpVisualBlockType {
-    TopBar,
-    Search,
-    Card,
-    List,
-    Button,
-    Map,
-    Marker,
-    Circle,
-    Fab,
-    Graph,
-    Preview,
-    Panel
-}
-
-private data class HelpVisualBlock(
-    val x: Float,
-    val y: Float,
-    val width: Float,
-    val height: Float,
-    val type: HelpVisualBlockType,
-    val marker: Int? = null
-)
-
 @Composable
 fun HelpScreen(navController: NavController) {
     val topics = helpTopics()
@@ -583,43 +544,11 @@ private fun HelpVisualCard(visual: HelpVisual, style: HelpUiStyle) {
 
 @Composable
 private fun HelpVisualMockup(visual: HelpVisual, style: HelpUiStyle) {
-    val sizing = LocalGeoTowerUiStyle.current.sizing
-    val mockupBackground = if (style.useOneUi) {
-        MaterialTheme.colorScheme.background.copy(alpha = 0.62f)
-    } else {
-        MaterialTheme.colorScheme.surface.copy(alpha = 0.86f)
-    }
-
-    BoxWithConstraints(
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        val isCompact = maxWidth < 420.dp
-        val mockupHeight = sizing.component(helpVisualHeight(visual, isCompact))
-        val mockupPadding = sizing.spacing(12.dp)
-        val contentWidth = maxWidth - mockupPadding * 2
-        val contentHeight = mockupHeight - mockupPadding * 2
-        val blocks = helpVisualBlocks(visual, compact = isCompact)
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(mockupHeight)
-                .clip(style.softShape)
-                .background(mockupBackground)
-                .padding(mockupPadding)
-        ) {
-            Box(modifier = Modifier.fillMaxSize()) {
-                blocks.forEach { block ->
-                    HelpVisualBlockView(
-                        block = block,
-                        parentWidth = contentWidth,
-                        parentHeight = contentHeight,
-                        style = style
-                    )
-                }
-            }
-        }
-    }
+    HelpVisualMockupContent(
+        visual = visual,
+        useOneUi = style.useOneUi,
+        softShape = style.softShape
+    )
 }
 
 @Composable
@@ -636,202 +565,6 @@ private fun HelpVisualLegendRow(index: Int, label: String) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f)
         )
-    }
-}
-
-@Composable
-private fun HelpVisualBlockView(
-    block: HelpVisualBlock,
-    parentWidth: androidx.compose.ui.unit.Dp,
-    parentHeight: androidx.compose.ui.unit.Dp,
-    style: HelpUiStyle
-) {
-    val sizing = LocalGeoTowerUiStyle.current.sizing
-    val blockColor = helpVisualBlockColor(block.type)
-    val shape = when (block.type) {
-        HelpVisualBlockType.Marker,
-        HelpVisualBlockType.Circle -> CircleShape
-        HelpVisualBlockType.Button -> RoundedCornerShape(999.dp)
-        HelpVisualBlockType.Fab -> RoundedCornerShape(12.dp)
-        else -> if (style.useOneUi) RoundedCornerShape(18.dp) else RoundedCornerShape(10.dp)
-    }
-
-    Surface(
-        modifier = Modifier
-            .offset(x = parentWidth * block.x, y = parentHeight * block.y)
-            .width(parentWidth * block.width)
-            .height(parentHeight * block.height),
-        shape = shape,
-        color = blockColor,
-        tonalElevation = if (style.useOneUi) 1.dp else 0.dp
-    ) {
-        block.marker?.let { marker ->
-            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                HelpVisualMarker(marker, modifier = Modifier.size(sizing.component(20.dp)), fontSize = 11)
-            }
-        }
-    }
-}
-
-@Composable
-// Le defaut reste en dp brut : `sizing` n'est pas en portee dans un parametre par defaut, et les
-// deux appelants passent de toute facon un modifier explicite deja mis a l'echelle.
-private fun HelpVisualMarker(number: Int, modifier: Modifier = Modifier.size(24.dp), fontSize: Int = 12) {
-    val sizing = LocalGeoTowerUiStyle.current.sizing
-    Surface(
-        modifier = modifier,
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.primary,
-        contentColor = MaterialTheme.colorScheme.onPrimary
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(
-                text = number.toString(),
-                modifier = Modifier.align(Alignment.Center),
-                color = MaterialTheme.colorScheme.onPrimary,
-                fontSize = sizing.text(fontSize.sp),
-                lineHeight = sizing.text(fontSize.sp),
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
-                style = sizing.textStyle(MaterialTheme.typography.labelSmall).copy(
-                    platformStyle = PlatformTextStyle(includeFontPadding = false)
-                )
-            )
-        }
-    }
-}
-
-@Composable
-private fun helpVisualBlockColor(type: HelpVisualBlockType): Color {
-    return when (type) {
-        HelpVisualBlockType.TopBar -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)
-        HelpVisualBlockType.Search -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.9f)
-        HelpVisualBlockType.Card -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.9f)
-        HelpVisualBlockType.List -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.64f)
-        HelpVisualBlockType.Button -> MaterialTheme.colorScheme.primary.copy(alpha = 0.72f)
-        HelpVisualBlockType.Map -> MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.82f)
-        HelpVisualBlockType.Marker -> MaterialTheme.colorScheme.tertiary.copy(alpha = 0.78f)
-        HelpVisualBlockType.Circle -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.82f)
-        HelpVisualBlockType.Fab -> MaterialTheme.colorScheme.primary.copy(alpha = 0.72f)
-        HelpVisualBlockType.Graph -> MaterialTheme.colorScheme.secondary.copy(alpha = 0.48f)
-        HelpVisualBlockType.Preview -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.62f)
-        HelpVisualBlockType.Panel -> MaterialTheme.colorScheme.surface.copy(alpha = 0.78f)
-    }
-}
-
-private fun helpVisualHeight(visual: HelpVisual, compact: Boolean): androidx.compose.ui.unit.Dp {
-    return when (visual) {
-        HelpVisual.Home -> if (compact) 340.dp else 360.dp
-        else -> if (compact) 240.dp else 260.dp
-    }
-}
-
-private fun helpVisualBlocks(visual: HelpVisual, compact: Boolean): List<HelpVisualBlock> {
-    return when (visual) {
-        HelpVisual.Home -> listOf(
-            HelpVisualBlock(0.08f, 0.03f, 0.84f, 0.07f, HelpVisualBlockType.TopBar, 1),
-            HelpVisualBlock(0.12f, 0.16f, 0.76f, 0.09f, HelpVisualBlockType.Button, 2),
-            HelpVisualBlock(0.12f, 0.29f, 0.76f, 0.09f, HelpVisualBlockType.Button),
-            HelpVisualBlock(0.12f, 0.42f, 0.76f, 0.09f, HelpVisualBlockType.Button),
-            HelpVisualBlock(0.12f, 0.55f, 0.76f, 0.09f, HelpVisualBlockType.Button),
-            HelpVisualBlock(0.12f, 0.68f, 0.76f, 0.09f, HelpVisualBlockType.Button),
-            HelpVisualBlock(0.12f, 0.81f, 0.76f, 0.09f, HelpVisualBlockType.Button),
-            HelpVisualBlock(0.41f, 0.93f, 0.18f, 0.08f, HelpVisualBlockType.Circle),
-            HelpVisualBlock(0.84f, 0.92f, 0.12f, 0.08f, HelpVisualBlockType.Fab, 3)
-        )
-        HelpVisual.Nearby -> listOf(
-            HelpVisualBlock(0.06f, 0.06f, 0.88f, 0.14f, HelpVisualBlockType.Search, 1),
-            HelpVisualBlock(0.1f, 0.28f, 0.16f, 0.1f, HelpVisualBlockType.Button, 2),
-            HelpVisualBlock(0.32f, 0.28f, 0.16f, 0.1f, HelpVisualBlockType.Button),
-            HelpVisualBlock(0.54f, 0.28f, 0.16f, 0.1f, HelpVisualBlockType.Button),
-            HelpVisualBlock(0.76f, 0.28f, 0.14f, 0.1f, HelpVisualBlockType.Button),
-            HelpVisualBlock(0.06f, 0.47f, 0.88f, 0.13f, HelpVisualBlockType.List, 3),
-            HelpVisualBlock(0.06f, 0.66f, 0.88f, 0.13f, HelpVisualBlockType.List),
-            HelpVisualBlock(0.06f, 0.85f, 0.88f, 0.13f, HelpVisualBlockType.List)
-        )
-        HelpVisual.Map -> listOf(
-            HelpVisualBlock(0.04f, 0.04f, 0.92f, 0.88f, HelpVisualBlockType.Map),
-            HelpVisualBlock(0.09f, 0.08f, 0.6f, 0.11f, HelpVisualBlockType.Search, 1),
-            HelpVisualBlock(0.2f, 0.42f, 0.09f, 0.1f, HelpVisualBlockType.Marker, 2),
-            HelpVisualBlock(0.58f, 0.55f, 0.09f, 0.1f, HelpVisualBlockType.Marker),
-            HelpVisualBlock(0.78f, 0.18f, 0.12f, 0.12f, HelpVisualBlockType.Button, 3),
-            HelpVisualBlock(0.78f, 0.35f, 0.12f, 0.12f, HelpVisualBlockType.Button)
-        )
-        HelpVisual.Support -> listOf(
-            HelpVisualBlock(0.06f, 0.06f, 0.88f, 0.18f, HelpVisualBlockType.TopBar, 1),
-            HelpVisualBlock(0.08f, 0.32f, 0.84f, 0.14f, HelpVisualBlockType.List, 2),
-            HelpVisualBlock(0.08f, 0.52f, 0.84f, 0.14f, HelpVisualBlockType.List),
-            HelpVisualBlock(0.12f, 0.76f, 0.16f, 0.12f, HelpVisualBlockType.Button, 3),
-            HelpVisualBlock(0.36f, 0.76f, 0.16f, 0.12f, HelpVisualBlockType.Button),
-            HelpVisualBlock(0.6f, 0.76f, 0.16f, 0.12f, HelpVisualBlockType.Button)
-        )
-        HelpVisual.Site -> listOf(
-            HelpVisualBlock(0.06f, 0.05f, 0.88f, 0.16f, HelpVisualBlockType.TopBar, 1),
-            HelpVisualBlock(0.08f, 0.29f, 0.84f, 0.14f, HelpVisualBlockType.Card),
-            HelpVisualBlock(0.08f, 0.49f, 0.84f, 0.16f, HelpVisualBlockType.List, 2),
-            HelpVisualBlock(0.1f, 0.76f, 0.16f, 0.12f, HelpVisualBlockType.Button, 3),
-            HelpVisualBlock(0.33f, 0.76f, 0.16f, 0.12f, HelpVisualBlockType.Button),
-            HelpVisualBlock(0.56f, 0.76f, 0.16f, 0.12f, HelpVisualBlockType.Button)
-        )
-        HelpVisual.Elevation -> listOf(
-            HelpVisualBlock(0.06f, 0.06f, 0.88f, 0.12f, HelpVisualBlockType.TopBar, 1),
-            HelpVisualBlock(0.08f, 0.34f, 0.84f, 0.28f, HelpVisualBlockType.Graph, 2),
-            HelpVisualBlock(0.12f, 0.74f, 0.34f, 0.12f, HelpVisualBlockType.Button, 3),
-            HelpVisualBlock(0.54f, 0.74f, 0.34f, 0.12f, HelpVisualBlockType.Button)
-        )
-        HelpVisual.Throughput -> listOf(
-            HelpVisualBlock(0.06f, 0.06f, 0.88f, 0.13f, HelpVisualBlockType.TopBar, 1),
-            HelpVisualBlock(0.08f, 0.27f, 0.23f, 0.1f, HelpVisualBlockType.Button, 2),
-            HelpVisualBlock(0.36f, 0.27f, 0.23f, 0.1f, HelpVisualBlockType.Button),
-            HelpVisualBlock(0.64f, 0.27f, 0.23f, 0.1f, HelpVisualBlockType.Button),
-            HelpVisualBlock(0.08f, 0.48f, 0.39f, 0.3f, HelpVisualBlockType.List),
-            HelpVisualBlock(0.54f, 0.48f, 0.36f, 0.3f, HelpVisualBlockType.Map, 3)
-        )
-        HelpVisual.Photos -> listOf(
-            HelpVisualBlock(0.08f, 0.08f, 0.84f, 0.56f, HelpVisualBlockType.Preview, 1),
-            HelpVisualBlock(0.16f, 0.72f, 0.18f, 0.12f, HelpVisualBlockType.Button, 2),
-            HelpVisualBlock(0.48f, 0.72f, 0.36f, 0.12f, HelpVisualBlockType.Button, 3)
-        )
-        HelpVisual.Share -> listOf(
-            HelpVisualBlock(0.06f, 0.06f, 0.36f, 0.78f, HelpVisualBlockType.List, 1),
-            HelpVisualBlock(0.5f, 0.08f, 0.4f, 0.54f, HelpVisualBlockType.Preview, 2),
-            HelpVisualBlock(0.54f, 0.72f, 0.32f, 0.12f, HelpVisualBlockType.Button, 3)
-        )
-        HelpVisual.Settings -> if (compact) {
-            listOf(
-                HelpVisualBlock(0.06f, 0.05f, 0.88f, 0.13f, HelpVisualBlockType.TopBar, 1),
-                HelpVisualBlock(0.08f, 0.25f, 0.84f, 0.15f, HelpVisualBlockType.Card, 2),
-                HelpVisualBlock(0.08f, 0.47f, 0.84f, 0.15f, HelpVisualBlockType.Card),
-                HelpVisualBlock(0.08f, 0.7f, 0.84f, 0.16f, HelpVisualBlockType.List, 3)
-            )
-        } else {
-            listOf(
-                HelpVisualBlock(0.06f, 0.06f, 0.22f, 0.78f, HelpVisualBlockType.Panel, 1),
-                HelpVisualBlock(0.36f, 0.08f, 0.56f, 0.16f, HelpVisualBlockType.Card, 2),
-                HelpVisualBlock(0.36f, 0.32f, 0.56f, 0.16f, HelpVisualBlockType.Card),
-                HelpVisualBlock(0.36f, 0.6f, 0.56f, 0.2f, HelpVisualBlockType.List, 3)
-            )
-        }
-        HelpVisual.Data -> listOf(
-            HelpVisualBlock(0.08f, 0.08f, 0.84f, 0.18f, HelpVisualBlockType.Card, 1),
-            HelpVisualBlock(0.08f, 0.36f, 0.84f, 0.18f, HelpVisualBlockType.Card, 2),
-            HelpVisualBlock(0.12f, 0.7f, 0.76f, 0.12f, HelpVisualBlockType.TopBar, 3)
-        )
-        HelpVisual.About -> if (compact) {
-            listOf(
-                HelpVisualBlock(0.06f, 0.05f, 0.88f, 0.13f, HelpVisualBlockType.TopBar, 1),
-                HelpVisualBlock(0.08f, 0.25f, 0.84f, 0.16f, HelpVisualBlockType.Card, 2),
-                HelpVisualBlock(0.08f, 0.49f, 0.84f, 0.16f, HelpVisualBlockType.Card, 3),
-                HelpVisualBlock(0.08f, 0.72f, 0.84f, 0.14f, HelpVisualBlockType.Card)
-            )
-        } else {
-            listOf(
-                HelpVisualBlock(0.06f, 0.06f, 0.26f, 0.78f, HelpVisualBlockType.Panel, 1),
-                HelpVisualBlock(0.4f, 0.08f, 0.5f, 0.18f, HelpVisualBlockType.TopBar, 2),
-                HelpVisualBlock(0.4f, 0.36f, 0.5f, 0.18f, HelpVisualBlockType.Card, 3),
-                HelpVisualBlock(0.4f, 0.63f, 0.5f, 0.16f, HelpVisualBlockType.Card)
-            )
-        }
     }
 }
 
@@ -890,7 +623,7 @@ private fun helpTopicSpecs(): List<HelpTopicSpec> {
     return listOf(
         HelpTopicSpec(
             id = "start",
-            keywords = listOf("debut", "configuration", "base", "gps", "operateur"),
+            keywords = listOf("debut", "configuration", "base", "gps", "operateur", "pays", "france", "canada", "anfr", "ised"),
             sections = listOf(
                 HelpSectionSpec("start_prepare"),
                 HelpSectionSpec("start_search"),
@@ -899,11 +632,11 @@ private fun helpTopicSpecs(): List<HelpTopicSpec> {
         ),
         HelpTopicSpec(
             id = "home",
-            keywords = listOf("home", "accueil", "aides", "download", "stats"),
+            keywords = listOf("home", "accueil", "aides", "download", "stats", "trajets", "fh", "speedtests", "notifications", "serveur", "hors ligne"),
             sections = listOf(
                 HelpSectionSpec(
                     "home_buttons",
-                    listOf("home_nearby", "home_map", "home_compass", "home_settings", "home_about", "home_help"),
+                    listOf("home_nearby", "home_map", "home_compass", "home_stats", "home_trips", "home_fh", "home_speedtests", "home_settings", "home_about", "home_help"),
                     visual = HelpVisual.Home
                 ),
                 HelpSectionSpec("home_banners")
@@ -911,7 +644,7 @@ private fun helpTopicSpecs(): List<HelpTopicSpec> {
         ),
         HelpTopicSpec(
             id = "nearby",
-            keywords = listOf("nearby", "recherche", "ville", "adresse", "cp", "gps", "anfr", "support", "tech"),
+            keywords = listOf("nearby", "recherche", "ville", "adresse", "cp", "dept", "departement", "gps", "anfr", "ised", "support", "tech", "comparateur", "frequences"),
             sections = listOf(
                 HelpSectionSpec("nearby_search", listOf("search_field", "clear", "quick_suggestions", "info"), visual = HelpVisual.Nearby),
                 HelpSectionSpec("nearby_codes"),
@@ -920,16 +653,17 @@ private fun helpTopicSpecs(): List<HelpTopicSpec> {
         ),
         HelpTopicSpec(
             id = "map",
-            keywords = listOf("map", "carte", "gps", "zoom", "filtre", "offline", "hors ligne", "toolbox"),
+            keywords = listOf("map", "carte", "gps", "zoom", "filtre", "offline", "hors ligne", "toolbox", "3d", "maplibre", "fh", "faisceaux", "changements", "azimut", "projet", "panne", "mesure", "departement", "speedtests"),
             sections = listOf(
                 HelpSectionSpec("map_controls", listOf("location", "zoom", "map_compass", "scale"), visual = HelpVisual.Map),
                 HelpSectionSpec("map_filters"),
+                HelpSectionSpec("map_3d_layers"),
                 HelpSectionSpec("map_offline")
             )
         ),
         HelpTopicSpec(
             id = "compass",
-            keywords = listOf("boussole", "compass", "orientation", "azimut", "cap"),
+            keywords = listOf("boussole", "compass", "orientation", "azimut", "cap", "suivi", "montre"),
             sections = listOf(
                 HelpSectionSpec("compass_use"),
                 HelpSectionSpec("buttons", listOf("live_search", "quit"))
@@ -937,7 +671,7 @@ private fun helpTopicSpecs(): List<HelpTopicSpec> {
         ),
         HelpTopicSpec(
             id = "support",
-            keywords = listOf("support", "pylone", "toit", "operateurs", "split"),
+            keywords = listOf("support", "pylone", "toit", "operateurs", "split", "comparer", "masquer"),
             sections = listOf(
                 HelpSectionSpec("support_understand", visual = HelpVisual.Support),
                 HelpSectionSpec("actions", listOf("open_map", "navigate", "share", "photos", "operator_site"))
@@ -945,7 +679,7 @@ private fun helpTopicSpecs(): List<HelpTopicSpec> {
         ),
         HelpTopicSpec(
             id = "site",
-            keywords = listOf("site", "frequences", "azimut", "hauteur", "debit", "profil", "speedtest"),
+            keywords = listOf("site", "frequences", "azimut", "hauteur", "debit", "profil", "speedtest", "enb", "gnb", "reseau", "panne", "comparateur", "referentiel"),
             sections = listOf(
                 HelpSectionSpec("site_info", visual = HelpVisual.Site),
                 HelpSectionSpec("site_tools", listOf("open_map", "navigate", "share", "elevation_profile", "throughput", "settings_gear"))
@@ -953,7 +687,7 @@ private fun helpTopicSpecs(): List<HelpTopicSpec> {
         ),
         HelpTopicSpec(
             id = "elevation",
-            keywords = listOf("profil", "altimetrique", "fresnel", "relief", "recalcul"),
+            keywords = listOf("profil", "altimetrique", "fresnel", "relief", "recalcul", "copie"),
             sections = listOf(
                 HelpSectionSpec("elevation_use", visual = HelpVisual.Elevation),
                 HelpSectionSpec("buttons", listOf("recalculate", "calculate_later"))
@@ -961,7 +695,7 @@ private fun helpTopicSpecs(): List<HelpTopicSpec> {
         ),
         HelpTopicSpec(
             id = "throughput",
-            keywords = listOf("debit", "throughput", "qam", "mimo", "4g", "5g", "distance", "cone"),
+            keywords = listOf("debit", "throughput", "qam", "mimo", "4g", "5g", "distance", "cone", "profil"),
             sections = listOf(
                 HelpSectionSpec("throughput_assumptions", visual = HelpVisual.Throughput),
                 HelpSectionSpec("throughput_controls", listOf("optimal_distance", "mini_map"))
@@ -969,7 +703,7 @@ private fun helpTopicSpecs(): List<HelpTopicSpec> {
         ),
         HelpTopicSpec(
             id = "photos",
-            keywords = listOf("photos", "signalquest", "upload", "carousel", "plein ecran"),
+            keywords = listOf("photos", "signalquest", "upload", "carousel", "plein ecran", "rotation", "signalement", "favoris", "exif"),
             sections = listOf(
                 HelpSectionSpec("photos_view", visual = HelpVisual.Photos),
                 HelpSectionSpec("photos_upload")
@@ -977,40 +711,76 @@ private fun helpTopicSpecs(): List<HelpTopicSpec> {
         ),
         HelpTopicSpec(
             id = "share",
-            keywords = listOf("partage", "share", "image", "speedtest", "frequences"),
+            keywords = listOf("partage", "share", "image", "pdf", "copier", "presse-papiers", "qr", "historique", "speedtest", "frequences"),
             sections = listOf(
                 HelpSectionSpec("share_create", visual = HelpVisual.Share),
                 HelpSectionSpec("share_options")
             )
         ),
         HelpTopicSpec(
+            id = "stats",
+            keywords = listOf("statistiques", "stats", "departement", "zone", "dense", "filtre", "split", "carte"),
+            sections = listOf(
+                HelpSectionSpec("stats_overview", visual = HelpVisual.Stats),
+                HelpSectionSpec("stats_map")
+            )
+        ),
+        HelpTopicSpec(
+            id = "trips",
+            keywords = listOf("trajet", "trajets", "trips", "planificateur", "etape", "itineraire", "suivi", "tournee", "approche"),
+            sections = listOf(
+                HelpSectionSpec("trips_plan", visual = HelpVisual.Trips),
+                HelpSectionSpec("trips_live")
+            )
+        ),
+        HelpTopicSpec(
+            id = "speedtests",
+            keywords = listOf("speedtest", "speedtests", "ocr", "nperf", "debit", "exif", "journal", "miniature"),
+            sections = listOf(
+                HelpSectionSpec("speedtests_ocr", visual = HelpVisual.Speedtests),
+                HelpSectionSpec("speedtests_journal")
+            )
+        ),
+        HelpTopicSpec(
+            id = "ecosystem",
+            keywords = listOf("montre", "wear os", "garmin", "android auto", "voiture", "assistant", "vocal", "widget"),
+            sections = listOf(
+                HelpSectionSpec("ecosystem_watches"),
+                HelpSectionSpec("ecosystem_car"),
+                HelpSectionSpec("ecosystem_voice_widgets")
+            )
+        ),
+        HelpTopicSpec(
             id = "settings",
-            keywords = listOf("parametres", "settings", "one ui", "imperial", "split", "personnalisation"),
+            keywords = listOf("parametres", "settings", "one ui", "imperial", "split", "personnalisation", "sections", "defilement", "scrollbar", "profil", "sauvegarde", "masque", "historique", "pays"),
             sections = listOf(
                 HelpSectionSpec("settings_general", visual = HelpVisual.Settings),
                 HelpSectionSpec("settings_split"),
-                HelpSectionSpec("settings_pages")
+                HelpSectionSpec("settings_pages"),
+                HelpSectionSpec("settings_profiles_histories")
             )
         ),
         HelpTopicSpec(
             id = "data",
-            keywords = listOf("base", "database", "telechargement", "hors ligne", "offline", "notification"),
+            keywords = listOf("base", "database", "telechargement", "hors ligne", "offline", "notification", "radio", "enb", "gnb", "visionneuse", "local", "rust", "pannes", "autonomie", "canada"),
             sections = listOf(
                 HelpSectionSpec("data_database", visual = HelpVisual.Data),
+                HelpSectionSpec("data_local_mode"),
                 HelpSectionSpec("data_maps")
             )
         ),
         HelpTopicSpec(
             id = "about",
-            keywords = listOf("about", "version", "sources", "developpement"),
+            keywords = listOf("about", "version", "sources", "developpement", "diagnostic", "ping", "latence", "reseau", "memoire"),
             sections = listOf(
                 HelpSectionSpec("about_sections", visual = HelpVisual.About),
-                HelpSectionSpec("about_loops")
+                HelpSectionSpec("about_loops"),
+                HelpSectionSpec("about_diagnostic")
             )
         ),
         HelpTopicSpec(
             id = "glossary",
-            keywords = listOf("glossaire", "icone", "bug", "gps", "erreur", "depannage"),
+            keywords = listOf("glossaire", "icone", "bug", "gps", "erreur", "depannage", "serveur", "garmin", "ocr", "batterie"),
             sections = listOf(
                 HelpSectionSpec("glossary_icons", listOf("back_arrow", "magnifier", "x_icon", "gear", "location", "share_icon", "download", "refresh")),
                 HelpSectionSpec("glossary_issues")

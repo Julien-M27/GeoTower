@@ -55,7 +55,8 @@ fun HistoriesScreen(
     onOpenPhotoUploadHistory: () -> Unit,
     onOpenPhotoReports: () -> Unit = {},
     onOpenShareHistory: () -> Unit,
-    onOpenNotificationHistory: () -> Unit
+    onOpenNotificationHistory: () -> Unit,
+    onOpenTripHistory: () -> Unit = {}
 ) {
     val safeClick = rememberSafeClick()
     val scrollState = rememberScrollState()
@@ -142,6 +143,11 @@ fun HistoriesScreen(
                     cardShape = cardShape,
                     cardColor = cardColor,
                     onOpenHistory = onOpenNotificationHistory
+                )
+                TripHistoryShortcut(
+                    cardShape = cardShape,
+                    cardColor = cardColor,
+                    onOpenHistory = onOpenTripHistory
                 )
             }
 

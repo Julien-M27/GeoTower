@@ -64,6 +64,9 @@ import fr.geotower.utils.OperatorColorSpec
 import fr.geotower.utils.OperatorColors
 import fr.geotower.utils.PowerProfile
 import fr.geotower.utils.FrequencyStatusPalette
+import fr.geotower.utils.ScreenPageTarget
+import fr.geotower.utils.TechFrequencyOrder
+import fr.geotower.utils.TechFrequencyOrderHelper
 import android.content.SharedPreferences
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.MutableState
@@ -192,6 +195,7 @@ fun MapFiltersControls(
     var showRadioOther by AppConfig.showRadioOther
     var showSignalQuestCoveragePoints by AppConfig.showSignalQuestCoveragePoints
     var showSpeedtestMapMarkers by AppConfig.showSpeedtestMapMarkers
+    var showSitePhotoMapMarkers by AppConfig.showSitePhotoMapMarkers
     var selectedSignalQuestCoverageOperatorKeys by AppConfig.selectedSignalQuestCoverageOperatorKeys
 
     // Variables Affichage des sites
@@ -348,23 +352,30 @@ fun MapFiltersControls(
             Spacer(modifier = Modifier.height(sizing.spacing(32.dp)))
 
             // 2. TECHNOLOGIES
+            val mapOrder = AppConfig.resolveOrderForScreen(ScreenPageTarget.MAP)
+            val descending = mapOrder == TechFrequencyOrder.DESCENDING
+
             SectionTitle(stringResource(R.string.appstrings_technologies_title))
             Row(horizontalArrangement = Arrangement.spacedBy(sizing.spacing(8.dp))) {
-                SelectableButton("5G", show5G, Modifier.weight(1f)) {
-                    show5G = it; prefs.edit().putBoolean("show_techno_5g", it).apply()
-                }
-                SelectableButton("4G", show4G, Modifier.weight(1f)) {
-                    show4G = it; prefs.edit().putBoolean("show_techno_4g", it).apply()
-                }
-                SelectableButton("3G", show3G, Modifier.weight(1f)) {
-                    show3G = it; prefs.edit().putBoolean("show_techno_3g", it).apply()
-                }
-                SelectableButton("2G", show2G, Modifier.weight(1f)) {
-                    show2G = it; prefs.edit().putBoolean("show_techno_2g", it).apply()
-                }
-                if (isFranceSelected) {
-                    SelectableButton("FH", showFH, Modifier.weight(1f)) {
-                        showFH = it; prefs.edit().putBoolean("show_techno_fh", it).apply()
+                TechFrequencyOrderHelper.technologiesOrder(mapOrder).forEach { techId ->
+                    when (techId) {
+                        "5G" -> SelectableButton("5G", show5G, Modifier.weight(1f)) {
+                            show5G = it; prefs.edit().putBoolean("show_techno_5g", it).apply()
+                        }
+                        "4G" -> SelectableButton("4G", show4G, Modifier.weight(1f)) {
+                            show4G = it; prefs.edit().putBoolean("show_techno_4g", it).apply()
+                        }
+                        "3G" -> SelectableButton("3G", show3G, Modifier.weight(1f)) {
+                            show3G = it; prefs.edit().putBoolean("show_techno_3g", it).apply()
+                        }
+                        "2G" -> SelectableButton("2G", show2G, Modifier.weight(1f)) {
+                            show2G = it; prefs.edit().putBoolean("show_techno_2g", it).apply()
+                        }
+                        "FH" -> if (isFranceSelected) {
+                            SelectableButton("FH", showFH, Modifier.weight(1f)) {
+                                showFH = it; prefs.edit().putBoolean("show_techno_fh", it).apply()
+                            }
+                        }
                     }
                 }
             }
@@ -397,13 +408,17 @@ fun MapFiltersControls(
                 horizontalArrangement = Arrangement.spacedBy(sizing.spacing(8.dp)),
                 verticalArrangement = Arrangement.spacedBy(sizing.spacing(8.dp))
             ) {
-                listOf(
-                    MobileTechnologyOnly.NONE to R.string.appstrings_map_technology_only_none,
-                    MobileTechnologyOnly.TWO_G to R.string.appstrings_map_technology_only_2g,
-                    MobileTechnologyOnly.THREE_G to R.string.appstrings_map_technology_only_3g,
-                    MobileTechnologyOnly.FOUR_G to R.string.appstrings_map_technology_only_4g,
-                    MobileTechnologyOnly.FIVE_G to R.string.appstrings_map_technology_only_5g
-                ).forEach { (option, labelRes) ->
+                val singleTechOptions = buildList {
+                    add(MobileTechnologyOnly.NONE to R.string.appstrings_map_technology_only_none)
+                    val techSpecificOptions = listOf(
+                        MobileTechnologyOnly.TWO_G to R.string.appstrings_map_technology_only_2g,
+                        MobileTechnologyOnly.THREE_G to R.string.appstrings_map_technology_only_3g,
+                        MobileTechnologyOnly.FOUR_G to R.string.appstrings_map_technology_only_4g,
+                        MobileTechnologyOnly.FIVE_G to R.string.appstrings_map_technology_only_5g
+                    )
+                    addAll(if (descending) techSpecificOptions.reversed() else techSpecificOptions)
+                }
+                singleTechOptions.forEach { (option, labelRes) ->
                     SelectableButton(
                         label = stringResource(labelRes),
                         isSelected = mobileTechnologyOnly == option,
@@ -438,9 +453,6 @@ fun MapFiltersControls(
 
             // 3. FRÉQUENCES
             SectionTitle(stringResource(R.string.appstrings_frequencies_title))
-
-            val freqOrder = AppConfig.resolveOrderForScreen(fr.geotower.utils.ScreenPageTarget.SITE_DETAIL)
-            val descending = freqOrder == fr.geotower.utils.TechFrequencyOrder.DESCENDING
 
             data class BandToggleSpec(val label: String, val prefKey: String, val state: MutableState<Boolean>)
             val bands5G = if (isFranceSelected) {
@@ -605,6 +617,31 @@ fun MapFiltersControls(
                 prefs.edit()
                     .putBoolean(AppConfig.PREF_SHOW_SPEEDTEST_MAP_MARKERS, enabled)
                     .apply()
+            }
+
+            val canUseSignalQuestPhotos = featureFlags.isFeatureEnabled(RemoteFeatureFlags.Features.SIGNALQUEST_PHOTOS)
+            val canUseCellularFrPhotos =
+                featureFlags.isFeatureEnabled(RemoteFeatureFlags.Features.CELLULARFR_PHOTOS) &&
+                    featureFlags.isProviderEnabled(RemoteFeatureFlags.Providers.CELLULARFR)
+            if (canUseSignalQuestPhotos || canUseCellularFrPhotos) {
+                Spacer(modifier = Modifier.height(sizing.spacing(32.dp)))
+                val sitePhotosSectionTitleRes = when {
+                    canUseSignalQuestPhotos && canUseCellularFrPhotos -> R.string.appstrings_site_photos_map_title
+                    canUseSignalQuestPhotos -> R.string.appstrings_signalquest_photos_map_title
+                    else -> R.string.appstrings_cellularfr_photos_map_title
+                }
+                SectionTitle(stringResource(sitePhotosSectionTitleRes))
+                SelectableButton(
+                    label = stringResource(R.string.appstrings_map_filter_site_photos),
+                    isSelected = showSitePhotoMapMarkers,
+                    modifier = Modifier.fillMaxWidth(),
+                    selectedColor = MaterialTheme.colorScheme.tertiary
+                ) { enabled ->
+                    showSitePhotoMapMarkers = enabled
+                    prefs.edit()
+                        .putBoolean(AppConfig.PREF_SHOW_SITE_PHOTO_MAP_MARKERS, enabled)
+                        .apply()
+                }
             }
 
             if (featureFlags.isFeatureEnabled(RemoteFeatureFlags.Features.SIGNALQUEST_COVERAGE)) {

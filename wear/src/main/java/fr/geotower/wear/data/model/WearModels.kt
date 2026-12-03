@@ -110,9 +110,9 @@ enum class DataSourceMode(val label: String, val shortLabel: String) {
 }
 
 enum class WearApiServer(val label: String, val subtitle: String, val baseUrl: String) {
-    AUTO("Auto (Failover)", "api.geotower.fr → api.cajejuma.fr", "https://api.geotower.fr/"),
+    AUTO("Auto (Failover)", "api.geotower.fr → geotower.cajejuma.fr/api", "https://api.geotower.fr/"),
     PRIMARY("Principal", "api.geotower.fr", "https://api.geotower.fr/"),
-    MIRROR("Miroir", "api.cajejuma.fr", "https://api.cajejuma.fr/");
+    MIRROR("Miroir", "geotower.cajejuma.fr/api", "https://geotower.cajejuma.fr/api/");
 
     fun next(): WearApiServer {
         val values = values()

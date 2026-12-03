@@ -50,7 +50,7 @@ object AppUpdateChecker {
         // une URL d'APK sur son propre hôte.
         OfficialDownloadUrl(
             host = ApiServer.MIRROR.host,
-            pathPrefixes = listOf("/downloads/geotower/")
+            pathPrefixes = listOf("${ApiServer.MIRROR.pathPrefix}/downloads/geotower/")
         ),
         OfficialDownloadUrl(
             host = "play.google.com",

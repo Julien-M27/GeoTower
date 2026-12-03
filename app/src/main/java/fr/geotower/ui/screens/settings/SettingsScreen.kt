@@ -653,7 +653,7 @@ fun SettingsScreen(
         pendingSearchScrollSection = null
     }
 
-    var appLanguage by remember { mutableStateOf(prefs.getString("app_language", AppLocale.LANGUAGE_FRENCH) ?: AppLocale.LANGUAGE_FRENCH) }
+    val appLanguage by AppConfig.appLanguage
     var showLanguageSheet by remember { mutableStateOf(false) }
     var showOperatorSheet by remember { mutableStateOf(false) }
     var showIconSheet by remember { mutableStateOf(false) }
@@ -2020,10 +2020,7 @@ fun SettingsScreen(
             fr.geotower.ui.components.LanguageSheet(
                 current = appLanguage,
                 onSelect = { nouvelleLangue ->
-                    appLanguage = nouvelleLangue
-                    AppConfig.appLanguage.value = nouvelleLangue
-                    AppLocale.applyApplicationLocale(activity ?: context, nouvelleLangue)
-                    prefs.edit().putString("app_language", nouvelleLangue).apply()
+                    AppLocale.setUserSelectedLanguage(activity ?: context, nouvelleLangue)
                 },
                 onDismiss = { showLanguageSheet = false },
                 sheetState = sheetState,

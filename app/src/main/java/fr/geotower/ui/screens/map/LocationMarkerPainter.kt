@@ -1,7 +1,9 @@
 package fr.geotower.ui.screens.map
 
+import android.graphics.Camera
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 
@@ -44,9 +46,26 @@ class LocationMarkerPainter(density: Float, primaryColor: Int) {
         close()
     }
 
-    fun draw(canvas: Canvas, x: Float, y: Float, rotationDegrees: Float, showDirection: Boolean) {
+    private val camera = Camera()
+    private val tiltMatrix = Matrix()
+
+    fun draw(
+        canvas: Canvas,
+        x: Float,
+        y: Float,
+        rotationDegrees: Float,
+        showDirection: Boolean,
+        tiltDegrees: Float = 0f
+    ) {
         canvas.save()
         canvas.translate(x, y)
+        if (tiltDegrees > 0.01f) {
+            camera.save()
+            camera.rotateX(tiltDegrees)
+            camera.getMatrix(tiltMatrix)
+            camera.restore()
+            canvas.concat(tiltMatrix)
+        }
         canvas.rotate(rotationDegrees)
 
         canvas.drawCircle(0f, 0f, radius, fillPaint)

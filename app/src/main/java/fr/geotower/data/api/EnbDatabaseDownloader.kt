@@ -261,11 +261,7 @@ object EnbDatabaseDownloader {
     }
 
     internal fun isOfficialEnbDatabaseDownloadUrl(url: String): Boolean {
-        val uri = runCatching { URI(url) }.getOrNull() ?: return false
-        return uri.scheme.equals("https", ignoreCase = true) &&
-            uri.userInfo == null &&
-            ApiEndpoints.isOfficialApiHost(uri.host) &&
-            uri.path == "/api/v2/download/enb_db"
+        return ApiEndpoints.isOfficialApiUrl(url, "/api/v2/download/enb_db")
     }
 
     internal fun isValidRemoteEnbDatabaseInfo(

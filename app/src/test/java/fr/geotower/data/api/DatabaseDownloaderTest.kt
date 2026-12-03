@@ -30,7 +30,7 @@ class DatabaseDownloaderTest {
     @Test
     fun newerWeeklyVersionSelectsTheMirror() {
         val primary = served("api.geotower.fr", "20260827_1200")
-        val mirror = served("api.cajejuma.fr", "20260828_0800")
+        val mirror = served("geotower.cajejuma.fr", "20260828_0800")
 
         assertSame(mirror, DatabaseDownloader.selectPreferredDatabase(primary, mirror))
     }
@@ -38,7 +38,7 @@ class DatabaseDownloaderTest {
     @Test
     fun equalWeeklyVersionKeepsThePrimaryEvenWhenMirrorPublicationDiffers() {
         val primary = served("api.geotower.fr", "20260828_0800", sha256 = "a".repeat(64))
-        val mirror = served("api.cajejuma.fr", "20260828_0800", sha256 = "b".repeat(64))
+        val mirror = served("geotower.cajejuma.fr", "20260828_0800", sha256 = "b".repeat(64))
 
         assertSame(primary, DatabaseDownloader.selectPreferredDatabase(primary, mirror))
     }
@@ -46,14 +46,14 @@ class DatabaseDownloaderTest {
     @Test
     fun olderMirrorVersionKeepsThePrimary() {
         val primary = served("api.geotower.fr", "20260828_0800")
-        val mirror = served("api.cajejuma.fr", "20260827_1200")
+        val mirror = served("geotower.cajejuma.fr", "20260827_1200")
 
         assertSame(primary, DatabaseDownloader.selectPreferredDatabase(primary, mirror))
     }
 
     @Test
     fun unavailablePrimaryFallsBackToMirror() {
-        val mirror = served("api.cajejuma.fr", "20260828_0800")
+        val mirror = served("geotower.cajejuma.fr", "20260828_0800")
 
         assertSame(mirror, DatabaseDownloader.selectPreferredDatabase(null, mirror))
     }

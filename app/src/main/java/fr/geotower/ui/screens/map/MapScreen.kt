@@ -2699,6 +2699,9 @@ fun MapScreen(
     val signalQuestCoverageOverlay = remember { SignalQuestCoverageOverlay(context) }
     val speedtestOverlay = remember { fr.geotower.ui.screens.speedtests.SpeedtestMapOverlay() }
     val showSpeedtestMapMarkers by AppConfig.showSpeedtestMapMarkers
+    val sitePhotoOverlay = remember { SitePhotoMapOverlay() }
+    val showSitePhotoMapMarkers by AppConfig.showSitePhotoMapMarkers
+    val sitePhotoMarkers by viewModel.sitePhotoMapMarkers.collectAsState()
     val speedtestEntries by remember { fr.geotower.data.speedtest.SpeedtestRepository.observeAll(context) }
         .collectAsState(initial = emptyList())
     var selectedCoveragePoint by remember { mutableStateOf<SignalQuestCoveragePoint?>(null) }
@@ -2945,7 +2948,7 @@ fun MapScreen(
                 if (index in status.reachedStepIndices) step.copy(visitedAtMillis = reachedAt) else step
             }
             // Cocher ne change pas l'ordre : les segments calculés restent valables.
-            savePlan(plan.copy(steps = steps))
+            savePlan(plan.withUpdatedStepVisits(steps))
             mapViewRef?.let { refreshTripLayers(it) }
 
             // On ne s'est pas déplacé jusqu'à un pylône pour le cocher, mais pour le photographier :
@@ -5560,6 +5563,20 @@ fun MapScreen(
         )
     }
 
+    SitePhotoMapEffects(
+        context = context,
+        viewModel = viewModel,
+        sitePhotoOverlay = sitePhotoOverlay,
+        mapViewRef = mapViewRef,
+        enabled = showSitePhotoMapMarkers,
+        featureFlags = featureFlags,
+        filteredAntennas = filteredAntennas,
+        sitePhotoMarkers = sitePhotoMarkers,
+        onClickMarker = { marker ->
+            handleSupportTapFromMap(mapViewRef, marker.siteAntennas)
+        }
+    )
+
     LaunchedEffect(
         canUseSignalQuestCoverage,
         AppConfig.showSignalQuestCoveragePoints.value,
@@ -6277,6 +6294,7 @@ fun MapScreen(
                     overlays.add(zoomedOutAzimuthsOverlay) // <-- Azimuts batchés avec LOD en dézoom
                     overlays.add(markersOverlay) // <-- Calque micro au milieu
                     overlays.add(fhUnclusteredOverlay) // <-- Antennes liées par FH non clusterisées
+                    overlays.add(sitePhotoOverlay) // <-- Miniatures des photos SignalQuest des sites
                     overlays.add(speedtestOverlay) // <-- Miniatures des speedtests géolocalisés
                     overlays.add(locationOverlay) // <-- Curseur devant
 
@@ -6512,6 +6530,7 @@ fun MapScreen(
                 fhLinks = fhLinks,
                 signalQuestCoveragePoints = signalQuestCoveragePoints,
                 speedtestEntries = if (showSpeedtestMapMarkers) speedtestEntries else emptyList(),
+                sitePhotoMarkers = visibleSitePhotoMarkersForMap(featureFlags, showSitePhotoMapMarkers, filteredAntennas, sitePhotoMarkers),
                 recenterTrigger = map3dRecenterTrigger,
                 panTrigger = map3dPanTrigger,
                 viewportReloadTrigger = map3dViewportReloadTrigger,
@@ -6582,6 +6601,9 @@ fun MapScreen(
                     navController.navigate("speedtests/${android.net.Uri.encode(entry.id)}") {
                         launchSingleTop = true
                     }
+                },
+                onSitePhotoClick = { marker ->
+                    handleSupportTapFromMap(mapViewRef, marker.siteAntennas)
                 },
                 onMapClick = { lat, lon ->
                     if (plannerPlan != null && tripMode == TRIP_MODE_EDIT) {
@@ -9172,8 +9194,8 @@ fun MapScreen(
                         val index = plannerFollowStatus?.nextStepIndex
                         if (index != null && index in plan.steps.indices) {
                             savePlan(
-                                plan.copy(
-                                    steps = plan.steps.toMutableList().apply {
+                                plan.withUpdatedStepVisits(
+                                    plan.steps.toMutableList().apply {
                                         set(index, this[index].copy(visitedAtMillis = System.currentTimeMillis()))
                                     }
                                 )
@@ -9336,8 +9358,8 @@ fun MapScreen(
                             // Cocher ne change pas l'ordre : les segments restent valables, on ne
                             // passe donc pas par mutateTripSteps.
                             savePlan(
-                                plan.copy(
-                                    steps = plan.steps.toMutableList().apply {
+                                plan.withUpdatedStepVisits(
+                                    plan.steps.toMutableList().apply {
                                         set(index, step.copy(visitedAtMillis = visitedAt))
                                     }
                                 )

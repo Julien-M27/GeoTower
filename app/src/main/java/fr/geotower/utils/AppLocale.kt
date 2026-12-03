@@ -4,7 +4,9 @@ import android.app.Activity
 import android.app.LocaleManager
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.SharedPreferences
 import android.content.res.Configuration
+import android.content.res.Resources
 import android.os.Build
 import android.os.LocaleList
 import androidx.annotation.StringRes
@@ -28,6 +30,9 @@ object AppLocale {
     const val LANGUAGE_GERMAN = "Deutsch"
     const val LANGUAGE_SPANISH = "Español"
 
+    private const val PREF_SYSTEM_LANGUAGE_CHANGE_OLD = "system_language_change_old"
+    private const val PREF_SYSTEM_LANGUAGE_CHANGE_NEW = "system_language_change_new"
+
     fun languageTagForPreference(language: String): String? = when {
         language.equals(LANGUAGE_FRENCH, ignoreCase = true) || language.equals("fr", ignoreCase = true) -> "fr"
         language.equals(LANGUAGE_ENGLISH, ignoreCase = true) || language.equals("en", ignoreCase = true) -> "en"
@@ -36,6 +41,133 @@ object AppLocale {
         language.equals(LANGUAGE_GERMAN, ignoreCase = true) || language.equals("de", ignoreCase = true) -> "de"
         language.equals(LANGUAGE_SPANISH, ignoreCase = true) || language.equals("es", ignoreCase = true) -> "es"
         else -> null
+    }
+
+    fun preferenceForLanguageTag(languageTag: String?): String {
+        val normalized = languageTag?.trim()?.takeIf { it.isNotEmpty() } ?: return LANGUAGE_SYSTEM
+        val language = Locale.forLanguageTag(normalized.replace('_', '-')).language.lowercase(Locale.ROOT)
+        return when (language) {
+            "fr" -> LANGUAGE_FRENCH
+            "en" -> LANGUAGE_ENGLISH
+            "pt" -> LANGUAGE_PORTUGUESE
+            "it" -> LANGUAGE_ITALIAN
+            "de" -> LANGUAGE_GERMAN
+            "es" -> LANGUAGE_SPANISH
+            else -> LANGUAGE_SYSTEM
+        }
+    }
+
+    fun resolveEffectiveLanguage(context: Context, fallbackLanguage: String): String {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            return fallbackLanguage
+        }
+        val localeManager = context.getSystemService(LocaleManager::class.java) ?: return fallbackLanguage
+        val appLocales = localeManager.applicationLocales
+        if (appLocales.isEmpty) {
+            return LANGUAGE_SYSTEM
+        }
+        return preferenceForLanguageTag(appLocales[0]?.toLanguageTag())
+    }
+
+    fun syncApplicationLanguage(context: Context): String {
+        val appPrefs = context.getSharedPreferences(PreferenceStores.APP, Context.MODE_PRIVATE)
+        val hasStoredLanguage = appPrefs.contains("app_language")
+        val storedLanguage = appPrefs.getString("app_language", LANGUAGE_SYSTEM) ?: LANGUAGE_SYSTEM
+        val effectiveLanguage = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            // Sur Android 13+, LocaleManager fait foi : l'utilisateur peut changer la langue
+            // depuis les paramètres système sans passer par l'app.
+            resolveEffectiveLanguage(context, storedLanguage).also { resolved ->
+                if (hasStoredLanguage && storedLanguage != resolved) {
+                    saveSystemLanguageChangeNotice(appPrefs, storedLanguage, resolved)
+                } else {
+                    AppConfig.systemLanguageChangeNotice.value = loadSystemLanguageChangeNotice(appPrefs)
+                }
+                if (!hasStoredLanguage || storedLanguage != resolved) {
+                    appPrefs.edit().putString("app_language", resolved).apply()
+                }
+            }
+        } else {
+            if (!hasStoredLanguage) {
+                appPrefs.edit().putString("app_language", LANGUAGE_SYSTEM).apply()
+            }
+            AppConfig.systemLanguageChangeNotice.value = null
+            storedLanguage
+        }
+        AppConfig.appLanguage.value = effectiveLanguage
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            applyApplicationLocale(context, effectiveLanguage)
+        }
+        return effectiveLanguage
+    }
+
+    fun setUserSelectedLanguage(context: Context, language: String) {
+        val appPrefs = context.getSharedPreferences(PreferenceStores.APP, Context.MODE_PRIVATE)
+        appPrefs.edit()
+            .putString("app_language", language)
+            .remove(PREF_SYSTEM_LANGUAGE_CHANGE_OLD)
+            .remove(PREF_SYSTEM_LANGUAGE_CHANGE_NEW)
+            .apply()
+        AppConfig.systemLanguageChangeNotice.value = null
+        AppConfig.appLanguage.value = language
+        applyApplicationLocale(context, language)
+    }
+
+    fun clearSystemLanguageChangeNotice(context: Context) {
+        val appPrefs = context.getSharedPreferences(PreferenceStores.APP, Context.MODE_PRIVATE)
+        appPrefs.edit()
+            .remove(PREF_SYSTEM_LANGUAGE_CHANGE_OLD)
+            .remove(PREF_SYSTEM_LANGUAGE_CHANGE_NEW)
+            .apply()
+        AppConfig.systemLanguageChangeNotice.value = null
+    }
+
+    private fun saveSystemLanguageChangeNotice(
+        appPrefs: SharedPreferences,
+        previousLanguage: String,
+        newLanguage: String
+    ) {
+        appPrefs.edit()
+            .putString(PREF_SYSTEM_LANGUAGE_CHANGE_OLD, previousLanguage)
+            .putString(PREF_SYSTEM_LANGUAGE_CHANGE_NEW, newLanguage)
+            .apply()
+        AppConfig.systemLanguageChangeNotice.value = AppConfig.SystemLanguageChangeNotice(
+            previousLanguage = previousLanguage,
+            newLanguage = newLanguage
+        )
+    }
+
+    private fun loadSystemLanguageChangeNotice(
+        appPrefs: SharedPreferences
+    ): AppConfig.SystemLanguageChangeNotice? {
+        val oldLang = appPrefs.getString(PREF_SYSTEM_LANGUAGE_CHANGE_OLD, null) ?: return null
+        val newLang = appPrefs.getString(PREF_SYSTEM_LANGUAGE_CHANGE_NEW, null) ?: return null
+        return AppConfig.SystemLanguageChangeNotice(
+            previousLanguage = oldLang,
+            newLanguage = newLang
+        )
+    }
+
+    private fun systemDefaultLocale(context: Context): Locale? {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val systemLocales = context.getSystemService(LocaleManager::class.java)?.systemLocales
+            if (systemLocales != null && !systemLocales.isEmpty) {
+                return systemLocales[0]
+            }
+        }
+        return Resources.getSystem().configuration.locales[0]
+    }
+
+    fun getStringForDisplayLanguage(context: Context, language: String, @StringRes resId: Int): String {
+        val tag = languageTagForPreference(language)
+        if (tag != null) {
+            return getString(context, language, resId)
+        }
+        val sysLocale = systemDefaultLocale(context) ?: return context.getString(resId)
+        val config = Configuration(context.resources.configuration).apply {
+            setLocales(LocaleList(sysLocale))
+            setLayoutDirection(sysLocale)
+        }
+        return context.createConfigurationContext(config).getString(resId)
     }
 
     @StringRes

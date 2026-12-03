@@ -24,15 +24,21 @@ import fr.geotower.data.api.SqCoveragePointData
 import fr.geotower.data.models.LocalisationEntity
 import fr.geotower.data.models.PhysiqueEntity
 import fr.geotower.data.models.RadioMapMarker
+import fr.geotower.data.models.physicalSiteKey
 import fr.geotower.utils.SharedMapAntennaCacheHolder
 import fr.geotower.data.models.TechniqueEntity
 import fr.geotower.data.models.DbCluster
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import org.osmdroid.util.GeoPoint
 import fr.geotower.data.models.SiteHsEntity
 import fr.geotower.utils.AppConfig
@@ -104,6 +110,15 @@ data class TripStepSupportDetails(
     val address: String
 )
 
+data class SitePhotoMapMarker(
+    val physicalKey: String,
+    val latitude: Double,
+    val longitude: Double,
+    val thumbnailUrl: String,
+    val representativeSite: LocalisationEntity,
+    val siteAntennas: List<LocalisationEntity>
+)
+
 class MapViewModel(
     private val repository: AnfrRepository,
     private val radioRepository: RadioRepository
@@ -120,6 +135,9 @@ class MapViewModel(
 
     private val _signalQuestCoveragePoints = MutableStateFlow<List<SignalQuestCoveragePoint>>(emptyList())
     val signalQuestCoveragePoints = _signalQuestCoveragePoints.asStateFlow()
+
+    private val _sitePhotoMapMarkers = MutableStateFlow<List<SitePhotoMapMarker>>(emptyList())
+    val sitePhotoMapMarkers = _sitePhotoMapMarkers.asStateFlow()
 
     private val _isLoading = MutableStateFlow(false)
     val isLoading = _isLoading.asStateFlow()
@@ -152,6 +170,8 @@ class MapViewModel(
     private var searchJob: Job? = null
     private var adminAreaOutlineJob: Job? = null
     private var adminAreaStatsJob: Job? = null
+    private var sitePhotoMarkersJob: Job? = null
+    private val sitePhotoThumbnailCache = java.util.concurrent.ConcurrentHashMap<String, String>()
     private var loadedAdminAreaStatsKey: String? = null
     private var adminAreaFilter: AdminAreaFilter? = null
     private var signalQuestCoverageJob: Job? = null
@@ -794,6 +814,197 @@ class MapViewModel(
         _isSignalQuestCoverageLoading.value = false
     }
 
+    fun updateSitePhotoMarkers(
+        context: android.content.Context,
+        enabled: Boolean,
+        antennas: List<LocalisationEntity>,
+        allowSignalQuest: Boolean,
+        allowCellularFr: Boolean
+    ) {
+        val hasClusters = antennas.any { it.idAnfr.startsWith("CLUSTER_") }
+        if (!enabled || hasClusters || (!allowSignalQuest && !allowCellularFr)) {
+            sitePhotoMarkersJob?.cancel()
+            sitePhotoMarkersJob = null
+            _sitePhotoMapMarkers.value = emptyList()
+            return
+        }
+
+        val groupedSites = antennas
+            .asSequence()
+            .filterNot { it.idAnfr.startsWith("CLUSTER_") }
+            .groupBy { it.physicalSiteKey() }
+
+        if (groupedSites.isEmpty()) {
+            sitePhotoMarkersJob?.cancel()
+            sitePhotoMarkersJob = null
+            _sitePhotoMapMarkers.value = emptyList()
+            return
+        }
+
+        val appContext = context.applicationContext
+        val prefs = appContext.getSharedPreferences("GeoTowerPrefs", android.content.Context.MODE_PRIVATE)
+        fun cacheKeyFor(physicalKey: String, siteAntennas: List<LocalisationEntity>): String {
+            val canCf = allowCellularFr && siteAntennas.any {
+                fr.geotower.data.community.CommunityDataPreferences.isCellularFrPhotosEnabled(prefs, it.operateur)
+            }
+            return "$physicalKey|sq=$allowSignalQuest|cf=$canCf"
+        }
+
+        _sitePhotoMapMarkers.value = buildCachedSitePhotoMarkers(groupedSites) { key, siteAntennas ->
+            cacheKeyFor(key, siteAntennas)
+        }
+
+        val uncachedEntries = groupedSites.entries
+            .filterNot { sitePhotoThumbnailCache.containsKey(cacheKeyFor(it.key, it.value)) }
+            .take(SITE_PHOTO_MAX_BATCH_SITES)
+        if (uncachedEntries.isEmpty()) return
+
+        sitePhotoMarkersJob?.cancel()
+        sitePhotoMarkersJob = viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            try {
+                val frAnfrIds = uncachedEntries
+                    .flatMap { it.value }
+                    .map { it.idAnfr }
+                    .filter { it.isNotBlank() && !it.startsWith("CA-", ignoreCase = true) }
+                    .distinct()
+                val physiquesByAnfr = if (frAnfrIds.isNotEmpty()) {
+                    repository.getPhysiqueSummariesByIds(frAnfrIds)
+                } else {
+                    emptyMap()
+                }
+
+                val semaphore = Semaphore(SITE_PHOTO_CONCURRENCY)
+                coroutineScope {
+                    uncachedEntries.map { (physicalKey, siteAntennas) ->
+                        async {
+                            semaphore.withPermit {
+                                val canQueryCellularFr = allowCellularFr && siteAntennas.any {
+                                    fr.geotower.data.community.CommunityDataPreferences.isCellularFrPhotosEnabled(prefs, it.operateur)
+                                }
+                                val cacheKey = "$physicalKey|sq=$allowSignalQuest|cf=$canQueryCellularFr"
+
+                                val frSupportIds = siteAntennas
+                                    .filterNot { it.idAnfr.startsWith("CA-", ignoreCase = true) }
+                                    .mapNotNull { ant ->
+                                        physiquesByAnfr[ant.idAnfr]
+                                            ?.firstOrNull()
+                                            ?.idSupport
+                                            ?.takeIf { it.isNotBlank() }
+                                            ?: ant.idAnfr.takeIf { it.isNotBlank() }
+                                    }
+                                    .distinct()
+
+                                val sqSiteIds = if (allowSignalQuest) {
+                                    siteAntennas.mapNotNull { ant ->
+                                        if (ant.idAnfr.startsWith("CA-", ignoreCase = true)) {
+                                            fr.geotower.data.CaIsedSiteDetailsRepository
+                                                .loadForSite(appContext, ant.idAnfr)
+                                                ?.recordId
+                                                ?.takeIf { it.isNotBlank() }
+                                                ?: ant.idAnfr.takeIf { it.isNotBlank() }
+                                        } else {
+                                            physiquesByAnfr[ant.idAnfr]
+                                                ?.firstOrNull()
+                                                ?.idSupport
+                                                ?.takeIf { it.isNotBlank() }
+                                                ?: ant.idAnfr.takeIf { it.isNotBlank() }
+                                        }
+                                    }.distinct()
+                                } else {
+                                    emptyList()
+                                }
+
+                                var resolvedUrl: String? = null
+                                var hadNetworkSuccess = false
+
+                                if (allowSignalQuest) {
+                                    for (sqSiteId in sqSiteIds) {
+                                        try {
+                                            val response = SignalQuestClient.api.getSitePhotos(
+                                                siteId = sqSiteId,
+                                                limit = 1
+                                            )
+                                            if (response.isSuccessful || response.code() == 404) {
+                                                hadNetworkSuccess = true
+                                            }
+                                            if (response.isSuccessful) {
+                                                val firstPhoto = response.body()?.data?.firstOrNull { photo ->
+                                                    !photo.thumbnailUrl.isNullOrBlank() || photo.imageUrl.isNotBlank()
+                                                }
+                                                val candidateUrl = firstPhoto?.thumbnailUrl?.takeIf { it.isNotBlank() }
+                                                    ?: firstPhoto?.imageUrl?.takeIf { it.isNotBlank() }
+                                                if (candidateUrl != null) {
+                                                    resolvedUrl = candidateUrl
+                                                    break
+                                                }
+                                            }
+                                        } catch (e: CancellationException) {
+                                            throw e
+                                        } catch (e: Exception) {
+                                            AppLogger.w(TAG, "Site photo lookup failed for $sqSiteId", e)
+                                        }
+                                    }
+                                }
+
+                                if (resolvedUrl == null && canQueryCellularFr) {
+                                    for (supportId in frSupportIds) {
+                                        try {
+                                            val photos = fr.geotower.data.api.CellularFrApi.getCellularFrPhotos(supportId)
+                                            hadNetworkSuccess = true
+                                            val candidateUrl = photos.firstOrNull { it.url.isNotBlank() }?.url
+                                            if (candidateUrl != null) {
+                                                resolvedUrl = candidateUrl
+                                                break
+                                            }
+                                        } catch (e: CancellationException) {
+                                            throw e
+                                        } catch (e: Exception) {
+                                            AppLogger.w(TAG, "CellularFR site photo lookup failed for $supportId", e)
+                                        }
+                                    }
+                                }
+
+                                if (resolvedUrl != null) {
+                                    sitePhotoThumbnailCache[cacheKey] = resolvedUrl
+                                } else if (hadNetworkSuccess || (sqSiteIds.isEmpty() && (!canQueryCellularFr || frSupportIds.isEmpty()))) {
+                                    sitePhotoThumbnailCache[cacheKey] = ""
+                                }
+                            }
+                        }
+                    }.awaitAll()
+                }
+
+                _sitePhotoMapMarkers.value = buildCachedSitePhotoMarkers(groupedSites) { key, siteAntennas ->
+                    cacheKeyFor(key, siteAntennas)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLogger.w(TAG, "Site photo markers update failed", e)
+            }
+        }
+    }
+
+    private fun buildCachedSitePhotoMarkers(
+        groupedSites: Map<String, List<LocalisationEntity>>,
+        cacheKeyProvider: (String, List<LocalisationEntity>) -> String
+    ): List<SitePhotoMapMarker> {
+        return groupedSites.mapNotNull { (physicalKey, siteAntennas) ->
+            val thumbnailUrl = sitePhotoThumbnailCache[cacheKeyProvider(physicalKey, siteAntennas)]
+                ?.takeIf { it.isNotBlank() }
+                ?: return@mapNotNull null
+            val rep = siteAntennas.firstOrNull() ?: return@mapNotNull null
+            SitePhotoMapMarker(
+                physicalKey = physicalKey,
+                latitude = rep.latitude,
+                longitude = rep.longitude,
+                thumbnailUrl = thumbnailUrl,
+                representativeSite = rep,
+                siteAntennas = siteAntennas
+            )
+        }
+    }
+
     private fun sitesHsAnfrIds(sitesHs: List<SiteHsEntity>): List<String> {
         return sitesHs
             .asSequence()
@@ -1355,3 +1566,5 @@ private const val SIGNALQUEST_COVERAGE_METRO_SOUTH = 41.0
 private const val SIGNALQUEST_COVERAGE_METRO_NORTH = 51.6
 private const val SIGNALQUEST_COVERAGE_METRO_WEST = -5.8
 private const val SIGNALQUEST_COVERAGE_METRO_EAST = 10.1
+private const val SITE_PHOTO_MAX_BATCH_SITES = 80
+private const val SITE_PHOTO_CONCURRENCY = 6

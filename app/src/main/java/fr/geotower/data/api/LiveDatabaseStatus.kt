@@ -120,7 +120,7 @@ object LiveDatabaseStatus {
 
             try {
                 val countryPath = if (country == DatabaseCountry.CA) "ca" else "fr"
-                val url = "https://${server.host}/api/v2/live/$countryPath/status"
+                val url = "${server.baseUrl}api/v2/live/$countryPath/status"
                 val request = Request.Builder()
                     .url(url)
                     .cacheControl(CacheControl.FORCE_NETWORK)

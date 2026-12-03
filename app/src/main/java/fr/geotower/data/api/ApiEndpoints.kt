@@ -7,7 +7,9 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import fr.geotower.utils.AppLogger
 import fr.geotower.utils.PreferenceStores
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import java.net.URI
 
 /**
  * Serveurs API GeoTower. Le miroir sert **le même code** (`docs/server/`) : mêmes routes
@@ -15,14 +17,14 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
  * API. Toute URL de l'app visant l'un ou l'autre est réécrite à la volée vers le serveur actif par
  * l'intercepteur de [RetrofitClient].
  */
-enum class ApiServer(val host: String) {
+enum class ApiServer(val host: String, val pathPrefix: String = "") {
     /** Serveur principal. */
     PRIMARY("api.geotower.fr"),
 
     /** Miroir de secours, utilisé quand le principal ne répond plus. */
-    MIRROR("api.cajejuma.fr");
+    MIRROR("geotower.cajejuma.fr", "/api");
 
-    val baseUrl: String get() = "https://$host/"
+    val baseUrl: String get() = "https://$host$pathPrefix/"
 }
 
 /**
@@ -41,7 +43,7 @@ enum class ApiServerMode {
     /** Toujours `api.geotower.fr`, même injoignable (utile pour reproduire une panne). */
     FORCE_PRIMARY,
 
-    /** Toujours `api.cajejuma.fr`. */
+    /** Toujours `geotower.cajejuma.fr/api`. */
     FORCE_MIRROR
 }
 
@@ -135,12 +137,54 @@ object ApiEndpoints {
         return ApiServer.entries.firstOrNull { normalized.equals(it.host, ignoreCase = true) }
     }
 
+    /** Vérifie qu'une URL HTTPS officielle vise exactement [expectedPath] sur l'un des serveurs. */
+    fun isOfficialApiUrl(url: String, expectedPath: String): Boolean {
+        val uri = runCatching { URI(url) }.getOrNull() ?: return false
+        if (!uri.scheme.equals("https", ignoreCase = true) || uri.userInfo != null) return false
+        val server = serverForHost(uri.host) ?: return false
+        return uri.path == "${server.pathPrefix}$expectedPath"
+    }
+
+    /**
+     * Réécrit [url] vers [target] en adaptant l'hôte et le préfixe de chemin (`pathPrefix`).
+     */
+    fun retargetHttpUrl(url: HttpUrl, target: ApiServer): HttpUrl {
+        val source = serverForHost(url.host)
+        val hasTargetPrefix = target.pathPrefix.isEmpty() ||
+            url.encodedPath == target.pathPrefix ||
+            url.encodedPath.startsWith("${target.pathPrefix}/")
+        if (url.host.equals(target.host, ignoreCase = true) && hasTargetPrefix) {
+            return url
+        }
+        val strippedPath = if (source != null && source.pathPrefix.isNotEmpty() &&
+            (url.encodedPath == source.pathPrefix || url.encodedPath.startsWith("${source.pathPrefix}/"))
+        ) {
+            url.encodedPath.removePrefix(source.pathPrefix).ifEmpty { "/" }
+        } else {
+            url.encodedPath
+        }
+        val newPath = if (target.pathPrefix.isEmpty()) {
+            strippedPath
+        } else {
+            val normalized = if (strippedPath.startsWith("/")) strippedPath else "/$strippedPath"
+            "${target.pathPrefix}$normalized"
+        }
+        return url.newBuilder()
+            .host(target.host)
+            .encodedPath(newPath)
+            .build()
+    }
+
     /**
      * Même URL, mais sur [host]. Utilisé pour épingler un téléchargement au serveur qui a servi son
      * manifeste (à poser avec [PIN_HOST_HEADER], qui interdit en plus tout rejeu sur l'autre serveur).
      */
     fun urlOnHost(url: String, host: String): String {
         val parsed = url.toHttpUrlOrNull() ?: return url
+        val target = serverForHost(host)
+        if (target != null) {
+            return retargetHttpUrl(parsed, target).toString()
+        }
         if (parsed.host.equals(host, ignoreCase = true)) return url
         return parsed.newBuilder().host(host).build().toString()
     }

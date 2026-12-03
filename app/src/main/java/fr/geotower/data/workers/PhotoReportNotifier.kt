@@ -111,8 +111,9 @@ object PhotoReportNotifier {
 
     private fun localizedContext(context: Context): Context {
         val prefs = context.getSharedPreferences("GeoTowerPrefs", Context.MODE_PRIVATE)
-        val language = prefs.getString("app_language", AppLocale.LANGUAGE_SYSTEM)
+        val storedLanguage = prefs.getString("app_language", AppLocale.LANGUAGE_SYSTEM)
             ?: AppLocale.LANGUAGE_SYSTEM
+        val language = AppLocale.resolveEffectiveLanguage(context, storedLanguage)
         return AppLocale.localizedContext(context, language)
     }
 }

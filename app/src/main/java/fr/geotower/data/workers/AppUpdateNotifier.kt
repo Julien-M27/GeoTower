@@ -98,7 +98,8 @@ object AppUpdateNotifier {
         )
         val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val prefs = context.getSharedPreferences("GeoTowerPrefs", Context.MODE_PRIVATE)
-        val appLanguage = prefs.getString("app_language", AppLocale.LANGUAGE_SYSTEM) ?: AppLocale.LANGUAGE_SYSTEM
+        val storedLanguage = prefs.getString("app_language", AppLocale.LANGUAGE_SYSTEM) ?: AppLocale.LANGUAGE_SYSTEM
+        val appLanguage = AppLocale.resolveEffectiveLanguage(context, storedLanguage)
         val localizedContext = AppLocale.localizedContext(context, appLanguage)
         val languageTag = AppLocale.languageTagForPreference(appLanguage)
             ?: localizedContext.resources.configuration.locales[0]?.toLanguageTag()
