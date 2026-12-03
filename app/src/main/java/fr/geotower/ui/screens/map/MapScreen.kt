@@ -1500,7 +1500,8 @@ private fun buildActiveMapFilterSummary(
     radioOtherLabel: String,
     noneLabel: String,
     exceptLabel: (String) -> String,
-    moreLabel: (Int) -> String
+    moreLabel: (Int) -> String,
+    techOrder: fr.geotower.utils.TechFrequencyOrder = AppConfig.resolveOrderForScreen(fr.geotower.utils.ScreenPageTarget.MAP)
 ): String? {
     val activeFilters = mutableListOf<String>()
 
@@ -1522,22 +1523,23 @@ private fun buildActiveMapFilterSummary(
     }
 
     if (frequencyFilter != reference.frequency) {
-        val technologyFilters = listOf(
-            "2G" to frequencyFilter.show2G,
-            "3G" to frequencyFilter.show3G,
-            "4G" to frequencyFilter.show4G,
-            "5G" to frequencyFilter.show5G,
-            "FH" to frequencyFilter.showFh
+        val descending = techOrder == fr.geotower.utils.TechFrequencyOrder.DESCENDING
+        val techFlags = mapOf(
+            "2G" to (frequencyFilter.show2G to reference.frequency.show2G),
+            "3G" to (frequencyFilter.show3G to reference.frequency.show3G),
+            "4G" to (frequencyFilter.show4G to reference.frequency.show4G),
+            "5G" to (frequencyFilter.show5G to reference.frequency.show5G),
+            "FH" to (frequencyFilter.showFh to reference.frequency.showFh)
         )
+        val orderedTechKeys = fr.geotower.utils.TechFrequencyOrderHelper.technologiesOrder(techOrder)
+        val technologyFilters = orderedTechKeys.mapNotNull { key ->
+            techFlags[key]?.let { (selected, _) -> key to selected }
+        }
         val selectedTechnologies = technologyFilters.filter { it.second }.map { it.first }
         val hiddenTechnologies = technologyFilters.filterNot { it.second }.map { it.first }
-        val referenceTechnologies = listOf(
-            reference.frequency.show2G,
-            reference.frequency.show3G,
-            reference.frequency.show4G,
-            reference.frequency.show5G,
-            reference.frequency.showFh
-        )
+        val referenceTechnologies = orderedTechKeys.mapNotNull { key ->
+            techFlags[key]?.second
+        }
         if (technologyFilters.map { it.second } != referenceTechnologies) {
             activeFilters += "$technologiesLabel: " + summarizedActiveFilterSelection(
                 selectedValues = selectedTechnologies,
@@ -1557,63 +1559,71 @@ private fun buildActiveMapFilterSummary(
         var bandsDifferFromDefault = false
         fun addBands(showTechnology: Boolean, technology: String, bands: List<Triple<String, Boolean, Boolean>>) {
             if (showTechnology) {
-                bands.forEach { (label, isSelected, referenceSelected) ->
+                val orderedBands = if (descending) bands.reversed() else bands
+                orderedBands.forEach { (label, isSelected, referenceSelected) ->
                     frequencyBandFilters += "$technology $label" to isSelected
                     if (isSelected != referenceSelected) bandsDifferFromDefault = true
                 }
             }
         }
 
-        addBands(
-            frequencyFilter.show2G,
-            "2G",
-            listOf(
-                Triple("900 MHz", frequencyFilter.f2G900, reference.frequency.f2G900),
-                Triple("1800 MHz", frequencyFilter.f2G1800, reference.frequency.f2G1800)
+        val bandSpecsByTech = mapOf(
+            "2G" to Triple(
+                frequencyFilter.show2G,
+                "2G",
+                listOf(
+                    Triple("900 MHz", frequencyFilter.f2G900, reference.frequency.f2G900),
+                    Triple("1800 MHz", frequencyFilter.f2G1800, reference.frequency.f2G1800)
+                )
+            ),
+            "3G" to Triple(
+                frequencyFilter.show3G,
+                "3G",
+                listOf(
+                    Triple("900 MHz", frequencyFilter.f3G900, reference.frequency.f3G900),
+                    Triple("1900 MHz", frequencyFilter.f3G1900, reference.frequency.f3G1900),
+                    Triple("2100 MHz", frequencyFilter.f3G2100, reference.frequency.f3G2100)
+                )
+            ),
+            "4G" to Triple(
+                frequencyFilter.show4G,
+                "4G",
+                listOf(
+                    Triple("600 MHz", frequencyFilter.f4G600, reference.frequency.f4G600),
+                    Triple("700 MHz", frequencyFilter.f4G700, reference.frequency.f4G700),
+                    Triple("800 MHz", frequencyFilter.f4G800, reference.frequency.f4G800),
+                    Triple("900 MHz", frequencyFilter.f4G900, reference.frequency.f4G900),
+                    Triple("1800 MHz", frequencyFilter.f4G1800, reference.frequency.f4G1800),
+                    Triple("2100 MHz", frequencyFilter.f4G2100, reference.frequency.f4G2100),
+                    Triple("2300 MHz", frequencyFilter.f4G2300, reference.frequency.f4G2300),
+                    Triple("2600 MHz", frequencyFilter.f4G2600, reference.frequency.f4G2600),
+                    Triple("3500 MHz", frequencyFilter.f4G3500, reference.frequency.f4G3500)
+                )
+            ),
+            "5G" to Triple(
+                frequencyFilter.show5G,
+                "5G",
+                listOf(
+                    Triple("600 MHz", frequencyFilter.f5G600, reference.frequency.f5G600),
+                    Triple("700 MHz", frequencyFilter.f5G700, reference.frequency.f5G700),
+                    Triple("850 MHz", frequencyFilter.f5G850, reference.frequency.f5G850),
+                    Triple("1400 MHz", frequencyFilter.f5G1400, reference.frequency.f5G1400),
+                    Triple("1900 MHz", frequencyFilter.f5G1900, reference.frequency.f5G1900),
+                    Triple("2000 MHz", frequencyFilter.f5G2000, reference.frequency.f5G2000),
+                    Triple("2100 MHz", frequencyFilter.f5G2100, reference.frequency.f5G2100),
+                    Triple("2600 MHz", frequencyFilter.f5G2600, reference.frequency.f5G2600),
+                    Triple("3500 MHz", frequencyFilter.f5G3500, reference.frequency.f5G3500),
+                    Triple("3800 MHz", frequencyFilter.f5G3800, reference.frequency.f5G3800),
+                    Triple("4200 MHz", frequencyFilter.f5G4200, reference.frequency.f5G4200),
+                    Triple("26 GHz", frequencyFilter.f5G26000, reference.frequency.f5G26000)
+                )
             )
         )
-        addBands(
-            frequencyFilter.show3G,
-            "3G",
-            listOf(
-                Triple("900 MHz", frequencyFilter.f3G900, reference.frequency.f3G900),
-                Triple("1900 MHz", frequencyFilter.f3G1900, reference.frequency.f3G1900),
-                Triple("2100 MHz", frequencyFilter.f3G2100, reference.frequency.f3G2100)
-            )
-        )
-        addBands(
-            frequencyFilter.show4G,
-            "4G",
-            listOf(
-                Triple("600 MHz", frequencyFilter.f4G600, reference.frequency.f4G600),
-                Triple("700 MHz", frequencyFilter.f4G700, reference.frequency.f4G700),
-                Triple("800 MHz", frequencyFilter.f4G800, reference.frequency.f4G800),
-                Triple("900 MHz", frequencyFilter.f4G900, reference.frequency.f4G900),
-                Triple("1800 MHz", frequencyFilter.f4G1800, reference.frequency.f4G1800),
-                Triple("2100 MHz", frequencyFilter.f4G2100, reference.frequency.f4G2100),
-                Triple("2300 MHz", frequencyFilter.f4G2300, reference.frequency.f4G2300),
-                Triple("2600 MHz", frequencyFilter.f4G2600, reference.frequency.f4G2600),
-                Triple("3500 MHz", frequencyFilter.f4G3500, reference.frequency.f4G3500)
-            )
-        )
-        addBands(
-            frequencyFilter.show5G,
-            "5G",
-            listOf(
-                Triple("600 MHz", frequencyFilter.f5G600, reference.frequency.f5G600),
-                Triple("700 MHz", frequencyFilter.f5G700, reference.frequency.f5G700),
-                Triple("850 MHz", frequencyFilter.f5G850, reference.frequency.f5G850),
-                Triple("1400 MHz", frequencyFilter.f5G1400, reference.frequency.f5G1400),
-                Triple("1900 MHz", frequencyFilter.f5G1900, reference.frequency.f5G1900),
-                Triple("2000 MHz", frequencyFilter.f5G2000, reference.frequency.f5G2000),
-                Triple("2100 MHz", frequencyFilter.f5G2100, reference.frequency.f5G2100),
-                Triple("2600 MHz", frequencyFilter.f5G2600, reference.frequency.f5G2600),
-                Triple("3500 MHz", frequencyFilter.f5G3500, reference.frequency.f5G3500),
-                Triple("3800 MHz", frequencyFilter.f5G3800, reference.frequency.f5G3800),
-                Triple("4200 MHz", frequencyFilter.f5G4200, reference.frequency.f5G4200),
-                Triple("26 GHz", frequencyFilter.f5G26000, reference.frequency.f5G26000)
-            )
-        )
+        orderedTechKeys.forEach { key ->
+            bandSpecsByTech[key]?.let { (showTech, techLabel, bands) ->
+                addBands(showTech, techLabel, bands)
+            }
+        }
 
         val selectedBands = frequencyBandFilters.filter { it.second }.map { it.first }
         val hiddenBands = frequencyBandFilters.filterNot { it.second }.map { it.first }
@@ -9883,137 +9893,47 @@ fun MapScreen(
             bubbleColor = uiStyle.bubbleColor
         )
     }
-    if (showColorWarningDialog) {
-        LightColorWarningDialog(
-            title = txtWarningTitle,
-            message = txtLightColorWarning,
-            doNotShowAgainLabel = txtDoNotShowAgain,
-            understoodLabel = txtUnderstood,
-            dontShowAgainChecked = dontShowAgainChecked,
-            onDontShowAgainChange = { dontShowAgainChecked = it },
-            onConfirm = {
-                if (dontShowAgainChecked) {
-                    prefs.edit().putBoolean("hide_light_color_warning", true).apply()
-                    hideColorWarning = true
-                }
-                showColorWarningDialog = false
-            },
-            onDismiss = { showColorWarningDialog = false }
-        )
-    }
-    if (showMeasureSearchBlockedDialog) {
-        MeasureSearchBlockedDialog(
-            understoodLabel = txtUnderstood,
-            onDismiss = { showMeasureSearchBlockedDialog = false }
-        )
-    }
-    if (supportChoices.isNotEmpty()) {
-        fr.geotower.ui.components.SupportChoiceDialog(
-            choices = supportChoices,
-            supportIdOf = { it.supportId },
-            operatorKeysOf = { it.operatorKeys },
-            detailOf = { it.nature },
-            onSelect = { choice ->
-                supportChoices = emptyList()
-                openSupportDetailFromMap(mapViewRef, choice.representative)
-            },
-            onDismiss = { supportChoices = emptyList() }
-        )
-    }
-    if (hideSiteChoices.isNotEmpty()) {
-        HiddenSiteDialog(
-            choices = hideSiteChoices,
-            address = hideSiteAddress,
-            onConfirm = { selected ->
-                val hiddenCount = selected.count { HiddenSitesStore.hide(context, it) }
-                hideSiteChoices = emptyList()
-                if (hiddenCount > 0) {
-                    if (isMapLibreShown) {
-                        map3dViewportReloadTrigger++
-                    }
-                    scope.launch {
-                        val result = hiddenSitesSnackbarHostState.showSnackbar(
-                            message = hiddenSitesConfirmation,
-                            actionLabel = hiddenSitesOpenSettings,
-                            duration = SnackbarDuration.Long
-                        )
-                        if (result == SnackbarResult.ActionPerformed) {
-                            navController.navigate("hidden_sites") {
-                                launchSingleTop = true
-                            }
-                        }
-                    }
-                }
-            },
-            onDismiss = { hideSiteChoices = emptyList() }
-        )
-    }
-    if (showCityStatsPopup) {
-        CityStatsPopupDialog(
-            statsLoading = statsLoading,
-            statsAntennas = statsAntennas,
-            adminAreaName = currentAdminArea?.name,
-            onShowDetails = { showCityStatsDetail = true },
-            onDismiss = { showCityStatsPopup = false }
-        )
-    }
-    if (showCityStatsDetail) {
-        fr.geotower.ui.components.CityStatsDetailSheet(
-            antennas = statsAntennasForDetail,
-            techniques = cityStatsTechniques,
-            reference = cityStatsReference,
-            isFrequencyStatusLoading = isCityStatsTechniquesLoading,
-            // Un département couvre des centaines de communes : garder la commune dominante
-            // n'y compterait qu'une fraction des sites, alors que le total en compte la totalité.
-            restrictToMainCity = currentAdminArea == null,
-            onRequestFrequencyStatus = { idAnfrs ->
-                viewModel.loadCityStatsTechniques(idAnfrs.toList())
-            },
-            onDismiss = { showCityStatsDetail = false }
-        )
-    }
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth((1f - splitRightFraction).coerceIn(0.1f, 1f))
-            .fillMaxHeight()
-    ) {
-        SnackbarHost(
-            hostState = hiddenSitesSnackbarHostState,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(
-                    start = sizing.spacing(16.dp),
-                    end = sizing.spacing(16.dp),
-                    bottom = sizing.spacing(88.dp)
-                ),
-            snackbar = { data ->
-                Snackbar(
-                    modifier = Modifier.padding(horizontal = sizing.spacing(4.dp)),
-                    shape = RoundedCornerShape(28.dp),
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    actionContentColor = MaterialTheme.colorScheme.primary,
-                    actionOnNewLine = true,
-                    action = data.visuals.actionLabel?.let { label ->
-                        {
-                            TextButton(onClick = { data.performAction() }) {
-                                Text(text = label, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    },
-                    content = {
-                        Text(
-                            text = data.visuals.message,
-                            maxLines = 3,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                )
+    MapScreenOverlayDialogsAndSnackbar(
+        showColorWarningDialog = showColorWarningDialog,
+        onShowColorWarningDialogChange = { showColorWarningDialog = it },
+        txtWarningTitle = txtWarningTitle,
+        txtLightColorWarning = txtLightColorWarning,
+        txtDoNotShowAgain = txtDoNotShowAgain,
+        txtUnderstood = txtUnderstood,
+        dontShowAgainChecked = dontShowAgainChecked,
+        onDontShowAgainCheckedChange = { dontShowAgainChecked = it },
+        prefs = prefs,
+        onHideColorWarningChange = { hideColorWarning = it },
+        showMeasureSearchBlockedDialog = showMeasureSearchBlockedDialog,
+        onShowMeasureSearchBlockedDialogChange = { showMeasureSearchBlockedDialog = it },
+        supportChoices = supportChoices,
+        onSupportChoicesChange = { supportChoices = it },
+        onOpenSupportDetail = { rep -> openSupportDetailFromMap(mapViewRef, rep) },
+        hideSiteChoices = hideSiteChoices,
+        onHideSiteChoicesChange = { hideSiteChoices = it },
+        hideSiteAddress = hideSiteAddress,
+        isMapLibreShown = isMapLibreShown,
+        onIncrementMapLibreViewportReload = { map3dViewportReloadTrigger++ },
+        hiddenSitesSnackbarHostState = hiddenSitesSnackbarHostState,
+        hiddenSitesConfirmation = hiddenSitesConfirmation,
+        hiddenSitesOpenSettings = hiddenSitesOpenSettings,
+        onNavigateHiddenSites = {
+            navController.navigate("hidden_sites") {
+                launchSingleTop = true
             }
-        )
-    }
+        },
+        showCityStatsPopup = showCityStatsPopup,
+        onShowCityStatsPopupChange = { showCityStatsPopup = it },
+        statsLoading = statsLoading,
+        statsAntennas = statsAntennas,
+        adminAreaName = currentAdminArea?.name,
+        showCityStatsDetail = showCityStatsDetail,
+        onShowCityStatsDetailChange = { showCityStatsDetail = it },
+        statsAntennasForDetail = statsAntennasForDetail,
+        restrictToMainCity = currentAdminArea == null,
+        viewModel = viewModel,
+        splitRightFraction = splitRightFraction
+    )
 }
 
 @Composable
@@ -10551,6 +10471,182 @@ private fun MapPageSettingsSheets(
                     onShowMapFiltersDefaultsSheetChange(false)
                     onShowMapPageSettingsSheetChange(true)
                 }
+            }
+        )
+    }
+}
+
+@Composable
+private fun MapScreenOverlayDialogsAndSnackbar(
+    showColorWarningDialog: Boolean,
+    onShowColorWarningDialogChange: (Boolean) -> Unit,
+    txtWarningTitle: String,
+    txtLightColorWarning: String,
+    txtDoNotShowAgain: String,
+    txtUnderstood: String,
+    dontShowAgainChecked: Boolean,
+    onDontShowAgainCheckedChange: (Boolean) -> Unit,
+    prefs: android.content.SharedPreferences,
+    onHideColorWarningChange: (Boolean) -> Unit,
+    showMeasureSearchBlockedDialog: Boolean,
+    onShowMeasureSearchBlockedDialogChange: (Boolean) -> Unit,
+    supportChoices: List<SupportChoice>,
+    onSupportChoicesChange: (List<SupportChoice>) -> Unit,
+    onOpenSupportDetail: (LocalisationEntity) -> Unit,
+    hideSiteChoices: List<HiddenSiteRecord>,
+    onHideSiteChoicesChange: (List<HiddenSiteRecord>) -> Unit,
+    hideSiteAddress: String?,
+    isMapLibreShown: Boolean,
+    onIncrementMapLibreViewportReload: () -> Unit,
+    hiddenSitesSnackbarHostState: SnackbarHostState,
+    hiddenSitesConfirmation: String,
+    hiddenSitesOpenSettings: String,
+    onNavigateHiddenSites: () -> Unit,
+    showCityStatsPopup: Boolean,
+    onShowCityStatsPopupChange: (Boolean) -> Unit,
+    statsLoading: Boolean,
+    statsAntennas: List<LocalisationEntity>,
+    adminAreaName: String?,
+    showCityStatsDetail: Boolean,
+    onShowCityStatsDetailChange: (Boolean) -> Unit,
+    statsAntennasForDetail: List<LocalisationEntity>,
+    restrictToMainCity: Boolean,
+    viewModel: MapViewModel,
+    splitRightFraction: Float
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val sizing = LocalGeoTowerUiSizing.current
+    val cityStatsTechniques by viewModel.cityStatsTechniques.collectAsState()
+    val isCityStatsTechniquesLoading by viewModel.isCityStatsTechniquesLoading.collectAsState()
+    val cityStatsReference by viewModel.cityStatsReference.collectAsState()
+
+    if (showColorWarningDialog) {
+        LightColorWarningDialog(
+            title = txtWarningTitle,
+            message = txtLightColorWarning,
+            doNotShowAgainLabel = txtDoNotShowAgain,
+            understoodLabel = txtUnderstood,
+            dontShowAgainChecked = dontShowAgainChecked,
+            onDontShowAgainChange = onDontShowAgainCheckedChange,
+            onConfirm = {
+                if (dontShowAgainChecked) {
+                    prefs.edit().putBoolean("hide_light_color_warning", true).apply()
+                    onHideColorWarningChange(true)
+                }
+                onShowColorWarningDialogChange(false)
+            },
+            onDismiss = { onShowColorWarningDialogChange(false) }
+        )
+    }
+    if (showMeasureSearchBlockedDialog) {
+        MeasureSearchBlockedDialog(
+            understoodLabel = txtUnderstood,
+            onDismiss = { onShowMeasureSearchBlockedDialogChange(false) }
+        )
+    }
+    if (supportChoices.isNotEmpty()) {
+        fr.geotower.ui.components.SupportChoiceDialog(
+            choices = supportChoices,
+            supportIdOf = { it.supportId },
+            operatorKeysOf = { it.operatorKeys },
+            detailOf = { it.nature },
+            onSelect = { choice ->
+                onSupportChoicesChange(emptyList())
+                onOpenSupportDetail(choice.representative)
+            },
+            onDismiss = { onSupportChoicesChange(emptyList()) }
+        )
+    }
+    if (hideSiteChoices.isNotEmpty()) {
+        HiddenSiteDialog(
+            choices = hideSiteChoices,
+            address = hideSiteAddress,
+            onConfirm = { selected ->
+                val hiddenCount = selected.count { HiddenSitesStore.hide(context, it) }
+                onHideSiteChoicesChange(emptyList())
+                if (hiddenCount > 0) {
+                    if (isMapLibreShown) {
+                        onIncrementMapLibreViewportReload()
+                    }
+                    scope.launch {
+                        val result = hiddenSitesSnackbarHostState.showSnackbar(
+                            message = hiddenSitesConfirmation,
+                            actionLabel = hiddenSitesOpenSettings,
+                            duration = SnackbarDuration.Long
+                        )
+                        if (result == SnackbarResult.ActionPerformed) {
+                            onNavigateHiddenSites()
+                        }
+                    }
+                }
+            },
+            onDismiss = { onHideSiteChoicesChange(emptyList()) }
+        )
+    }
+    if (showCityStatsPopup) {
+        CityStatsPopupDialog(
+            statsLoading = statsLoading,
+            statsAntennas = statsAntennas,
+            adminAreaName = adminAreaName,
+            onShowDetails = { onShowCityStatsDetailChange(true) },
+            onDismiss = { onShowCityStatsPopupChange(false) }
+        )
+    }
+    if (showCityStatsDetail) {
+        fr.geotower.ui.components.CityStatsDetailSheet(
+            antennas = statsAntennasForDetail,
+            techniques = cityStatsTechniques,
+            reference = cityStatsReference,
+            isFrequencyStatusLoading = isCityStatsTechniquesLoading,
+            // Un département couvre des centaines de communes : garder la commune dominante
+            // n'y compterait qu'une fraction des sites, alors que le total en compte la totalité.
+            restrictToMainCity = restrictToMainCity,
+            onRequestFrequencyStatus = { idAnfrs ->
+                viewModel.loadCityStatsTechniques(idAnfrs.toList())
+            },
+            onDismiss = { onShowCityStatsDetailChange(false) }
+        )
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth((1f - splitRightFraction).coerceIn(0.1f, 1f))
+            .fillMaxHeight()
+    ) {
+        SnackbarHost(
+            hostState = hiddenSitesSnackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(
+                    start = sizing.spacing(16.dp),
+                    end = sizing.spacing(16.dp),
+                    bottom = sizing.spacing(88.dp)
+                ),
+            snackbar = { data ->
+                Snackbar(
+                    modifier = Modifier.padding(horizontal = sizing.spacing(4.dp)),
+                    shape = RoundedCornerShape(28.dp),
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    actionContentColor = MaterialTheme.colorScheme.primary,
+                    actionOnNewLine = true,
+                    action = data.visuals.actionLabel?.let { label ->
+                        {
+                            TextButton(onClick = { data.performAction() }) {
+                                Text(text = label, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    },
+                    content = {
+                        Text(
+                            text = data.visuals.message,
+                            maxLines = 3,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                )
             }
         )
     }
