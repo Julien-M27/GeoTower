@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.WifiOff
@@ -85,6 +86,7 @@ import fr.geotower.data.workers.RadioDatabaseDownloadWorker
 import fr.geotower.ui.theme.LocalGeoTowerUiSizing
 import fr.geotower.ui.theme.LocalGeoTowerUiStyle
 import fr.geotower.utils.AppConfig
+import fr.geotower.utils.AppLocale
 import fr.geotower.utils.AppLogger
 import fr.geotower.utils.LocationReadiness
 import fr.geotower.utils.PreferenceStores
@@ -390,7 +392,13 @@ fun HomeStatusBanners(
         localizedText.hasContent() &&
         (!announcement.dismissible || dismissedHomeAnnouncementKey != currentDismissKey)
 
-    val hasBanner = !isOnline || hideHomeLogo || (readiness != LocationReadiness.Ready) || isAnnouncementVisible
+    val systemLanguageChangeNotice by AppConfig.systemLanguageChangeNotice
+
+    val hasBanner = !isOnline ||
+        hideHomeLogo ||
+        (readiness != LocationReadiness.Ready) ||
+        isAnnouncementVisible ||
+        systemLanguageChangeNotice != null
 
     LaunchedEffect(hideHomeLogo, hasBanner) {
         onBannerVisibilityChange?.invoke(hideHomeLogo, hasBanner)
@@ -519,6 +527,18 @@ fun HomeStatusBanners(
     }
 
     Column(modifier = modifier.fillMaxWidth()) {
+        SystemLanguageChangedBanner(
+            notice = systemLanguageChangeNotice,
+            onUndo = { previousLanguage ->
+                safeClick("home_language_undo") {
+                    AppLocale.setUserSelectedLanguage(activity ?: context, previousLanguage)
+                }
+            },
+            onDismiss = {
+                AppLocale.clearSystemLanguageChangeNotice(context)
+            }
+        )
+
         HomeAnnouncementBanner(
             announcement = featureFlags.homeAnnouncement,
             dismissedKey = dismissedHomeAnnouncementKey,
@@ -691,6 +711,116 @@ fun HomeAnnouncementBanner(
                 }
                 if (announcement.dismissible) {
                     IconButton(onClick = { onDismiss(currentDismissKey) }) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = closeLabel,
+                            tint = contentColor
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SystemLanguageChangedBanner(
+    notice: AppConfig.SystemLanguageChangeNotice?,
+    onUndo: (previousLanguage: String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val sizing = LocalGeoTowerUiSizing.current
+    val closeLabel = stringResource(R.string.appstrings_close)
+
+    AnimatedVisibility(
+        visible = notice != null,
+        enter = expandVertically() + fadeIn(),
+        exit = shrinkVertically() + fadeOut(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = sizing.spacing(16.dp), start = sizing.spacing(16.dp), end = sizing.spacing(16.dp))
+    ) {
+        if (notice != null) {
+            val newMessage = remember(notice, context) {
+                AppLocale.getStringForDisplayLanguage(
+                    context,
+                    notice.newLanguage,
+                    R.string.home_system_language_changed_message
+                )
+            }
+            val oldMessage = remember(notice, context) {
+                AppLocale.getStringForDisplayLanguage(
+                    context,
+                    notice.previousLanguage,
+                    R.string.home_system_language_changed_message
+                )
+            }
+            val undoNew = remember(notice, context) {
+                AppLocale.getStringForDisplayLanguage(
+                    context,
+                    notice.newLanguage,
+                    R.string.home_system_language_changed_undo
+                )
+            }
+            val undoOld = remember(notice, context) {
+                AppLocale.getStringForDisplayLanguage(
+                    context,
+                    notice.previousLanguage,
+                    R.string.home_system_language_changed_undo
+                )
+            }
+            val undoLabel = if (undoOld != undoNew) "$undoNew · $undoOld" else undoNew
+
+            val containerColor = MaterialTheme.colorScheme.secondaryContainer
+            val contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+
+            Surface(
+                color = containerColor,
+                shape = RoundedCornerShape(16.dp),
+                shadowElevation = 2.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = sizing.spacing(8.dp))
+            ) {
+                Row(
+                    modifier = Modifier.padding(sizing.spacing(16.dp)),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Language,
+                        contentDescription = null,
+                        tint = contentColor,
+                        modifier = Modifier.size(sizing.component(24.dp))
+                    )
+                    Spacer(modifier = Modifier.width(sizing.spacing(12.dp)))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = newMessage,
+                            color = contentColor,
+                            fontWeight = FontWeight.Bold,
+                            style = sizing.textStyle(MaterialTheme.typography.titleSmall)
+                        )
+                        if (oldMessage != newMessage) {
+                            Spacer(modifier = Modifier.height(sizing.spacing(2.dp)))
+                            Text(
+                                text = oldMessage,
+                                color = contentColor.copy(alpha = 0.85f),
+                                style = sizing.textStyle(MaterialTheme.typography.bodySmall)
+                            )
+                        }
+                        TextButton(
+                            onClick = { onUndo(notice.previousLanguage) },
+                            colors = ButtonDefaults.textButtonColors(contentColor = contentColor),
+                            contentPadding = PaddingValues(
+                                horizontal = sizing.spacing(0.dp),
+                                vertical = sizing.spacing(4.dp)
+                            )
+                        ) {
+                            Text(undoLabel, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    IconButton(onClick = onDismiss) {
                         Icon(
                             imageVector = Icons.Default.Close,
                             contentDescription = closeLabel,

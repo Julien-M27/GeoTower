@@ -52,7 +52,7 @@ data class WearLiveSiteSummaryDto(
 object WearWebApiClient {
     private const val TAG = "WearWebApiClient"
     private const val PRIMARY_BASE_URL = "https://api.geotower.fr/"
-    private const val MIRROR_BASE_URL = "https://api.cajejuma.fr/"
+    private const val MIRROR_BASE_URL = "https://geotower.cajejuma.fr/api/"
 
     @Volatile
     var currentServer: fr.geotower.wear.data.model.WearApiServer = fr.geotower.wear.data.model.WearApiServer.AUTO

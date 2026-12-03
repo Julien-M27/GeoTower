@@ -156,8 +156,9 @@ object RetrofitClient {
     }
 
     private fun Request.retargetTo(server: ApiServer): Request {
-        if (url.host.equals(server.host, ignoreCase = true)) return this
-        return newBuilder().url(url.newBuilder().host(server.host).build()).build()
+        val retargeted = ApiEndpoints.retargetHttpUrl(url, server)
+        if (retargeted == url) return this
+        return newBuilder().url(retargeted).build()
     }
 
     val currentClient: OkHttpClient by lazy {

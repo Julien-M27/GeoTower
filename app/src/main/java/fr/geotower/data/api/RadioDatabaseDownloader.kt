@@ -234,11 +234,7 @@ object RadioDatabaseDownloader {
     }
 
     internal fun isOfficialRadioDatabaseDownloadUrl(url: String): Boolean {
-        val uri = runCatching { URI(url) }.getOrNull() ?: return false
-        return uri.scheme.equals("https", ignoreCase = true) &&
-            uri.userInfo == null &&
-            ApiEndpoints.isOfficialApiHost(uri.host) &&
-            uri.path == "/api/v2/download/radio_db"
+        return ApiEndpoints.isOfficialApiUrl(url, "/api/v2/download/radio_db")
     }
 
     internal fun isValidRemoteRadioDatabaseInfo(

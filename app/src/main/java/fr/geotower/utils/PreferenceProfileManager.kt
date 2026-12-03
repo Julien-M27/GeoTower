@@ -1199,6 +1199,7 @@ object PreferenceProfileManager {
 
     fun refreshRuntimePreferences(context: Context) {
         val prefs = appPrefs(context)
+        AppLocale.clearSystemLanguageChangeNotice(context)
         AppConfig.appLanguage.value = prefs.getString("app_language", AppLocale.LANGUAGE_SYSTEM)
             ?: AppLocale.LANGUAGE_SYSTEM
         AppLocale.applyApplicationLocale(context, AppConfig.appLanguage.value)

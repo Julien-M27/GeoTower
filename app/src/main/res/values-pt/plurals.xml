@@ -123,4 +123,12 @@
         <item quantity="one">%1$d secção vem de uma versão mais recente e será ignorada</item>
         <item quantity="other">%1$d secções vêm de uma versão mais recente e serão ignoradas</item>
     </plurals>
+    <plurals name="trip_history_recorded">
+        <item quantity="one">%1$d trajeto concluído</item>
+        <item quantity="other">%1$d trajetos concluídos</item>
+    </plurals>
+    <plurals name="trip_history_photos_sent">
+        <item quantity="one">%1$d foto enviada</item>
+        <item quantity="other">%1$d fotos enviadas</item>
+    </plurals>
 </resources>

@@ -405,17 +405,13 @@ object DatabaseDownloader {
         url: String,
         expectedCountry: DatabaseCountry = DatabaseCountryStore.getActive()
     ): Boolean {
-        val uri = runCatching { URI(url) }.getOrNull() ?: return false
         val expectedPath = when (expectedCountry) {
             DatabaseCountry.CA -> "/api/v2/download/ca_db"
             DatabaseCountry.FR -> "/api/v2/download/db"
         }
         // Le miroir sert son propre manifeste, avec ses propres URLs : les deux hôtes officiels
         // sont acceptés (la signature du manifeste reste, elle, la garantie de fond).
-        return uri.scheme.equals("https", ignoreCase = true) &&
-            uri.userInfo == null &&
-            ApiEndpoints.isOfficialApiHost(uri.host) &&
-            uri.path == expectedPath
+        return ApiEndpoints.isOfficialApiUrl(url, expectedPath)
     }
 
     internal fun isValidRemoteDatabaseInfo(json: org.json.JSONObject): Boolean {

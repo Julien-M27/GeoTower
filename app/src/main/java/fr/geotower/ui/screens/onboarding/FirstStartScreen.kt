@@ -314,7 +314,7 @@ fun FirstStartScreen(
         wasBuilding = isBuilding
     }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var appLanguage by remember { mutableStateOf(prefs.getString("app_language", AppLocale.LANGUAGE_SYSTEM) ?: AppLocale.LANGUAGE_SYSTEM) }
+    val appLanguage by AppConfig.appLanguage
     var showLanguageSheet by remember { mutableStateOf(false) }
 
     // --- LECTURE RÉACTIVE DU THÈME ---
@@ -719,10 +719,7 @@ fun FirstStartScreen(
         fr.geotower.ui.components.LanguageSheet(
             current = appLanguage,
             onSelect = { nouvelleLangue ->
-                appLanguage = nouvelleLangue
-                AppConfig.appLanguage.value = nouvelleLangue
-                AppLocale.applyApplicationLocale(activity ?: context, nouvelleLangue)
-                prefs.edit().putString("app_language", nouvelleLangue).apply()
+                AppLocale.setUserSelectedLanguage(activity ?: context, nouvelleLangue)
             },
             onDismiss = { showLanguageSheet = false },
             sheetState = sheetState,

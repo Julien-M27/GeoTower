@@ -22,8 +22,8 @@ private val OFFICIAL_ANNOUNCEMENT_URLS = listOf(
     ),
     // Miroir de secours : il sert les mêmes annonces quand le principal est injoignable.
     OfficialAnnouncementUrl(
-        host = "api.cajejuma.fr",
-        pathPrefixes = listOf("/status", "/api/", "/geotower/")
+        host = "geotower.cajejuma.fr",
+        pathPrefixes = listOf("/api/status", "/api/api/", "/api/geotower/", "/geotower/")
     ),
     OfficialAnnouncementUrl(
         host = "cajejuma.fr",

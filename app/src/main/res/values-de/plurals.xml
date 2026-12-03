@@ -123,4 +123,12 @@
         <item quantity="one">%1$d Abschnitt stammt aus einer neueren Version und wird übergangen</item>
         <item quantity="other">%1$d Abschnitte stammen aus einer neueren Version und werden übergangen</item>
     </plurals>
+    <plurals name="trip_history_recorded">
+        <item quantity="one">%1$d abgeschlossene Route</item>
+        <item quantity="other">%1$d abgeschlossene Routen</item>
+    </plurals>
+    <plurals name="trip_history_photos_sent">
+        <item quantity="one">%1$d Foto gesendet</item>
+        <item quantity="other">%1$d Fotos gesendet</item>
+    </plurals>
 </resources>

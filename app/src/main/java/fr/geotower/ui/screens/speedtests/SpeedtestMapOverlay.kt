@@ -81,78 +81,93 @@ class SpeedtestMapOverlay : FolderOverlay() {
     }
 
     companion object {
+        fun thumbnailTargetPx(context: Context): Int {
+            val density = context.resources.displayMetrics.density
+            val cardW = (56f * density).toInt()
+            val pad = 4f * density
+            return (cardW - pad * 2f).toInt().coerceAtLeast(64)
+        }
+
+        fun buildThumbnailCardBitmap(
+            context: Context,
+            thumbBitmap: Bitmap?,
+            recycleSource: Boolean = true
+        ): Bitmap {
+            val density = context.resources.displayMetrics.density
+            fun dp(value: Float): Float = value * density
+
+            val cardW = dp(56f).toInt()
+            val cardH = dp(56f).toInt()
+            val pointerH = dp(7f).toInt()
+            val totalH = cardH + pointerH
+            val pad = dp(4f)
+            val corner = dp(10f)
+
+            val output = Bitmap.createBitmap(cardW, totalH, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(output)
+
+            // Fond carte blanc + bordure légère
+            val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+                style = Paint.Style.FILL
+            }
+            val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.argb(90, 30, 41, 59)
+                style = Paint.Style.STROKE
+                strokeWidth = dp(1.2f)
+            }
+
+            val cardRect = RectF(dp(1f), dp(1f), cardW - dp(1f), cardH - dp(1f))
+            canvas.drawRoundRect(cardRect, corner, corner, bgPaint)
+            canvas.drawRoundRect(cardRect, corner, corner, borderPaint)
+
+            // Petite pointe en bas de la case
+            val pointerPath = Path().apply {
+                val cx = cardW / 2f
+                moveTo(cx - dp(6f), cardH - dp(1.5f))
+                lineTo(cx, totalH - dp(1f))
+                lineTo(cx + dp(6f), cardH - dp(1.5f))
+                close()
+            }
+            canvas.drawPath(pointerPath, bgPaint)
+
+            // Miniature carrée rognée
+            val thumbRect = RectF(pad, pad, cardW - pad, cardH - pad)
+            if (thumbBitmap != null && !thumbBitmap.isRecycled) {
+                val saveCount = canvas.save()
+                val clipPath = Path().apply {
+                    addRoundRect(thumbRect, dp(6f), dp(6f), Path.Direction.CW)
+                }
+                canvas.clipPath(clipPath)
+
+                // Center crop
+                val srcSize = minOf(thumbBitmap.width, thumbBitmap.height)
+                val srcX = (thumbBitmap.width - srcSize) / 2
+                val srcY = (thumbBitmap.height - srcSize) / 2
+                val srcRect = Rect(srcX, srcY, srcX + srcSize, srcY + srcSize)
+                canvas.drawBitmap(thumbBitmap, srcRect, thumbRect, Paint(Paint.FILTER_BITMAP_FLAG))
+                canvas.restoreToCount(saveCount)
+                if (recycleSource) {
+                    thumbBitmap.recycle()
+                }
+            } else {
+                val fallbackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.rgb(226, 232, 240)
+                }
+                canvas.drawRoundRect(thumbRect, dp(6f), dp(6f), fallbackPaint)
+            }
+
+            return output
+        }
+
         fun buildSpeedtestMarkerBitmap(
             context: Context,
             entry: SpeedtestEntryEntity
         ): Bitmap {
-        val density = context.resources.displayMetrics.density
-        fun dp(value: Float): Float = value * density
-
-        val cardW = dp(56f).toInt()
-        val cardH = dp(56f).toInt()
-        val pointerH = dp(7f).toInt()
-        val totalH = cardH + pointerH
-        val pad = dp(4f)
-        val corner = dp(10f)
-
-        val output = Bitmap.createBitmap(cardW, totalH, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(output)
-
-        // Fond carte blanc + bordure légère
-        val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
-            style = Paint.Style.FILL
+            val imageFile = SpeedtestRepository.imageFile(context, entry.imageFileName)
+            val thumbBitmap = decodeSampledBitmap(imageFile.absolutePath, thumbnailTargetPx(context))
+            return buildThumbnailCardBitmap(context, thumbBitmap, recycleSource = true)
         }
-        val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(90, 30, 41, 59)
-            style = Paint.Style.STROKE
-            strokeWidth = dp(1.2f)
-        }
-
-        val cardRect = RectF(dp(1f), dp(1f), cardW - dp(1f), cardH - dp(1f))
-        canvas.drawRoundRect(cardRect, corner, corner, bgPaint)
-        canvas.drawRoundRect(cardRect, corner, corner, borderPaint)
-
-        // Petite pointe en bas de la case
-        val pointerPath = Path().apply {
-            val cx = cardW / 2f
-            moveTo(cx - dp(6f), cardH - dp(1.5f))
-            lineTo(cx, totalH - dp(1f))
-            lineTo(cx + dp(6f), cardH - dp(1.5f))
-            close()
-        }
-        canvas.drawPath(pointerPath, bgPaint)
-
-        // Miniature carrée rognée de la capture
-        val thumbSize = cardW - pad * 2f
-        val thumbRect = RectF(pad, pad, cardW - pad, cardH - pad)
-        val imageFile = SpeedtestRepository.imageFile(context, entry.imageFileName)
-        val thumbBitmap = decodeSampledBitmap(imageFile.absolutePath, thumbSize.toInt().coerceAtLeast(64))
-
-        if (thumbBitmap != null) {
-            val saveCount = canvas.save()
-            val clipPath = Path().apply {
-                addRoundRect(thumbRect, dp(6f), dp(6f), Path.Direction.CW)
-            }
-            canvas.clipPath(clipPath)
-
-            // Center crop
-            val srcSize = minOf(thumbBitmap.width, thumbBitmap.height)
-            val srcX = (thumbBitmap.width - srcSize) / 2
-            val srcY = (thumbBitmap.height - srcSize) / 2
-            val srcRect = Rect(srcX, srcY, srcX + srcSize, srcY + srcSize)
-            canvas.drawBitmap(thumbBitmap, srcRect, thumbRect, Paint(Paint.FILTER_BITMAP_FLAG))
-            canvas.restoreToCount(saveCount)
-            thumbBitmap.recycle()
-        } else {
-            val fallbackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(226, 232, 240)
-            }
-            canvas.drawRoundRect(thumbRect, dp(6f), dp(6f), fallbackPaint)
-        }
-
-        return output
-    }
 
     private fun decodeSampledBitmap(path: String, targetPx: Int): Bitmap? {
         return runCatching {

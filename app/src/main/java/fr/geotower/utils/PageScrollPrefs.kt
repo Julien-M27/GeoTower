@@ -42,6 +42,7 @@ object PageScrollPrefs {
     const val PHOTO_UPLOAD_HISTORY = "photo_upload_history"
     const val SHARE_HISTORY = "share_history"
     const val NOTIFICATION_HISTORY = "notification_history"
+    const val TRIP_HISTORY = "trip_history"
     const val DEPARTMENT_STATS = "department_stats"
     const val TRIPS = "trips"
     const val HIDDEN_SITES = "hidden_sites"
@@ -93,6 +94,7 @@ object PageScrollPrefs {
         PHOTO_UPLOAD_HISTORY,
         SHARE_HISTORY,
         NOTIFICATION_HISTORY,
+        TRIP_HISTORY,
         HIDDEN_SITES,
         PHOTO_REPORTS
     )
@@ -109,7 +111,7 @@ object PageScrollPrefs {
     fun defaultEnabled(aid: Aid, page: String): Boolean = when {
         page == NEARBY && (aid == Aid.TOP || aid == Aid.BOTTOM) -> true
         page == CHANGELOGS -> true
-        page in setOf(PHOTO_UPLOAD_HISTORY, SHARE_HISTORY, NOTIFICATION_HISTORY, PHOTO_REPORTS) && aid == Aid.BAR -> true
+        page in setOf(PHOTO_UPLOAD_HISTORY, SHARE_HISTORY, NOTIFICATION_HISTORY, TRIP_HISTORY, PHOTO_REPORTS) && aid == Aid.BAR -> true
         else -> false
     }
 

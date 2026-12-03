@@ -412,10 +412,16 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun attachBaseContext(newBase: Context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            // Android 13+ applique déjà LocaleManager.applicationLocales au contexte de base ;
+            // ne pas le réécrire depuis SharedPreferences qui peut être obsolète si modifié dans les paramètres Android.
+            super.attachBaseContext(newBase)
+            return
+        }
         // API < 33 ne propose pas de locale par application. Il faut donc appliquer la langue
         // avant la création de l'Activity, sinon les fenêtres des feuilles modales utilisent les
         // Resources par défaut même si le contenu Compose principal est déjà traduit.
-        val preferences = newBase.getSharedPreferences("GeoTowerPrefs", Context.MODE_PRIVATE)
+        val preferences = newBase.getSharedPreferences(PreferenceStores.APP, Context.MODE_PRIVATE)
         val language = preferences.getString("app_language", AppLocale.LANGUAGE_SYSTEM)
             ?: AppLocale.LANGUAGE_SYSTEM
         super.attachBaseContext(AppLocale.localizedContext(newBase, language))
@@ -516,6 +522,7 @@ class MainActivity : ComponentActivity() {
     // 🌟 2. ATTRAPER LE CLIC QUAND L'APP EST EN ARRIÈRE-PLAN
     override fun onResume() {
         super.onResume()
+        AppLocale.syncApplicationLanguage(this)
         lifecycleScope.launch {
             RemoteFeatureFlags.refreshIfNeeded(this@MainActivity, force = true)
         }
@@ -840,16 +847,7 @@ class MainActivity : ComponentActivity() {
 
         // --- LECTURE ET DÉTECTION DE LA LANGUE DÈS LE LANCEMENT ---
         val appPrefs = getSharedPreferences(PreferenceStores.APP, Context.MODE_PRIVATE)
-
-        if (!appPrefs.contains("app_language")) {
-            // Premier lancement : On définit le choix sur "Système" par défaut
-            appPrefs.edit().putString("app_language", AppLocale.LANGUAGE_SYSTEM).apply()
-            AppConfig.appLanguage.value = AppLocale.LANGUAGE_SYSTEM
-        } else {
-            // L'utilisateur a déjà une langue sauvegardée (ou "Système")
-            AppConfig.appLanguage.value = appPrefs.getString("app_language", AppLocale.LANGUAGE_SYSTEM) ?: AppLocale.LANGUAGE_SYSTEM
-        }
-        AppLocale.applyApplicationLocale(this, AppConfig.appLanguage.value)
+        AppLocale.syncApplicationLanguage(this)
 
         // ========================================================
         // NOUVEAU : CHARGEMENT DE TOUS LES AUTRES PARAMÈTRES
@@ -1750,7 +1748,19 @@ class MainActivity : ComponentActivity() {
                                         onOpenPhotoUploadHistory = { navController.navigate("photo_upload_history") },
                                         onOpenPhotoReports = { navController.navigate("photo_reports") },
                                         onOpenShareHistory = { navController.navigate("share_history") },
-                                        onOpenNotificationHistory = { navController.navigate("notification_history") }
+                                        onOpenNotificationHistory = { navController.navigate("notification_history") },
+                                        onOpenTripHistory = { navController.navigate("trip_history") }
+                                    )
+                                }
+                            }
+
+                            composable("trip_history") {
+                                Box(modifier = Modifier.padding(screenPadding)) {
+                                    fr.geotower.ui.screens.settings.TripHistoryScreen(
+                                        onNavigateBack = { navController.popBackStack() },
+                                        onOpenTrip = { plan ->
+                                            navController.navigate("map?tripId=${Uri.encode(plan.id)}")
+                                        }
                                     )
                                 }
                             }
