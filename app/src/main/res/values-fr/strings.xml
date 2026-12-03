@@ -3066,6 +3066,7 @@
     <string name="appstrings_release_v2142_summary_speedtests_ocr_max_priority_and_raw_text">Priorité aux débits principaux sur les valeurs MAX en OCR et affichage du texte OCR détecté dans les détails</string>
     <string name="appstrings_release_v2143_summary_speedtests_ocr_dual_pass_and_decimals">Double passe OCR à échelle réduite pour les grands chiffres et normalisation des décimales espacées dans les speedtests</string>
     <string name="appstrings_release_v2144_summary_speedtests_map_thumbnails_and_translations">Miniatures des speedtests géolocalisés sur la carte, partage et copie OCR, et traductions complètes de l\'interface</string>
+    <string name="appstrings_release_v2168_summary_map_filter_summary_order">Respect de l\'ordre des technologies et fréquences dans le résumé des filtres de la carte</string>
     <string name="appstrings_release_v2167_summary_photos_trips_help_and_mirror">Photos de sites sur la carte, historique des trajets, aide illustrée et nouveau serveur miroir</string>
     <string name="appstrings_release_v2166_summary_department_map_and_ui_polish">Affichage des antennes par département sur la carte, sélecteur de support unifié et améliorations d\'interface</string>
     <string name="appstrings_release_v2165_summary_3d_pylon_badge_orientation">Maintien de l\'orientation verticale du macaron opérateur sur les pylônes en 3D</string>

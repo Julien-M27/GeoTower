@@ -3077,6 +3077,7 @@
     <string name="appstrings_release_v2142_summary_speedtests_ocr_max_priority_and_raw_text">Prioritized main speed values over chart MAX peaks in OCR and added raw OCR text viewer in speedtest details</string>
     <string name="appstrings_release_v2143_summary_speedtests_ocr_dual_pass_and_decimals">Dual-scale OCR pass for large display digits and spaced decimal normalization in speedtests</string>
     <string name="appstrings_release_v2144_summary_speedtests_map_thumbnails_and_translations">Clickable speedtest thumbnails on the map, speedtest image sharing and OCR copy, and complete UI translations</string>
+    <string name="appstrings_release_v2168_summary_map_filter_summary_order">Respect technology and frequency display order in the active map filter summary</string>
     <string name="appstrings_release_v2167_summary_photos_trips_help_and_mirror">Site photos on map, trip history, illustrated help, and updated mirror server</string>
     <string name="appstrings_release_v2166_summary_department_map_and_ui_polish">View department antennas directly on the map, unified support picker, and UI refinements</string>
     <string name="appstrings_release_v2165_summary_3d_pylon_badge_orientation">Keep operator badge upright on 3D pylon markers when rotating the map</string>
