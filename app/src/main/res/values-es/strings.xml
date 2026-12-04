@@ -3064,6 +3064,7 @@
     <string name="appstrings_release_v2142_summary_speedtests_ocr_max_priority_and_raw_text">Prioridad a las velocidades principales frente a los picos MAX en OCR y visualización del texto OCR detectado en los detalles</string>
     <string name="appstrings_release_v2143_summary_speedtests_ocr_dual_pass_and_decimals">Doble pasada OCR a escala reducida para cifras grandes y normalización de decimales espaciados en speedtests</string>
     <string name="appstrings_release_v2144_summary_speedtests_map_thumbnails_and_translations">Miniaturas interactivas de speedtests en el mapa, compartir imagen y copiar OCR, y traducciones completas de la interfaz</string>
+    <string name="appstrings_release_v2169_summary_compass_ar_viewfinder">Nuevo modo Visor AR en la Brújula para localizar antenas cercanas con la cámara</string>
     <string name="appstrings_release_v2168_summary_map_filter_summary_order">Orden de tecnologías y frecuencias respetado en el resumen de filtros del mapa</string>
     <string name="appstrings_release_v2167_summary_photos_trips_help_and_mirror">Fotos de emplazamientos en el mapa, historial de viajes, ayuda ilustrada y servidor espejo actualizado</string>
     <string name="appstrings_release_v2166_summary_department_map_and_ui_polish">Vista directa de antenas por departamento en el mapa, selector de soporte unificado y mejoras de interfaz</string>
@@ -3606,4 +3607,16 @@
     <string name="trip_history_reset_title">¿Restablecer progreso?</string>
     <string name="trip_history_reset_desc">Se desmarcarán las etapas visitadas de este trayecto y se quitará de este historial, sin eliminar su ruta.</string>
     <string name="trip_history_reset_confirm">Restablecer</string>
+    <string name="compass_ar_mode">Visor AR</string>
+    <string name="compass_classic_mode">Brújula</string>
+    <string name="compass_ar_permission_title">Acceso a la cámara requerido</string>
+    <string name="compass_ar_permission_desc">Permite el acceso a la cámara para superponer las torres cercanas sobre el vídeo en directo.</string>
+    <string name="compass_ar_grant_permission">Permitir cámara</string>
+    <string name="compass_ar_open_settings">Abrir ajustes</string>
+    <string name="compass_ar_camera_unavailable">Cámara trasera no disponible en este dispositivo.</string>
+    <string name="compass_ar_visible_count">%1$d en pantalla · %2$d en %3$s</string>
+    <string name="compass_ar_no_sites">No hay antenas en este radio</string>
+    <string name="compass_ar_active">Activa</string>
+    <string name="compass_ar_inactive">Inactiva</string>
+    <string name="compass_ar_aimed_site">En el visor</string>
 </resources>

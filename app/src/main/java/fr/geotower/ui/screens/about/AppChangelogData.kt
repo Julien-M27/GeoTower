@@ -27,10 +27,16 @@ data class ChangelogMilestone(
 object AppChangelogRepository {
     val milestones: List<ChangelogMilestone> = listOf(
         ChangelogMilestone(
-            versionName = "2.1.68",
-            releaseDate = "2026-12-03",
+            versionName = "2.1.69",
+            releaseDate = "2026-12-04",
             isCurrent = true,
             badge = MilestoneBadge.CURRENT,
+            summary = "Nouveau mode Viseur AR dans la Boussole pour repérer les antennes à la caméra",
+            itemResIds = listOf(R.string.appstrings_release_v2169_summary_compass_ar_viewfinder)
+        ),
+        ChangelogMilestone(
+            versionName = "2.1.68",
+            releaseDate = "2026-12-03",
             summary = "Respect de l'ordre des technologies et fréquences dans le résumé des filtres de la carte",
             itemResIds = listOf(R.string.appstrings_release_v2168_summary_map_filter_summary_order)
         ),

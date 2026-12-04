@@ -3064,6 +3064,7 @@
     <string name="appstrings_release_v2142_summary_speedtests_ocr_max_priority_and_raw_text">Priorisierung der Hauptgeschwindigkeiten vor MAX-Spitzen in der OCR und Anzeige des erkannten OCR-Textes in den Details</string>
     <string name="appstrings_release_v2143_summary_speedtests_ocr_dual_pass_and_decimals">Zweiter OCR-Durchlauf mit reduzierter Skalierung für große Ziffern und Normalisierung getrennter Dezimalstellen bei Speedtests</string>
     <string name="appstrings_release_v2144_summary_speedtests_map_thumbnails_and_translations">Klickbare Speedtest-Vorschaubilder auf der Karte, Teilen/Kopieren von OCR-Text und vollständige Oberflächenübersetzungen</string>
+    <string name="appstrings_release_v2169_summary_compass_ar_viewfinder">Neuer AR-Suchermodus im Kompass zur Anzeige naher Antennen über die Kamera</string>
     <string name="appstrings_release_v2168_summary_map_filter_summary_order">Reihenfolge von Technologien und Frequenzen in der aktiven Kartenfilter-Zusammenfassung</string>
     <string name="appstrings_release_v2167_summary_photos_trips_help_and_mirror">Standortfotos auf der Karte, Routenverlauf, illustrierte Hilfe und aktualisierter Spiegelserver</string>
     <string name="appstrings_release_v2166_summary_department_map_and_ui_polish">Antennen pro Département direkt auf der Karte anzeigen, einheitliche Mastauswahl und UI-Verbesserungen</string>
@@ -3606,4 +3607,16 @@
     <string name="trip_history_reset_title">Fortschritt zurücksetzen?</string>
     <string name="trip_history_reset_desc">Besuchte Etappen dieser Route werden aufgehoben und die Route wird aus diesem Verlauf entfernt, ohne die Strecke zu löschen.</string>
     <string name="trip_history_reset_confirm">Zurücksetzen</string>
+    <string name="compass_ar_mode">AR-Sucher</string>
+    <string name="compass_classic_mode">Kompass</string>
+    <string name="compass_ar_permission_title">Kamerazugriff erforderlich</string>
+    <string name="compass_ar_permission_desc">Erlauben Sie den Kamerazugriff, um nahe Sendemasten im Live-Videobild einzublenden.</string>
+    <string name="compass_ar_grant_permission">Kamera erlauben</string>
+    <string name="compass_ar_open_settings">Einstellungen öffnen</string>
+    <string name="compass_ar_camera_unavailable">Rückkamera auf diesem Gerät nicht verfügbar.</string>
+    <string name="compass_ar_visible_count">%1$d im Sichtfeld · %2$d innerhalb von %3$s</string>
+    <string name="compass_ar_no_sites">Keine Antennen in dieser Reichweite</string>
+    <string name="compass_ar_active">Aktiv</string>
+    <string name="compass_ar_inactive">Inaktiv</string>
+    <string name="compass_ar_aimed_site">Im Visier</string>
 </resources>
