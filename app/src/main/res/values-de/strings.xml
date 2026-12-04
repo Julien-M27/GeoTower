@@ -3064,6 +3064,7 @@
     <string name="appstrings_release_v2142_summary_speedtests_ocr_max_priority_and_raw_text">Priorisierung der Hauptgeschwindigkeiten vor MAX-Spitzen in der OCR und Anzeige des erkannten OCR-Textes in den Details</string>
     <string name="appstrings_release_v2143_summary_speedtests_ocr_dual_pass_and_decimals">Zweiter OCR-Durchlauf mit reduzierter Skalierung für große Ziffern und Normalisierung getrennter Dezimalstellen bei Speedtests</string>
     <string name="appstrings_release_v2144_summary_speedtests_map_thumbnails_and_translations">Klickbare Speedtest-Vorschaubilder auf der Karte, Teilen/Kopieren von OCR-Text und vollständige Oberflächenübersetzungen</string>
+    <string name="appstrings_release_v2170_summary_compass_calibration_dialog">Kompass-Kalibrierung mit Sensorgenauigkeitsanzeige und manuellem Azimut-Ausgleich</string>
     <string name="appstrings_release_v2169_summary_compass_ar_viewfinder">Neuer AR-Suchermodus im Kompass zur Anzeige naher Antennen über die Kamera</string>
     <string name="appstrings_release_v2168_summary_map_filter_summary_order">Reihenfolge von Technologien und Frequenzen in der aktiven Kartenfilter-Zusammenfassung</string>
     <string name="appstrings_release_v2167_summary_photos_trips_help_and_mirror">Standortfotos auf der Karte, Routenverlauf, illustrierte Hilfe und aktualisierter Spiegelserver</string>
@@ -3619,4 +3620,15 @@
     <string name="compass_ar_active">Aktiv</string>
     <string name="compass_ar_inactive">Inaktiv</string>
     <string name="compass_ar_aimed_site">Im Visier</string>
+    <string name="compass_calibrate_action">Kompass kalibrieren</string>
+    <string name="compass_calibrate_title">Kompasskalibrierung</string>
+    <string name="compass_calibrate_desc">Bewegen Sie das Smartphone in einer Achterbahn (∞) durch die Luft und neigen Sie es in alle Richtungen, bis die Genauigkeit Hoch erreicht.</string>
+    <string name="compass_calibrate_accuracy_label">Sensorgenauigkeit: %1$s</string>
+    <string name="compass_calibrate_accuracy_high">Hoch</string>
+    <string name="compass_calibrate_accuracy_medium">Mittel</string>
+    <string name="compass_calibrate_accuracy_low">Niedrig</string>
+    <string name="compass_calibrate_accuracy_unreliable">Unzuverlässig</string>
+    <string name="compass_calibrate_offset_label">Manuelle Korrektur: %1$s</string>
+    <string name="compass_calibrate_offset_reset">Zurücksetzen (0°)</string>
+    <string name="compass_calibrate_done">Fertig</string>
 </resources>

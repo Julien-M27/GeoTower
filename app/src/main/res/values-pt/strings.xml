@@ -3064,6 +3064,7 @@
     <string name="appstrings_release_v2142_summary_speedtests_ocr_max_priority_and_raw_text">Prioridade às velocidades principais sobre os picos MAX em OCR e visualização do texto OCR detetado nos detalhes</string>
     <string name="appstrings_release_v2143_summary_speedtests_ocr_dual_pass_and_decimals">Dupla passagem OCR em escala reduzida para dígitos grandes e normalização de decimais espaçados nos speedtests</string>
     <string name="appstrings_release_v2144_summary_speedtests_map_thumbnails_and_translations">Miniaturas clicáveis de speedtests no mapa, partilha e cópia OCR, e traduções completas da interface</string>
+    <string name="appstrings_release_v2170_summary_compass_calibration_dialog">Calibração da bússola com indicador de precisão do sensor e correção manual de azimute</string>
     <string name="appstrings_release_v2169_summary_compass_ar_viewfinder">Novo modo Visor AR na Bússola para localizar antenas próximas com a câmara</string>
     <string name="appstrings_release_v2168_summary_map_filter_summary_order">Ordem das tecnologias e frequências respeitada no resumo dos filtros do mapa</string>
     <string name="appstrings_release_v2167_summary_photos_trips_help_and_mirror">Fotos de locais no mapa, histórico de trajetos, ajuda ilustrada e servidor espelho atualizado</string>
@@ -3619,4 +3620,15 @@
     <string name="compass_ar_active">Ativa</string>
     <string name="compass_ar_inactive">Inativa</string>
     <string name="compass_ar_aimed_site">Na mira</string>
+    <string name="compass_calibrate_action">Calibrar bússola</string>
+    <string name="compass_calibrate_title">Calibração da bússola</string>
+    <string name="compass_calibrate_desc">Mova o telemóvel em forma de 8 (∞) no ar, inclinando-o em todas as direções até atingir precisão Alta.</string>
+    <string name="compass_calibrate_accuracy_label">Precisão do sensor: %1$s</string>
+    <string name="compass_calibrate_accuracy_high">Alta</string>
+    <string name="compass_calibrate_accuracy_medium">Média</string>
+    <string name="compass_calibrate_accuracy_low">Baixa</string>
+    <string name="compass_calibrate_accuracy_unreliable">Pouco fiável</string>
+    <string name="compass_calibrate_offset_label">Correção manual: %1$s</string>
+    <string name="compass_calibrate_offset_reset">Repor (0°)</string>
+    <string name="compass_calibrate_done">Concluir</string>
 </resources>
