@@ -48,6 +48,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.ScreenRotation
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -70,6 +71,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -155,7 +157,11 @@ fun CompassScreen(
     var showAccuracy by remember { mutableStateOf(prefs.getBoolean("show_compass_accuracy", true)) }
     var compassOrder by remember { mutableStateOf(prefs.getString("compass_order", "location,gps,accuracy")!!.split(",")) }
     var showCompassSettingsSheet by remember { mutableStateOf(false) }
-    var isArMode by remember { mutableStateOf(false) }
+    var showCalibrationDialog by remember { mutableStateOf(false) }
+    var manualAzimuthOffsetDeg by remember {
+        mutableFloatStateOf(prefs.getFloat("compass_azimuth_offset_deg", 0f))
+    }
+    var isArMode by rememberSaveable { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
     val rawAntennasList by viewModel.antennas.collectAsState()
     val isCompassLoading by viewModel.isLoading.collectAsState()
@@ -203,6 +209,7 @@ fun CompassScreen(
     var displayAzimuth by remember { mutableIntStateOf(0) }
     var hasCompassSensor by remember { mutableStateOf(true) }
     var isCompassLowAccuracy by remember { mutableStateOf(false) }
+    var compassSensorAccuracy by remember { mutableIntStateOf(SensorManager.SENSOR_STATUS_ACCURACY_HIGH) }
 
     // --- LECTURE DES TRADUCTIONS (Dans le contexte sécurisé) ---
     val txtSearching = stringResource(R.string.appstrings_searching)
@@ -234,7 +241,7 @@ fun CompassScreen(
         }
     }
 
-    DisposableEffect(screenRotation, isArMode) {
+    DisposableEffect(screenRotation, isArMode, manualAzimuthOffsetDeg) {
         if (isArMode) {
             return@DisposableEffect onDispose {}
         }
@@ -287,7 +294,7 @@ fun CompassScreen(
                 }
 
                 val computedAzimuth = newAzimuth ?: return
-                val trueAzimuth = (computedAzimuth + magneticDeclination + 360f) % 360f
+                val trueAzimuth = (computedAzimuth + magneticDeclination + manualAzimuthOffsetDeg + 360f) % 360f
 
                 // Chemin le plus court pour l'animation
                 var delta = trueAzimuth - (continuousAzimuth % 360f)
@@ -315,6 +322,7 @@ fun CompassScreen(
             }
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {
                 if (sensor?.type == Sensor.TYPE_MAGNETIC_FIELD || sensor?.type == Sensor.TYPE_ROTATION_VECTOR) {
+                    compassSensorAccuracy = accuracy
                     isCompassLowAccuracy = accuracy == SensorManager.SENSOR_STATUS_UNRELIABLE ||
                         accuracy == SensorManager.SENSOR_STATUS_ACCURACY_LOW
                 }
@@ -584,7 +592,15 @@ fun CompassScreen(
                 backgroundColor = compassBg,
                 contentColor = oncompassBg,
                 backEnabled = !safeBackNavigation.isLocked,
+                actionsWidth = 144.dp,
                 actions = {
+                    IconButton(onClick = { showCalibrationDialog = true }) {
+                        Icon(
+                            imageVector = Icons.Default.ScreenRotation,
+                            contentDescription = stringResource(R.string.compass_calibrate_action),
+                            tint = if (isCompassLowAccuracy) Color(0xFFED6C02) else oncompassBg
+                        )
+                    }
                     IconButton(onClick = { isArMode = !isArMode }) {
                         Icon(
                             imageVector = if (isArMode) Icons.Default.Explore else Icons.Default.CameraAlt,
@@ -629,6 +645,12 @@ fun CompassScreen(
             CompassArViewfinder(
                 sites = arSites,
                 magneticDeclinationDeg = magneticDeclination,
+                manualAzimuthOffsetDeg = manualAzimuthOffsetDeg,
+                onSensorAccuracyChanged = { accuracy ->
+                    compassSensorAccuracy = accuracy
+                    isCompassLowAccuracy = accuracy == SensorManager.SENSOR_STATUS_UNRELIABLE ||
+                        accuracy == SensorManager.SENSOR_STATUS_ACCURACY_LOW
+                },
                 onSiteClick = { site ->
                     prefs.edit()
                         .putFloat("clicked_lat", site.latitude.toFloat())
@@ -939,6 +961,18 @@ fun CompassScreen(
             }
         }
         }
+    }
+
+    if (showCalibrationDialog) {
+        CompassCalibrationDialog(
+            sensorAccuracy = compassSensorAccuracy,
+            manualOffsetDeg = manualAzimuthOffsetDeg,
+            onManualOffsetChange = { offset ->
+                manualAzimuthOffsetDeg = offset
+                prefs.edit().putFloat("compass_azimuth_offset_deg", offset).apply()
+            },
+            onDismiss = { showCalibrationDialog = false }
+        )
     }
 
     if (showCompassSettingsSheet) {

@@ -259,6 +259,8 @@ internal fun projectSiteToArScreen(
 fun CompassArViewfinder(
     sites: List<ArSiteItem>,
     magneticDeclinationDeg: Float,
+    manualAzimuthOffsetDeg: Float = 0f,
+    onSensorAccuracyChanged: (Int) -> Unit = {},
     onSiteClick: (ArSiteItem) -> Unit,
     onExitAr: () -> Unit,
     modifier: Modifier = Modifier
@@ -296,7 +298,7 @@ fun CompassArViewfinder(
 
     val displayRotation = remember(context) { arDisplayRotation(context) }
 
-    DisposableEffect(displayRotation, magneticDeclinationDeg) {
+    DisposableEffect(displayRotation, magneticDeclinationDeg, manualAzimuthOffsetDeg) {
         val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
         val rotationSensor = sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
         val accelSensor = if (rotationSensor == null) sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) else null
@@ -315,7 +317,11 @@ fun CompassArViewfinder(
                 when (event.sensor.type) {
                     Sensor.TYPE_ROTATION_VECTOR -> {
                         SensorManager.getRotationMatrixFromVector(rotMatrix, event.values)
-                        orient = computeArCameraOrientation(rotMatrix, displayRotation, magneticDeclinationDeg)
+                        orient = computeArCameraOrientation(
+                            rotMatrix,
+                            displayRotation,
+                            magneticDeclinationDeg + manualAzimuthOffsetDeg
+                        )
                     }
                     Sensor.TYPE_ACCELEROMETER -> {
                         System.arraycopy(event.values, 0, gravity, 0, 3)
@@ -328,7 +334,11 @@ fun CompassArViewfinder(
                 }
                 if (orient == null && hasGravity && hasMag) {
                     if (SensorManager.getRotationMatrix(rotMatrix, inclMatrix, gravity, geomagnetic)) {
-                        orient = computeArCameraOrientation(rotMatrix, displayRotation, magneticDeclinationDeg)
+                        orient = computeArCameraOrientation(
+                            rotMatrix,
+                            displayRotation,
+                            magneticDeclinationDeg + manualAzimuthOffsetDeg
+                        )
                     }
                 }
                 orient?.let { measured ->
@@ -343,7 +353,11 @@ fun CompassArViewfinder(
                 }
             }
 
-            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {
+                if (sensor?.type == Sensor.TYPE_MAGNETIC_FIELD || sensor?.type == Sensor.TYPE_ROTATION_VECTOR) {
+                    onSensorAccuracyChanged(accuracy)
+                }
+            }
         }
 
         if (rotationSensor != null) {
