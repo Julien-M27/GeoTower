@@ -3064,6 +3064,7 @@
     <string name="appstrings_release_v2142_summary_speedtests_ocr_max_priority_and_raw_text">Priorità alle velocità principali rispetto ai picchi MAX in OCR e visualizzazione del testo OCR rilevato nei dettagli</string>
     <string name="appstrings_release_v2143_summary_speedtests_ocr_dual_pass_and_decimals">Doppia passata OCR in scala ridotta per le cifre grandi e normalizzazione dei decimali spaziati negli speedtest</string>
     <string name="appstrings_release_v2144_summary_speedtests_map_thumbnails_and_translations">Miniature cliccabili degli speedtest sulla mappa, condivisione e copia OCR, e traduzioni complete dell\'interfaccia</string>
+    <string name="appstrings_release_v2169_summary_compass_ar_viewfinder">Nuova modalità Mirino AR nella Bussola per individuare le antenne vicine con la fotocamera</string>
     <string name="appstrings_release_v2168_summary_map_filter_summary_order">Ordine di tecnologie e frequenze rispettato nel riepilogo dei filtri della mappa</string>
     <string name="appstrings_release_v2167_summary_photos_trips_help_and_mirror">Foto dei siti sulla mappa, cronologia viaggi, guida illustrata e server mirror aggiornato</string>
     <string name="appstrings_release_v2166_summary_department_map_and_ui_polish">Visualizzazione delle antenne per dipartimento sulla mappa, selettore supporto unificato e miglioramenti UI</string>
@@ -3606,4 +3607,16 @@
     <string name="trip_history_reset_title">Ripristinare l\'avanzamento?</string>
     <string name="trip_history_reset_desc">Le tappe visitate di questo percorso verranno deselezionate e il percorso sarà rimosso da questa cronologia, senza eliminare l\'itinerario.</string>
     <string name="trip_history_reset_confirm">Ripristina</string>
+    <string name="compass_ar_mode">Mirino AR</string>
+    <string name="compass_classic_mode">Bussola</string>
+    <string name="compass_ar_permission_title">Accesso fotocamera richiesto</string>
+    <string name="compass_ar_permission_desc">Consenti l\'accesso alla fotocamera per sovrapporre i tralicci vicini sul video in diretta.</string>
+    <string name="compass_ar_grant_permission">Consenti fotocamera</string>
+    <string name="compass_ar_open_settings">Apri impostazioni</string>
+    <string name="compass_ar_camera_unavailable">Fotocamera posteriore non disponibile su questo dispositivo.</string>
+    <string name="compass_ar_visible_count">%1$d in vista · %2$d entro %3$s</string>
+    <string name="compass_ar_no_sites">Nessuna antenna in questo raggio</string>
+    <string name="compass_ar_active">Attiva</string>
+    <string name="compass_ar_inactive">Non attiva</string>
+    <string name="compass_ar_aimed_site">Nel mirino</string>
 </resources>

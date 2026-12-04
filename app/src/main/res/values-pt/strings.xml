@@ -3064,6 +3064,7 @@
     <string name="appstrings_release_v2142_summary_speedtests_ocr_max_priority_and_raw_text">Prioridade às velocidades principais sobre os picos MAX em OCR e visualização do texto OCR detetado nos detalhes</string>
     <string name="appstrings_release_v2143_summary_speedtests_ocr_dual_pass_and_decimals">Dupla passagem OCR em escala reduzida para dígitos grandes e normalização de decimais espaçados nos speedtests</string>
     <string name="appstrings_release_v2144_summary_speedtests_map_thumbnails_and_translations">Miniaturas clicáveis de speedtests no mapa, partilha e cópia OCR, e traduções completas da interface</string>
+    <string name="appstrings_release_v2169_summary_compass_ar_viewfinder">Novo modo Visor AR na Bússola para localizar antenas próximas com a câmara</string>
     <string name="appstrings_release_v2168_summary_map_filter_summary_order">Ordem das tecnologias e frequências respeitada no resumo dos filtros do mapa</string>
     <string name="appstrings_release_v2167_summary_photos_trips_help_and_mirror">Fotos de locais no mapa, histórico de trajetos, ajuda ilustrada e servidor espelho atualizado</string>
     <string name="appstrings_release_v2166_summary_department_map_and_ui_polish">Visualização de antenas por departamento no mapa, seletor de suporte unificado e melhorias de interface</string>
@@ -3606,4 +3607,16 @@
     <string name="trip_history_reset_title">Repor progresso?</string>
     <string name="trip_history_reset_desc">As etapas visitadas deste trajeto serão desmarcadas e o trajeto será removido deste histórico, sem apagar o percurso.</string>
     <string name="trip_history_reset_confirm">Repor</string>
+    <string name="compass_ar_mode">Visor AR</string>
+    <string name="compass_classic_mode">Bússola</string>
+    <string name="compass_ar_permission_title">Acesso à câmara necessário</string>
+    <string name="compass_ar_permission_desc">Permita o acesso à câmara para sobrepor as torres próximas no vídeo em direto.</string>
+    <string name="compass_ar_grant_permission">Permitir câmara</string>
+    <string name="compass_ar_open_settings">Abrir definições</string>
+    <string name="compass_ar_camera_unavailable">Câmara traseira indisponível neste dispositivo.</string>
+    <string name="compass_ar_visible_count">%1$d no campo · %2$d em %3$s</string>
+    <string name="compass_ar_no_sites">Nenhuma antena neste raio</string>
+    <string name="compass_ar_active">Ativa</string>
+    <string name="compass_ar_inactive">Inativa</string>
+    <string name="compass_ar_aimed_site">Na mira</string>
 </resources>

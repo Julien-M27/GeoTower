@@ -3064,6 +3064,7 @@
     <string name="appstrings_release_v2142_summary_speedtests_ocr_max_priority_and_raw_text">Prioritized main speed values over chart MAX peaks in OCR and added raw OCR text viewer in speedtest details</string>
     <string name="appstrings_release_v2143_summary_speedtests_ocr_dual_pass_and_decimals">Dual-scale OCR pass for large display digits and spaced decimal normalization in speedtests</string>
     <string name="appstrings_release_v2144_summary_speedtests_map_thumbnails_and_translations">Clickable speedtest thumbnails on the map, speedtest image sharing and OCR copy, and complete UI translations</string>
+    <string name="appstrings_release_v2169_summary_compass_ar_viewfinder">New AR Viewfinder mode in Compass to locate nearby antennas with the camera</string>
     <string name="appstrings_release_v2168_summary_map_filter_summary_order">Respect technology and frequency display order in the active map filter summary</string>
     <string name="appstrings_release_v2167_summary_photos_trips_help_and_mirror">Site photos on map, trip history, illustrated help, and updated mirror server</string>
     <string name="appstrings_release_v2166_summary_department_map_and_ui_polish">View department antennas directly on the map, unified support picker, and UI refinements</string>
@@ -3606,4 +3607,16 @@
     <string name="trip_history_reset_title">Reset trip progress?</string>
     <string name="trip_history_reset_desc">Visited steps on this trip will be unchecked and it will be removed from this history, without deleting its route.</string>
     <string name="trip_history_reset_confirm">Reset</string>
+    <string name="compass_ar_mode">AR Viewfinder</string>
+    <string name="compass_classic_mode">Compass</string>
+    <string name="compass_ar_permission_title">Camera access required</string>
+    <string name="compass_ar_permission_desc">Allow camera access to overlay nearby towers on the live video feed.</string>
+    <string name="compass_ar_grant_permission">Allow camera</string>
+    <string name="compass_ar_open_settings">Open settings</string>
+    <string name="compass_ar_camera_unavailable">Rear camera unavailable on this device.</string>
+    <string name="compass_ar_visible_count">%1$d in view · %2$d within %3$s</string>
+    <string name="compass_ar_no_sites">No towers found within this range</string>
+    <string name="compass_ar_active">Active</string>
+    <string name="compass_ar_inactive">Inactive</string>
+    <string name="compass_ar_aimed_site">Aimed</string>
 </resources>

@@ -46,6 +46,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -122,6 +124,8 @@ import java.util.Locale
 import androidx.compose.ui.res.stringResource
 import fr.geotower.R
 import fr.geotower.data.hidden.HiddenSitesStore
+import fr.geotower.data.models.RadioFilterMasks
+import fr.geotower.data.models.isDeclaredActive
 import fr.geotower.data.models.physicalSiteKey
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -151,6 +155,7 @@ fun CompassScreen(
     var showAccuracy by remember { mutableStateOf(prefs.getBoolean("show_compass_accuracy", true)) }
     var compassOrder by remember { mutableStateOf(prefs.getString("compass_order", "location,gps,accuracy")!!.split(",")) }
     var showCompassSettingsSheet by remember { mutableStateOf(false) }
+    var isArMode by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
     val rawAntennasList by viewModel.antennas.collectAsState()
     val isCompassLoading by viewModel.isLoading.collectAsState()
@@ -183,8 +188,12 @@ fun CompassScreen(
 
     val safeBackNavigation = rememberSafeBackNavigation(navController, fallbackRoute = ROOT_FALLBACK_ROUTE)
 
-    BackHandler(enabled = !safeBackNavigation.isLocked) {
-        safeBackNavigation.navigateBack()
+    BackHandler(enabled = !safeBackNavigation.isLocked || isArMode) {
+        if (isArMode) {
+            isArMode = false
+        } else {
+            safeBackNavigation.navigateBack()
+        }
     }
 
     LiveDatabaseUsageWarningDialog(RemoteFeatureFlags.Features.LIVE_API_FR_BBOX)
@@ -225,7 +234,10 @@ fun CompassScreen(
         }
     }
 
-    DisposableEffect(screenRotation) {
+    DisposableEffect(screenRotation, isArMode) {
+        if (isArMode) {
+            return@DisposableEffect onDispose {}
+        }
         val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
 
         @Suppress("DEPRECATION")
@@ -462,17 +474,20 @@ fun CompassScreen(
         }
     }
 
-    // --- MOTEUR RADAR : CALCUL DES 10 SITES LES PLUS PROCHES ---
+    // --- MOTEUR RADAR : CALCUL DES 10 SITES LES PLUS PROCHES + LISTE AR ---
     var radarSites by remember { mutableStateOf<List<RadarSite>>(emptyList()) }
+    var arSites by remember { mutableStateOf<List<ArSiteItem>>(emptyList()) }
 
     LaunchedEffect(activeCountry) {
         radarSites = emptyList()
+        arSites = emptyList()
     }
 
     // NOUVEAU : On ajoute defaultOp pour que ça se mette à jour si tu changes de préféré !
     LaunchedEffect(latitude, longitude, antennasList, defaultOp, activeCountry, isCompassLoading) {
         if (latitude == 0.0 && longitude == 0.0 || antennasList.isEmpty() || (radarSites.isEmpty() && isCompassLoading)) {
             radarSites = emptyList()
+            arSites = emptyList()
         } else {
             withContext(Dispatchers.Default) {
 
@@ -481,6 +496,7 @@ fun CompassScreen(
 
                 val groupedSites = antennasList.groupBy { "${it.latitude}_${it.longitude}" }.values
 
+                val arList = ArrayList<ArSiteItem>(groupedSites.size)
                 val results = groupedSites.map { siteAntennas ->
                     val mainAntenna = siteAntennas.first()
 
@@ -501,8 +517,36 @@ fun CompassScreen(
                         .sortedBy { op -> priorityList.indexOf(op).takeIf { it >= 0 } ?: 99 }
                         .toList()
 
+                    var combinedTechMask = 0
+                    var anyActive = false
+                    siteAntennas.forEach { ant ->
+                        combinedTechMask = combinedTechMask or ant.techMask
+                        if (ant.isDeclaredActive()) anyActive = true
+                    }
+                    val techs = buildList {
+                        if ((combinedTechMask and RadioFilterMasks.TECH_5G) != 0) add("5G")
+                        if ((combinedTechMask and RadioFilterMasks.TECH_4G) != 0) add("4G")
+                        if ((combinedTechMask and RadioFilterMasks.TECH_3G) != 0) add("3G")
+                        if ((combinedTechMask and RadioFilterMasks.TECH_2G) != 0) add("2G")
+                    }
+
+                    val siteId = mainAntenna.idAnfr.toLongOrNull() ?: mainAntenna.idAnfr.hashCode().toLong()
+                    arList.add(
+                        ArSiteItem(
+                            id = siteId,
+                            siteKey = mainAntenna.idAnfr,
+                            operateurs = ops,
+                            distance = res[0],
+                            bearing = bearing,
+                            latitude = mainAntenna.latitude,
+                            longitude = mainAntenna.longitude,
+                            technologies = techs,
+                            isActive = anyActive
+                        )
+                    )
+
                     RadarSite(
-                        id = mainAntenna.idAnfr.toLongOrNull() ?: mainAntenna.idAnfr.hashCode().toLong(),
+                        id = siteId,
                         siteKey = mainAntenna.idAnfr,
                         operateurs = ops,
                         distance = res[0],
@@ -513,6 +557,7 @@ fun CompassScreen(
                 }
 
                 radarSites = results.sortedBy { it.distance }.take(10)
+                arSites = arList.sortedBy { it.distance }
             }
         }
     }
@@ -526,12 +571,29 @@ fun CompassScreen(
     Scaffold(
         topBar = {
             GeoTowerBackTopBar(
-                title = stringResource(R.string.appstrings_compass_title),
-                onBack = { safeBackNavigation.navigateBack() },
+                title = stringResource(
+                    if (isArMode) R.string.compass_ar_mode else R.string.appstrings_compass_title
+                ),
+                onBack = {
+                    if (isArMode) {
+                        isArMode = false
+                    } else {
+                        safeBackNavigation.navigateBack()
+                    }
+                },
                 backgroundColor = compassBg,
                 contentColor = oncompassBg,
                 backEnabled = !safeBackNavigation.isLocked,
                 actions = {
+                    IconButton(onClick = { isArMode = !isArMode }) {
+                        Icon(
+                            imageVector = if (isArMode) Icons.Default.Explore else Icons.Default.CameraAlt,
+                            contentDescription = stringResource(
+                                if (isArMode) R.string.compass_classic_mode else R.string.compass_ar_mode
+                            ),
+                            tint = if (isArMode) dynamicPrimaryColor else oncompassBg
+                        )
+                    }
                     fr.geotower.ui.components.PageCustomizationHint(
                         page = fr.geotower.utils.PageScrollPrefs.COMPASS,
                         onOpenSettings = { showCompassSettingsSheet = true }
@@ -563,6 +625,21 @@ fun CompassScreen(
                 .background(compassBg)
                 .padding(padding)
         ) {
+        if (isArMode) {
+            CompassArViewfinder(
+                sites = arSites,
+                magneticDeclinationDeg = magneticDeclination,
+                onSiteClick = { site ->
+                    prefs.edit()
+                        .putFloat("clicked_lat", site.latitude.toFloat())
+                        .putFloat("clicked_lon", site.longitude.toFloat())
+                        .apply()
+                    navController.navigate("support_detail/${android.net.Uri.encode(site.siteKey)}")
+                },
+                onExitAr = { isArMode = false },
+                modifier = Modifier.fillMaxSize()
+            )
+        } else {
         androidx.compose.material3.Surface(
             onClick = {
                 manualCountry = when (manualCountry) {
@@ -860,6 +937,7 @@ fun CompassScreen(
             if (!isLandscape) {
                 PageScrollEdgeButtons(PageScrollPrefs.COMPASS, contentScrollState)
             }
+        }
         }
     }
 
