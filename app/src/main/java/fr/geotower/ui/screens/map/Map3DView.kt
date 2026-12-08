@@ -3109,6 +3109,44 @@ fun Map3DView(
         )
 
         // Couche Compose 120 Hz pour le repère de localisation fluide (zéro GeoJSON par image, incliné à plat en 3D)
+        val currentUserLat by rememberUpdatedState(userLatitude)
+        val currentUserLon by rememberUpdatedState(userLongitude)
+        DisposableEffect(mapLibreMapInstance, smoothLocationEngine, miniMapZoomScaling, primaryColorInt) {
+            val map = mapLibreMapInstance
+            if (map != null && smoothLocationEngine != null && !miniMapZoomScaling) {
+                val density = context.resources.displayMetrics.density
+                val painter = LocationMarkerPainter(density, primaryColorInt)
+                fr.geotower.utils.MapEngineConfig.registerSnapshotPostProcessor(map) { bmp ->
+                    val pos = smoothLocationEngine.sample(android.os.SystemClock.elapsedRealtime())
+                    val lat = pos?.latitude ?: currentUserLat
+                    val lon = pos?.longitude ?: currentUserLon
+                    if (lat != null && lon != null) {
+                        val pt = map.projection.toScreenLocation(LatLng(lat, lon))
+                        val cam = map.cameraPosition
+                        val canvas = android.graphics.Canvas(bmp)
+                        val scaleX = if (mapView.width > 0) bmp.width.toFloat() / mapView.width.toFloat() else 1f
+                        val scaleY = if (mapView.height > 0) bmp.height.toFloat() / mapView.height.toFloat() else 1f
+                        canvas.save()
+                        canvas.scale(scaleX, scaleY)
+                        painter.draw(
+                            canvas = canvas,
+                            x = pt.x,
+                            y = pt.y,
+                            rotationDegrees = currentUserHeading - cam.bearing.toFloat(),
+                            showDirection = true,
+                            tiltDegrees = cam.tilt.toFloat()
+                        )
+                        canvas.restore()
+                    }
+                }
+            }
+            onDispose {
+                if (map != null) {
+                    fr.geotower.utils.MapEngineConfig.unregisterSnapshotPostProcessor(map)
+                }
+            }
+        }
+
         if (smoothLocationEngine != null && !miniMapZoomScaling && userLatitude != null && userLongitude != null) {
             val density = context.resources.displayMetrics.density
             val markerPainter = remember(density, primaryColorInt) {

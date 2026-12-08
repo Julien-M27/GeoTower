@@ -14,6 +14,20 @@ object MapEngineConfig {
 
     const val PREF_MAP_3D_STYLE_ID = "map_3d_style_id"
 
+    private val snapshotPostProcessors =
+        java.util.Collections.synchronizedMap(java.util.WeakHashMap<org.maplibre.android.maps.MapLibreMap, (android.graphics.Bitmap) -> Unit>())
+
+    fun registerSnapshotPostProcessor(
+        map: org.maplibre.android.maps.MapLibreMap,
+        processor: (android.graphics.Bitmap) -> Unit
+    ) {
+        snapshotPostProcessors[map] = processor
+    }
+
+    fun unregisterSnapshotPostProcessor(map: org.maplibre.android.maps.MapLibreMap) {
+        snapshotPostProcessors.remove(map)
+    }
+
     /**
      * Indique si le moteur MapLibre 2D doit être utilisé à la place d'Osmdroid
      * (requiert OpenGL ES 3, le réglage actif, et hors mode hors-ligne `.map` Mapsforge).
@@ -151,8 +165,23 @@ object MapEngineConfig {
                     kotlinx.coroutines.suspendCancellableCoroutine { cont ->
                         try {
                             mapLibreMap.snapshot { bitmap ->
+                                val postProcessor = snapshotPostProcessors[mapLibreMap]
+                                val finalBitmap = if (postProcessor != null) {
+                                    val mutable = if (bitmap.isMutable) {
+                                        bitmap
+                                    } else {
+                                        bitmap.copy(android.graphics.Bitmap.Config.ARGB_8888, true)
+                                    }
+                                    try {
+                                        postProcessor(mutable)
+                                    } catch (_: Exception) {
+                                    }
+                                    mutable
+                                } else {
+                                    bitmap
+                                }
                                 if (cont.isActive) {
-                                    cont.resume(bitmap, onCancellation = null)
+                                    cont.resume(finalBitmap, onCancellation = null)
                                 }
                             }
                         } catch (_: Exception) {

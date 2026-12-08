@@ -27,10 +27,16 @@ data class ChangelogMilestone(
 object AppChangelogRepository {
     val milestones: List<ChangelogMilestone> = listOf(
         ChangelogMilestone(
-            versionName = "2.1.70",
-            releaseDate = "2026-12-04",
+            versionName = "2.1.71",
+            releaseDate = "2026-12-08",
             isCurrent = true,
             badge = MilestoneBadge.CURRENT,
+            summary = "Inclusion du repère de position et d'orientation dans les captures de la carte 3D",
+            itemResIds = listOf(R.string.appstrings_release_v2171_summary_3d_map_snapshot_location_marker)
+        ),
+        ChangelogMilestone(
+            versionName = "2.1.70",
+            releaseDate = "2026-12-04",
             summary = "Étalonnage de la boussole avec précision du capteur et correction manuelle d'azimut",
             itemResIds = listOf(R.string.appstrings_release_v2170_summary_compass_calibration_dialog)
         ),
