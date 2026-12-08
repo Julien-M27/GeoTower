@@ -37,6 +37,7 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
@@ -235,7 +236,8 @@ private fun HomeHelpDragState.dragModifier(): Modifier {
 fun BoxScope.HomeHelpCornerTargets(
     state: HomeHelpDragState,
     icon: ImageVector = Icons.AutoMirrored.Filled.Help,
-    occupiedCorner: String? = null
+    occupiedCorner: String? = null,
+    bottomInset: Dp = 0.dp
 ) {
     val sizing = LocalGeoTowerUiStyle.current.sizing
     val visibility by animateFloatAsState(if (state.isDragging) 1f else 0f, label = "helpTargets")
@@ -253,7 +255,7 @@ fun BoxScope.HomeHelpCornerTargets(
         Box(
             modifier = Modifier
                 .align(homeHelpAlignment(corner))
-                .padding(homeHelpCornerPadding(corner, sizing))
+                .padding(homeHelpCornerPadding(corner, sizing, bottomInset))
                 .padding(
                     bottom = if (corner.startsWith("bottom")) stackOffset else 0.dp,
                     top = if (corner.startsWith("top")) stackOffset else 0.dp
@@ -297,15 +299,20 @@ internal fun homeHelpAlignment(corner: String): Alignment = when (corner) {
  * descendent sous les boutons qui les occupent déjà : « Quitter » à droite, « Notifications » à
  * gauche. Le cas ne visait que TOP_END tant que le coin gauche était libre.
  *
- * Pas de `navigationBarsPadding()` en bas : l'accueil est déjà décalé de la barre système par le
- * `innerPadding` du Scaffold racine, l'ajouter ici le compterait deux fois.
+ * [bottomInset] permet d'ajouter la hauteur de la barre système sur les écrans dont le conteneur
+ * racine n'est pas déjà décalé en bas (ex. `HomeScreen` où `screenPadding.bottom == 0.dp`).
+ * Sur `MoreScreen`, le conteneur applique déjà `geoTowerBottomContentPadding()`, il reste à `0.dp`.
  */
-internal fun homeHelpCornerPadding(corner: String, sizing: GeoTowerUiSizing): PaddingValues = when {
+internal fun homeHelpCornerPadding(
+    corner: String,
+    sizing: GeoTowerUiSizing,
+    bottomInset: Dp = 0.dp
+): PaddingValues = when {
     corner.startsWith("bottom") -> PaddingValues(
         start = sizing.spacing(20.dp),
         top = sizing.spacing(20.dp),
         end = sizing.spacing(20.dp),
-        bottom = sizing.spacing(32.dp)
+        bottom = sizing.spacing(32.dp) + bottomInset
     )
     corner.startsWith("top") -> PaddingValues(
         start = sizing.spacing(20.dp),

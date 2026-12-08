@@ -94,6 +94,7 @@
     <string name="live_database_warning_title">Base de dados online em uso</string>
     <string name="live_database_warning_desc">O GeoTower está a usar a base de dados online porque a base local está ausente ou inválida. Este ecrã pode fazer pedidos de rede. Tenha atenção ao consumo de dados móveis.</string>
     <string name="onboarding_start_configuration">Começar configuração</string>
+    <string name="onboarding_quick_configuration">Configuração rápida</string>
     <string name="onboarding_lets_go">Vamos lá!</string>
     <string name="onboarding_welcome_desc">Bem-vindo ao GeoTower, a aplicação para localizar antenas retransmissoras perto de si e obter informações sobre elas.</string>
     <string name="onboarding_welcome_nearby_title">Encontrar por perto</string>
@@ -3067,6 +3068,7 @@
     <string name="appstrings_release_v2142_summary_speedtests_ocr_max_priority_and_raw_text">Prioridade às velocidades principais sobre os picos MAX em OCR e visualização do texto OCR detetado nos detalhes</string>
     <string name="appstrings_release_v2143_summary_speedtests_ocr_dual_pass_and_decimals">Dupla passagem OCR em escala reduzida para dígitos grandes e normalização de decimais espaçados nos speedtests</string>
     <string name="appstrings_release_v2144_summary_speedtests_map_thumbnails_and_translations">Miniaturas clicáveis de speedtests no mapa, partilha e cópia OCR, e traduções completas da interface</string>
+    <string name="appstrings_release_v2173_summary_quick_onboarding_and_nav_insets">Opção de configuração rápida no primeiro arranque e melhor espaçamento da barra de navegação do sistema</string>
     <string name="appstrings_release_v2172_summary_install_source_and_update_link">Apresentação da origem de instalação no diagnóstico e ligação de atualização adaptada (Play Store ou APK)</string>
     <string name="appstrings_release_v2171_summary_3d_map_snapshot_location_marker">Inclusão do marcador de posição e orientação nas capturas do mapa 3D</string>
     <string name="appstrings_release_v2170_summary_compass_calibration_dialog">Calibração da bússola com indicador de precisão do sensor e correção manual de azimute</string>

@@ -27,10 +27,16 @@ data class ChangelogMilestone(
 object AppChangelogRepository {
     val milestones: List<ChangelogMilestone> = listOf(
         ChangelogMilestone(
-            versionName = "2.1.72",
+            versionName = "2.1.73",
             releaseDate = "2026-12-08",
             isCurrent = true,
             badge = MilestoneBadge.CURRENT,
+            summary = "Option Configuration rapide au premier démarrage et meilleur dégagement de la barre de navigation système",
+            itemResIds = listOf(R.string.appstrings_release_v2173_summary_quick_onboarding_and_nav_insets)
+        ),
+        ChangelogMilestone(
+            versionName = "2.1.72",
+            releaseDate = "2026-12-08",
             summary = "Affichage de la source d'installation dans le diagnostic et lien de mise à jour adapté (Play Store ou APK)",
             itemResIds = listOf(R.string.appstrings_release_v2172_summary_install_source_and_update_link)
         ),
