@@ -27,10 +27,16 @@ data class ChangelogMilestone(
 object AppChangelogRepository {
     val milestones: List<ChangelogMilestone> = listOf(
         ChangelogMilestone(
-            versionName = "2.1.73",
+            versionName = "2.1.74",
             releaseDate = "2026-12-08",
             isCurrent = true,
             badge = MilestoneBadge.CURRENT,
+            summary = "Amélioration de l'affichage de la montre Garmin active et bouton pour effacer le dernier crash affiché",
+            itemResIds = listOf(R.string.appstrings_release_v2174_summary_garmin_card_layout_and_clear_crash)
+        ),
+        ChangelogMilestone(
+            versionName = "2.1.73",
+            releaseDate = "2026-12-08",
             summary = "Option Configuration rapide au premier démarrage et meilleur dégagement de la barre de navigation système",
             itemResIds = listOf(R.string.appstrings_release_v2173_summary_quick_onboarding_and_nav_insets)
         ),
