@@ -300,17 +300,18 @@ fun HomeScreen(navController: NavController) {
                 // sous le titre : la disposition n'y a pas de pied de page. Le réglage vaut pour les deux.
                 val showAboutLink = HomePrefs.showAboutLink.read(prefs) &&
                     featureFlags.isScreenEnabled(RemoteFeatureFlags.Screens.ABOUT)
+                val navBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                 val helpButtonPosition by AppConfig.homeHelpPosition
                 val helpButtonAlignment = homeHelpAlignment(helpButtonPosition)
                 val isHelpButtonAtBottom = helpButtonPosition.startsWith("bottom")
                 // Le même écart que les cibles du glissé (voir HomeHelpCornerTargets) : le bouton
                 // atterrit exactement là où la pastille l'annonçait.
-                val helpButtonPadding = homeHelpCornerPadding(helpButtonPosition, sizing)
+                val helpButtonPadding = homeHelpCornerPadding(helpButtonPosition, sizing, bottomInset = navBarBottomPadding)
 
                 val showSpeedtestButton = prefs.getBoolean("show_home_speedtests", true)
                 val speedtestButtonPosition by AppConfig.homeSpeedtestPosition
                 val speedtestButtonAlignment = homeHelpAlignment(speedtestButtonPosition)
-                val speedtestButtonPadding = homeHelpCornerPadding(speedtestButtonPosition, sizing)
+                val speedtestButtonPadding = homeHelpCornerPadding(speedtestButtonPosition, sizing, bottomInset = navBarBottomPadding)
 
                 var cornerSecondary by remember {
                     mutableStateOf(prefs.getString("home_corner_secondary", "speedtests") ?: "speedtests")
@@ -346,12 +347,14 @@ fun HomeScreen(navController: NavController) {
                     // donc sous le bouton qu'on déplace au-dessus d'elles.
                     HomeHelpCornerTargets(
                         state = helpDragState,
-                        occupiedCorner = if (showSpeedtestButton) speedtestButtonPosition else null
+                        occupiedCorner = if (showSpeedtestButton) speedtestButtonPosition else null,
+                        bottomInset = navBarBottomPadding
                     )
                     HomeHelpCornerTargets(
                         state = speedtestDragState,
                         icon = Icons.Default.Speed,
-                        occupiedCorner = if (showHelpButton && !isSideBySide) helpButtonPosition else null
+                        occupiedCorner = if (showHelpButton && !isSideBySide) helpButtonPosition else null,
+                        bottomInset = navBarBottomPadding
                     )
 
                     // Deux états de défilement : côte à côte (paysage, tablettes, folds) ou smartphone portrait.
@@ -491,7 +494,7 @@ fun HomeScreen(navController: NavController) {
                             Spacer(modifier = Modifier.weight(1f))
 
                             AboutSection(version = appVersion)
-                            Spacer(modifier = Modifier.height(sizing.spacing(24.dp) + androidx.compose.foundation.layout.WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()))
+                            Spacer(modifier = Modifier.height(sizing.spacing(24.dp) + navBarBottomPadding))
                         }
                     }
 
@@ -544,7 +547,8 @@ fun HomeScreen(navController: NavController) {
 
                     PageScrollEdgeButtons(
                         page = PageScrollPrefs.HOME,
-                        scrollState = if (isSideBySide) menuScrollState else phoneScrollState
+                        scrollState = if (isSideBySide) menuScrollState else phoneScrollState,
+                        bottomPadding = sizing.spacing(24.dp) + navBarBottomPadding
                     )
                 }
             }

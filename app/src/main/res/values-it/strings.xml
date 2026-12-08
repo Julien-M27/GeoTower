@@ -94,6 +94,7 @@
     <string name="live_database_warning_title">Database online in uso</string>
     <string name="live_database_warning_desc">GeoTower sta usando il database online perché il database locale è assente o non valido. Questa schermata può effettuare richieste di rete. Tieni d’occhio il consumo di dati mobili.</string>
     <string name="onboarding_start_configuration">Avvia configurazione</string>
+    <string name="onboarding_quick_configuration">Configurazione rapida</string>
     <string name="onboarding_lets_go">Iniziamo!</string>
     <string name="onboarding_welcome_desc">Benvenuto in GeoTower, l\'applicazione per localizzare le antenne vicine e ottenere informazioni su di esse.</string>
     <string name="onboarding_welcome_nearby_title">Trova ciò che è vicino</string>
@@ -3067,6 +3068,7 @@
     <string name="appstrings_release_v2142_summary_speedtests_ocr_max_priority_and_raw_text">Priorità alle velocità principali rispetto ai picchi MAX in OCR e visualizzazione del testo OCR rilevato nei dettagli</string>
     <string name="appstrings_release_v2143_summary_speedtests_ocr_dual_pass_and_decimals">Doppia passata OCR in scala ridotta per le cifre grandi e normalizzazione dei decimali spaziati negli speedtest</string>
     <string name="appstrings_release_v2144_summary_speedtests_map_thumbnails_and_translations">Miniature cliccabili degli speedtest sulla mappa, condivisione e copia OCR, e traduzioni complete dell\'interfaccia</string>
+    <string name="appstrings_release_v2173_summary_quick_onboarding_and_nav_insets">Opzione di configurazione rapida al primo avvio e migliore spaziatura della barra di navigazione di sistema</string>
     <string name="appstrings_release_v2172_summary_install_source_and_update_link">Visualizzazione della sorgente di installazione nella diagnostica e link di aggiornamento adattato (Play Store o APK)</string>
     <string name="appstrings_release_v2171_summary_3d_map_snapshot_location_marker">Inclusione dell\'indicatore di posizione e orientamento negli snapshot della mappa 3D</string>
     <string name="appstrings_release_v2170_summary_compass_calibration_dialog">Calibrazione della bussola con indicatore di precisione e correzione manuale dell\'azimut</string>

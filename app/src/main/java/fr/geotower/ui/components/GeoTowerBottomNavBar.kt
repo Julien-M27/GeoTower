@@ -193,7 +193,8 @@ private fun OneUiFloatingBottomNavBar(
     val rawBottomPadding = systemNavBars.calculateBottomPadding()
 
     val bottomInset = if (rawBottomPadding > 24.dp) {
-        (rawBottomPadding * 0.4f).coerceAtMost(16.dp)
+        // Navigation système par barre (3 boutons / Android 7) : ne pas recouvrir la barre système.
+        rawBottomPadding
     } else {
         (rawBottomPadding * 0.15f).coerceAtMost(4.dp)
     }
@@ -457,7 +458,8 @@ private fun StandardBottomNavBar(
     val rawBottomPadding = systemNavBars.calculateBottomPadding()
 
     val bottomInset = if (rawBottomPadding > 24.dp) {
-        (rawBottomPadding * 0.4f).coerceAtMost(16.dp)
+        // Navigation système par barre (3 boutons / Android 7) : ne pas recouvrir la barre système.
+        rawBottomPadding
     } else {
         (rawBottomPadding * 0.15f).coerceAtMost(3.dp)
     }

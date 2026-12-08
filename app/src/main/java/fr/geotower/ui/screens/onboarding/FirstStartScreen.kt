@@ -58,6 +58,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -125,7 +126,7 @@ import androidx.compose.runtime.collectAsState
  * ensuite, les données enfin — [LocalMode] juste avant [Database], puisque le cran choisi décide
  * de ce que cette page-là propose.
  */
-private enum class OnboardingStep {
+internal enum class OnboardingStep {
     Welcome,
     DisplayMode,
     Location,
@@ -142,34 +143,52 @@ private enum class OnboardingStep {
 internal fun previousOnboardingStep(currentStep: Int): Int? =
     currentStep.takeIf { it > 0 }?.minus(1)
 
+internal fun buildOnboardingSteps(
+    quickSetup: Boolean,
+    simpleModeEnabled: Boolean,
+    localModeEnabled: Boolean,
+    sdkInt: Int = Build.VERSION.SDK_INT,
+): List<OnboardingStep> = buildList {
+    add(OnboardingStep.Welcome)
+    if (quickSetup) {
+        add(OnboardingStep.Location)
+        add(OnboardingStep.Notifications)
+        add(OnboardingStep.Database)
+    } else {
+        if (simpleModeEnabled) {
+            add(OnboardingStep.DisplayMode)
+        }
+        add(OnboardingStep.Location)
+        add(OnboardingStep.Notifications)
+        if (sdkInt >= Build.VERSION_CODES.S) {
+            add(OnboardingStep.NearbyDevices)
+        }
+        add(OnboardingStep.LiveTracking)
+        add(OnboardingStep.Appearance)
+        add(OnboardingStep.Mapping)
+        if (localModeEnabled) {
+            add(OnboardingStep.LocalMode)
+        }
+        add(OnboardingStep.Database)
+        add(OnboardingStep.Preferences)
+    }
+}
+
 /**
- * Liste des étapes réellement affichées, figée au premier affichage.
+ * Liste des étapes réellement affichées, figée au premier affichage (hors bascule vers la
+ * configuration rapide depuis l'écran d'accueil).
  *
  * Deux étapes dépendent d'un kill-switch distant : une page dont les choix ne feraient rien vaut
  * moins que pas de page du tout. Le `remember` est volontaire — les drapeaux se rafraîchissent en
  * tâche de fond, et le nombre de pages ne doit pas changer sous les doigts de l'utilisateur.
  */
 @Composable
-private fun rememberOnboardingSteps(): List<OnboardingStep> = remember {
-    buildList {
-        add(OnboardingStep.Welcome)
-        if (RemoteFeatureFlags.isFeatureEnabled(RemoteFeatureFlags.Features.SIMPLE_MODE_ENABLED)) {
-            add(OnboardingStep.DisplayMode)
-        }
-        add(OnboardingStep.Location)
-        add(OnboardingStep.Notifications)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            add(OnboardingStep.NearbyDevices)
-        }
-        add(OnboardingStep.LiveTracking)
-        add(OnboardingStep.Appearance)
-        add(OnboardingStep.Mapping)
-        if (RemoteFeatureFlags.isFeatureEnabled(RemoteFeatureFlags.Features.LOCAL_MODE_ENABLED)) {
-            add(OnboardingStep.LocalMode)
-        }
-        add(OnboardingStep.Database)
-        add(OnboardingStep.Preferences)
-    }
+private fun rememberOnboardingSteps(isQuickSetup: Boolean): List<OnboardingStep> = remember(isQuickSetup) {
+    buildOnboardingSteps(
+        quickSetup = isQuickSetup,
+        simpleModeEnabled = RemoteFeatureFlags.isFeatureEnabled(RemoteFeatureFlags.Features.SIMPLE_MODE_ENABLED),
+        localModeEnabled = RemoteFeatureFlags.isFeatureEnabled(RemoteFeatureFlags.Features.LOCAL_MODE_ENABLED),
+    )
 }
 
 @Composable
@@ -179,7 +198,8 @@ fun FirstStartScreen(
 ) {
     val safeClick = rememberSafeClick()
 
-    val steps = rememberOnboardingSteps()
+    var isQuickSetup by remember { mutableStateOf(false) }
+    val steps = rememberOnboardingSteps(isQuickSetup)
     val totalSteps = steps.size
 
     // 1. La mémoire : Quelle est la page maximale atteinte ?
@@ -471,8 +491,8 @@ fun FirstStartScreen(
                                 }
 
                             isLastStep -> {
-                                // FIN DE L'ONBOARDING : Vérification de l'opérateur
-                                if (defaultOperator == "Aucun") {
+                                // FIN DE L'ONBOARDING : Vérification de l'opérateur (ignorée en configuration rapide)
+                                if (!isQuickSetup && defaultOperator == "Aucun") {
                                     showWarningDialog = true
                                 } else {
                                     onFinished()
@@ -480,6 +500,10 @@ fun FirstStartScreen(
                             }
 
                             else -> {
+                                if (currentStep == 0 && isQuickSetup) {
+                                    isQuickSetup = false
+                                    maxUnlockedStep = 0
+                                }
                                 if (currentStepKind == OnboardingStep.Database && AppConfig.localDatabaseState.value == null) {
                                     coroutineScope.launch {
                                         val dbState = withContext(Dispatchers.IO) {
@@ -508,6 +532,32 @@ fun FirstStartScreen(
                     Icon(Icons.Default.Check, contentDescription = null)
                 } else if (currentStep > 0) {
                     Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
+                }
+            }
+
+            if (currentStep == 0) {
+                Spacer(modifier = Modifier.height(sizing.spacing(10.dp)))
+                OutlinedButton(
+                    onClick = {
+                        safeClick("onboarding_quick_configuration") {
+                            if (!isQuickSetup) {
+                                isQuickSetup = true
+                                maxUnlockedStep = 0
+                            }
+                            goToStep(1)
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = sizing.component(52.dp)),
+                    shape = RoundedCornerShape(28.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
+                ) {
+                    Text(
+                        text = stringResource(R.string.onboarding_quick_configuration),
+                        fontSize = sizing.text(16.sp),
+                        fontWeight = FontWeight.Medium
+                    )
                 }
             }
         }
