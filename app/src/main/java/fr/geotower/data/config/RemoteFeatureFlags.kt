@@ -51,6 +51,13 @@ private fun isOfficialAnnouncementUrl(rawUrl: String): Boolean {
     }
 }
 
+private fun isSafeHttpsUrl(rawUrl: String): Boolean {
+    val uri = runCatching { URI(rawUrl.trim()) }.getOrNull() ?: return false
+    if (!uri.scheme.equals("https", ignoreCase = true)) return false
+    if (uri.userInfo != null) return false
+    return !uri.host.isNullOrBlank()
+}
+
 private val APP_VERSION_NUMBER_REGEX = Regex("\\d+")
 
 private fun compareAppVersionNames(left: String, right: String): Int? {
@@ -201,6 +208,10 @@ data class DatabasePolicyConfig(
     }
 }
 
+data class RemoteAppUpdateConfig(
+    val apkDownloadUrl: String = ""
+)
+
 data class RemoteFeatureFlagConfig(
     val cacheTtlSeconds: Long,
     val screens: Map<String, Boolean>,
@@ -213,7 +224,8 @@ data class RemoteFeatureFlagConfig(
     val platform: Map<String, Boolean>,
     val limits: Map<String, Int>,
     val secureScreens: Map<String, Boolean>,
-    val homeAnnouncement: RemoteHomeAnnouncement
+    val homeAnnouncement: RemoteHomeAnnouncement,
+    val appUpdate: RemoteAppUpdateConfig = RemoteAppUpdateConfig()
 ) {
     fun isScreenEnabled(screenId: String): Boolean = screens[screenId] ?: true
 
@@ -771,13 +783,18 @@ object RemoteFeatureFlags {
             SecureScreens.THEORETICAL_COVERAGE to false,
             SecureScreens.THROUGHPUT_CALCULATOR to false
         ),
-        homeAnnouncement = RemoteHomeAnnouncement()
+        homeAnnouncement = RemoteHomeAnnouncement(),
+        appUpdate = RemoteAppUpdateConfig()
     )
 
     private val currentConfig = mutableStateOf(defaultConfig)
     val config: State<RemoteFeatureFlagConfig> get() = currentConfig
 
     fun isScreenEnabled(screenId: String): Boolean = currentConfig.value.isScreenEnabled(screenId)
+
+    fun apkDownloadUrlOrNull(): String? {
+        return currentConfig.value.appUpdate.apkDownloadUrl.takeIf(::isSafeHttpsUrl)
+    }
 
     fun isMenuEnabled(menuId: String): Boolean = currentConfig.value.isMenuEnabled(menuId)
 
@@ -870,7 +887,8 @@ object RemoteFeatureFlags {
                 platform = mergeBooleanMap(defaultConfig.platform, root.booleanMap("platform")),
                 limits = mergeIntMap(defaultConfig.limits, root.intMap("limits")),
                 secureScreens = mergeBooleanMap(defaultConfig.secureScreens, root.booleanMap("secureScreens")),
-                homeAnnouncement = root.homeAnnouncementOrDefault()
+                homeAnnouncement = root.homeAnnouncementOrDefault(),
+                appUpdate = root.appUpdateOrDefault()
             )
         }.getOrNull()
     }
@@ -957,6 +975,12 @@ object RemoteFeatureFlags {
         } else {
             announcement
         }
+    }
+
+    private fun JsonObject.appUpdateOrDefault(): RemoteAppUpdateConfig {
+        val obj = get("appUpdate")?.asJsonObjectOrNull() ?: return defaultConfig.appUpdate
+        val apkDownloadUrl = obj.stringOrBlank("apkDownloadUrl", 500).takeIf(::isSafeHttpsUrl) ?: ""
+        return RemoteAppUpdateConfig(apkDownloadUrl = apkDownloadUrl)
     }
 
     private fun JsonObject.announcementTranslations(memberName: String): Map<String, RemoteHomeAnnouncementText> {

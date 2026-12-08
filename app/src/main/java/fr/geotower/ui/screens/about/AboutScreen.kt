@@ -1512,7 +1512,7 @@ fun SectionVersions(
     Spacer(modifier = Modifier.height(sizing.spacing(12.dp)))
 
     Surface(
-        onClick = { openPlayStore(context, uriHandler) },
+        onClick = { AppDistribution.openUpdateLink(context, uriHandler) },
         shape = cardShape,
         color = cardColor,
         modifier = Modifier.fillMaxWidth()
@@ -1841,10 +1841,6 @@ private const val ENB_ANALYTICS_URL =
     "https://enb-analytics.fr/"
 private const val RNC_MOBILE_URL =
     "https://rncmobile.net/"
-
-private fun openPlayStore(context: Context, uriHandler: UriHandler) {
-    AppDistribution.openPlayStore(context, uriHandler)
-}
 
 private fun readQuarterlyDataVersion(db: SQLiteDatabase): String {
     return try {

@@ -31,8 +31,8 @@ internal data class ReleaseNoteItem(
  */
 @Composable
 internal fun currentReleaseNotes(): ReleaseNotes = releaseNotes {
-    section(stringResource(R.string.nav_map)) {
-        item(stringResource(R.string.appstrings_release_v2171_summary_3d_map_snapshot_location_marker))
+    section(stringResource(R.string.nav_about)) {
+        item(stringResource(R.string.appstrings_release_v2172_summary_install_source_and_update_link))
     }
 }
 

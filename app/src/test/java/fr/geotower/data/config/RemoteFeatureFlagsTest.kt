@@ -324,4 +324,31 @@ class RemoteFeatureFlagsTest {
         assertTrue(config.isDatabaseUpdateCheckAllowed(RemoteFeatureFlags.DatabaseTarget.ENB))
         assertTrue(config.isLocalDbBuildAllowed())
     }
+
+    @Test
+    fun appUpdate_parsesSafeHttpsApkDownloadUrlOnly() {
+        val valid = RemoteFeatureFlags.parseConfig(
+            """
+            {
+              "appUpdate": {
+                "apkDownloadUrl": "https://example.org/geotower/latest.apk"
+              }
+            }
+            """.trimIndent()
+        )
+        requireNotNull(valid)
+        assertEquals("https://example.org/geotower/latest.apk", valid.appUpdate.apkDownloadUrl)
+
+        val insecure = RemoteFeatureFlags.parseConfig(
+            """
+            {
+              "appUpdate": {
+                "apkDownloadUrl": "http://example.org/geotower/latest.apk"
+              }
+            }
+            """.trimIndent()
+        )
+        requireNotNull(insecure)
+        assertEquals("", insecure.appUpdate.apkDownloadUrl)
+    }
 }

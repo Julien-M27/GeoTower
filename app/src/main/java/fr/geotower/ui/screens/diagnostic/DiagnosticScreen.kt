@@ -154,6 +154,7 @@ import fr.geotower.ui.components.pageScrollbar
 import fr.geotower.utils.PageScrollPrefs
 import fr.geotower.ui.navigation.rememberSafeBackNavigation
 import fr.geotower.ui.theme.LocalGeoTowerUiStyle
+import fr.geotower.utils.AppDistribution
 import fr.geotower.utils.AppFileLog
 import fr.geotower.utils.LiveTrackingPrefs
 import fr.geotower.utils.PowerProfile
@@ -1686,6 +1687,14 @@ private fun buildEnvironmentItem(context: Context, generatedAt: String): Diagnos
         add(context.getString(R.string.appstrings_diagnostic_detail_app_code, versionCode))
         add(context.getString(R.string.appstrings_diagnostic_detail_app_package, context.packageName))
         add(context.getString(R.string.appstrings_diagnostic_detail_app_build_type, BuildConfig.BUILD_TYPE))
+        val installSourceLabel = if (AppDistribution.isPlayInstall) {
+            context.getString(R.string.appstrings_diagnostic_install_source_play_store)
+        } else {
+            val installer = AppDistribution.installerPackageName
+            val base = context.getString(R.string.appstrings_diagnostic_install_source_apk)
+            if (installer.isNullOrBlank()) base else "$base ($installer)"
+        }
+        add(context.getString(R.string.appstrings_diagnostic_detail_app_install_source, installSourceLabel))
         installTime?.let { add(context.getString(R.string.appstrings_diagnostic_detail_app_installed_at, it)) }
         updateTime?.let { add(context.getString(R.string.appstrings_diagnostic_detail_app_updated_at, it)) }
         add(

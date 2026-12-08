@@ -6,6 +6,8 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import androidx.compose.ui.platform.UriHandler
+import fr.geotower.data.api.AppUpdateState
+import fr.geotower.data.config.RemoteFeatureFlags
 
 /**
  * D'où vient l'installation courante de GeoTower.
@@ -42,10 +44,40 @@ object AppDistribution {
     var isPlayInstall: Boolean = false
         private set
 
+    /**
+     * Nom du paquet qui a installé l'application (ex. `"com.android.vending"` pour le Play Store),
+     * ou `null` si inconnu (ex. `adb install`).
+     */
+    var installerPackageName: String? = null
+        private set
+
     fun init(context: Context) {
         if (installed) return
         installed = true
-        isPlayInstall = resolveInstallerPackage(context.applicationContext) in PLAY_INSTALLERS
+        val installer = resolveInstallerPackage(context.applicationContext)
+        installerPackageName = installer
+        isPlayInstall = installer in PLAY_INSTALLERS
+    }
+
+    /**
+     * Ouvre la page de mise à jour adaptée à l'origine de l'installation :
+     * - Play Store -> fiche Play Store
+     * - APK manuel -> lien configuré dans la console admin (ou URL de la dernière release, sinon Play Store)
+     */
+    fun openUpdateLink(context: Context, uriHandler: UriHandler? = null) {
+        if (isPlayInstall) {
+            openPlayStore(context, uriHandler)
+            return
+        }
+        val apkUrl = RemoteFeatureFlags.apkDownloadUrlOrNull()
+            ?: AppUpdateState.newerRelease.value?.downloadUrl?.takeIf { it.startsWith("https://") }
+        if (apkUrl != null) {
+            if (!openExternalUrl(context, apkUrl, uriHandler)) {
+                openPlayStore(context, uriHandler)
+            }
+        } else {
+            openPlayStore(context, uriHandler)
+        }
     }
 
     fun openPlayStore(context: Context, uriHandler: UriHandler? = null) {
@@ -57,18 +89,24 @@ object AppDistribution {
         try {
             context.startActivity(intent)
         } catch (e: Exception) {
-            try {
-                if (uriHandler != null) {
-                    uriHandler.openUri(PLAY_STORE_WEB_URL)
-                } else {
-                    val webIntent = Intent(Intent.ACTION_VIEW, Uri.parse(PLAY_STORE_WEB_URL)).apply {
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    }
-                    context.startActivity(webIntent)
+            openExternalUrl(context, PLAY_STORE_WEB_URL, uriHandler)
+        }
+    }
+
+    private fun openExternalUrl(context: Context, url: String, uriHandler: UriHandler?): Boolean {
+        return try {
+            if (uriHandler != null) {
+                uriHandler.openUri(url)
+            } else {
+                val webIntent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
-            } catch (e2: Exception) {
-                AppLogger.w("GeoTower", "Failed to open Play Store URL", e2)
+                context.startActivity(webIntent)
             }
+            true
+        } catch (e: Exception) {
+            AppLogger.w("GeoTower", "Failed to open update URL: $url", e)
+            false
         }
     }
 

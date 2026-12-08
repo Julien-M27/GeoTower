@@ -2100,6 +2100,9 @@
     <string name="appstrings_diagnostic_detail_app_code">Código de versión: %1$s</string>
     <string name="appstrings_diagnostic_detail_app_package">ID del paquete: %1$s</string>
     <string name="appstrings_diagnostic_detail_app_build_type">Tipo de compilación: %1$s</string>
+    <string name="appstrings_diagnostic_detail_app_install_source">Origen de instalación: %1$s</string>
+    <string name="appstrings_diagnostic_install_source_play_store">Google Play Store</string>
+    <string name="appstrings_diagnostic_install_source_apk">APK (instalación manual)</string>
     <string name="appstrings_diagnostic_detail_app_installed_at">Primera instalación: %1$s</string>
     <string name="appstrings_diagnostic_detail_app_updated_at">Última actualización: %1$s</string>
     <string name="appstrings_diagnostic_detail_app_heap">Memoria heap JVM: %1$s usada / %2$s máx.</string>
@@ -3064,6 +3067,7 @@
     <string name="appstrings_release_v2142_summary_speedtests_ocr_max_priority_and_raw_text">Prioridad a las velocidades principales frente a los picos MAX en OCR y visualización del texto OCR detectado en los detalles</string>
     <string name="appstrings_release_v2143_summary_speedtests_ocr_dual_pass_and_decimals">Doble pasada OCR a escala reducida para cifras grandes y normalización de decimales espaciados en speedtests</string>
     <string name="appstrings_release_v2144_summary_speedtests_map_thumbnails_and_translations">Miniaturas interactivas de speedtests en el mapa, compartir imagen y copiar OCR, y traducciones completas de la interfaz</string>
+    <string name="appstrings_release_v2172_summary_install_source_and_update_link">Visualización del origen de instalación en el diagnóstico y enlace de actualización adaptado (Play Store o APK)</string>
     <string name="appstrings_release_v2171_summary_3d_map_snapshot_location_marker">Inclusión del marcador de posición y orientación en las capturas del mapa 3D</string>
     <string name="appstrings_release_v2170_summary_compass_calibration_dialog">Calibración de brújula con indicador de precisión del sensor y ajuste manual de acimut</string>
     <string name="appstrings_release_v2169_summary_compass_ar_viewfinder">Nuevo modo Visor AR en la Brújula para localizar antenas cercanas con la cámara</string>

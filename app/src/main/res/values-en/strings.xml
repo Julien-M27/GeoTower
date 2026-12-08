@@ -2100,6 +2100,9 @@
     <string name="appstrings_diagnostic_detail_app_code">Version code: %1$s</string>
     <string name="appstrings_diagnostic_detail_app_package">Package ID: %1$s</string>
     <string name="appstrings_diagnostic_detail_app_build_type">Build type: %1$s</string>
+    <string name="appstrings_diagnostic_detail_app_install_source">Install source: %1$s</string>
+    <string name="appstrings_diagnostic_install_source_play_store">Google Play Store</string>
+    <string name="appstrings_diagnostic_install_source_apk">APK (manual install)</string>
     <string name="appstrings_diagnostic_detail_app_installed_at">First installed: %1$s</string>
     <string name="appstrings_diagnostic_detail_app_updated_at">Last updated: %1$s</string>
     <string name="appstrings_diagnostic_detail_app_heap">JVM heap memory: %1$s used / %2$s max</string>
@@ -3064,6 +3067,7 @@
     <string name="appstrings_release_v2142_summary_speedtests_ocr_max_priority_and_raw_text">Prioritized main speed values over chart MAX peaks in OCR and added raw OCR text viewer in speedtest details</string>
     <string name="appstrings_release_v2143_summary_speedtests_ocr_dual_pass_and_decimals">Dual-scale OCR pass for large display digits and spaced decimal normalization in speedtests</string>
     <string name="appstrings_release_v2144_summary_speedtests_map_thumbnails_and_translations">Clickable speedtest thumbnails on the map, speedtest image sharing and OCR copy, and complete UI translations</string>
+    <string name="appstrings_release_v2172_summary_install_source_and_update_link">Install source display in diagnostics and adaptive update link (Play Store or direct APK)</string>
     <string name="appstrings_release_v2171_summary_3d_map_snapshot_location_marker">Include user location and heading marker in 3D map snapshots</string>
     <string name="appstrings_release_v2170_summary_compass_calibration_dialog">Compass calibration dialog with sensor accuracy indicator and manual azimuth offset</string>
     <string name="appstrings_release_v2169_summary_compass_ar_viewfinder">New AR Viewfinder mode in Compass to locate nearby antennas with the camera</string>

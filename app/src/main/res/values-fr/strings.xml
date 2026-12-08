@@ -2136,6 +2136,9 @@
     <string name="appstrings_diagnostic_detail_app_code">Code version : %1$s</string>
     <string name="appstrings_diagnostic_detail_app_package">Identifiant du paquet : %1$s</string>
     <string name="appstrings_diagnostic_detail_app_build_type">Type de build : %1$s</string>
+    <string name="appstrings_diagnostic_detail_app_install_source">Source d\'installation : %1$s</string>
+    <string name="appstrings_diagnostic_install_source_play_store">Google Play Store</string>
+    <string name="appstrings_diagnostic_install_source_apk">APK (installation manuelle)</string>
     <string name="appstrings_diagnostic_detail_app_installed_at">Première installation : %1$s</string>
     <string name="appstrings_diagnostic_detail_app_updated_at">Dernière mise à jour : %1$s</string>
     <string name="appstrings_diagnostic_detail_app_heap">Mémoire tas JVM : %1$s utilisée / %2$s max</string>
@@ -3066,6 +3069,7 @@
     <string name="appstrings_release_v2142_summary_speedtests_ocr_max_priority_and_raw_text">Priorité aux débits principaux sur les valeurs MAX en OCR et affichage du texte OCR détecté dans les détails</string>
     <string name="appstrings_release_v2143_summary_speedtests_ocr_dual_pass_and_decimals">Double passe OCR à échelle réduite pour les grands chiffres et normalisation des décimales espacées dans les speedtests</string>
     <string name="appstrings_release_v2144_summary_speedtests_map_thumbnails_and_translations">Miniatures des speedtests géolocalisés sur la carte, partage et copie OCR, et traductions complètes de l\'interface</string>
+    <string name="appstrings_release_v2172_summary_install_source_and_update_link">Affichage de la source d\'installation dans le diagnostic et lien de mise à jour adapté (Play Store ou APK)</string>
     <string name="appstrings_release_v2171_summary_3d_map_snapshot_location_marker">Inclusion du repère de position et d\'orientation dans les captures de la carte 3D</string>
     <string name="appstrings_release_v2170_summary_compass_calibration_dialog">Étalonnage de la boussole avec précision du capteur et correction manuelle d\'azimut</string>
     <string name="appstrings_release_v2169_summary_compass_ar_viewfinder">Nouveau mode Viseur AR dans la Boussole pour repérer les antennes à la caméra</string>
