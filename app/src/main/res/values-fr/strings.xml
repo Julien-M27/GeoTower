@@ -3070,6 +3070,7 @@
     <string name="appstrings_release_v2142_summary_speedtests_ocr_max_priority_and_raw_text">Priorité aux débits principaux sur les valeurs MAX en OCR et affichage du texte OCR détecté dans les détails</string>
     <string name="appstrings_release_v2143_summary_speedtests_ocr_dual_pass_and_decimals">Double passe OCR à échelle réduite pour les grands chiffres et normalisation des décimales espacées dans les speedtests</string>
     <string name="appstrings_release_v2144_summary_speedtests_map_thumbnails_and_translations">Miniatures des speedtests géolocalisés sur la carte, partage et copie OCR, et traductions complètes de l\'interface</string>
+    <string name="appstrings_release_v2174_summary_garmin_card_layout_and_clear_crash">Amélioration de l\'affichage de la montre Garmin active et bouton pour effacer le dernier crash affiché</string>
     <string name="appstrings_release_v2173_summary_quick_onboarding_and_nav_insets">Option Configuration rapide au premier démarrage et meilleur dégagement de la barre de navigation système</string>
     <string name="appstrings_release_v2172_summary_install_source_and_update_link">Affichage de la source d\'installation dans le diagnostic et lien de mise à jour adapté (Play Store ou APK)</string>
     <string name="appstrings_release_v2171_summary_3d_map_snapshot_location_marker">Inclusion du repère de position et d\'orientation dans les captures de la carte 3D</string>

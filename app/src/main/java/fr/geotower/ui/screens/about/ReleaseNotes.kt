@@ -31,8 +31,8 @@ internal data class ReleaseNoteItem(
  */
 @Composable
 internal fun currentReleaseNotes(): ReleaseNotes = releaseNotes {
-    section(stringResource(R.string.app_name)) {
-        item(stringResource(R.string.appstrings_release_v2173_summary_quick_onboarding_and_nav_insets))
+    section(stringResource(R.string.nav_settings)) {
+        item(stringResource(R.string.appstrings_release_v2174_summary_garmin_card_layout_and_clear_crash))
     }
 }
 
