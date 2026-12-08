@@ -3064,6 +3064,7 @@
     <string name="appstrings_release_v2142_summary_speedtests_ocr_max_priority_and_raw_text">Priorisierung der Hauptgeschwindigkeiten vor MAX-Spitzen in der OCR und Anzeige des erkannten OCR-Textes in den Details</string>
     <string name="appstrings_release_v2143_summary_speedtests_ocr_dual_pass_and_decimals">Zweiter OCR-Durchlauf mit reduzierter Skalierung für große Ziffern und Normalisierung getrennter Dezimalstellen bei Speedtests</string>
     <string name="appstrings_release_v2144_summary_speedtests_map_thumbnails_and_translations">Klickbare Speedtest-Vorschaubilder auf der Karte, Teilen/Kopieren von OCR-Text und vollständige Oberflächenübersetzungen</string>
+    <string name="appstrings_release_v2171_summary_3d_map_snapshot_location_marker">Standort- und Richtungsmarkierung in 3D-Karten-Snapshots einbeziehen</string>
     <string name="appstrings_release_v2170_summary_compass_calibration_dialog">Kompass-Kalibrierung mit Sensorgenauigkeitsanzeige und manuellem Azimut-Ausgleich</string>
     <string name="appstrings_release_v2169_summary_compass_ar_viewfinder">Neuer AR-Suchermodus im Kompass zur Anzeige naher Antennen über die Kamera</string>
     <string name="appstrings_release_v2168_summary_map_filter_summary_order">Reihenfolge von Technologien und Frequenzen in der aktiven Kartenfilter-Zusammenfassung</string>
