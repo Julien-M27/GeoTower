@@ -2100,6 +2100,9 @@
     <string name="appstrings_diagnostic_detail_app_code">Codice versione: %1$s</string>
     <string name="appstrings_diagnostic_detail_app_package">ID pacchetto: %1$s</string>
     <string name="appstrings_diagnostic_detail_app_build_type">Tipo di build: %1$s</string>
+    <string name="appstrings_diagnostic_detail_app_install_source">Origine installazione: %1$s</string>
+    <string name="appstrings_diagnostic_install_source_play_store">Google Play Store</string>
+    <string name="appstrings_diagnostic_install_source_apk">APK (installazione manuale)</string>
     <string name="appstrings_diagnostic_detail_app_installed_at">Prima installazione: %1$s</string>
     <string name="appstrings_diagnostic_detail_app_updated_at">Ultimo aggiornamento: %1$s</string>
     <string name="appstrings_diagnostic_detail_app_heap">Memoria heap JVM: %1$s usata / %2$s max</string>
@@ -3064,6 +3067,7 @@
     <string name="appstrings_release_v2142_summary_speedtests_ocr_max_priority_and_raw_text">Priorità alle velocità principali rispetto ai picchi MAX in OCR e visualizzazione del testo OCR rilevato nei dettagli</string>
     <string name="appstrings_release_v2143_summary_speedtests_ocr_dual_pass_and_decimals">Doppia passata OCR in scala ridotta per le cifre grandi e normalizzazione dei decimali spaziati negli speedtest</string>
     <string name="appstrings_release_v2144_summary_speedtests_map_thumbnails_and_translations">Miniature cliccabili degli speedtest sulla mappa, condivisione e copia OCR, e traduzioni complete dell\'interfaccia</string>
+    <string name="appstrings_release_v2172_summary_install_source_and_update_link">Visualizzazione della sorgente di installazione nella diagnostica e link di aggiornamento adattato (Play Store o APK)</string>
     <string name="appstrings_release_v2171_summary_3d_map_snapshot_location_marker">Inclusione dell\'indicatore di posizione e orientamento negli snapshot della mappa 3D</string>
     <string name="appstrings_release_v2170_summary_compass_calibration_dialog">Calibrazione della bussola con indicatore di precisione e correzione manuale dell\'azimut</string>
     <string name="appstrings_release_v2169_summary_compass_ar_viewfinder">Nuova modalità Mirino AR nella Bussola per individuare le antenne vicine con la fotocamera</string>

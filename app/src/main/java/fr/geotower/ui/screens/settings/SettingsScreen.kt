@@ -4736,7 +4736,7 @@ fun SectionDatabase(
             PreferenceActionCard(
                 title = stringResource(R.string.appstrings_about_download_app_title),
                 desc = stringResource(R.string.appstrings_about_download_app_desc),
-                onClick = { AppDistribution.openPlayStore(context, uriHandler) },
+                onClick = { AppDistribution.openUpdateLink(context, uriHandler) },
                 shape = shape,
                 border = border,
                 bubbleColor = bubbleColor,

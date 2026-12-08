@@ -27,10 +27,16 @@ data class ChangelogMilestone(
 object AppChangelogRepository {
     val milestones: List<ChangelogMilestone> = listOf(
         ChangelogMilestone(
-            versionName = "2.1.71",
+            versionName = "2.1.72",
             releaseDate = "2026-12-08",
             isCurrent = true,
             badge = MilestoneBadge.CURRENT,
+            summary = "Affichage de la source d'installation dans le diagnostic et lien de mise à jour adapté (Play Store ou APK)",
+            itemResIds = listOf(R.string.appstrings_release_v2172_summary_install_source_and_update_link)
+        ),
+        ChangelogMilestone(
+            versionName = "2.1.71",
+            releaseDate = "2026-12-08",
             summary = "Inclusion du repère de position et d'orientation dans les captures de la carte 3D",
             itemResIds = listOf(R.string.appstrings_release_v2171_summary_3d_map_snapshot_location_marker)
         ),
