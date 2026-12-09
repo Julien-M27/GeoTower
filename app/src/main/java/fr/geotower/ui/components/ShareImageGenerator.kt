@@ -944,7 +944,7 @@ fun RadioShareMenu(
                     shareCaptureScope.launch {
                         kotlinx.coroutines.delay(250L)
                         val preCapturedMap = if (RADIO_SHARE_MAP in selectedBlockIds) {
-                            fr.geotower.utils.MapEngineConfig.captureMapBitmap(globalMapRef, globalMapLibreRef)
+                            fr.geotower.utils.MapEngineConfig.captureMapBitmap(globalMapRef, globalMapLibreRef, confidential = incConfidential)
                         } else {
                             null
                         }
@@ -6305,7 +6305,7 @@ fun AntennaShareMenu(
                         }
                     } else {
                         val mapBmp = if (incMap) {
-                            fr.geotower.utils.MapEngineConfig.captureMapBitmap(globalMapRef, globalMapLibreRef)
+                            fr.geotower.utils.MapEngineConfig.captureMapBitmap(globalMapRef, globalMapLibreRef, confidential = incConfidential)
                         } else null
                         shareFullAntennaCapture(
                             context, currentView, info,
@@ -6745,7 +6745,7 @@ fun SupportShareMenu(
             kotlinx.coroutines.delay(250L)
             try {
                 val mapBmp = if (incMap) {
-                    fr.geotower.utils.MapEngineConfig.captureMapBitmap(globalMapRef, globalMapLibreRef)
+                    fr.geotower.utils.MapEngineConfig.captureMapBitmap(globalMapRef, globalMapLibreRef, confidential = incConfidential)
                 } else null
                 shareSupportMultiOperatorPdf(
                         context = context,
@@ -6929,7 +6929,7 @@ fun SupportShareMenu(
                     kotlinx.coroutines.delay(250L)
                     try {
                         val mapBmp = if (incMap) {
-                            fr.geotower.utils.MapEngineConfig.captureMapBitmap(globalMapRef, globalMapLibreRef)
+                            fr.geotower.utils.MapEngineConfig.captureMapBitmap(globalMapRef, globalMapLibreRef, confidential = incConfidential)
                         } else null
                         shareFullSiteCapture(
                                 context, currentView, siteId, antennas.first(), antennas,

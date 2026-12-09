@@ -212,6 +212,11 @@ data class RemoteAppUpdateConfig(
     val apkDownloadUrl: String = ""
 )
 
+data class RemoteMapLinksConfig(
+    val changesMapWebUrl: String = "",
+    val fhMapWebUrl: String = ""
+)
+
 data class RemoteFeatureFlagConfig(
     val cacheTtlSeconds: Long,
     val screens: Map<String, Boolean>,
@@ -225,7 +230,8 @@ data class RemoteFeatureFlagConfig(
     val limits: Map<String, Int>,
     val secureScreens: Map<String, Boolean>,
     val homeAnnouncement: RemoteHomeAnnouncement,
-    val appUpdate: RemoteAppUpdateConfig = RemoteAppUpdateConfig()
+    val appUpdate: RemoteAppUpdateConfig = RemoteAppUpdateConfig(),
+    val mapLinks: RemoteMapLinksConfig = RemoteMapLinksConfig()
 ) {
     fun isScreenEnabled(screenId: String): Boolean = screens[screenId] ?: true
 
@@ -784,7 +790,8 @@ object RemoteFeatureFlags {
             SecureScreens.THROUGHPUT_CALCULATOR to false
         ),
         homeAnnouncement = RemoteHomeAnnouncement(),
-        appUpdate = RemoteAppUpdateConfig()
+        appUpdate = RemoteAppUpdateConfig(),
+        mapLinks = RemoteMapLinksConfig()
     )
 
     private val currentConfig = mutableStateOf(defaultConfig)
@@ -794,6 +801,14 @@ object RemoteFeatureFlags {
 
     fun apkDownloadUrlOrNull(): String? {
         return currentConfig.value.appUpdate.apkDownloadUrl.takeIf(::isSafeHttpsUrl)
+    }
+
+    fun changesMapWebUrlOrNull(): String? {
+        return currentConfig.value.mapLinks.changesMapWebUrl.takeIf(::isSafeHttpsUrl)
+    }
+
+    fun fhMapWebUrlOrNull(): String? {
+        return currentConfig.value.mapLinks.fhMapWebUrl.takeIf(::isSafeHttpsUrl)
     }
 
     fun isMenuEnabled(menuId: String): Boolean = currentConfig.value.isMenuEnabled(menuId)
@@ -888,7 +903,8 @@ object RemoteFeatureFlags {
                 limits = mergeIntMap(defaultConfig.limits, root.intMap("limits")),
                 secureScreens = mergeBooleanMap(defaultConfig.secureScreens, root.booleanMap("secureScreens")),
                 homeAnnouncement = root.homeAnnouncementOrDefault(),
-                appUpdate = root.appUpdateOrDefault()
+                appUpdate = root.appUpdateOrDefault(),
+                mapLinks = root.mapLinksOrDefault()
             )
         }.getOrNull()
     }
@@ -981,6 +997,16 @@ object RemoteFeatureFlags {
         val obj = get("appUpdate")?.asJsonObjectOrNull() ?: return defaultConfig.appUpdate
         val apkDownloadUrl = obj.stringOrBlank("apkDownloadUrl", 500).takeIf(::isSafeHttpsUrl) ?: ""
         return RemoteAppUpdateConfig(apkDownloadUrl = apkDownloadUrl)
+    }
+
+    private fun JsonObject.mapLinksOrDefault(): RemoteMapLinksConfig {
+        val obj = get("mapLinks")?.asJsonObjectOrNull() ?: return defaultConfig.mapLinks
+        val changesMapWebUrl = obj.stringOrBlank("changesMapWebUrl", 500).takeIf(::isSafeHttpsUrl) ?: ""
+        val fhMapWebUrl = obj.stringOrBlank("fhMapWebUrl", 500).takeIf(::isSafeHttpsUrl) ?: ""
+        return RemoteMapLinksConfig(
+            changesMapWebUrl = changesMapWebUrl,
+            fhMapWebUrl = fhMapWebUrl
+        )
     }
 
     private fun JsonObject.announcementTranslations(memberName: String): Map<String, RemoteHomeAnnouncementText> {

@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.navigation.NavController
 import fr.geotower.data.api.RetrofitClient
+import fr.geotower.data.config.RemoteFeatureFlags
 import fr.geotower.data.db.DatabaseCountry
 import fr.geotower.data.db.DatabaseCountryStore
 import fr.geotower.data.models.ChangeMapPoint
@@ -84,6 +85,7 @@ import java.text.SimpleDateFormat
 import java.util.Locale
 
 const val CHANGES_MAP_ROUTE = "changes_map"
+private const val DEFAULT_CHANGES_MAP_WEB_URL = "https://fraetech.github.io/"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -604,7 +606,10 @@ fun ChangesMapScreen(
                         icon = Icons.Default.Public,
                         desc = stringResource(R.string.changes_map_open_site),
                         size = 44.dp,
-                        onClick = { uriHandler.openUri("https://fraetech.github.io/") }
+                        onClick = {
+                            val url = RemoteFeatureFlags.changesMapWebUrlOrNull() ?: DEFAULT_CHANGES_MAP_WEB_URL
+                            uriHandler.openUri(url)
+                        }
                     )
 
                     val isFiltered = !filterState.isDefault

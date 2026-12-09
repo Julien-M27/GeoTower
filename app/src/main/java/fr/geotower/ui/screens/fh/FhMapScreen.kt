@@ -92,6 +92,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.navigation.NavController
 import fr.geotower.data.AnfrRepository
+import fr.geotower.data.config.RemoteFeatureFlags
 import fr.geotower.ui.components.MapScaleAndAttribution
 import fr.geotower.ui.navigation.rememberSafeBackNavigation
 import fr.geotower.ui.screens.changes.ChangesLocationOverlay
@@ -126,7 +127,7 @@ import kotlin.math.roundToInt
 
 const val FH_MAP_ROUTE = "fh_map"
 private const val PREF_FH_EXCLUDED_OPERATORS = "fh_map_excluded_operators"
-private const val CARTE_FH_WEB_URL = "https://julierose23.github.io/Carte-FH/"
+private const val DEFAULT_CARTE_FH_WEB_URL = "https://julierose23.github.io/Carte-FH/"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -701,7 +702,10 @@ fun FhMapScreen(
                                 )
                             }
                             IconButton(
-                                onClick = { uriHandler.openUri(CARTE_FH_WEB_URL) }
+                                onClick = {
+                                    val url = RemoteFeatureFlags.fhMapWebUrlOrNull() ?: DEFAULT_CARTE_FH_WEB_URL
+                                    uriHandler.openUri(url)
+                                }
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Public,

@@ -351,4 +351,35 @@ class RemoteFeatureFlagsTest {
         requireNotNull(insecure)
         assertEquals("", insecure.appUpdate.apkDownloadUrl)
     }
+
+    @Test
+    fun mapLinks_parsesSafeHttpsUrlsOnly() {
+        val valid = RemoteFeatureFlags.parseConfig(
+            """
+            {
+              "mapLinks": {
+                "changesMapWebUrl": "https://example.org/changes/",
+                "fhMapWebUrl": "https://example.org/fh/"
+              }
+            }
+            """.trimIndent()
+        )
+        requireNotNull(valid)
+        assertEquals("https://example.org/changes/", valid.mapLinks.changesMapWebUrl)
+        assertEquals("https://example.org/fh/", valid.mapLinks.fhMapWebUrl)
+
+        val insecure = RemoteFeatureFlags.parseConfig(
+            """
+            {
+              "mapLinks": {
+                "changesMapWebUrl": "http://example.org/changes/",
+                "fhMapWebUrl": "javascript:alert(1)"
+              }
+            }
+            """.trimIndent()
+        )
+        requireNotNull(insecure)
+        assertEquals("", insecure.mapLinks.changesMapWebUrl)
+        assertEquals("", insecure.mapLinks.fhMapWebUrl)
+    }
 }

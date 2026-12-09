@@ -154,40 +154,87 @@ object MapEngineConfig {
 
     /**
      * Capture le rendu courant de la carte active (MapLibre via `snapshot()` ou Osmdroid via `draw()`).
+     * Lorsque [confidential] est actif, masque les calques de position utilisateur et de mesure.
      */
     suspend fun captureMapBitmap(
         osmdroidMap: org.osmdroid.views.MapView?,
-        mapLibreMap: org.maplibre.android.maps.MapLibreMap?
+        mapLibreMap: org.maplibre.android.maps.MapLibreMap?,
+        confidential: Boolean = false
     ): android.graphics.Bitmap? {
         if (mapLibreMap != null) {
             return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                kotlinx.coroutines.withTimeoutOrNull(4000L) {
-                    kotlinx.coroutines.suspendCancellableCoroutine { cont ->
-                        try {
-                            mapLibreMap.snapshot { bitmap ->
-                                val postProcessor = snapshotPostProcessors[mapLibreMap]
-                                val finalBitmap = if (postProcessor != null) {
-                                    val mutable = if (bitmap.isMutable) {
-                                        bitmap
+                val hiddenLayers = mutableListOf<Pair<org.maplibre.android.style.layers.Layer, String>>()
+                if (confidential) {
+                    val style = mapLibreMap.style
+                    if (style != null && style.isFullyLoaded) {
+                        val confidentialLayerIds = listOf(
+                            "geotower-user-arrow-layer",
+                            "geotower-mini-user-dot-outer-layer",
+                            "geotower-mini-user-dot-inner-layer",
+                            "geotower-mini-user-path-casing-layer",
+                            "geotower-mini-user-path-layer",
+                            "geotower-measure-lines-layer",
+                            "geotower-measure-points-layer",
+                            "geotower-measure-labels-layer"
+                        )
+                        confidentialLayerIds.forEach { layerId ->
+                            val layer = style.getLayer(layerId)
+                            if (layer != null) {
+                                val prevVis = layer.visibility.value
+                                if (prevVis != org.maplibre.android.style.layers.Property.NONE) {
+                                    hiddenLayers.add(layer to prevVis)
+                                    layer.setProperties(
+                                        org.maplibre.android.style.layers.PropertyFactory.visibility(
+                                            org.maplibre.android.style.layers.Property.NONE
+                                        )
+                                    )
+                                }
+                            }
+                        }
+                        if (hiddenLayers.isNotEmpty()) {
+                            mapLibreMap.triggerRepaint()
+                            kotlinx.coroutines.delay(50L)
+                        }
+                    }
+                }
+                try {
+                    kotlinx.coroutines.withTimeoutOrNull(4000L) {
+                        kotlinx.coroutines.suspendCancellableCoroutine { cont ->
+                            try {
+                                mapLibreMap.snapshot { bitmap ->
+                                    val postProcessor = if (confidential) null else snapshotPostProcessors[mapLibreMap]
+                                    val finalBitmap = if (postProcessor != null) {
+                                        val mutable = if (bitmap.isMutable) {
+                                            bitmap
+                                        } else {
+                                            bitmap.copy(android.graphics.Bitmap.Config.ARGB_8888, true)
+                                        }
+                                        try {
+                                            postProcessor(mutable)
+                                        } catch (_: Exception) {
+                                        }
+                                        mutable
                                     } else {
-                                        bitmap.copy(android.graphics.Bitmap.Config.ARGB_8888, true)
+                                        bitmap
                                     }
-                                    try {
-                                        postProcessor(mutable)
-                                    } catch (_: Exception) {
+                                    if (cont.isActive) {
+                                        cont.resume(finalBitmap, onCancellation = null)
                                     }
-                                    mutable
-                                } else {
-                                    bitmap
                                 }
+                            } catch (_: Exception) {
                                 if (cont.isActive) {
-                                    cont.resume(finalBitmap, onCancellation = null)
+                                    cont.resume(null, onCancellation = null)
                                 }
                             }
+                        }
+                    }
+                } finally {
+                    hiddenLayers.forEach { (layer, prevVis) ->
+                        try {
+                            layer.setProperties(
+                                org.maplibre.android.style.layers.PropertyFactory.visibility(prevVis)
+                            )
                         } catch (_: Exception) {
-                            if (cont.isActive) {
-                                cont.resume(null, onCancellation = null)
-                            }
                         }
                     }
                 }

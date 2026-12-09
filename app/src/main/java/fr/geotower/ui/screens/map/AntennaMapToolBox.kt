@@ -6,7 +6,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -17,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import fr.geotower.R
@@ -49,7 +52,8 @@ fun AntennaMapToolBox(
     showTimeSlider: Boolean = true,
     showLayers: Boolean = true,
     showSettings: Boolean = true,
-    expandLeft: Boolean = false
+    expandLeft: Boolean = false,
+    maxExpandedWidth: Dp = Dp.Unspecified
 ) {
     // Les diametres suivent le reglage de taille d'interface (slider des parametres).
     val sizing = LocalGeoTowerUiStyle.current.sizing
@@ -71,8 +75,13 @@ fun AntennaMapToolBox(
     val toolboxProgress = fr.geotower.utils.AppConfig.floatingUiOpacityProgress
 
     if (expandLeft) {
+        val widthLimitModifier = if (maxExpandedWidth != Dp.Unspecified) {
+            Modifier.widthIn(max = maxExpandedWidth)
+        } else {
+            Modifier
+        }
         Surface(
-            modifier = Modifier.height(buttonDiameter),
+            modifier = widthLimitModifier.height(buttonDiameter),
             shape = RoundedCornerShape(buttonDiameter / 2f),
             color = MaterialTheme.colorScheme.surface.copy(alpha = toolboxAlpha),
             shadowElevation = fr.geotower.utils.AppConfig.floatingUiShadowElevation(6.dp),
@@ -81,10 +90,12 @@ fun AntennaMapToolBox(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 AnimatedVisibility(
                     visible = isToolboxExpanded,
+                    modifier = Modifier.weight(1f, fill = false),
                     enter = expandHorizontally(expandFrom = Alignment.End) + fadeIn(),
                     exit = shrinkHorizontally(shrinkTowards = Alignment.End) + fadeOut()
                 ) {
                     Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(0.dp)
                     ) {

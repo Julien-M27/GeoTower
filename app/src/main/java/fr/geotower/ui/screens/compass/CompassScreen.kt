@@ -626,7 +626,8 @@ fun CompassScreen(
             )
         }
     ) { padding ->
-        val isLandscape = configuration.screenWidthDp > configuration.screenHeightDp
+        val isLandscape = configuration.screenWidthDp > configuration.screenHeightDp &&
+            configuration.screenWidthDp >= 600
         val compactLandscape = isLandscape && configuration.screenHeightDp < 430
         val dialSize = when {
             compactLandscape -> 190.dp

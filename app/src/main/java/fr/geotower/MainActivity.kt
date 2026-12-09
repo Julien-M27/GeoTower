@@ -1017,15 +1017,21 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 val bottomNavTabs = remember(rootTabsList) { rootTabsList.toSet() }
-                val isStatsFilterMapRoute = (currentRoute == "map" || currentRoute?.startsWith("map") == true) &&
-                    !navBackStackEntry?.arguments?.getString("statsFilterId").isNullOrBlank()
+                val isStatsFilterMapRoute = (currentRoute == "map" || currentRoute?.startsWith("map") == true) && (
+                    !navBackStackEntry?.arguments?.getString("statsFilterId").isNullOrBlank() ||
+                    !navBackStackEntry?.arguments?.getString("adminArea").isNullOrBlank()
+                )
+                val isStatsSubRoute = currentRoute == DEPARTMENT_STATS_ROUTE ||
+                    currentRoute == DEPARTMENT_STAT_DETAIL_ROUTE ||
+                    currentRoute == "stats/frequencies/{tech}" ||
+                    currentRoute == CHANGES_MAP_ROUTE
                 val isMapSubFlow = (currentRoute == "map" || currentRoute?.startsWith("map") == true) && (
                     !navBackStackEntry?.arguments?.getString("tripId").isNullOrBlank() ||
                     !navBackStackEntry?.arguments?.getString("photoDraftId").isNullOrBlank()
                 )
-                val isRootTab = isBottomNavActive && currentRoute in bottomNavTabs && !isMapSubFlow
-                val isMapRoute = currentRoute == "map" || currentRoute?.startsWith("map") == true || currentRoute == "fh_map"
-                val isSwipeBetweenTabsEnabled = isRootTab && !isMapRoute
+                val isRootTab = isBottomNavActive && (currentRoute in bottomNavTabs || isStatsSubRoute) && !isMapSubFlow
+                val isMapRoute = currentRoute == "map" || currentRoute?.startsWith("map") == true || currentRoute == "fh_map" || currentRoute == CHANGES_MAP_ROUTE
+                val isSwipeBetweenTabsEnabled = isBottomNavActive && currentRoute in bottomNavTabs && !isMapSubFlow && !isMapRoute
                 val bottomNavStartRoute = if (destinationApresSplash in bottomNavTabs) destinationApresSplash else "map"
                 val resolvedPopUpRoute = if (bottomNavStartRoute == "map") "map" else bottomNavStartRoute
 
@@ -1036,7 +1042,8 @@ class MainActivity : ComponentActivity() {
                     { targetRoute ->
                         tabFocusManager.clearFocus(force = true)
                         tabKeyboardController?.hide()
-                        val activeStatsFilter = !navController.currentBackStackEntry?.arguments?.getString("statsFilterId").isNullOrBlank()
+                        val activeStatsFilter = !navController.currentBackStackEntry?.arguments?.getString("statsFilterId").isNullOrBlank() ||
+                            !navController.currentBackStackEntry?.arguments?.getString("adminArea").isNullOrBlank()
                         if (activeStatsFilter) {
                             navController.popBackStack()
                         }
@@ -1073,7 +1080,7 @@ class MainActivity : ComponentActivity() {
                     bottomBar = {
                         if (isRootTab) {
                             fr.geotower.ui.components.GeoTowerBottomNavBar(
-                                currentRoute = if (isStatsFilterMapRoute) "stats" else currentRoute,
+                                currentRoute = if (isStatsFilterMapRoute || isStatsSubRoute) "stats" else currentRoute,
                                 onNavigate = onNavigateTab
                             )
                         }

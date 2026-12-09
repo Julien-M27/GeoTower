@@ -7328,16 +7328,16 @@ fun MapScreen(
                 .fillMaxHeight()
                 .onGloballyPositioned { boxTopInRootPx = it.positionInRoot().y }
         ) {
+        val containerMaxWidth = maxWidth
+        val containerMaxHeight = maxHeight
         // ✅ 1. OUVRE LA CONDITION ICI POUR PROTÉGER TA VRAIE INTERFACE
-        val isLandscapeLayout = maxWidth > maxHeight ||
+        val isLandscapeLayout = containerMaxWidth > containerMaxHeight ||
             configuration.screenWidthDp > configuration.screenHeightDp
 
-        // En paysage, la toolbox ne se déplie à l'horizontale (avec la barre de
-        // recherche à côté en bas) que sur les écrans courts type téléphone, où
-        // une toolbox verticale dépliée ne tiendrait pas en hauteur. Dès qu'on a
-        // la hauteur d'une tablette (≥ 600dp, breakpoint "large" Android), on
-        // garde la disposition portrait : toolbox verticale et recherche en haut.
-        val toolboxExpandsLeft = isLandscapeLayout && maxHeight < 600.dp
+        // Dès que la hauteur disponible est inférieure à 640dp (paysage téléphone ou fenêtre
+        // scindée), une toolbox verticale dépliée ne tient pas sans recouvrir le filtre haut-droit
+        // ni pousser la boussole compacte hors de l'écran : on déplie donc vers la gauche.
+        val toolboxExpandsLeft = containerMaxHeight < 640.dp
 
         var toolboxBoundsInRoot by remember { mutableStateOf<Rect?>(null) }
         var searchBarBandTopPx by remember { mutableStateOf<Float?>(null) }
@@ -7480,7 +7480,7 @@ fun MapScreen(
             targetValue = if (isSearchActive && !toolboxExpandsLeft) {
                 searchBarTopPadding + mapSearchBarHeight + sizing.spacing(8.dp)
             } else {
-                sizing.spacing(if (isSearchActive) 186.dp else 112.dp)
+                sizing.spacing(112.dp)
             },
             label = "compassAnim"
         )
@@ -7492,7 +7492,9 @@ fun MapScreen(
             },
             label = "toolsAnim"
         )
-        val useCompactCompassPlacement = configuration.screenHeightDp < 600
+        // On ne descend la boussole compacte dans la colonne bas-droite que sous 420dp : au-dessus,
+        // la toolbox se dépliant à gauche (< 640dp), la boussole reste proprement sous le filtre.
+        val useCompactCompassPlacement = containerMaxHeight < 420.dp
         val showCompassInMapHeader = showCompass && AppConfig.hasCompass.value &&
             (isStatsFilterMode || (isLandscapeLayout && !isPlannerMode))
         val compassEndPadding by animateDpAsState(
@@ -7707,7 +7709,7 @@ fun MapScreen(
         // layout, son emprise est alors stable à cet endroit et Partager reste masqué sans laisser
         // un espace vide entre le bouton Retour et les contrôles de mesure.
         val showFloatingShareButton = showShareButton && !isComparatorSelectionMode &&
-            (!AppConfig.isBottomNavRootTab("map") || isSharedPhotoSelectionMode || isPlannerMode || isStatsFilterMode)
+            (!AppConfig.isBottomNavRootTab("map") || isSharedPhotoSelectionMode || isPlannerMode || isStatsFilterMode || isAdminAreaStatsMode)
         val topLeftExtraButtonsCount = (if (is3DSupported) 1 else 0) + (if (showFloatingShareButton) 1 else 0)
         val topLeftButtonsHeight = mapControlButtonDiameter +
             (mapControlButtonDiameter + sizing.spacing(8.dp)) * topLeftExtraButtonsCount
@@ -7760,6 +7762,12 @@ fun MapScreen(
         // de la colonne d'infos, pour détecter en paysage un vrai chevauchement.
         var shareButtonBottomPx by remember { mutableFloatStateOf(0f) }
         var infoColumnTopPx by remember { mutableFloatStateOf(0f) }
+        var infoColumnBottomPx by remember { mutableFloatStateOf(0f) }
+        var infoColumnRightPx by remember { mutableFloatStateOf(0f) }
+        var scaleAndAttrTopPx by remember { mutableFloatStateOf(0f) }
+        var legendHeightPx by remember { mutableFloatStateOf(0f) }
+        var isLegendExpandedInMap by remember { mutableStateOf(false) }
+        var speedometerHeightPx by remember { mutableFloatStateOf(0f) }
         // Place naturelle du tiroir de mesure et emprise du bloc « total + supprimer les tracés » :
         // de quoi faire descendre le tiroir sous ce bloc quand il lui passe devant (cf. plus bas).
         var measureDrawerAnchorTopPx by remember { mutableFloatStateOf(0f) }
@@ -8351,8 +8359,8 @@ fun MapScreen(
             Box(modifier = Modifier.fillMaxWidth().padding(horizontal = sizing.spacing(16.dp))) {
                 // En mode simplifié la carte est la racine : le retour n'a plus de sens, le bouton
                 // ouvre le tiroir. La sélection de photo partagée garde en revanche son « annuler ».
-                val showSimpleModeMenuButton = onOpenSimpleModeMenu != null && onCloseSplitScreen == null && !isSharedPhotoSelectionMode && !isComparatorSelectionMode && !isStatsFilterMode
-                val showBackButton = onCloseSplitScreen != null || !AppConfig.isBottomNavRootTab("map") || isSharedPhotoSelectionMode || isPlannerMode || isComparatorSelectionMode || isStatsFilterMode
+                val showSimpleModeMenuButton = onOpenSimpleModeMenu != null && onCloseSplitScreen == null && !isSharedPhotoSelectionMode && !isComparatorSelectionMode && !isStatsFilterMode && !isAdminAreaStatsMode
+                val showBackButton = onCloseSplitScreen != null || !AppConfig.isBottomNavRootTab("map") || isSharedPhotoSelectionMode || isPlannerMode || isComparatorSelectionMode || isStatsFilterMode || isAdminAreaStatsMode
                 if (showSimpleModeMenuButton || showBackButton) {
                     SmallFloatingButton(
                         icon = if (showSimpleModeMenuButton) Icons.Default.Menu else Icons.AutoMirrored.Filled.ArrowBack,
@@ -8797,7 +8805,7 @@ fun MapScreen(
                     navAnchorYPx = (it.positionInRoot().y + it.size.height / 2f).toInt()
                 },
             horizontalAlignment = Alignment.End,
-            verticalArrangement = Arrangement.spacedBy(sizing.spacing(16.dp))
+            verticalArrangement = Arrangement.spacedBy(sizing.spacing(if (containerMaxHeight < 440.dp) 12.dp else 16.dp))
         ) {
             if (showCompactCompass && !isComparatorSelectionMode) {
                 Box(
@@ -8821,6 +8829,15 @@ fun MapScreen(
 
             if (showToolbox && !isPlannerMode && !isComparatorSelectionMode && !isSharedPhotoSelectionMode && !isStatsFilterMode && !isAdminAreaStatsMode) {
                 val toolboxContent: @Composable () -> Unit = {
+                    val toolboxOverlapsTopLeft = toolboxExpandsLeft &&
+                        shareBoundsInRoot != null &&
+                        toolboxBoundsInRoot != null &&
+                        toolboxBoundsInRoot!!.top < shareBoundsInRoot!!.bottom
+                    val availableBeforeTopLeft = if (toolboxOverlapsTopLeft) {
+                        containerMaxWidth - sizing.spacing(16.dp) - mapControlButtonDiameter - sizing.spacing(28.dp)
+                    } else {
+                        containerMaxWidth - sizing.spacing(32.dp)
+                    }
                     Box(modifier = recordToolboxBounds) {
                         AntennaMapToolBox(
                             isToolboxExpanded = isToolboxExpanded,
@@ -8838,6 +8855,9 @@ fun MapScreen(
                                 closeSearchAndReload()
                             } else {
                                 isSearchActive = true
+                                if (toolboxExpandsLeft && containerMaxWidth < 560.dp) {
+                                    isToolboxExpanded = false
+                                }
                                 // Ouvrir la barre pose le curseur dans le champ et lève le clavier.
                                 searchAutoFocusPending = true
                             }
@@ -8847,6 +8867,9 @@ fun MapScreen(
                             onToggleMeasure = {
                         if (canUseMapMeasure) {
                             isMeasuringMode = !isMeasuringMode
+                            if (isMeasuringMode && toolboxExpandsLeft) {
+                                isToolboxExpanded = false
+                            }
                             if (!isMeasuringMode) {
                                 trackNearestAll = false
                                 trackNearestFav = false
@@ -8858,6 +8881,9 @@ fun MapScreen(
                             isTimeSliderActive = isTimeSliderVisible,
                             onToggleTimeSlider = {
                         isTimeSliderVisible = !isTimeSliderVisible
+                        if (isTimeSliderVisible && toolboxExpandsLeft) {
+                            isToolboxExpanded = false
+                        }
                         AppConfig.timeSliderActive.value = isTimeSliderVisible
                         if (isTimeSliderVisible) {
                             viewModel.ensureOldestServiceDateLoaded()
@@ -8890,21 +8916,32 @@ fun MapScreen(
                             showCompassPage = canUseCompassPage,
                             showTimeSlider = timeSliderAvailable && !isPlannerMode,
                             showLayers = canUseLayerSelector,
-                            expandLeft = toolboxExpandsLeft
+                            expandLeft = toolboxExpandsLeft,
+                            maxExpandedWidth = availableBeforeTopLeft
+                                .coerceAtLeast(mapControlButtonDiameter)
                         )
                     }
                 }
 
-                if (toolboxExpandsLeft && isSearchActive) {
+                if (toolboxExpandsLeft && isSearchActive && !(isToolboxExpanded && containerMaxWidth < 560.dp)) {
                     // Paysage court : la barre vit en bas, mais la liste s'ouvre SOUS elle comme
                     // partout ailleurs. Les deux tiennent dans une colonne à elles, sans
                     // espacement propre et avec l'écart porté par la liste : une fois celle-ci
                     // repliée, plus rien ne décolle la barre du bas de l'écran.
+                    val searchBarStartPadding = if (
+                        shareBoundsInRoot != null &&
+                        toolboxBoundsInRoot != null &&
+                        toolboxBoundsInRoot!!.top < shareBoundsInRoot!!.bottom
+                    ) {
+                        sizing.spacing(16.dp) + mapControlButtonDiameter + sizing.spacing(12.dp)
+                    } else {
+                        sizing.spacing(16.dp)
+                    }
                     Column(modifier = Modifier.fillMaxWidth()) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(start = sizing.spacing(16.dp)),
+                                .padding(start = searchBarStartPadding),
                             horizontalArrangement = Arrangement.End,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -8940,7 +8977,7 @@ fun MapScreen(
                                 maxHeight = 140.dp,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(start = sizing.spacing(16.dp), top = sizing.spacing(8.dp))
+                                    .padding(start = searchBarStartPadding, top = sizing.spacing(8.dp))
                             )
                         }
                     }
@@ -9418,20 +9455,32 @@ fun MapScreen(
             }
         }
 
-        // En paysage, la colonne d'infos (vitesse / échelle / attribution) est
-        // ancrée en bas à gauche mais remonte quand le slider temporel est ouvert
-        // (ou sur un écran court). On compare les positions réellement mesurées :
-        // si le haut de la colonne recouvre le bas du bouton de partage (haut
-        // gauche), on la rend invisible pour ne pas le masquer.
-        //
-        // `showShareButton` d'abord : la dernière position mesurée survit à la disparition du
-        // bouton (plus personne ne repositionne, donc plus personne ne remet à zéro). Sans cette
-        // garde, s'effacer devant un bouton absent emporterait l'attribution du fond de carte.
-        val infoColumnMasksShare = showShareButton &&
-            isLandscapeLayout &&
+        // Sur écran court ou en paysage, la colonne bas-gauche peut remonter jusqu'aux boutons
+        // haut-gauche (Partage / FR / 3D) ou chevaucher la toolbox dépliée à l'horizontale :
+        // on masque d'abord la légende, puis le compteur, en gardant l'échelle et l'attribution
+        // visibles autant que possible.
+        val checkTopLeftOverlap = (isLandscapeLayout || containerMaxHeight < 600.dp) &&
             shareButtonBottomPx > 0f &&
+            scaleAndAttrTopPx > 0f
+        val hideLegendForTopLeft = !isLegendExpandedInMap &&
+            checkTopLeftOverlap &&
+            (scaleAndAttrTopPx - speedometerHeightPx - legendHeightPx) < shareButtonBottomPx
+        val hideSpeedometerForTopLeft = checkTopLeftOverlap &&
+            (scaleAndAttrTopPx - speedometerHeightPx) < shareButtonBottomPx
+        val infoColumnMasksShare = checkTopLeftOverlap &&
+            scaleAndAttrTopPx < shareButtonBottomPx
+        val toolboxOverlapsInfoColumn = toolboxExpandsLeft &&
+            isToolboxExpanded &&
+            toolboxBoundsInRoot != null &&
             infoColumnTopPx > 0f &&
-            infoColumnTopPx < shareButtonBottomPx
+            infoColumnBottomPx > 0f &&
+            toolboxBoundsInRoot!!.top < infoColumnBottomPx &&
+            toolboxBoundsInRoot!!.bottom > infoColumnTopPx &&
+            toolboxBoundsInRoot!!.left < infoColumnRightPx
+        val infoColumnAlpha by androidx.compose.animation.core.animateFloatAsState(
+            targetValue = if (infoColumnMasksShare || toolboxOverlapsInfoColumn) 0f else 1f,
+            label = "infoColumnAlpha"
+        )
 
         val timeSliderLift = when {
             !isTimeSliderVisible || isPlannerMode -> 0.dp
@@ -9453,14 +9502,19 @@ fun MapScreen(
                     bottom = mapBottomControlsBasePadding + timeSliderLift + plannerLift
                 )
                 .then(if (applyNavBarsPadding) Modifier.navigationBarsPadding() else Modifier)
-                .onGloballyPositioned { infoColumnTopPx = it.positionInRoot().y }
-                .alpha(if (infoColumnMasksShare) 0f else 1f),
+                .onGloballyPositioned {
+                    val pos = it.positionInRoot()
+                    infoColumnTopPx = pos.y
+                    infoColumnBottomPx = pos.y + it.size.height
+                    infoColumnRightPx = pos.x + it.size.width
+                }
+                .alpha(infoColumnAlpha),
             horizontalAlignment = Alignment.Start,
             verticalArrangement = Arrangement.spacedBy(sizing.spacing(4.dp))
         ) {
             // Pilule de légende au-dessus du compteur de vitesse (descend si compteur/échelle/crédits sont masqués)
             MapLegendControl(
-                visible = !hideMapChrome && !isComparatorSelectionMode,
+                visible = !hideMapChrome && !isComparatorSelectionMode && !hideLegendForTopLeft,
                 activeMapCountry = activeMapCountry,
                 showSignalQuestCoverageRuler = canUseSignalQuestCoverage && AppConfig.showSignalQuestCoveragePoints.value,
                 shareButtonBottomPx = shareButtonBottomPx,
@@ -9469,15 +9523,32 @@ fun MapScreen(
                 measureDrawerAnchoredTop = measureDrawerAnchoredTop,
                 measureDrawerBoundsInRoot = measureDrawerBoundsInRoot,
                 measureInfoBottomPx = measureInfoBottomPx,
-                measureInfoLeftPx = measureInfoLeftPx
+                measureInfoLeftPx = measureInfoLeftPx,
+                onPillHeightChanged = { legendHeightPx = it },
+                onExpandedChange = { isLegendExpandedInMap = it }
             )
 
             // Le compteur reste pendant le suivi : c'est une information de conduite, comme sur les
             // applis de guidage. Il ne disparaît qu'en consultation et en édition.
-            if (AppConfig.showSpeedometer.value && (!isPlannerMode || tripMode == TRIP_MODE_FOLLOW)) {
-                fr.geotower.ui.components.MapSpeedometer(speedKmH = currentSpeedKmH)
+            if (AppConfig.showSpeedometer.value && (!isPlannerMode || tripMode == TRIP_MODE_FOLLOW) && !hideSpeedometerForTopLeft) {
+                Box(
+                    modifier = Modifier.onGloballyPositioned {
+                        if (it.size.height > 0) {
+                            speedometerHeightPx = it.size.height.toFloat()
+                        }
+                    }
+                ) {
+                    fr.geotower.ui.components.MapSpeedometer(speedKmH = currentSpeedKmH)
+                }
             }
 
+            Column(
+                modifier = Modifier.onGloballyPositioned {
+                    scaleAndAttrTopPx = it.positionInRoot().y
+                },
+                horizontalAlignment = Alignment.Start,
+                verticalArrangement = Arrangement.spacedBy(sizing.spacing(4.dp))
+            ) {
             if (showScale && !isPlannerMode) {
                 MapScaleBar(zoom = currentZoom, latitude = currentLat)
             }
@@ -9496,7 +9567,7 @@ fun MapScreen(
                     Row(
                         modifier = Modifier
                             .then(
-                                if (infoColumnMasksShare) Modifier
+                                if (infoColumnMasksShare || toolboxOverlapsInfoColumn) Modifier
                                 else Modifier.clickable { uriHandler.openUri(attributionUrl) }
                             )
                             .padding(horizontal = sizing.spacing(6.dp), vertical = sizing.spacing(4.dp)),
@@ -9530,6 +9601,7 @@ fun MapScreen(
                         )
                     }
                 }
+            }
             }
         }
 
@@ -12086,13 +12158,18 @@ private fun MapLegendControl(
     measureDrawerAnchoredTop: Boolean,
     measureDrawerBoundsInRoot: Rect?,
     measureInfoBottomPx: Float,
-    measureInfoLeftPx: Float
+    measureInfoLeftPx: Float,
+    onPillHeightChanged: (Float) -> Unit = {},
+    onExpandedChange: (Boolean) -> Unit = {}
 ) {
     val sizing = LocalGeoTowerUiSizing.current
     val density = LocalDensity.current
     val safeClick = rememberSafeClick()
     var legendPillTopPx by remember { mutableFloatStateOf(0f) }
     var isLegendExpanded by remember { mutableStateOf(false) }
+    LaunchedEffect(isLegendExpanded) {
+        onExpandedChange(isLegendExpanded)
+    }
 
     AnimatedVisibility(
         visible = visible,
@@ -12153,6 +12230,9 @@ private fun MapLegendControl(
                 onClick = { safeClick("map_legend_toggle") { isLegendExpanded = !isLegendExpanded } },
                 modifier = Modifier.onGloballyPositioned {
                     legendPillTopPx = it.positionInRoot().y
+                    if (it.size.height > 0) {
+                        onPillHeightChanged(it.size.height.toFloat())
+                    }
                 },
                 shape = RoundedCornerShape(50),
                 color = if (isLegendExpanded) {

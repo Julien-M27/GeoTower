@@ -672,7 +672,7 @@ fun MapShareMenu(
                 shareCaptureScope.launch {
                     kotlinx.coroutines.delay(150L)
                     val mapBmp = if (globalMapLibreRef != null) {
-                        fr.geotower.utils.MapEngineConfig.captureMapBitmap(null, globalMapLibreRef)
+                        fr.geotower.utils.MapEngineConfig.captureMapBitmap(null, globalMapLibreRef, confidential = incConfidential)
                     } else {
                         try {
                             globalMapRef?.let { map ->
@@ -782,7 +782,7 @@ fun MapShareMenu(
                             shareCaptureScope.launch {
                                 kotlinx.coroutines.delay(150L)
                                 val mapBmp = if (globalMapLibreRef != null) {
-                                    fr.geotower.utils.MapEngineConfig.captureMapBitmap(null, globalMapLibreRef)
+                                    fr.geotower.utils.MapEngineConfig.captureMapBitmap(null, globalMapLibreRef, confidential = incConfidential)
                                 } else {
                                     try {
                                         globalMapRef?.let { map ->

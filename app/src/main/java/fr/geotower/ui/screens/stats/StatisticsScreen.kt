@@ -1069,7 +1069,13 @@ fun FrequencyStatsDetailScreen(
                 }
 
                 item(key = "bottom_space") {
-                    Spacer(modifier = Modifier.height(sizing.spacing(32.dp)))
+                    Spacer(
+                        modifier = Modifier.height(
+                            fr.geotower.ui.components.geoTowerBottomContentPadding(
+                                defaultBottomPadding = sizing.spacing(32.dp)
+                            )
+                        )
+                    )
                 }
             }
             PageScrollEdgeButtons(PageScrollPrefs.STATS, lazyListState)

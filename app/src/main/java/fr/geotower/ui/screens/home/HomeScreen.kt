@@ -287,7 +287,9 @@ fun HomeScreen(navController: NavController) {
                 // arrivait « zoomé » et ne tenait plus dans la hauteur. On garde donc les métriques
                 // compactes, comme le fait déjà le paysage court.
                 val isCompactExpanded = !isLandscape && (maxWidth < 720.dp || maxHeight < 900.dp)
-                val isSideBySide = isLandscape || isExpanded
+                // En fenêtre réduite (écran scindé), maxWidth > maxHeight peut être vrai alors que
+                // la largeur reste inférieure à 600.dp : côte à côte, chaque colonne est écrasée.
+                val isSideBySide = (isLandscape && maxWidth >= 600.dp) || isExpanded
                 val isCompactSideBySide = isCompactLandscape || isCompactExpanded
                 // Hauteur minimale pour forcer l'espace entre le titre, les boutons et le "À propos"
                 val minHeight = maxHeight
@@ -393,17 +395,19 @@ fun HomeScreen(navController: NavController) {
                             modifier = Modifier
                                 .fillMaxSize()
                                 .padding(
-                                    horizontal = if (isCompactSideBySide) 28.dp else 48.dp,
+                                    horizontal = if (isCompactSideBySide) 56.dp else 64.dp,
                                     vertical = if (isCompactSideBySide) 12.dp else 24.dp
                                 )
                                 .navigationBarsPadding(),
                             horizontalArrangement = Arrangement.spacedBy(if (isCompactSideBySide) 24.dp else 40.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            val leftPaneScrollState = rememberScrollState()
                             Column(
                                 modifier = Modifier
                                     .weight(if (isCompactSideBySide) 0.9f else 1f)
-                                    .fillMaxHeight(),
+                                    .fillMaxHeight()
+                                    .verticalScroll(leftPaneScrollState),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center
                             ) {
@@ -485,7 +489,11 @@ fun HomeScreen(navController: NavController) {
                                     color = MaterialTheme.colorScheme.primary,
                                     fontSize = sizing.text(48.sp),
                                     textAlign = TextAlign.Center,
-                                    modifier = Modifier.fillMaxWidth().padding(bottom = sizing.spacing(32.dp))
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(
+                                            bottom = sizing.spacing(if (minHeight < 520.dp) 16.dp else 32.dp)
+                                        )
                                 )
                                 // ✅ CORRECTION : On passe la condition ici aussi pour le téléphone
                                 MenuButtonsList(navController, useOneUi, buttonBgColor, paleColor, onPaleColor, isOnline && !hideHomeLogo, displayLogoResId, isExpanded, isGrid = false)
@@ -974,8 +982,13 @@ fun MenuButton(
     val buttonShape = if (useOneUi) RoundedCornerShape(metrics.oneUiCornerRadius) else RoundedCornerShape(metrics.classicCornerRadius)
     val buttonElevation = if (useOneUi) 0.dp else 2.dp
 
-    // ✅ NOUVEAU : Si fillWidth est true (Grille), le bouton s'adapte !
-    val widthModifier = if (fillWidth) Modifier.fillMaxWidth() else Modifier.width(metrics.width)
+    // ✅ NOUVEAU : Si fillWidth est true (Grille), le bouton s'adapte ; sinon il reste borné à
+    // metrics.width tout en se rétrécissant si la fenêtre est plus étroite.
+    val widthModifier = if (fillWidth) {
+        Modifier.fillMaxWidth()
+    } else {
+        Modifier.widthIn(max = metrics.width).fillMaxWidth()
+    }
 
     Button(
         onClick = onClick,
