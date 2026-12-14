@@ -22,6 +22,7 @@ data class CarSiteListItem(
     /** Technologies déduites des masques ANFR et des résumés techniques. */
     val technologies: List<String> = emptyList(),
     val statuses: List<String> = emptyList(),
+    val statusesByOperator: Map<String, List<String>> = emptyMap(),
     val anfrIds: List<String> = emptyList(),
     val supportIds: List<String> = emptyList(),
     val azimuths: List<String> = emptyList(),

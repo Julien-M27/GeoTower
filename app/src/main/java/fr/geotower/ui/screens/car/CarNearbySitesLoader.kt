@@ -15,6 +15,7 @@ import fr.geotower.data.db.GeoTowerDatabaseValidator
 import fr.geotower.data.models.LocalisationEntity
 import fr.geotower.data.models.RadioFilterMasks
 import fr.geotower.data.models.isDeclaredActive
+import fr.geotower.utils.AppConfig
 import fr.geotower.utils.LocationHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -159,7 +160,10 @@ internal class CarNearbySitesLoader(
                     listOfNotNull(it.technologies, it.statut)
                 }
                 val technologies = extractCarTechnologies(technicalParts)
-                val statuses = (antennas.mapNotNull { it.statut } + techniques.mapNotNull { it.statut })
+                val statusesByOperator = buildStatusesByOperator(antennas, techniqueById)
+                val statuses = (antennas.mapNotNull { it.statut } +
+                    techniques.mapNotNull { it.statut } +
+                    statusesByOperator.values.flatten())
                     .map { it.trim() }
                     .filter(String::isNotBlank)
                     .distinct()
@@ -187,6 +191,7 @@ internal class CarNearbySitesLoader(
                     supportDetails = supportDetails,
                     technologies = technologies,
                     statuses = statuses,
+                    statusesByOperator = statusesByOperator,
                     anfrIds = anfrIds,
                     supportIds = supportIds,
                     azimuths = azimuths,
@@ -197,6 +202,42 @@ internal class CarNearbySitesLoader(
                 )
             }
             .sortedBy { it.distanceMeters }
+    }
+
+    private fun buildStatusesByOperator(
+        antennas: List<LocalisationEntity>,
+        techniqueById: Map<String, fr.geotower.data.models.TechniqueEntity>
+    ): Map<String, List<String>> {
+        val result = linkedMapOf<String, LinkedHashSet<String>>()
+        val unknownOperator = carContext.getString(R.string.appstrings_operator_unknown)
+        antennas.forEach { antenna ->
+            val ops = antenna.operateur
+                ?.split(Regex("[/,\\-]"))
+                ?.map { it.trim().uppercase(java.util.Locale.ROOT) }
+                ?.filter { it.isNotEmpty() }
+                ?.distinct()
+                ?.takeIf { it.isNotEmpty() }
+                ?: listOf(unknownOperator)
+            val technique = techniqueById[antenna.idAnfr]
+            val freqStatuses = technique?.detailsFrequences
+                ?.lineSequence()
+                ?.map { it.trim() }
+                ?.filter { it.isNotBlank() }
+                ?.mapNotNull { line -> line.split("|").getOrNull(1)?.trim()?.takeIf(String::isNotBlank) }
+                ?.toList()
+                .orEmpty()
+            val antennaStatuses = buildList {
+                addAll(freqStatuses)
+                antenna.statut?.trim()?.takeIf(String::isNotBlank)?.let { add(it) }
+                technique?.statut?.trim()?.takeIf(String::isNotBlank)?.let { add(it) }
+            }
+            if (antennaStatuses.isNotEmpty()) {
+                ops.forEach { op ->
+                    result.getOrPut(op) { linkedSetOf() }.addAll(antennaStatuses)
+                }
+            }
+        }
+        return result.mapValues { it.value.toList() }
     }
 
     /** Même découpe que NearEmittersScreen, avec repli sur le code postal si la virgule manque. */
@@ -229,19 +270,33 @@ internal class CarNearbySitesLoader(
     )
 }
 
-/** Même normalisation compacte que l'écran téléphone, sans recopier le texte brut des filtres. */
+/** Même normalisation compacte que l'écran téléphone, dans l'ordre configuré par l'utilisateur. */
 internal fun extractCarTechnologies(values: List<String>): List<String> {
     val text = values.joinToString(" ").uppercase(java.util.Locale.ROOT)
-    return buildList {
+    val detected = buildSet {
         listOf("5G", "4G", "3G", "2G").forEach { generation ->
             if (text.contains(generation)) add(generation)
         }
-        if (Regex("\\bNR\\b").containsMatchIn(text) && "5G" !in this) add("5G")
-        if (Regex("\\bLTE\\b").containsMatchIn(text) && "4G" !in this) add("4G")
-        if (Regex("\\bUMTS\\b").containsMatchIn(text) && "3G" !in this) add("3G")
-        if (Regex("\\bGSM\\b").containsMatchIn(text) && "2G" !in this) add("2G")
-        if (("FH" in text || "FAISCEAU" in text) && "FH" !in this) add("FH")
+        if (Regex("\\bNR\\b").containsMatchIn(text)) add("5G")
+        if (Regex("\\bLTE\\b").containsMatchIn(text)) add("4G")
+        if (Regex("\\bUMTS\\b").containsMatchIn(text)) add("3G")
+        if (Regex("\\bGSM\\b").containsMatchIn(text)) add("2G")
+        if ("FH" in text || "FAISCEAU" in text) add("FH")
     }
+    if (detected.isEmpty()) return emptyList()
+    val configuredOrder = AppConfig.siteTechnoOrder.value
+        .map { it.trim().uppercase(java.util.Locale.ROOT) }
+        .filter { it.isNotEmpty() }
+    val fallbackOrder = listOf("5G", "4G", "3G", "2G", "FH")
+    val ordered = buildList {
+        configuredOrder.forEach { tech ->
+            if (tech in detected && tech !in this) add(tech)
+        }
+        fallbackOrder.forEach { tech ->
+            if (tech in detected && tech !in this) add(tech)
+        }
+    }
+    return ordered
 }
 
 internal fun hasCarLocationPermission(carContext: CarContext): Boolean {

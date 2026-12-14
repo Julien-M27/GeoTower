@@ -3080,6 +3080,7 @@
     <string name="appstrings_release_v2142_summary_speedtests_ocr_max_priority_and_raw_text">Priorisierung der Hauptgeschwindigkeiten vor MAX-Spitzen in der OCR und Anzeige des erkannten OCR-Textes in den Details</string>
     <string name="appstrings_release_v2143_summary_speedtests_ocr_dual_pass_and_decimals">Zweiter OCR-Durchlauf mit reduzierter Skalierung für große Ziffern und Normalisierung getrennter Dezimalstellen bei Speedtests</string>
     <string name="appstrings_release_v2144_summary_speedtests_map_thumbnails_and_translations">Klickbare Speedtest-Vorschaubilder auf der Karte, Teilen/Kopieren von OCR-Text und vollständige Oberflächenübersetzungen</string>
+    <string name="appstrings_release_v2179_summary_android_auto_live_refresh_and_units">Android Auto: automatische Aktualisierung naher Antennen, Status pro Betreiber und Berücksichtigung der Entfernungseinheit</string>
     <string name="appstrings_release_v2178_summary_android_auto_tech_details_and_map_cache">Android Auto: nach Betreiber gruppierte technische Details und sofortiger Wechsel der Kartenansicht</string>
     <string name="appstrings_release_v2177_summary_android_auto_selection_and_stability">Android Auto: Standort antippen zum Fokussieren auf der Karte (erneut tippen für Details) und verbesserte Darstellungsstabilität</string>
     <string name="appstrings_release_v2176_summary_android_auto_map_surface">Android Auto: eigene Kartenansicht mit nahen Antennen, Standortfokus und Verbindungslinie zur Antenne</string>

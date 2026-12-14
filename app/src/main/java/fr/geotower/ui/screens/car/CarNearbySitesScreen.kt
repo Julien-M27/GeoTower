@@ -18,8 +18,11 @@ import fr.geotower.utils.AppFileLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /** Repli si l'hôte ne répond pas : valeur d'Android Auto (`content_limit_list` de car-app). */
@@ -33,6 +36,7 @@ class CarNearbySitesScreen(
     private val screenScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val sitesLoader = CarNearbySitesLoader(carContext, repository)
     private var state: NearbySitesState = NearbySitesState.Loading
+    private var refreshJob: Job? = null
 
     init {
         lifecycle.addObserver(object : DefaultLifecycleObserver {
@@ -43,6 +47,12 @@ class CarNearbySitesScreen(
                 if (state == NearbySitesState.MissingLocationPermission && hasCarLocationPermission(carContext)) {
                     loadNearbySites()
                 }
+                startPeriodicRefresh()
+            }
+
+            override fun onStop(owner: LifecycleOwner) {
+                refreshJob?.cancel()
+                refreshJob = null
             }
 
             override fun onDestroy(owner: LifecycleOwner) {
@@ -50,6 +60,25 @@ class CarNearbySitesScreen(
             }
         })
         loadNearbySites()
+    }
+
+    private fun startPeriodicRefresh() {
+        refreshJob?.cancel()
+        refreshJob = screenScope.launch {
+            while (isActive) {
+                delay(15_000L)
+                if (state !is NearbySitesState.Loaded && state !is NearbySitesState.Empty) continue
+                runCatching { sitesLoader.load() }.onSuccess { result ->
+                    if (result is CarSitesLoadResult.Loaded) {
+                        val current = (state as? NearbySitesState.Loaded)?.sites.orEmpty()
+                        if (hasSignificantCarSiteChanges(current, result.sites)) {
+                            state = NearbySitesState.Loaded(result.sites)
+                            invalidate()
+                        }
+                    }
+                }
+            }
+        }
     }
 
     override fun onGetTemplate(): Template = carTemplateOrError(carContext, "CarNearbySitesScreen") {

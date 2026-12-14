@@ -75,6 +75,23 @@ internal fun formatCarDistance(distanceMeters: Float): String {
     return formatSiteDistanceMeters(distanceMeters.toDouble())
 }
 
+internal fun hasSignificantCarSiteChanges(
+    previous: List<CarSiteListItem>,
+    updated: List<CarSiteListItem>,
+    limit: Int = 6
+): Boolean {
+    val prevTop = previous.take(limit)
+    val nextTop = updated.take(limit)
+    if (prevTop.size != nextTop.size) return true
+    for (i in prevTop.indices) {
+        val oldItem = prevTop[i]
+        val newItem = nextTop[i]
+        if (oldItem.idAnfr != newItem.idAnfr) return true
+        if (kotlin.math.abs(oldItem.distanceMeters - newItem.distanceMeters) >= 20f) return true
+    }
+    return false
+}
+
 /**
  * Hiérarchie commune aux lignes « proximité » du téléphone et d'Android Auto : adresse, nature
  * du support, puis code postal/commune. Les informations complémentaires restent dans la fiche

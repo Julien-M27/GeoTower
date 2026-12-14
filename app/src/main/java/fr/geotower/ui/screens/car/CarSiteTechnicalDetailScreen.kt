@@ -10,6 +10,7 @@ import androidx.car.app.model.Template
 import fr.geotower.R
 import fr.geotower.data.models.LocalisationEntity
 import fr.geotower.data.models.RadioFilterMasks
+import fr.geotower.utils.AppConfig
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -175,11 +176,22 @@ class CarSiteTechnicalDetailScreen(
     private fun statusRow(grouped: Map<String, List<LocalisationEntity>>): Pair<String, String>? {
         val lines = mutableListOf<String>()
         val allStatuses = linkedSetOf<String>()
-        grouped.forEach { (operator, antennas) ->
-            val statuses = antennas.mapNotNull { it.statut?.trim()?.takeIf(String::isNotBlank) }.distinct()
-            if (statuses.isNotEmpty()) {
-                allStatuses.addAll(statuses)
-                lines.add("$operator : ${statuses.joinToString(DETAIL_SEPARATOR)}")
+        if (site.statusesByOperator.isNotEmpty()) {
+            site.statusesByOperator.forEach { (rawOp, statuses) ->
+                val cleanStatuses = statuses.map { it.trim() }.filter(String::isNotBlank).distinct()
+                if (cleanStatuses.isNotEmpty()) {
+                    allStatuses.addAll(cleanStatuses)
+                    val opLabel = formatOperatorDisplayName(rawOp).ifBlank { rawOp }
+                    lines.add("$opLabel : ${cleanStatuses.joinToString(DETAIL_SEPARATOR)}")
+                }
+            }
+        } else {
+            grouped.forEach { (operator, antennas) ->
+                val statuses = antennas.mapNotNull { it.statut?.trim()?.takeIf(String::isNotBlank) }.distinct()
+                if (statuses.isNotEmpty()) {
+                    allStatuses.addAll(statuses)
+                    lines.add("$operator : ${statuses.joinToString(DETAIL_SEPARATOR)}")
+                }
             }
         }
         val text = if (lines.isNotEmpty()) {
@@ -235,6 +247,10 @@ class CarSiteTechnicalDetailScreen(
     }
 
     private fun formatSupportHeight(heightMeters: Double): String {
+        if (AppConfig.distanceUnit.intValue == 1) {
+            val feet = (heightMeters * 3.28084).roundToInt()
+            return "${feet}ft"
+        }
         val rounded = (heightMeters * 10.0).roundToInt() / 10.0
         return if (rounded % 1.0 == 0.0) {
             "${rounded.toInt()}m"

@@ -32,8 +32,11 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 private const val DEFAULT_MAP_PLACE_LIMIT = 6
@@ -52,6 +55,7 @@ class CarAntennaMapScreen(
     private val surfaceController = CarMapSurfaceController(carContext, screenScope)
     private var state: CarSitesLoadResult = CarSitesLoadResult.Loading
     private var selectedSiteId: String? = null
+    private var refreshJob: Job? = null
     private var templateRequestCount = 0L
     private var lifecycleEventCount = 0L
 
@@ -68,19 +72,42 @@ class CarAntennaMapScreen(
                     carLog("Carte: permission retrouvée pendant onStart, rechargement des sites")
                     loadSites()
                 }
+                startPeriodicRefresh()
             }
 
             override fun onStop(owner: LifecycleOwner) {
+                refreshJob?.cancel()
+                refreshJob = null
                 surfaceController.pause()
             }
 
             override fun onDestroy(owner: LifecycleOwner) {
                 carLog("Carte: onDestroy #${++lifecycleEventCount} (${mapDiagnosticState()})")
+                refreshJob?.cancel()
                 surfaceController.destroy()
                 screenScope.cancel()
             }
         })
         loadSites()
+    }
+
+    private fun startPeriodicRefresh() {
+        refreshJob?.cancel()
+        refreshJob = screenScope.launch {
+            while (isActive) {
+                delay(15_000L)
+                if (state !is CarSitesLoadResult.Loaded && state !is CarSitesLoadResult.Empty) continue
+                runCatching { sitesLoader.load() }.onSuccess { result ->
+                    if (result is CarSitesLoadResult.Loaded) {
+                        val current = (state as? CarSitesLoadResult.Loaded)?.sites.orEmpty()
+                        if (hasSignificantCarSiteChanges(current, result.sites)) {
+                            state = result
+                            invalidate()
+                        }
+                    }
+                }
+            }
+        }
     }
 
     override fun onGetTemplate(): Template = carTemplateOrError(carContext, "CarAntennaMapScreen") {

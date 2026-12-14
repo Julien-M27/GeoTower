@@ -27,10 +27,16 @@ data class ChangelogMilestone(
 object AppChangelogRepository {
     val milestones: List<ChangelogMilestone> = listOf(
         ChangelogMilestone(
-            versionName = "2.1.78",
+            versionName = "2.1.79",
             releaseDate = "2026-12-14",
             isCurrent = true,
             badge = MilestoneBadge.CURRENT,
+            summary = "Android Auto : actualisation automatique des antennes proches, statuts par opérateur et prise en compte de l'unité de distance",
+            itemResIds = listOf(R.string.appstrings_release_v2179_summary_android_auto_live_refresh_and_units)
+        ),
+        ChangelogMilestone(
+            versionName = "2.1.78",
+            releaseDate = "2026-12-14",
             summary = "Android Auto : détails techniques regroupés par opérateur et bascule instantanée entre les modes de carte",
             itemResIds = listOf(R.string.appstrings_release_v2178_summary_android_auto_tech_details_and_map_cache)
         ),
