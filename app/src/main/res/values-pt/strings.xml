@@ -3096,6 +3096,7 @@
     <string name="appstrings_release_v2142_summary_speedtests_ocr_max_priority_and_raw_text">Prioridade às velocidades principais sobre os picos MAX em OCR e visualização do texto OCR detetado nos detalhes</string>
     <string name="appstrings_release_v2143_summary_speedtests_ocr_dual_pass_and_decimals">Dupla passagem OCR em escala reduzida para dígitos grandes e normalização de decimais espaçados nos speedtests</string>
     <string name="appstrings_release_v2144_summary_speedtests_map_thumbnails_and_translations">Miniaturas clicáveis de speedtests no mapa, partilha e cópia OCR, e traduções completas da interface</string>
+    <string name="appstrings_release_v2184_summary_android_auto_freq_screen_and_fast_map">Android Auto: ecrã dedicado para listas longas de frequências e apresentação instantânea do mapa em cache ao selecionar</string>
     <string name="appstrings_release_v2183_summary_android_auto_freqs_and_satellite_contrast">Android Auto: frequências ordenadas por operador nos detalhes técnicos e contornos contrastados dos azimutes em vista satélite</string>
     <string name="appstrings_release_v2182_summary_android_auto_settings_and_accent">Android Auto: mosaico Definições no ecrã inicial, marcador de utilizador com a cor do tema e mapa mais fluido</string>
     <string name="appstrings_release_v2181_summary_android_auto_layers_and_theme">Android Auto: novo ecrã Camadas para escolher o fundo de mapa e o tema (Auto, Claro, Escuro) com pré-visualização imediata</string>

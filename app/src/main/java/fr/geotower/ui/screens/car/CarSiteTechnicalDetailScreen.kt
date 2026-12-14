@@ -2,6 +2,7 @@ package fr.geotower.ui.screens.car
 
 import androidx.car.app.CarContext
 import androidx.car.app.Screen
+import androidx.car.app.ScreenManager
 import androidx.car.app.constraints.ConstraintManager
 import androidx.car.app.model.ItemList
 import androidx.car.app.model.ListTemplate
@@ -35,13 +36,13 @@ class CarSiteTechnicalDetailScreen(
                 .distinct()
         }
 
-        val rows = listOfNotNull(
-            operatorRow(operatorNames),
-            technologyRow(groupedAntennas),
-            supportRow(),
-            anfrIdRow(groupedAntennas),
-            azimuthRow(groupedAntennas),
-            statusRow(groupedAntennas),
+        val rows: List<Row> = listOfNotNull(
+            operatorRow(operatorNames)?.toRow(),
+            technologyRow(groupedAntennas)?.toRow(),
+            supportRow()?.toRow(),
+            anfrIdRow(groupedAntennas)?.toRow(),
+            azimuthRow(groupedAntennas)?.toRow(),
+            statusRow(groupedAntennas)?.toRow(),
             frequencyRow()
         )
 
@@ -50,8 +51,8 @@ class CarSiteTechnicalDetailScreen(
                 .getContentLimit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST)
         }.getOrElse { DEFAULT_TECHNICAL_DETAIL_LIMIT }.coerceAtLeast(1)
         val items = ItemList.Builder()
-        rows.take(limit).forEach { (title, value) ->
-            items.addItem(Row.Builder().setTitle(title).addText(value).build())
+        rows.take(limit).forEach { row ->
+            items.addItem(row)
         }
 
         ListTemplate.Builder()
@@ -205,7 +206,11 @@ class CarSiteTechnicalDetailScreen(
         return carContext.getString(titleRes) to text
     }
 
-    private fun frequencyRow(): Pair<String, String>? {
+    private fun Pair<String, String>.toRow(): Row {
+        return Row.Builder().setTitle(first).addText(second).build()
+    }
+
+    private fun frequencyRow(): Row? {
         val lines = mutableListOf<String>()
         var totalFreqCount = 0
         if (site.frequenciesByOperator.isNotEmpty()) {
@@ -219,8 +224,20 @@ class CarSiteTechnicalDetailScreen(
             }
         }
         if (lines.isEmpty()) return null
+        val fullText = lines.joinToString("\n")
         val titleRes = if (totalFreqCount <= 1) R.string.car_technical_frequency else R.string.car_technical_frequencies
-        return carContext.getString(titleRes) to lines.joinToString("\n").take(MAX_DETAIL_TEXT_CHARS)
+        val builder = Row.Builder()
+            .setTitle(carContext.getString(titleRes))
+            .addText(fullText.take(MAX_DETAIL_TEXT_CHARS))
+        if (lines.size > 1 || fullText.length > 80) {
+            builder
+                .setBrowsable(true)
+                .setOnClickListener {
+                    carContext.getCarService(ScreenManager::class.java)
+                        .push(CarSiteFrequenciesScreen(carContext, site))
+                }
+        }
+        return builder.build()
     }
 
     private fun groupAntennasByOperator(antennas: List<LocalisationEntity>): Map<String, List<LocalisationEntity>> {

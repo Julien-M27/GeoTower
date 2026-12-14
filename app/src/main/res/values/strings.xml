@@ -3109,6 +3109,7 @@
     <string name="appstrings_release_v2142_summary_speedtests_ocr_max_priority_and_raw_text">Prioritized main speed values over chart MAX peaks in OCR and added raw OCR text viewer in speedtest details</string>
     <string name="appstrings_release_v2143_summary_speedtests_ocr_dual_pass_and_decimals">Dual-scale OCR pass for large display digits and spaced decimal normalization in speedtests</string>
     <string name="appstrings_release_v2144_summary_speedtests_map_thumbnails_and_translations">Clickable speedtest thumbnails on the map, speedtest image sharing and OCR copy, and complete UI translations</string>
+    <string name="appstrings_release_v2184_summary_android_auto_freq_screen_and_fast_map">Android Auto: dedicated Frequencies screen for long lists and instant cached map display on antenna selection</string>
     <string name="appstrings_release_v2183_summary_android_auto_freqs_and_satellite_contrast">Android Auto: per-operator sorted frequencies in technical details and contrasted azimuth outlines on satellite maps</string>
     <string name="appstrings_release_v2182_summary_android_auto_settings_and_accent">Android Auto: Settings tile on home screen, theme-matched user marker color, and smoother map surface updates</string>
     <string name="appstrings_release_v2181_summary_android_auto_layers_and_theme">Android Auto: new Layers screen to switch map tiles and theme (Auto, Light, Dark), plus instant map preview</string>

@@ -437,6 +437,26 @@ internal class CarMapSurfaceController(
         renderJob = scope.launch {
             var transientBitmap: Bitmap? = null
             try {
+                // Passe 1 : rendu immédiat depuis le cache mémoire/disque (sans attendre le réseau)
+                // pour que la carte saute tout de suite sur l'antenne sélectionnée.
+                val quickBitmap = withContext(Dispatchers.IO) {
+                    AntennaMapWidgetRenderer.renderForSurface(
+                        context = carContext,
+                        data = data,
+                        mapProvider = AppConfig.mapProvider.intValue,
+                        ignStyle = effectiveIgnStyle,
+                        width = width,
+                        height = height,
+                        options = options,
+                        camera = camera,
+                        drawBaseTiles = true,
+                        allowNetwork = false
+                    )
+                }
+                drawBitmapOnSurface(activeSurface, quickBitmap)
+                if (!quickBitmap.isRecycled) quickBitmap.recycle()
+
+                // Passe 2 : téléchargement des tuiles manquantes et mise à jour finale + cache.
                 val rendered = withContext(Dispatchers.IO) {
                     AntennaMapWidgetRenderer.renderForSurface(
                         context = carContext,
@@ -447,7 +467,8 @@ internal class CarMapSurfaceController(
                         height = height,
                         options = options,
                         camera = camera,
-                        drawBaseTiles = true
+                        drawBaseTiles = true,
+                        allowNetwork = true
                     )
                 }
                 if (manualCamera == null) {

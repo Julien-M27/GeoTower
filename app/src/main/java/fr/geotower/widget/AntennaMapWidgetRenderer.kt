@@ -104,6 +104,7 @@ object AntennaMapWidgetRenderer {
     private const val MIN_ZOOM = 4
     private const val MAX_ZOOM = 17
     private val tileExecutor = java.util.concurrent.Executors.newFixedThreadPool(6)
+    private val tileMemoryCache = android.util.LruCache<String, Bitmap>(64)
     private val WIDE_SPEC = RenderSpec(
         fileSuffix = "wide",
         width = 1280,
@@ -184,7 +185,8 @@ object AntennaMapWidgetRenderer {
         height: Int,
         options: WidgetMapRenderOptions,
         camera: WidgetMapCamera? = null,
-        drawBaseTiles: Boolean = true
+        drawBaseTiles: Boolean = true,
+        allowNetwork: Boolean = true
     ): Bitmap {
         return render(
             context = context,
@@ -194,7 +196,8 @@ object AntennaMapWidgetRenderer {
             spec = surfaceRenderSpec(width, height),
             options = options,
             camera = camera,
-            drawBaseTiles = drawBaseTiles
+            drawBaseTiles = drawBaseTiles,
+            allowNetwork = allowNetwork
         )
     }
 
@@ -322,7 +325,8 @@ object AntennaMapWidgetRenderer {
         spec: RenderSpec = WIDE_SPEC,
         options: WidgetMapRenderOptions = defaultRenderOptions(),
         camera: WidgetMapCamera? = null,
-        drawBaseTiles: Boolean = true
+        drawBaseTiles: Boolean = true,
+        allowNetwork: Boolean = true
     ): Bitmap {
         val bitmap = Bitmap.createBitmap(spec.width, spec.height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
@@ -360,7 +364,7 @@ object AntennaMapWidgetRenderer {
         try {
             if (drawBaseTiles) {
                 runCatching {
-                    drawTileBackground(context, canvas, viewport, tileSource, spec, tileTrace)
+                    drawTileBackground(context, canvas, viewport, tileSource, spec, tileTrace, allowNetwork)
                 }.onFailure {
                     tileTrace.failure("drawTileBackground:${it.javaClass.simpleName}")
                     AppFileLog.e(MAP_RENDER_LOG_TAG, "Rendu des tuiles en échec", it)
@@ -486,7 +490,8 @@ object AntennaMapWidgetRenderer {
         viewport: WidgetViewport,
         source: WidgetTileSource,
         spec: RenderSpec,
-        trace: TileRenderTrace
+        trace: TileRenderTrace,
+        allowNetwork: Boolean = true
     ): Int {
         val tilesPerAxis = 1 shl viewport.zoom
         val sourceOriginX = floor(viewport.topLeftPixelX).toInt()
@@ -518,42 +523,37 @@ object AntennaMapWidgetRenderer {
         }
         trace.requested += tileCoords.size
 
-        val loadedTiles: List<Triple<Int, Int, Bitmap?>> = if (source.mapsForgeTileSource == null && tileCoords.size > 1) {
+        val loadedTiles: List<Triple<Int, Int, Bitmap?>> = if (allowNetwork && source.mapsForgeTileSource == null && tileCoords.size > 1) {
             val futures = tileCoords.map { (tileXRaw, tileY) ->
                 val tileX = floorMod(tileXRaw, tilesPerAxis)
                 tileExecutor.submit(java.util.concurrent.Callable {
-                    val bmp = loadTile(context, source, viewport.zoom, tileX, tileY, trace)
+                    val bmp = loadTile(context, source, viewport.zoom, tileX, tileY, trace, allowNetwork = true)
                     Triple(tileXRaw, tileY, bmp)
                 })
             }
-            futures.map { future ->
-                runCatching { future.get() }.getOrElse { Triple(0, 0, null) }
+            try {
+                futures.map { future ->
+                    runCatching { future.get() }.getOrElse { Triple(0, 0, null) }
+                }
+            } finally {
+                futures.forEach { it.cancel(true) }
             }
         } else {
             tileCoords.map { (tileXRaw, tileY) ->
                 val tileX = floorMod(tileXRaw, tilesPerAxis)
-                Triple(tileXRaw, tileY, loadTile(context, source, viewport.zoom, tileX, tileY, trace))
+                Triple(tileXRaw, tileY, loadTile(context, source, viewport.zoom, tileX, tileY, trace, allowNetwork))
             }
         }
 
         var drawn = 0
         for ((tileXRaw, tileY, tileBitmap) in loadedTiles) {
-            if (tileBitmap == null) {
+            if (tileBitmap == null || tileBitmap.isRecycled) {
                 trace.missing++
                 continue
             }
-            try {
-                val dstLeft = (tileXRaw * TILE_SIZE - sourceOriginX).toFloat()
-                val dstTop = (tileY * TILE_SIZE - sourceOriginY).toFloat()
-                sourceCanvas.drawBitmap(tileBitmap, dstLeft, dstTop, tilePaint)
-            } finally {
-                // Les tuiles réseau/cache sont décodées pour ce rendu uniquement. Les tuiles
-                // MapsForge appartiennent en revanche au moteur MapsForge et ne doivent pas
-                // être recyclées ici.
-                if (source.mapsForgeTileSource == null && !tileBitmap.isRecycled) {
-                    tileBitmap.recycle()
-                }
-            }
+            val dstLeft = (tileXRaw * TILE_SIZE - sourceOriginX).toFloat()
+            val dstTop = (tileY * TILE_SIZE - sourceOriginY).toFloat()
+            sourceCanvas.drawBitmap(tileBitmap, dstLeft, dstTop, tilePaint)
             drawn++
             trace.drawn++
         }
@@ -579,11 +579,18 @@ object AntennaMapWidgetRenderer {
         zoom: Int,
         x: Int,
         y: Int,
-        trace: TileRenderTrace
+        trace: TileRenderTrace,
+        allowNetwork: Boolean = true
     ): Bitmap? {
+        val memoryKey = "${source.cacheKey}/$zoom/$x/$y"
+        tileMemoryCache.get(memoryKey)?.takeUnless { it.isRecycled }?.let { cached ->
+            trace.cacheHits++
+            return cached
+        }
         val tileFile = File(context.cacheDir, "widget_tiles/${source.cacheKey}/$zoom/$x/$y.png")
         if (tileFile.isFile) {
             BitmapFactory.decodeFile(tileFile.absolutePath)?.let {
+                tileMemoryCache.put(memoryKey, it)
                 trace.cacheHits++
                 return it
             }
@@ -596,7 +603,11 @@ object AntennaMapWidgetRenderer {
 
         source.mapsForgeTileSource?.let { mapsForgeSource ->
             trace.offlineAttempts++
-            return runCatching {
+            if (!allowNetwork) {
+            return null
+        }
+
+        return runCatching {
                 val drawable = mapsForgeSource.renderTile(MapTileIndex.getTileIndex(zoom, x, y))
                 val bitmap = (drawable as? BitmapDrawable)?.bitmap ?: run {
                     trace.failure("offlineDrawableInvalide:$zoom/$x/$y")
@@ -611,6 +622,10 @@ object AntennaMapWidgetRenderer {
             }.onFailure {
                 trace.failure("offlineException:${it.javaClass.simpleName}")
             }.getOrNull()
+        }
+
+        if (!allowNetwork) {
+            return null
         }
 
         return runCatching {
@@ -651,6 +666,7 @@ object AntennaMapWidgetRenderer {
                         }
                     tileFile.parentFile?.mkdirs()
                     FileOutputStream(tileFile).use { output -> output.write(bytes) }
+                    tileMemoryCache.put(memoryKey, bitmap)
                     trace.networkSuccess++
                     bitmap
                 }
