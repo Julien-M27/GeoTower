@@ -351,6 +351,8 @@
       <string name="car_menu_map_description">Map background</string>
       <string name="car_menu_nearby_description">Nearby sites</string>
       <string name="car_map_title">Map</string>
+      <string name="car_map_center_antenna">Antenna</string>
+      <string name="car_map_user_and_antenna">Route</string>
     <string name="car_sites_around_me">Nearby antennas</string>
     <string name="car_no_sites_nearby">No site found around your position.</string>
     <string name="car_grant_permission">Allow location</string>
@@ -3068,6 +3070,7 @@
     <string name="appstrings_release_v2142_summary_speedtests_ocr_max_priority_and_raw_text">Prioritized main speed values over chart MAX peaks in OCR and added raw OCR text viewer in speedtest details</string>
     <string name="appstrings_release_v2143_summary_speedtests_ocr_dual_pass_and_decimals">Dual-scale OCR pass for large display digits and spaced decimal normalization in speedtests</string>
     <string name="appstrings_release_v2144_summary_speedtests_map_thumbnails_and_translations">Clickable speedtest thumbnails on the map, speedtest image sharing and OCR copy, and complete UI translations</string>
+    <string name="appstrings_release_v2176_summary_android_auto_map_surface">Android Auto: custom map surface with nearby antennas, site focus, and user-to-antenna line</string>
     <string name="appstrings_release_v2175_summary_confidential_map_share_and_layout">Hide user position and measurements in confidential map snapshots, keep bottom navigation in stats sub-screens, and refine split-screen home layout</string>
     <string name="appstrings_release_v2174_summary_garmin_card_layout_and_clear_crash">Improved Garmin watch status layout and added option to clear the displayed crash log</string>
     <string name="appstrings_release_v2173_summary_quick_onboarding_and_nav_insets">Quick setup option at first launch and improved bottom system navigation bar spacing</string>

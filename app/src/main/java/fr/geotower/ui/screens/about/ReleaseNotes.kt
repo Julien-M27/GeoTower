@@ -31,8 +31,8 @@ internal data class ReleaseNoteItem(
  */
 @Composable
 internal fun currentReleaseNotes(): ReleaseNotes = releaseNotes {
-    section(stringResource(R.string.app_name)) {
-        item(stringResource(R.string.appstrings_release_v2175_summary_confidential_map_share_and_layout))
+    section(stringResource(R.string.nav_map)) {
+        item(stringResource(R.string.appstrings_release_v2176_summary_android_auto_map_surface))
     }
 }
 

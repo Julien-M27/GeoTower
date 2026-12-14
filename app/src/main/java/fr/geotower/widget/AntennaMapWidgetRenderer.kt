@@ -84,7 +84,9 @@ data class WidgetMapRenderOptions(
     val showAzimuthCones: Boolean,
     val showTechnoFh: Boolean,
     /** Permet d'isoler le pipeline de fond du dessin des sites pendant un diagnostic Android Auto. */
-    val drawSiteOverlays: Boolean = true
+    val drawSiteOverlays: Boolean = true,
+    /** Cible optionnelle (lat, lon) pour tracer la ligne directe depuis la position utilisateur. */
+    val userPathTarget: Pair<Double, Double>? = null
 )
 
 /** Caméra persistante de la carte voiture, exprimée en centre géographique et niveau de zoom. */
@@ -213,6 +215,67 @@ object AntennaMapWidgetRenderer {
         return camera.copy(zoom = (camera.zoom + zoomDelta).coerceIn(MIN_ZOOM, MAX_ZOOM))
     }
 
+    fun surfaceCameraForPoints(
+        points: List<Pair<Double, Double>>,
+        width: Int,
+        height: Int,
+        stableArea: Rect? = null,
+        maxZoom: Int = MAX_ZOOM
+    ): WidgetMapCamera {
+        val safeWidth = width.coerceAtLeast(1)
+        val safeHeight = height.coerceAtLeast(1)
+        val areaWidth = stableArea?.width()?.takeIf { it > 0 } ?: safeWidth
+        val areaHeight = stableArea?.height()?.takeIf { it > 0 } ?: safeHeight
+        val padding = minOf(56.0, areaWidth / 8.0, areaHeight / 8.0)
+        val fitZoom = if (points.size <= 1) {
+            maxZoom.coerceIn(MIN_ZOOM, MAX_ZOOM)
+        } else {
+            (maxZoom.coerceAtMost(MAX_ZOOM) downTo MIN_ZOOM).firstOrNull { candidateZoom ->
+                val bounds = pixelBounds(points, candidateZoom)
+                bounds.width <= areaWidth - padding * 2.0 &&
+                    bounds.height <= areaHeight - padding * 2.0
+            } ?: MIN_ZOOM
+        }
+        val bounds = pixelBounds(points, fitZoom)
+        val targetLat = pixelYToLat(bounds.centerY, fitZoom)
+        val targetLon = pixelXToLon(bounds.centerX, fitZoom)
+        return offsetCameraForStableArea(
+            WidgetMapCamera(targetLat, targetLon, fitZoom),
+            safeWidth,
+            safeHeight,
+            stableArea
+        )
+    }
+
+    fun surfaceCameraCenteredOn(
+        latitude: Double,
+        longitude: Double,
+        zoom: Int = 17,
+        width: Int,
+        height: Int,
+        stableArea: Rect? = null
+    ): WidgetMapCamera {
+        val safeCamera = WidgetMapCamera(
+            centerLat = latitude.coerceIn(-85.05112878, 85.05112878),
+            centerLon = longitude,
+            zoom = zoom.coerceIn(MIN_ZOOM, MAX_ZOOM)
+        )
+        return offsetCameraForStableArea(safeCamera, width.coerceAtLeast(1), height.coerceAtLeast(1), stableArea)
+    }
+
+    private fun offsetCameraForStableArea(
+        camera: WidgetMapCamera,
+        width: Int,
+        height: Int,
+        stableArea: Rect?
+    ): WidgetMapCamera {
+        if (stableArea == null || stableArea.isEmpty) return camera
+        val shiftX = stableArea.exactCenterX() - width / 2f
+        val shiftY = stableArea.exactCenterY() - height / 2f
+        if (kotlin.math.abs(shiftX) < 1f && kotlin.math.abs(shiftY) < 1f) return camera
+        return panSurfaceCamera(camera, shiftX, shiftY)
+    }
+
     private fun surfaceRenderSpec(width: Int, height: Int): RenderSpec {
         val safeWidth = width.coerceAtLeast(1)
         val safeHeight = height.coerceAtLeast(1)
@@ -298,6 +361,21 @@ object AntennaMapWidgetRenderer {
                 }.onFailure {
                     tileTrace.failure("drawTileBackground:${it.javaClass.simpleName}")
                     AppFileLog.e(MAP_RENDER_LOG_TAG, "Rendu des tuiles en échec", it)
+                }
+            }
+            if (options.userPathTarget != null) {
+                runCatching {
+                    drawUserPathLine(
+                        canvas = canvas,
+                        userX = viewport.projectX(data.userLon),
+                        userY = viewport.projectY(data.userLat),
+                        targetX = viewport.projectX(options.userPathTarget.second),
+                        targetY = viewport.projectY(options.userPathTarget.first),
+                        density = density
+                    )
+                }.onFailure {
+                    tileTrace.failure("drawUserPathLine:${it.javaClass.simpleName}")
+                    AppFileLog.e(MAP_RENDER_LOG_TAG, "Rendu de la ligne utilisateur-antenne en échec", it)
                 }
             }
             if (options.drawSiteOverlays) {
@@ -842,6 +920,30 @@ object AntennaMapWidgetRenderer {
                 paint
             )
         }
+    }
+
+    private fun drawUserPathLine(
+        canvas: Canvas,
+        userX: Float,
+        userY: Float,
+        targetX: Float,
+        targetY: Float,
+        density: Float
+    ) {
+        val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 5.5f * density
+            strokeCap = Paint.Cap.ROUND
+            color = Color.argb(210, 255, 255, 255)
+        }
+        val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 3.2f * density
+            strokeCap = Paint.Cap.ROUND
+            color = Color.argb(230, 72, 166, 255)
+        }
+        canvas.drawLine(userX, userY, targetX, targetY, shadowPaint)
+        canvas.drawLine(userX, userY, targetX, targetY, linePaint)
     }
 
     private fun drawUserMarker(canvas: Canvas, centerX: Float, centerY: Float, density: Float) {

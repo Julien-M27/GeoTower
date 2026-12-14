@@ -385,6 +385,8 @@
     <string name="car_menu_map_description">Fond de carte</string>
     <string name="car_menu_nearby_description">Sites proches</string>
     <string name="car_map_title">Carte</string>
+    <string name="car_map_center_antenna">Antenne</string>
+    <string name="car_map_user_and_antenna">Moi + Antenne</string>
     <string name="car_sites_around_me">Antennes proches</string>
     <string name="car_no_sites_nearby">Aucun site trouvé autour de votre position.</string>
     <string name="car_grant_permission">Autoriser la localisation</string>
@@ -3070,6 +3072,7 @@
     <string name="appstrings_release_v2142_summary_speedtests_ocr_max_priority_and_raw_text">Priorité aux débits principaux sur les valeurs MAX en OCR et affichage du texte OCR détecté dans les détails</string>
     <string name="appstrings_release_v2143_summary_speedtests_ocr_dual_pass_and_decimals">Double passe OCR à échelle réduite pour les grands chiffres et normalisation des décimales espacées dans les speedtests</string>
     <string name="appstrings_release_v2144_summary_speedtests_map_thumbnails_and_translations">Miniatures des speedtests géolocalisés sur la carte, partage et copie OCR, et traductions complètes de l\'interface</string>
+    <string name="appstrings_release_v2176_summary_android_auto_map_surface">Android Auto : carte personnalisée avec antennes proches, centrage sur le site et tracé vers l\'antenne</string>
     <string name="appstrings_release_v2175_summary_confidential_map_share_and_layout">Masquage de la position et des mesures dans les captures confidentielles de carte, barre de navigation conservée dans les statistiques et accueil adapté en écran scindé</string>
     <string name="appstrings_release_v2174_summary_garmin_card_layout_and_clear_crash">Amélioration de l\'affichage de la montre Garmin active et bouton pour effacer le dernier crash affiché</string>
     <string name="appstrings_release_v2173_summary_quick_onboarding_and_nav_insets">Option Configuration rapide au premier démarrage et meilleur dégagement de la barre de navigation système</string>

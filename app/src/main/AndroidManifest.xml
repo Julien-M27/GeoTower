@@ -6,6 +6,7 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Permission de bibliothÃ¨que requise par PlaceListMapTemplate pour les apps POI. -->
     <uses-permission android:name="androidx.car.app.MAP_TEMPLATES" />
+    <uses-permission android:name="androidx.car.app.ACCESS_SURFACE" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <!-- UtilisÃ©e sÃ©parÃ©ment par les widgets et le suivi en arriÃ¨re-plan, jamais demandÃ©e par Android Auto. -->

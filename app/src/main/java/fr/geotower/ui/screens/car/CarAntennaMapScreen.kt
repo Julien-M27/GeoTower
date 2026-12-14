@@ -20,6 +20,7 @@ import androidx.car.app.model.PlaceListMapTemplate
 import androidx.car.app.model.PlaceMarker
 import androidx.car.app.model.Row
 import androidx.car.app.model.Template
+import androidx.car.app.navigation.model.MapWithContentTemplate
 import androidx.core.graphics.drawable.IconCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
@@ -44,23 +45,33 @@ class CarAntennaMapScreen(
 
     private val screenScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val sitesLoader = CarNearbySitesLoader(carContext, repository)
+    private val surfaceController = CarMapSurfaceController(carContext, screenScope)
     private var state: CarSitesLoadResult = CarSitesLoadResult.Loading
     private var templateRequestCount = 0L
     private var lifecycleEventCount = 0L
 
     init {
-        carLog("Carte: création de CarAntennaMapScreen, renderer=HOST_PLACE_LIST_V3_OPERATOR_ICON (${mapDiagnosticState()})")
+        val useAppSurface = CarMapSurfaceController.supportsMapWithContent(carContext)
+        carLog("Carte: création de CarAntennaMapScreen, renderer=${if (useAppSurface) "APP_SURFACE_MAP_WITH_CONTENT" else "HOST_PLACE_LIST_V3_OPERATOR_ICON"} (${mapDiagnosticState()})")
         lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) {
                 carLog("Carte: onStart #${++lifecycleEventCount} (${mapDiagnosticState()})")
+                if (CarMapSurfaceController.supportsMapWithContent(carContext)) {
+                    surfaceController.attach()
+                }
                 if (state == CarSitesLoadResult.MissingLocationPermission && hasCarLocationPermission(carContext)) {
                     carLog("Carte: permission retrouvée pendant onStart, rechargement des sites")
                     loadSites()
                 }
             }
 
+            override fun onStop(owner: LifecycleOwner) {
+                surfaceController.pause()
+            }
+
             override fun onDestroy(owner: LifecycleOwner) {
                 carLog("Carte: onDestroy #${++lifecycleEventCount} (${mapDiagnosticState()})")
+                surfaceController.destroy()
                 screenScope.cancel()
             }
         })
@@ -143,8 +154,53 @@ class CarAntennaMapScreen(
     }
 
     private fun loadedTemplate(sites: List<CarSiteListItem>): Template {
+        if (CarMapSurfaceController.supportsMapWithContent(carContext)) {
+            return runCatching {
+                mapWithContentTemplate(sites)
+            }.onFailure {
+                AppFileLog.e(CAR_LOG_TAG, "Echec MapWithContentTemplate, repli sur PlaceListMapTemplate", it)
+            }.getOrElse {
+                placeListMapTemplate(sites)
+            }
+        }
         carLog("Carte: renderer=HOST_PLACE_LIST_V3_OPERATOR_ICON, sites=${sites.size}, carte fournie par l'hôte")
         return placeListMapTemplate(sites)
+    }
+
+    private fun mapWithContentTemplate(sites: List<CarSiteListItem>): Template {
+        val screenManager = carContext.getCarService(ScreenManager::class.java)
+        val hostLimit = runCatching {
+            carContext.getCarService(ConstraintManager::class.java)
+                .getContentLimit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST)
+        }.getOrElse { DEFAULT_MAP_PLACE_LIMIT }.coerceAtLeast(1)
+        val shownSites = sites.take(hostLimit)
+        surfaceController.setSites(shownSites, focusedSite = shownSites.firstOrNull())
+
+        val itemList = ItemList.Builder()
+        shownSites.forEach { site ->
+            itemList.addItem(
+                Row.Builder()
+                    .setImage(carOperatorGridIcon(carContext, site.operators), Row.IMAGE_TYPE_LARGE)
+                    .setTitle(site.title)
+                    .addText(formatCarDistance(site.distanceMeters))
+                    .addText(carSiteDescriptionLine(site))
+                    .setOnClickListener {
+                        screenManager.push(CarSiteDetailScreen(carContext, site))
+                    }
+                    .build()
+            )
+        }
+
+        val listTemplate = ListTemplate.Builder()
+            .setSingleList(itemList.build())
+            .setTitle(carContext.getString(R.string.car_map_title))
+            .setHeaderAction(carHeaderAction())
+            .build()
+
+        return MapWithContentTemplate.Builder()
+            .setContentTemplate(listTemplate)
+            .setActionStrip(surfaceController.buildViewModeActionStrip { invalidate() })
+            .build()
     }
 
     /** L'hôte Android Auto dessine le fond et les marqueurs de ce template POI. */
