@@ -990,12 +990,12 @@ object AntennaMapWidgetRenderer {
                 }
             )
             3 -> WidgetTileSource(
-                cacheKey = "opentopo",
-                invertColors = false,
+                cacheKey = "opentopo_${ignStyle}",
+                invertColors = ignStyle == 1,
                 maxRenderZoom = 17,
                 urlFor = { z, x, y -> "https://a.tile.opentopomap.org/$z/$x/$y.png" }
             )
-            4 -> offlineTileSource(context) ?: osmTileSource(ignStyle)
+            4 -> offlineTileSource(context, ignStyle) ?: osmTileSource(ignStyle)
             else -> osmTileSource(ignStyle)
         }
         AppFileLog.i(
@@ -1050,7 +1050,7 @@ object AntennaMapWidgetRenderer {
         )
     }
 
-    private fun offlineTileSource(context: Context): WidgetTileSource? {
+    private fun offlineTileSource(context: Context, ignStyle: Int = 0): WidgetTileSource? {
         val offlineDir = File(context.getExternalFilesDir(null), "maps")
         val files = offlineDir.listFiles { file -> file.extension == "map" && file.length() > 0L }
             ?.takeIf { it.isNotEmpty() }
@@ -1061,8 +1061,8 @@ object AntennaMapWidgetRenderer {
                 MapsForgeTileSource.createInstance(context.applicationContext as Application)
             }
             WidgetTileSource(
-                cacheKey = "offline_${files.size}_${files.sumOf { it.length() }}",
-                invertColors = false,
+                cacheKey = "offline_${ignStyle}_${files.size}_${files.sumOf { it.length() }}",
+                invertColors = ignStyle == 1,
                 maxRenderZoom = 20,
                 urlFor = null,
                 mapsForgeTileSource = MapsForgeTileSource.createFromFiles(

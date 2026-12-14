@@ -70,7 +70,8 @@ class CarAntennaMapScreen(
                 }
                 if (state == CarSitesLoadResult.MissingLocationPermission && hasCarLocationPermission(carContext)) {
                     carLog("Carte: permission retrouvée pendant onStart, rechargement des sites")
-                    loadSites()
+                    loadPreviewLocation()
+        loadSites()
                 }
                 startPeriodicRefresh()
             }
@@ -88,6 +89,7 @@ class CarAntennaMapScreen(
                 screenScope.cancel()
             }
         })
+        loadPreviewLocation()
         loadSites()
     }
 
@@ -111,6 +113,7 @@ class CarAntennaMapScreen(
     }
 
     override fun onGetTemplate(): Template = carTemplateOrError(carContext, "CarAntennaMapScreen") {
+        surfaceController.refreshThemeIfNeeded()
         carLog(
             "Carte: onGetTemplate #${++templateRequestCount}, " +
                 "état=${state.javaClass.simpleName}, ${mapDiagnosticState()}"
@@ -150,6 +153,21 @@ class CarAntennaMapScreen(
                 actionTitle = carContext.getString(R.string.common_try_again),
                 action = ::loadSites
             )
+        }
+    }
+
+    @android.annotation.SuppressLint("MissingPermission")
+    private fun loadPreviewLocation() {
+        if (!hasCarLocationPermission(carContext)) return
+        runCatching {
+            val lm = carContext.getSystemService(android.content.Context.LOCATION_SERVICE) as? android.location.LocationManager
+                ?: return
+            val lastKnown = lm.getProviders(true)
+                .mapNotNull { provider -> lm.getLastKnownLocation(provider) }
+                .maxByOrNull { it.time }
+            if (lastKnown != null) {
+                surfaceController.setPreviewLocation(lastKnown.latitude, lastKnown.longitude)
+            }
         }
     }
 
@@ -412,7 +430,8 @@ class CarAntennaMapScreen(
                 if (granted.isEmpty()) {
                     state = CarSitesLoadResult.MissingLocationPermission
                 } else {
-                    loadSites()
+                    loadPreviewLocation()
+        loadSites()
                 }
                 invalidate()
             }

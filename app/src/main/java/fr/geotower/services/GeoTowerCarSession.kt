@@ -2,6 +2,8 @@ package fr.geotower.services
 
 import android.content.Intent
 import androidx.car.app.Screen
+import android.content.res.Configuration
+import androidx.car.app.ScreenManager
 import androidx.car.app.Session
 import fr.geotower.GeoTowerApp
 import fr.geotower.data.config.RemoteFeatureFlags
@@ -26,6 +28,13 @@ class GeoTowerCarSession : Session() {
         } catch (error: Throwable) {
             AppFileLog.e(TAG, "Echec de la création de l'écran racine", error)
             CarErrorScreen(carContext, "onCreateScreen", error)
+        }
+    }
+
+    override fun onCarConfigurationChanged(newConfiguration: Configuration) {
+        super.onCarConfigurationChanged(newConfiguration)
+        runCatching {
+            carContext.getCarService(ScreenManager::class.java).top.invalidate()
         }
     }
 

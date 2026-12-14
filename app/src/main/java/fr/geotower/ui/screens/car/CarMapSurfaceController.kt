@@ -56,6 +56,7 @@ internal class CarMapSurfaceController(
     private var stableArea: Rect? = null
 
     private var sites: List<CarSiteListItem> = emptyList()
+    private var previewLocation: Pair<Double, Double>? = null
     var focusedSite: CarSiteListItem? = null
         private set
     private var manualCamera: WidgetMapCamera? = null
@@ -139,6 +140,14 @@ internal class CarMapSurfaceController(
         }
     }
 
+    fun setPreviewLocation(latitude: Double, longitude: Double) {
+        if (!latitude.isFinite() || !longitude.isFinite()) return
+        previewLocation = latitude to longitude
+        if (sites.isEmpty()) {
+            scheduleRender()
+        }
+    }
+
     fun setSites(newSites: List<CarSiteListItem>, selectedSite: CarSiteListItem? = null) {
         val target = selectedSite ?: newSites.firstOrNull { it.idAnfr == focusedSite?.idAnfr } ?: newSites.firstOrNull()
         val unchanged = sites == newSites && focusedSite?.idAnfr == target?.idAnfr
@@ -155,6 +164,14 @@ internal class CarMapSurfaceController(
         focusedSite = site
         manualCamera = null
         scheduleRender()
+    }
+
+    fun refreshThemeIfNeeded() {
+        val currentProviderKey = "${AppConfig.mapProvider.intValue}:${resolveCarIgnStyle(carContext)}"
+        val cached = cachedKey ?: return
+        if (!cached.startsWith("$currentProviderKey|") && !cached.startsWith("preview|$currentProviderKey|")) {
+            scheduleRender()
+        }
     }
 
     fun toggleViewMode() {
@@ -187,7 +204,9 @@ internal class CarMapSurfaceController(
     }
 
     private fun buildWidgetMapData(): WidgetMapData? {
-        val reference = focusedSite ?: sites.firstOrNull() ?: return null
+        val reference = focusedSite ?: sites.firstOrNull()
+        val userLat = reference?.userLatitude ?: previewLocation?.first ?: return null
+        val userLon = reference?.userLongitude ?: previewLocation?.second ?: return null
         val widgetSites = sites.map { site ->
             val keys = OperatorColors.keysFor(site.operators).ifEmpty {
                 site.antennas.flatMap { OperatorColors.keysFor(it.operateur) }.distinct()
@@ -210,8 +229,8 @@ internal class CarMapSurfaceController(
             )
         }
         return WidgetMapData(
-            userLat = reference.userLatitude,
-            userLon = reference.userLongitude,
+            userLat = userLat,
+            userLon = userLon,
             sites = widgetSites
         )
     }
@@ -229,7 +248,18 @@ internal class CarMapSurfaceController(
             area = stableArea
         }
         if (width <= 0 || height <= 0) return null
-        val target = focusedSite ?: sites.firstOrNull() ?: return null
+        val target = focusedSite ?: sites.firstOrNull()
+        if (target == null) {
+            val preview = previewLocation ?: return null
+            return AntennaMapWidgetRenderer.surfaceCameraCenteredOn(
+                latitude = preview.first,
+                longitude = preview.second,
+                zoom = 15,
+                width = width,
+                height = height,
+                stableArea = area
+            )
+        }
         return when (mode) {
             MiniMapViewMode.AntennaCentered -> {
                 AntennaMapWidgetRenderer.surfaceCameraCenteredOn(
@@ -311,11 +341,38 @@ internal class CarMapSurfaceController(
             height = surfaceHeight
             areaKey = stableArea?.flattenToString() ?: "full"
         }
-        val data = buildWidgetMapData() ?: return
+        val effectiveIgnStyle = resolveCarIgnStyle(carContext)
+        val data = buildWidgetMapData()
+        if (data == null) {
+            // Évite un fond noir (ou clair) sur la surface tant qu'aucune position n'est encore connue.
+            val fallbackCanvas = synchronized(surfaceLock) {
+                if (surface === activeSurface && activeSurface.isValid) {
+                    runCatching { activeSurface.lockCanvas(null) }.getOrNull()
+                } else null
+            }
+            if (fallbackCanvas != null) {
+                try {
+                    val color = if (effectiveIgnStyle == 1) {
+                        android.graphics.Color.rgb(24, 28, 36)
+                    } else {
+                        android.graphics.Color.rgb(226, 232, 240)
+                    }
+                    fallbackCanvas.drawColor(color)
+                } finally {
+                    runCatching { activeSurface.unlockCanvasAndPost(fallbackCanvas) }
+                }
+            }
+            return
+        }
         val mode = viewMode
         val camera = currentCamera(mode) ?: return
         val target = focusedSite
-        val key = "${target?.idAnfr}|${sites.size}|${width}x${height}|$areaKey"
+        val providerKey = "${AppConfig.mapProvider.intValue}:$effectiveIgnStyle"
+        val key = if (sites.isEmpty()) {
+            "preview|$providerKey|${data.userLat},${data.userLon}|${width}x${height}|$areaKey"
+        } else {
+            "$providerKey|${target?.idAnfr}|${sites.size}|${width}x${height}|$areaKey"
+        }
 
         if (manualCamera == null) {
             val cached = synchronized(cachedModeBitmaps) {
@@ -345,7 +402,7 @@ internal class CarMapSurfaceController(
                         context = carContext,
                         data = data,
                         mapProvider = AppConfig.mapProvider.intValue,
-                        ignStyle = AppConfig.ignStyle.intValue,
+                        ignStyle = effectiveIgnStyle,
                         width = width,
                         height = height,
                         options = options,
@@ -385,7 +442,7 @@ internal class CarMapSurfaceController(
                                 context = carContext,
                                 data = data,
                                 mapProvider = AppConfig.mapProvider.intValue,
-                                ignStyle = AppConfig.ignStyle.intValue,
+                                ignStyle = effectiveIgnStyle,
                                 width = width,
                                 height = height,
                                 options = renderOptionsForMode(otherMode, target),

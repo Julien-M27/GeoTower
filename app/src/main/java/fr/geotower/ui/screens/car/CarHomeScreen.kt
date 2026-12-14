@@ -42,6 +42,16 @@ class CarHomeScreen(
                     }
                     .build()
             )
+            .addItem(
+                GridItem.Builder()
+                    .setTitle(carContext.getString(R.string.car_menu_layers))
+                    .setText(carContext.getString(R.string.car_menu_layers_description))
+                    .setImage(carMenuIcon(carContext, R.drawable.ic_car_layers), GridItem.IMAGE_TYPE_ICON)
+                    .setOnClickListener {
+                        screenManager.push(CarMapLayerScreen(carContext))
+                    }
+                    .build()
+            )
             .build()
 
         GridTemplate.Builder()
