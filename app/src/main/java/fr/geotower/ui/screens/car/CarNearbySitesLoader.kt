@@ -17,6 +17,8 @@ import fr.geotower.data.models.RadioFilterMasks
 import fr.geotower.data.models.isDeclaredActive
 import fr.geotower.utils.AppConfig
 import fr.geotower.utils.LocationHelper
+import fr.geotower.utils.ScreenPageTarget
+import fr.geotower.utils.parseAndSortFrequencies
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -175,6 +177,7 @@ internal class CarNearbySitesLoader(
                 val frequencyDetails = techniques.mapNotNull { it.detailsFrequences?.trim() }
                     .filter(String::isNotBlank)
                     .distinct()
+                val frequenciesByOperator = buildFrequenciesByOperator(antennas, techniqueById)
 
                 CarSiteListItem(
                     idAnfr = main.idAnfr,
@@ -196,6 +199,7 @@ internal class CarNearbySitesLoader(
                     supportIds = supportIds,
                     azimuths = azimuths,
                     frequencyDetails = frequencyDetails,
+                    frequenciesByOperator = frequenciesByOperator,
                     isZoneBlanche = antennas.any { it.isZb == 1 },
                     hasUndergroundSupport = antennas.any { it.hasUndergroundSupport == 1 },
                     isEntirelyProject = antennas.none { it.isDeclaredActive() }
@@ -238,6 +242,47 @@ internal class CarNearbySitesLoader(
             }
         }
         return result.mapValues { it.value.toList() }
+    }
+
+    private fun buildFrequenciesByOperator(
+        antennas: List<LocalisationEntity>,
+        techniqueById: Map<String, fr.geotower.data.models.TechniqueEntity>
+    ): Map<String, List<String>> {
+        val rawByOperator = linkedMapOf<String, MutableList<String>>()
+        val unknownOperator = carContext.getString(R.string.appstrings_operator_unknown)
+        antennas.forEach { antenna ->
+            val ops = antenna.operateur
+                ?.split(Regex("[/,\\-]"))
+                ?.map { it.trim().uppercase(java.util.Locale.ROOT) }
+                ?.filter { it.isNotEmpty() }
+                ?.distinct()
+                ?.takeIf { it.isNotEmpty() }
+                ?: listOf(unknownOperator)
+            val technique = techniqueById[antenna.idAnfr]
+            val freqSource = technique?.detailsFrequences?.takeIf(String::isNotBlank)
+                ?: antenna.frequences?.takeIf(String::isNotBlank)
+                ?: return@forEach
+            ops.forEach { op ->
+                rawByOperator.getOrPut(op) { mutableListOf() }.add(freqSource)
+            }
+        }
+        val order = AppConfig.resolveOrderForScreen(ScreenPageTarget.SITE_DETAIL)
+        return rawByOperator.mapValues { (_, chunks) ->
+            val parsed = parseAndSortFrequencies(
+                freqStr = chunks.joinToString("\n"),
+                txtUnknown = "",
+                txtAzimuthNotSpecified = "",
+                order = order
+            )
+            parsed.mapNotNull { band ->
+                when {
+                    band.gen in 2..5 && band.value > 0 -> "${band.gen}G ${band.value}"
+                    band.rawFreq.contains("FH", ignoreCase = true) ||
+                        band.rawFreq.contains("FAISCEAU", ignoreCase = true) -> "FH"
+                    else -> band.rawFreq.substringBefore(":").trim().takeIf(String::isNotBlank)
+                }
+            }.distinct()
+        }.filterValues { it.isNotEmpty() }
     }
 
     /** Même découpe que NearEmittersScreen, avec repli sur le code postal si la virgule manque. */

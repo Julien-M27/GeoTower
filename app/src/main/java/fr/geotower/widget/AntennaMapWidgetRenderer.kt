@@ -621,12 +621,12 @@ object AntennaMapWidgetRenderer {
             val url = urlFor(zoom, x, y)
             trace.networkAttempts++
             val connection = (URL(url).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 2500
-                readTimeout = 3500
+                connectTimeout = 6000
+                readTimeout = 8000
                 instanceFollowRedirects = true
                 useCaches = true
                 doInput = true
-                setRequestProperty("User-Agent", "${context.packageName} GeoTower widget")
+                setRequestProperty("User-Agent", "GeoTower/2.1 (${context.packageName})")
                 setRequestProperty("Accept", "image/png,image/jpeg,image/*;q=0.8")
             }
             try {
@@ -731,7 +731,16 @@ object AntennaMapWidgetRenderer {
         val y = projected.y
         val antennas = site.toLocalisationEntities()
 
-        drawAntennaAzimuths(canvas, x, y, antennas, density, viewport.logicalZoom, options)
+        drawAntennaAzimuths(
+            canvas = canvas,
+            centerX = x,
+            centerY = y,
+            antennas = antennas,
+            density = density,
+            logicalZoom = viewport.logicalZoom,
+            options = options,
+            satelliteContrast = satelliteContrast
+        )
 
         val marker = MapUtils.createAdaptiveMarker(
             context = context,
@@ -789,7 +798,8 @@ object AntennaMapWidgetRenderer {
         antennas: List<LocalisationEntity>,
         density: Float,
         logicalZoom: Int,
-        options: WidgetMapRenderOptions
+        options: WidgetMapRenderOptions,
+        satelliteContrast: Boolean = false
     ) {
         if (logicalZoom < 14 || (!options.showAzimuths && !options.showAzimuthCones)) return
 
@@ -834,17 +844,51 @@ object AntennaMapWidgetRenderer {
             if (options.showAzimuthCones) {
                 val startAngle = data.azimuth - 90f - 35f
                 data.conePaint?.let { canvas.drawArc(coneRect, startAngle, 70f, true, it) }
-                data.coneEdgePaint?.let { drawConeEdgeLines(canvas, centerX, centerY, data.azimuth, circleOffsetPx, totalRadiusPx, it) }
+                data.coneEdgePaint?.let {
+                    drawConeEdgeLines(
+                        canvas = canvas,
+                        centerX = centerX,
+                        centerY = centerY,
+                        azimuth = data.azimuth,
+                        startRadiusPx = circleOffsetPx,
+                        endRadiusPx = totalRadiusPx,
+                        paint = it,
+                        density = density,
+                        satelliteContrast = satelliteContrast
+                    )
+                }
             }
 
             if (options.showAzimuths) {
-                drawAzimuthLine(canvas, centerX, centerY, data, circleOffsetPx, totalRadiusPx, pointRadius, mobileGap)
+                drawAzimuthLine(
+                    canvas = canvas,
+                    centerX = centerX,
+                    centerY = centerY,
+                    data = data,
+                    startRadiusPx = circleOffsetPx,
+                    endRadiusPx = totalRadiusPx,
+                    pointRadius = pointRadius,
+                    gap = mobileGap,
+                    density = density,
+                    satelliteContrast = satelliteContrast
+                )
             }
         }
 
         if (options.showTechnoFh && options.showAzimuths) {
             fhAzimuths.forEach { data ->
-                drawAzimuthLine(canvas, centerX, centerY, data, circleOffsetPx, totalRadiusPx, fhRadius, fhGap)
+                drawAzimuthLine(
+                    canvas = canvas,
+                    centerX = centerX,
+                    centerY = centerY,
+                    data = data,
+                    startRadiusPx = circleOffsetPx,
+                    endRadiusPx = totalRadiusPx,
+                    pointRadius = fhRadius,
+                    gap = fhGap,
+                    density = density,
+                    satelliteContrast = satelliteContrast
+                )
             }
         }
     }
@@ -933,26 +977,39 @@ object AntennaMapWidgetRenderer {
         startRadiusPx: Float,
         endRadiusPx: Float,
         pointRadius: Float,
-        gap: Float
+        gap: Float,
+        density: Float,
+        satelliteContrast: Boolean
     ) {
         val startX = centerX + startRadiusPx * data.cos
         val startY = centerY + startRadiusPx * data.sin
         val endX = centerX + endRadiusPx * data.cos
         val endY = centerY + endRadiusPx * data.sin
+        if (satelliteContrast) {
+            val outlinePaint = Paint(data.linePaint).apply {
+                color = MapUtils.contrastOutlineColor(data.linePaint.color)
+                strokeWidth = data.linePaint.strokeWidth + 2.4f * density
+            }
+            canvas.drawLine(startX, startY, endX, endY, outlinePaint)
+        }
         canvas.drawLine(startX, startY, endX, endY, data.linePaint)
 
         data.dotColors.forEachIndexed { index, color ->
+            val offset = index * gap
+            val dotX = endX + data.cos * offset
+            val dotY = endY + data.sin * offset
+            if (satelliteContrast) {
+                val outlineDotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.FILL
+                    this.color = MapUtils.contrastOutlineColor(color)
+                }
+                canvas.drawCircle(dotX, dotY, pointRadius + 1.2f * density, outlineDotPaint)
+            }
             val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.FILL
                 this.color = color
             }
-            val offset = index * gap
-            canvas.drawCircle(
-                endX + data.cos * offset,
-                endY + data.sin * offset,
-                pointRadius,
-                dotPaint
-            )
+            canvas.drawCircle(dotX, dotY, pointRadius, dotPaint)
         }
     }
 
@@ -963,19 +1020,28 @@ object AntennaMapWidgetRenderer {
         azimuth: Float,
         startRadiusPx: Float,
         endRadiusPx: Float,
-        paint: Paint
+        paint: Paint,
+        density: Float,
+        satelliteContrast: Boolean
     ) {
+        val outlinePaint = if (satelliteContrast) {
+            Paint(paint).apply {
+                color = Color.argb(215, 255, 255, 255)
+                strokeWidth = paint.strokeWidth + 2f * density
+            }
+        } else {
+            null
+        }
         listOf(azimuth - 35f, azimuth + 35f).forEach { edgeAzimuth ->
             val edgeRad = Math.toRadians(edgeAzimuth - 90.0)
             val edgeCos = kotlin.math.cos(edgeRad).toFloat()
             val edgeSin = kotlin.math.sin(edgeRad).toFloat()
-            canvas.drawLine(
-                centerX + startRadiusPx * edgeCos,
-                centerY + startRadiusPx * edgeSin,
-                centerX + endRadiusPx * edgeCos,
-                centerY + endRadiusPx * edgeSin,
-                paint
-            )
+            val sx = centerX + startRadiusPx * edgeCos
+            val sy = centerY + startRadiusPx * edgeSin
+            val ex = centerX + endRadiusPx * edgeCos
+            val ey = centerY + endRadiusPx * edgeSin
+            outlinePaint?.let { canvas.drawLine(sx, sy, ex, ey, it) }
+            canvas.drawLine(sx, sy, ex, ey, paint)
         }
     }
 

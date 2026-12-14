@@ -206,10 +206,21 @@ class CarSiteTechnicalDetailScreen(
     }
 
     private fun frequencyRow(): Pair<String, String>? {
-        val freqs = site.frequencyDetails.map { it.trim() }.filter(String::isNotBlank).distinct()
-        if (freqs.isEmpty()) return null
-        val titleRes = if (freqs.size <= 1) R.string.car_technical_frequency else R.string.car_technical_frequencies
-        return carContext.getString(titleRes) to freqs.joinToString(DETAIL_SEPARATOR).take(MAX_DETAIL_TEXT_CHARS)
+        val lines = mutableListOf<String>()
+        var totalFreqCount = 0
+        if (site.frequenciesByOperator.isNotEmpty()) {
+            site.frequenciesByOperator.forEach { (rawOp, freqs) ->
+                val cleanFreqs = freqs.map { it.trim() }.filter(String::isNotBlank).distinct()
+                if (cleanFreqs.isNotEmpty()) {
+                    totalFreqCount += cleanFreqs.size
+                    val opLabel = formatOperatorDisplayName(rawOp).ifBlank { rawOp }
+                    lines.add("$opLabel : ${cleanFreqs.joinToString(DETAIL_SEPARATOR)}")
+                }
+            }
+        }
+        if (lines.isEmpty()) return null
+        val titleRes = if (totalFreqCount <= 1) R.string.car_technical_frequency else R.string.car_technical_frequencies
+        return carContext.getString(titleRes) to lines.joinToString("\n").take(MAX_DETAIL_TEXT_CHARS)
     }
 
     private fun groupAntennasByOperator(antennas: List<LocalisationEntity>): Map<String, List<LocalisationEntity>> {

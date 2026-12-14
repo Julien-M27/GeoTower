@@ -27,6 +27,7 @@ data class CarSiteListItem(
     val supportIds: List<String> = emptyList(),
     val azimuths: List<String> = emptyList(),
     val frequencyDetails: List<String> = emptyList(),
+    val frequenciesByOperator: Map<String, List<String>> = emptyMap(),
     val isZoneBlanche: Boolean = false,
     val hasUndergroundSupport: Boolean = false,
     val isEntirelyProject: Boolean = false
