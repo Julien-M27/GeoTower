@@ -29,6 +29,7 @@ import fr.geotower.data.AnfrRepository
 import fr.geotower.utils.AppFileLog
 import fr.geotower.utils.AppConfig
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -43,10 +44,14 @@ class CarAntennaMapScreen(
     private val repository: AnfrRepository
 ) : Screen(carContext) {
 
-    private val screenScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val carExceptionHandler = CoroutineExceptionHandler { _, error ->
+        AppFileLog.e(CAR_LOG_TAG, "Exception coroutine non interceptée dans CarAntennaMapScreen", error)
+    }
+    private val screenScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + carExceptionHandler)
     private val sitesLoader = CarNearbySitesLoader(carContext, repository)
     private val surfaceController = CarMapSurfaceController(carContext, screenScope)
     private var state: CarSitesLoadResult = CarSitesLoadResult.Loading
+    private var selectedSiteId: String? = null
     private var templateRequestCount = 0L
     private var lifecycleEventCount = 0L
 
@@ -174,18 +179,28 @@ class CarAntennaMapScreen(
                 .getContentLimit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST)
         }.getOrElse { DEFAULT_MAP_PLACE_LIMIT }.coerceAtLeast(1)
         val shownSites = sites.take(hostLimit)
-        surfaceController.setSites(shownSites, focusedSite = shownSites.firstOrNull())
+        val activeSite = shownSites.firstOrNull { it.idAnfr == selectedSiteId } ?: shownSites.firstOrNull()
+        selectedSiteId = activeSite?.idAnfr
+        surfaceController.setSites(shownSites, selectedSite = activeSite)
 
         val itemList = ItemList.Builder()
         shownSites.forEach { site ->
+            val isSelected = site.idAnfr == selectedSiteId
+            val rowTitle = if (isSelected) "▶ ${site.title}" else site.title
             itemList.addItem(
                 Row.Builder()
                     .setImage(carOperatorGridIcon(carContext, site.operators), Row.IMAGE_TYPE_LARGE)
-                    .setTitle(site.title)
+                    .setTitle(rowTitle)
                     .addText(formatCarDistance(site.distanceMeters))
                     .addText(carSiteDescriptionLine(site))
                     .setOnClickListener {
-                        screenManager.push(CarSiteDetailScreen(carContext, site))
+                        if (site.idAnfr != selectedSiteId) {
+                            selectedSiteId = site.idAnfr
+                            surfaceController.selectSite(site)
+                            invalidate()
+                        } else {
+                            screenManager.push(CarSiteDetailScreen(carContext, site))
+                        }
                     }
                     .build()
             )
@@ -334,6 +349,16 @@ class CarAntennaMapScreen(
     }
 
     private fun loadingTemplate(): Template {
+        if (CarMapSurfaceController.supportsMapWithContent(carContext)) {
+            val loadingList = ListTemplate.Builder()
+                .setLoading(true)
+                .setTitle(carContext.getString(R.string.car_map_title))
+                .setHeaderAction(carHeaderAction())
+                .build()
+            return MapWithContentTemplate.Builder()
+                .setContentTemplate(loadingList)
+                .build()
+        }
         return PlaceListMapTemplate.Builder()
             .setTitle(carContext.getString(R.string.car_map_title))
             .setHeaderAction(carHeaderAction())

@@ -10,44 +10,14 @@ import androidx.car.app.model.Pane
 import androidx.car.app.model.PaneTemplate
 import androidx.car.app.model.Row
 import androidx.car.app.model.Template
-import androidx.car.app.navigation.model.MapWithContentTemplate
-import androidx.lifecycle.DefaultLifecycleObserver
-import androidx.lifecycle.LifecycleOwner
 import fr.geotower.R
 import fr.geotower.utils.AppFileLog
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import java.util.Locale
 
 class CarSiteDetailScreen(
     carContext: CarContext,
     private val site: CarSiteListItem
 ) : Screen(carContext) {
-
-    private val screenScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val surfaceController = CarMapSurfaceController(carContext, screenScope)
-
-    init {
-        lifecycle.addObserver(object : DefaultLifecycleObserver {
-            override fun onStart(owner: LifecycleOwner) {
-                if (CarMapSurfaceController.supportsMapWithContent(carContext)) {
-                    surfaceController.attach()
-                    surfaceController.setSingleSite(site)
-                }
-            }
-
-            override fun onStop(owner: LifecycleOwner) {
-                surfaceController.pause()
-            }
-
-            override fun onDestroy(owner: LifecycleOwner) {
-                surfaceController.destroy()
-                screenScope.cancel()
-            }
-        })
-    }
 
     override fun onGetTemplate(): Template = carTemplateOrError(carContext, "CarSiteDetailScreen") {
         carLog("Rendu de la fiche site ${site.idAnfr}")
@@ -78,26 +48,10 @@ class CarSiteDetailScreen(
         } else {
             R.string.site_anfr_title
         }
-        val paneTemplate = PaneTemplate.Builder(pane)
+        PaneTemplate.Builder(pane)
             .setTitle(carContext.getString(titleRes, site.idAnfr))
             .setHeaderAction(Action.BACK)
             .build()
-
-        if (CarMapSurfaceController.supportsMapWithContent(carContext)) {
-            return@carTemplateOrError runCatching {
-                surfaceController.setSingleSite(site)
-                MapWithContentTemplate.Builder()
-                    .setContentTemplate(paneTemplate)
-                    .setActionStrip(surfaceController.buildViewModeActionStrip { invalidate() })
-                    .build()
-            }.onFailure {
-                AppFileLog.e(CAR_LOG_TAG, "Echec MapWithContentTemplate fiche site, repli PaneTemplate", it)
-            }.getOrElse {
-                paneTemplate
-            }
-        }
-
-        paneTemplate
     }
 
     private fun startNavigation() {

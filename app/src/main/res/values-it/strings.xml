@@ -3070,6 +3070,7 @@
     <string name="appstrings_release_v2142_summary_speedtests_ocr_max_priority_and_raw_text">Priorità alle velocità principali rispetto ai picchi MAX in OCR e visualizzazione del testo OCR rilevato nei dettagli</string>
     <string name="appstrings_release_v2143_summary_speedtests_ocr_dual_pass_and_decimals">Doppia passata OCR in scala ridotta per le cifre grandi e normalizzazione dei decimali spaziati negli speedtest</string>
     <string name="appstrings_release_v2144_summary_speedtests_map_thumbnails_and_translations">Miniature cliccabili degli speedtest sulla mappa, condivisione e copia OCR, e traduzioni complete dell\'interfaccia</string>
+    <string name="appstrings_release_v2177_summary_android_auto_selection_and_stability">Android Auto: tocca un sito per centrarlo sulla mappa (tocca di nuovo per i dettagli) e maggiore stabilità della mappa</string>
     <string name="appstrings_release_v2176_summary_android_auto_map_surface">Android Auto: mappa personalizzata con antenne vicine, centratura sul sito e linea verso l\'antenna</string>
     <string name="appstrings_release_v2175_summary_confidential_map_share_and_layout">Nascondimento di posizione e misurazioni negli snapshot riservati della mappa, barra di navigazione mantenuta nelle statistiche e schermata iniziale adattata allo schermo diviso</string>
     <string name="appstrings_release_v2174_summary_garmin_card_layout_and_clear_crash">Migliorata la visualizzazione dello stato dell\'orologio Garmin attivo e aggiunto pulsante per cancellare l\'ultimo crash mostrato</string>

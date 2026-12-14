@@ -38,7 +38,7 @@ private const val CAR_SURFACE_LIST_FIT_LIMIT = 6
 /**
  * Pilote le rendu de la carte sur la Surface Android Auto pour `MapWithContentTemplate`,
  * avec les mêmes deux modes que la mini-carte téléphone :
- * - `UserToAntenna` (par défaut) : position utilisateur + antenne(s) avec ligne directe
+ * - `UserToAntenna` (par défaut) : position utilisateur + antenne sélectionnée avec ligne directe
  * - `AntennaCentered` : zoom centré sur l'antenne sélectionnée
  */
 internal class CarMapSurfaceController(
@@ -48,27 +48,33 @@ internal class CarMapSurfaceController(
     var viewMode: MiniMapViewMode = MiniMapViewMode.UserToAntenna
         private set
 
+    private val surfaceLock = Any()
     private var surface: Surface? = null
     private var surfaceWidth: Int = 0
     private var surfaceHeight: Int = 0
     private var stableArea: Rect? = null
 
     private var sites: List<CarSiteListItem> = emptyList()
-    private var focusedSite: CarSiteListItem? = null
+    var focusedSite: CarSiteListItem? = null
+        private set
     private var manualCamera: WidgetMapCamera? = null
     private var renderJob: Job? = null
 
     private val surfaceCallback = object : SurfaceCallback {
         override fun onSurfaceAvailable(surfaceContainer: SurfaceContainer) {
-            surface = surfaceContainer.surface
-            surfaceWidth = surfaceContainer.width
-            surfaceHeight = surfaceContainer.height
-            carLog("Surface disponible: ${surfaceWidth}x${surfaceHeight} (dpi=${surfaceContainer.dpi})")
+            synchronized(surfaceLock) {
+                surface = surfaceContainer.surface
+                surfaceWidth = surfaceContainer.width
+                surfaceHeight = surfaceContainer.height
+            }
+            carLog("Surface disponible: ${surfaceContainer.width}x${surfaceContainer.height} (dpi=${surfaceContainer.dpi})")
             scheduleRender()
         }
 
         override fun onStableAreaChanged(stableArea: Rect) {
-            this@CarMapSurfaceController.stableArea = Rect(stableArea)
+            synchronized(surfaceLock) {
+                this@CarMapSurfaceController.stableArea = Rect(stableArea)
+            }
             scheduleRender()
         }
 
@@ -76,7 +82,11 @@ internal class CarMapSurfaceController(
             carLog("Surface détruite")
             renderJob?.cancel()
             renderJob = null
-            surface = null
+            synchronized(surfaceLock) {
+                if (surface === surfaceContainer.surface) {
+                    surface = null
+                }
+            }
         }
 
         override fun onScroll(distanceX: Float, distanceY: Float) {
@@ -112,20 +122,26 @@ internal class CarMapSurfaceController(
 
     fun destroy() {
         pause()
-        surface = null
+        synchronized(surfaceLock) {
+            surface = null
+        }
     }
 
-    fun setSites(sites: List<CarSiteListItem>, focusedSite: CarSiteListItem? = sites.firstOrNull()) {
-        this.sites = sites
-        this.focusedSite = focusedSite ?: sites.firstOrNull()
-        this.manualCamera = null
-        scheduleRender()
+    fun setSites(newSites: List<CarSiteListItem>, selectedSite: CarSiteListItem? = null) {
+        val target = selectedSite ?: newSites.firstOrNull { it.idAnfr == focusedSite?.idAnfr } ?: newSites.firstOrNull()
+        val unchanged = sites == newSites && focusedSite?.idAnfr == target?.idAnfr
+        sites = newSites
+        focusedSite = target
+        if (!unchanged) {
+            manualCamera = null
+            scheduleRender()
+        }
     }
 
-    fun setSingleSite(site: CarSiteListItem) {
-        this.sites = listOf(site)
-        this.focusedSite = site
-        this.manualCamera = null
+    fun selectSite(site: CarSiteListItem) {
+        if (focusedSite?.idAnfr == site.idAnfr) return
+        focusedSite = site
+        manualCamera = null
         scheduleRender()
     }
 
@@ -190,7 +206,15 @@ internal class CarMapSurfaceController(
 
     private fun currentCamera(): WidgetMapCamera? {
         manualCamera?.let { return it }
-        if (surfaceWidth <= 0 || surfaceHeight <= 0) return null
+        val width: Int
+        val height: Int
+        val area: Rect?
+        synchronized(surfaceLock) {
+            width = surfaceWidth
+            height = surfaceHeight
+            area = stableArea
+        }
+        if (width <= 0 || height <= 0) return null
         val target = focusedSite ?: sites.firstOrNull() ?: return null
         return when (viewMode) {
             MiniMapViewMode.AntennaCentered -> {
@@ -198,13 +222,13 @@ internal class CarMapSurfaceController(
                     latitude = target.latitude,
                     longitude = target.longitude,
                     zoom = CAR_SURFACE_CENTERED_ZOOM,
-                    width = surfaceWidth,
-                    height = surfaceHeight,
-                    stableArea = stableArea
+                    width = width,
+                    height = height,
+                    stableArea = area
                 )
             }
             MiniMapViewMode.UserToAntenna -> {
-                val points = if (sites.size <= 1) {
+                val points = if (focusedSite != null) {
                     listOf(
                         target.userLatitude to target.userLongitude,
                         target.latitude to target.longitude
@@ -219,17 +243,25 @@ internal class CarMapSurfaceController(
                 }
                 AntennaMapWidgetRenderer.surfaceCameraForPoints(
                     points = points,
-                    width = surfaceWidth,
-                    height = surfaceHeight,
-                    stableArea = stableArea
+                    width = width,
+                    height = height,
+                    stableArea = area
                 )
             }
         }
     }
 
     private fun scheduleRender() {
-        val activeSurface = surface ?: return
-        if (!activeSurface.isValid || surfaceWidth <= 0 || surfaceHeight <= 0) return
+        val activeSurface: Surface
+        val width: Int
+        val height: Int
+        synchronized(surfaceLock) {
+            val s = surface ?: return
+            if (!s.isValid || surfaceWidth <= 0 || surfaceHeight <= 0) return
+            activeSurface = s
+            width = surfaceWidth
+            height = surfaceHeight
+        }
         val data = buildWidgetMapData() ?: return
         val camera = currentCamera() ?: return
         val target = focusedSite
@@ -248,39 +280,45 @@ internal class CarMapSurfaceController(
 
         renderJob?.cancel()
         renderJob = scope.launch {
+            var bitmap: android.graphics.Bitmap? = null
             try {
-                val bitmap = withContext(Dispatchers.IO) {
+                bitmap = withContext(Dispatchers.IO) {
                     AntennaMapWidgetRenderer.renderForSurface(
                         context = carContext,
                         data = data,
                         mapProvider = AppConfig.mapProvider.intValue,
                         ignStyle = AppConfig.ignStyle.intValue,
-                        width = surfaceWidth,
-                        height = surfaceHeight,
+                        width = width,
+                        height = height,
                         options = options,
                         camera = camera,
                         drawBaseTiles = true
                     )
                 }
-                if (!activeSurface.isValid) {
-                    bitmap.recycle()
-                    return@launch
-                }
-                var canvas: Canvas? = null
-                try {
-                    canvas = runCatching { activeSurface.lockHardwareCanvas() }
-                        .getOrElse { activeSurface.lockCanvas(null) }
-                    canvas?.drawBitmap(bitmap, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG))
-                } finally {
-                    if (canvas != null) {
-                        runCatching { activeSurface.unlockCanvasAndPost(canvas) }
+                val rendered = bitmap ?: return@launch
+                synchronized(surfaceLock) {
+                    if (surface !== activeSurface || !activeSurface.isValid) return@synchronized
+                    var canvas: Canvas? = null
+                    try {
+                        // lockCanvas(null) évite les crashs natifs HWUI sur certaines surfaces virtuelles Android Auto.
+                        canvas = activeSurface.lockCanvas(null)
+                        canvas?.drawBitmap(rendered, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG))
+                    } catch (error: Throwable) {
+                        AppFileLog.e(CAR_SURFACE_LOG_TAG, "Echec du dessin sur le Canvas de la surface", error)
+                    } finally {
+                        if (canvas != null) {
+                            runCatching { activeSurface.unlockCanvasAndPost(canvas) }
+                        }
                     }
-                    bitmap.recycle()
                 }
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Throwable) {
                 AppFileLog.e(CAR_SURFACE_LOG_TAG, "Echec du rendu sur la surface Android Auto", error)
+            } finally {
+                bitmap?.let {
+                    if (!it.isRecycled) it.recycle()
+                }
             }
         }
     }
@@ -293,8 +331,6 @@ internal class CarMapSurfaceController(
                 carContext.checkSelfPermission("androidx.car.app.ACCESS_SURFACE") ==
                     android.content.pm.PackageManager.PERMISSION_GRANTED
             }.getOrElse { false }
-            // Sur Android Auto, ACCESS_SURFACE est une permission normale accordée à l'installation
-            // dès qu'elle est déclarée dans le manifeste.
             return hasSurfacePermission || runCatching { MapWithContentTemplate.Builder() }.isSuccess
         }
     }
