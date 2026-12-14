@@ -478,7 +478,7 @@
     <string name="car_map_title">Map</string>
     <string name="car_map_center_antenna">Antenna</string>
     <string name="car_map_user_and_antenna">Route</string>
-    <string name="car_sites_around_me">Nearby antennas</string>
+    <string name="car_sites_around_me">Nearby</string>
     <string name="car_no_sites_nearby">No site found around your position.</string>
     <string name="car_grant_permission">Allow location</string>
     <string name="car_permission_denied">Location denied. GeoTower cannot list nearby sites.</string>
@@ -495,6 +495,16 @@
     <string name="car_site_more_details">Technical details</string>
     <string name="car_technical_antenna_count">Antennas</string>
     <string name="car_technical_technologies">Technologies</string>
+    <string name="car_technical_operator">Operator</string>
+    <string name="car_technical_operators">Operators</string>
+    <string name="car_technical_technology">Technology</string>
+    <string name="car_technical_support">Support</string>
+    <string name="car_technical_id_singular">ANFR identifier</string>
+    <string name="car_technical_id_isde_singular">ISED identifier</string>
+    <string name="car_technical_azimuth">Azimuth</string>
+    <string name="car_technical_azimuths">Azimuths</string>
+    <string name="car_technical_status_singular">Status</string>
+    <string name="car_technical_frequency">Frequency</string>
     <string name="car_technical_supports">Supports</string>
     <string name="car_technical_status">Statuses</string>
     <string name="car_technical_ids">ANFR identifiers</string>
@@ -3083,6 +3093,7 @@
     <string name="appstrings_release_v2142_summary_speedtests_ocr_max_priority_and_raw_text">Prioritized main speed values over chart MAX peaks in OCR and added raw OCR text viewer in speedtest details</string>
     <string name="appstrings_release_v2143_summary_speedtests_ocr_dual_pass_and_decimals">Dual-scale OCR pass for large display digits and spaced decimal normalization in speedtests</string>
     <string name="appstrings_release_v2144_summary_speedtests_map_thumbnails_and_translations">Clickable speedtest thumbnails on the map, speedtest image sharing and OCR copy, and complete UI translations</string>
+    <string name="appstrings_release_v2178_summary_android_auto_tech_details_and_map_cache">Android Auto: operator-grouped technical details and instant map view mode switching</string>
     <string name="appstrings_release_v2177_summary_android_auto_selection_and_stability">Android Auto: tap a site to focus it on the map (tap again for details) and improved map surface stability</string>
     <string name="appstrings_release_v2176_summary_android_auto_map_surface">Android Auto: custom map surface with nearby antennas, site focus, and user-to-antenna line</string>
     <string name="appstrings_release_v2175_summary_confidential_map_share_and_layout">Hide user position and measurements in confidential map snapshots, keep bottom navigation in stats sub-screens, and refine split-screen home layout</string>

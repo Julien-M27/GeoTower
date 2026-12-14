@@ -1,5 +1,6 @@
 package fr.geotower.ui.screens.car
 
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
@@ -59,6 +60,8 @@ internal class CarMapSurfaceController(
         private set
     private var manualCamera: WidgetMapCamera? = null
     private var renderJob: Job? = null
+    private var cachedKey: String? = null
+    private val cachedModeBitmaps = mutableMapOf<MiniMapViewMode, Bitmap>()
 
     private val surfaceCallback = object : SurfaceCallback {
         override fun onSurfaceAvailable(surfaceContainer: SurfaceContainer) {
@@ -122,8 +125,17 @@ internal class CarMapSurfaceController(
 
     fun destroy() {
         pause()
+        clearBitmapCache()
         synchronized(surfaceLock) {
             surface = null
+        }
+    }
+
+    private fun clearBitmapCache() {
+        synchronized(cachedModeBitmaps) {
+            cachedModeBitmaps.values.forEach { if (!it.isRecycled) it.recycle() }
+            cachedModeBitmaps.clear()
+            cachedKey = null
         }
     }
 
@@ -204,8 +216,10 @@ internal class CarMapSurfaceController(
         )
     }
 
-    private fun currentCamera(): WidgetMapCamera? {
-        manualCamera?.let { return it }
+    private fun currentCamera(mode: MiniMapViewMode = viewMode): WidgetMapCamera? {
+        if (mode == viewMode) {
+            manualCamera?.let { return it }
+        }
         val width: Int
         val height: Int
         val area: Rect?
@@ -216,7 +230,7 @@ internal class CarMapSurfaceController(
         }
         if (width <= 0 || height <= 0) return null
         val target = focusedSite ?: sites.firstOrNull() ?: return null
-        return when (viewMode) {
+        return when (mode) {
             MiniMapViewMode.AntennaCentered -> {
                 AntennaMapWidgetRenderer.surfaceCameraCenteredOn(
                     latitude = target.latitude,
@@ -251,38 +265,82 @@ internal class CarMapSurfaceController(
         }
     }
 
+    private fun renderOptionsForMode(mode: MiniMapViewMode, target: CarSiteListItem?): WidgetMapRenderOptions {
+        return WidgetMapRenderOptions(
+            defaultOperator = AppConfig.defaultOperator.value,
+            showAzimuths = AppConfig.showAzimuths.value,
+            showAzimuthCones = AppConfig.showAzimuthsCone.value,
+            showTechnoFh = AppConfig.showTechnoFH.value,
+            drawSiteOverlays = true,
+            userPathTarget = if (mode == MiniMapViewMode.UserToAntenna && target != null) {
+                target.latitude to target.longitude
+            } else {
+                null
+            }
+        )
+    }
+
+    private fun drawBitmapOnSurface(activeSurface: Surface, bitmap: Bitmap) {
+        synchronized(surfaceLock) {
+            if (surface !== activeSurface || !activeSurface.isValid || bitmap.isRecycled) return@synchronized
+            var canvas: Canvas? = null
+            try {
+                // lockCanvas(null) évite les crashs natifs HWUI sur certaines surfaces virtuelles Android Auto.
+                canvas = activeSurface.lockCanvas(null)
+                canvas?.drawBitmap(bitmap, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG))
+            } catch (error: Throwable) {
+                AppFileLog.e(CAR_SURFACE_LOG_TAG, "Echec du dessin sur le Canvas de la surface", error)
+            } finally {
+                if (canvas != null) {
+                    runCatching { activeSurface.unlockCanvasAndPost(canvas) }
+                }
+            }
+        }
+    }
+
     private fun scheduleRender() {
         val activeSurface: Surface
         val width: Int
         val height: Int
+        val areaKey: String
         synchronized(surfaceLock) {
             val s = surface ?: return
             if (!s.isValid || surfaceWidth <= 0 || surfaceHeight <= 0) return
             activeSurface = s
             width = surfaceWidth
             height = surfaceHeight
+            areaKey = stableArea?.flattenToString() ?: "full"
         }
         val data = buildWidgetMapData() ?: return
-        val camera = currentCamera() ?: return
+        val mode = viewMode
+        val camera = currentCamera(mode) ?: return
         val target = focusedSite
-        val options = WidgetMapRenderOptions(
-            defaultOperator = AppConfig.defaultOperator.value,
-            showAzimuths = AppConfig.showAzimuths.value,
-            showAzimuthCones = AppConfig.showAzimuthsCone.value,
-            showTechnoFh = AppConfig.showTechnoFH.value,
-            drawSiteOverlays = true,
-            userPathTarget = if (viewMode == MiniMapViewMode.UserToAntenna && target != null) {
-                target.latitude to target.longitude
-            } else {
-                null
-            }
-        )
+        val key = "${target?.idAnfr}|${sites.size}|${width}x${height}|$areaKey"
 
+        if (manualCamera == null) {
+            val cached = synchronized(cachedModeBitmaps) {
+                if (cachedKey != key) {
+                    cachedModeBitmaps.values.forEach { if (!it.isRecycled) it.recycle() }
+                    cachedModeBitmaps.clear()
+                    cachedKey = key
+                    null
+                } else {
+                    cachedModeBitmaps[mode]?.takeUnless { it.isRecycled }
+                }
+            }
+            if (cached != null) {
+                renderJob?.cancel()
+                drawBitmapOnSurface(activeSurface, cached)
+                return
+            }
+        }
+
+        val options = renderOptionsForMode(mode, target)
         renderJob?.cancel()
         renderJob = scope.launch {
-            var bitmap: android.graphics.Bitmap? = null
+            var transientBitmap: Bitmap? = null
             try {
-                bitmap = withContext(Dispatchers.IO) {
+                val rendered = withContext(Dispatchers.IO) {
                     AntennaMapWidgetRenderer.renderForSurface(
                         context = carContext,
                         data = data,
@@ -295,19 +353,54 @@ internal class CarMapSurfaceController(
                         drawBaseTiles = true
                     )
                 }
-                val rendered = bitmap ?: return@launch
-                synchronized(surfaceLock) {
-                    if (surface !== activeSurface || !activeSurface.isValid) return@synchronized
-                    var canvas: Canvas? = null
-                    try {
-                        // lockCanvas(null) évite les crashs natifs HWUI sur certaines surfaces virtuelles Android Auto.
-                        canvas = activeSurface.lockCanvas(null)
-                        canvas?.drawBitmap(rendered, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG))
-                    } catch (error: Throwable) {
-                        AppFileLog.e(CAR_SURFACE_LOG_TAG, "Echec du dessin sur le Canvas de la surface", error)
-                    } finally {
-                        if (canvas != null) {
-                            runCatching { activeSurface.unlockCanvasAndPost(canvas) }
+                if (manualCamera == null) {
+                    synchronized(cachedModeBitmaps) {
+                        if (cachedKey == key) {
+                            cachedModeBitmaps.put(mode, rendered)?.let { old ->
+                                if (old !== rendered && !old.isRecycled) old.recycle()
+                            }
+                        } else {
+                            transientBitmap = rendered
+                        }
+                    }
+                } else {
+                    transientBitmap = rendered
+                }
+                drawBitmapOnSurface(activeSurface, rendered)
+
+                // Pré-rend silencieusement le mode alternatif pour un basculement instantané au clic.
+                if (manualCamera == null) {
+                    val otherMode = if (mode == MiniMapViewMode.UserToAntenna) {
+                        MiniMapViewMode.AntennaCentered
+                    } else {
+                        MiniMapViewMode.UserToAntenna
+                    }
+                    val needsPrewarm = synchronized(cachedModeBitmaps) {
+                        cachedKey == key && cachedModeBitmaps[otherMode]?.let { !it.isRecycled } != true
+                    }
+                    val otherCamera = currentCamera(otherMode)
+                    if (needsPrewarm && otherCamera != null) {
+                        val prewarmed = withContext(Dispatchers.IO) {
+                            AntennaMapWidgetRenderer.renderForSurface(
+                                context = carContext,
+                                data = data,
+                                mapProvider = AppConfig.mapProvider.intValue,
+                                ignStyle = AppConfig.ignStyle.intValue,
+                                width = width,
+                                height = height,
+                                options = renderOptionsForMode(otherMode, target),
+                                camera = otherCamera,
+                                drawBaseTiles = true
+                            )
+                        }
+                        synchronized(cachedModeBitmaps) {
+                            if (cachedKey == key) {
+                                cachedModeBitmaps.put(otherMode, prewarmed)?.let { old ->
+                                    if (old !== prewarmed && !old.isRecycled) old.recycle()
+                                }
+                            } else if (!prewarmed.isRecycled) {
+                                prewarmed.recycle()
+                            }
                         }
                     }
                 }
@@ -316,7 +409,7 @@ internal class CarMapSurfaceController(
             } catch (error: Throwable) {
                 AppFileLog.e(CAR_SURFACE_LOG_TAG, "Echec du rendu sur la surface Android Auto", error)
             } finally {
-                bitmap?.let {
+                transientBitmap?.let {
                     if (!it.isRecycled) it.recycle()
                 }
             }

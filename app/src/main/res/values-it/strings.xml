@@ -353,7 +353,7 @@
     <string name="car_map_title">Mappa</string>
     <string name="car_map_center_antenna">Antenna</string>
     <string name="car_map_user_and_antenna">Io + Antenna</string>
-    <string name="car_sites_around_me">Antenne intorno a me</string>
+    <string name="car_sites_around_me">Nelle vicinanze</string>
     <string name="car_no_sites_nearby">Nessun sito trovato intorno alla tua posizione.</string>
     <string name="car_grant_permission">Consenti la posizione</string>
     <string name="car_permission_denied">Posizione negata. GeoTower non può elencare i siti vicini.</string>
@@ -370,6 +370,16 @@
     <string name="car_site_more_details">Dettagli tecnici</string>
     <string name="car_technical_antenna_count">Antenne</string>
     <string name="car_technical_technologies">Tecnologie</string>
+    <string name="car_technical_operator">Operatore</string>
+    <string name="car_technical_operators">Operatori</string>
+    <string name="car_technical_technology">Tecnologia</string>
+    <string name="car_technical_support">Supporto</string>
+    <string name="car_technical_id_singular">Identificativo ANFR</string>
+    <string name="car_technical_id_isde_singular">Identificativo ISED</string>
+    <string name="car_technical_azimuth">Azimut</string>
+    <string name="car_technical_azimuths">Azimut</string>
+    <string name="car_technical_status_singular">Stato</string>
+    <string name="car_technical_frequency">Frequenza</string>
     <string name="car_technical_supports">Supporti</string>
     <string name="car_technical_status">Stati</string>
     <string name="car_technical_ids">Identificativi ANFR</string>
@@ -3070,6 +3080,7 @@
     <string name="appstrings_release_v2142_summary_speedtests_ocr_max_priority_and_raw_text">Priorità alle velocità principali rispetto ai picchi MAX in OCR e visualizzazione del testo OCR rilevato nei dettagli</string>
     <string name="appstrings_release_v2143_summary_speedtests_ocr_dual_pass_and_decimals">Doppia passata OCR in scala ridotta per le cifre grandi e normalizzazione dei decimali spaziati negli speedtest</string>
     <string name="appstrings_release_v2144_summary_speedtests_map_thumbnails_and_translations">Miniature cliccabili degli speedtest sulla mappa, condivisione e copia OCR, e traduzioni complete dell\'interfaccia</string>
+    <string name="appstrings_release_v2178_summary_android_auto_tech_details_and_map_cache">Android Auto: dettagli tecnici raggruppati per operatore e cambio istantaneo tra le modalità mappa</string>
     <string name="appstrings_release_v2177_summary_android_auto_selection_and_stability">Android Auto: tocca un sito per centrarlo sulla mappa (tocca di nuovo per i dettagli) e maggiore stabilità della mappa</string>
     <string name="appstrings_release_v2176_summary_android_auto_map_surface">Android Auto: mappa personalizzata con antenne vicine, centratura sul sito e linea verso l\'antenna</string>
     <string name="appstrings_release_v2175_summary_confidential_map_share_and_layout">Nascondimento di posizione e misurazioni negli snapshot riservati della mappa, barra di navigazione mantenuta nelle statistiche e schermata iniziale adattata allo schermo diviso</string>

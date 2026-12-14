@@ -230,7 +230,7 @@ internal class CarNearbySitesLoader(
 }
 
 /** Même normalisation compacte que l'écran téléphone, sans recopier le texte brut des filtres. */
-private fun extractCarTechnologies(values: List<String>): List<String> {
+internal fun extractCarTechnologies(values: List<String>): List<String> {
     val text = values.joinToString(" ").uppercase(java.util.Locale.ROOT)
     return buildList {
         listOf("5G", "4G", "3G", "2G").forEach { generation ->
