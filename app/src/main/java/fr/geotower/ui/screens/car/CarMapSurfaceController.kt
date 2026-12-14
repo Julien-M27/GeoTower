@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
+import android.os.Build
 import android.view.Surface
 import androidx.car.app.AppManager
 import androidx.car.app.CarContext
@@ -13,9 +14,15 @@ import androidx.car.app.model.Action
 import androidx.car.app.model.ActionStrip
 import androidx.car.app.model.CarIcon
 import androidx.car.app.navigation.model.MapWithContentTemplate
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.drawable.IconCompat
 import fr.geotower.R
 import fr.geotower.ui.components.MiniMapViewMode
+import fr.geotower.ui.theme.AppColorPalette
+import fr.geotower.ui.theme.appAccessibleDarkColorScheme
+import fr.geotower.ui.theme.appStaticColorScheme
 import fr.geotower.utils.AppConfig
 import fr.geotower.utils.AppFileLog
 import fr.geotower.utils.OperatorColors
@@ -61,6 +68,8 @@ internal class CarMapSurfaceController(
         private set
     private var manualCamera: WidgetMapCamera? = null
     private var renderJob: Job? = null
+    private var inFlightKey: String? = null
+    private var inFlightMode: MiniMapViewMode? = null
     private var cachedKey: String? = null
     private val cachedModeBitmaps = mutableMapOf<MiniMapViewMode, Bitmap>()
 
@@ -76,10 +85,17 @@ internal class CarMapSurfaceController(
         }
 
         override fun onStableAreaChanged(stableArea: Rect) {
-            synchronized(surfaceLock) {
-                this@CarMapSurfaceController.stableArea = Rect(stableArea)
+            val changed = synchronized(surfaceLock) {
+                if (this@CarMapSurfaceController.stableArea == stableArea) {
+                    false
+                } else {
+                    this@CarMapSurfaceController.stableArea = Rect(stableArea)
+                    true
+                }
             }
-            scheduleRender()
+            if (changed) {
+                scheduleRender()
+            }
         }
 
         override fun onSurfaceDestroyed(surfaceContainer: SurfaceContainer) {
@@ -295,7 +311,22 @@ internal class CarMapSurfaceController(
         }
     }
 
-    private fun renderOptionsForMode(mode: MiniMapViewMode, target: CarSiteListItem?): WidgetMapRenderOptions {
+    private fun resolveUserAccentColor(effectiveIgnStyle: Int): Int {
+        val isDarkMap = effectiveIgnStyle == 1 || effectiveIgnStyle == 2
+        val palette = AppColorPalette.fromKey(AppConfig.colorPalette.value)
+        val scheme = if (palette == AppColorPalette.Dynamic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (isDarkMap) dynamicDarkColorScheme(carContext) else dynamicLightColorScheme(carContext)
+        } else {
+            appStaticColorScheme(palette, isDarkMap)
+        }
+        return appAccessibleDarkColorScheme(scheme, isDarkMap).primary.toArgb()
+    }
+
+    private fun renderOptionsForMode(
+        mode: MiniMapViewMode,
+        target: CarSiteListItem?,
+        userAccentColor: Int
+    ): WidgetMapRenderOptions {
         return WidgetMapRenderOptions(
             defaultOperator = AppConfig.defaultOperator.value,
             showAzimuths = AppConfig.showAzimuths.value,
@@ -306,7 +337,8 @@ internal class CarMapSurfaceController(
                 target.latitude to target.longitude
             } else {
                 null
-            }
+            },
+            userLocationColor = userAccentColor
         )
     }
 
@@ -367,7 +399,8 @@ internal class CarMapSurfaceController(
         val mode = viewMode
         val camera = currentCamera(mode) ?: return
         val target = focusedSite
-        val providerKey = "${AppConfig.mapProvider.intValue}:$effectiveIgnStyle"
+        val userAccentColor = resolveUserAccentColor(effectiveIgnStyle)
+        val providerKey = "${AppConfig.mapProvider.intValue}:$effectiveIgnStyle:$userAccentColor"
         val key = if (sites.isEmpty()) {
             "preview|$providerKey|${data.userLat},${data.userLon}|${width}x${height}|$areaKey"
         } else {
@@ -387,13 +420,20 @@ internal class CarMapSurfaceController(
             }
             if (cached != null) {
                 renderJob?.cancel()
+                inFlightKey = null
+                inFlightMode = null
                 drawBitmapOnSurface(activeSurface, cached)
+                return
+            }
+            if (inFlightKey == key && inFlightMode == mode && renderJob?.isActive == true) {
                 return
             }
         }
 
-        val options = renderOptionsForMode(mode, target)
+        val options = renderOptionsForMode(mode, target, userAccentColor)
         renderJob?.cancel()
+        inFlightKey = if (manualCamera == null) key else null
+        inFlightMode = mode
         renderJob = scope.launch {
             var transientBitmap: Bitmap? = null
             try {
@@ -445,7 +485,7 @@ internal class CarMapSurfaceController(
                                 ignStyle = effectiveIgnStyle,
                                 width = width,
                                 height = height,
-                                options = renderOptionsForMode(otherMode, target),
+                                options = renderOptionsForMode(otherMode, target, userAccentColor),
                                 camera = otherCamera,
                                 drawBaseTiles = true
                             )
@@ -466,6 +506,10 @@ internal class CarMapSurfaceController(
             } catch (error: Throwable) {
                 AppFileLog.e(CAR_SURFACE_LOG_TAG, "Echec du rendu sur la surface Android Auto", error)
             } finally {
+                if (inFlightKey == key && inFlightMode == mode) {
+                    inFlightKey = null
+                    inFlightMode = null
+                }
                 transientBitmap?.let {
                     if (!it.isRecycled) it.recycle()
                 }

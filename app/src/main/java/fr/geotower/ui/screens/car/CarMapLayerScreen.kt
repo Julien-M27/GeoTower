@@ -92,7 +92,7 @@ class CarMapLayerScreen(carContext: CarContext) : Screen(carContext) {
 
         ListTemplate.Builder()
             .setSingleList(itemList.build())
-            .setTitle(carContext.getString(R.string.car_layers_title))
+            .setTitle(carContext.getString(R.string.car_menu_settings))
             .setHeaderAction(carHeaderAction())
             .build()
     }

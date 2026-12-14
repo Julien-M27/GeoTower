@@ -25,7 +25,6 @@ class CarHomeScreen(
             .addItem(
                 GridItem.Builder()
                     .setTitle(carContext.getString(R.string.car_sites_around_me))
-                    .setText(carContext.getString(R.string.car_menu_nearby_description))
                     .setImage(carMenuIcon(carContext, R.drawable.ic_place), GridItem.IMAGE_TYPE_ICON)
                     .setOnClickListener {
                         screenManager.push(CarNearbySitesScreen(carContext, repository))
@@ -35,7 +34,6 @@ class CarHomeScreen(
             .addItem(
                 GridItem.Builder()
                     .setTitle(carContext.getString(R.string.car_menu_map))
-                    .setText(carContext.getString(R.string.car_menu_map_description))
                     .setImage(carMenuIcon(carContext, R.drawable.ic_car_map), GridItem.IMAGE_TYPE_ICON)
                     .setOnClickListener {
                         screenManager.push(CarAntennaMapScreen(carContext, repository))
@@ -44,9 +42,8 @@ class CarHomeScreen(
             )
             .addItem(
                 GridItem.Builder()
-                    .setTitle(carContext.getString(R.string.car_menu_layers))
-                    .setText(carContext.getString(R.string.car_menu_layers_description))
-                    .setImage(carMenuIcon(carContext, R.drawable.ic_car_layers), GridItem.IMAGE_TYPE_ICON)
+                    .setTitle(carContext.getString(R.string.car_menu_settings))
+                    .setImage(carMenuIcon(carContext, R.drawable.ic_car_settings), GridItem.IMAGE_TYPE_ICON)
                     .setOnClickListener {
                         screenManager.push(CarMapLayerScreen(carContext))
                     }

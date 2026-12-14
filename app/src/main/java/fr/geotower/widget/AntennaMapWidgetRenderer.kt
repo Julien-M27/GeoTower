@@ -86,7 +86,9 @@ data class WidgetMapRenderOptions(
     /** Permet d'isoler le pipeline de fond du dessin des sites pendant un diagnostic Android Auto. */
     val drawSiteOverlays: Boolean = true,
     /** Cible optionnelle (lat, lon) pour tracer la ligne directe depuis la position utilisateur. */
-    val userPathTarget: Pair<Double, Double>? = null
+    val userPathTarget: Pair<Double, Double>? = null,
+    /** Couleur ARGB optionnelle du point de localisation et du trait vers l'antenne. */
+    val userLocationColor: Int? = null
 )
 
 /** Caméra persistante de la carte voiture, exprimée en centre géographique et niveau de zoom. */
@@ -101,6 +103,7 @@ object AntennaMapWidgetRenderer {
     private const val METERS_PER_DEGREE_LAT = 111_320.0
     private const val MIN_ZOOM = 4
     private const val MAX_ZOOM = 17
+    private val tileExecutor = java.util.concurrent.Executors.newFixedThreadPool(6)
     private val WIDE_SPEC = RenderSpec(
         fileSuffix = "wide",
         width = 1280,
@@ -371,7 +374,8 @@ object AntennaMapWidgetRenderer {
                         userY = viewport.projectY(data.userLat),
                         targetX = viewport.projectX(options.userPathTarget.second),
                         targetY = viewport.projectY(options.userPathTarget.first),
-                        density = density
+                        density = density,
+                        accentColor = options.userLocationColor
                     )
                 }.onFailure {
                     tileTrace.failure("drawUserPathLine:${it.javaClass.simpleName}")
@@ -380,7 +384,18 @@ object AntennaMapWidgetRenderer {
             }
             if (options.drawSiteOverlays) {
                 // Un site malformé ne doit pas empêcher l'affichage du fond et des autres sites.
-                runCatching { drawSites(context, canvas, data, viewport, density, spec, options) }
+                runCatching {
+                    drawSites(
+                        context = context,
+                        canvas = canvas,
+                        data = data,
+                        viewport = viewport,
+                        density = density,
+                        spec = spec,
+                        options = options,
+                        satelliteContrast = ignStyle == 2
+                    )
+                }
                     .onFailure {
                         tileTrace.failure("drawSites:${it.javaClass.simpleName}")
                         AppFileLog.e(MAP_RENDER_LOG_TAG, "Rendu des antennes en échec", it)
@@ -390,7 +405,13 @@ object AntennaMapWidgetRenderer {
                 AppFileLog.i(MAP_RENDER_LOG_TAG, "Dessin des sites désactivé pour ce rendu de diagnostic")
             }
             runCatching {
-                drawUserMarker(canvas, viewport.projectX(data.userLon), viewport.projectY(data.userLat), density)
+                drawUserMarker(
+                    canvas = canvas,
+                    centerX = viewport.projectX(data.userLon),
+                    centerY = viewport.projectY(data.userLat),
+                    density = density,
+                    accentColor = options.userLocationColor
+                )
             }.onFailure {
                 tileTrace.failure("drawUserMarker:${it.javaClass.simpleName}")
                 AppFileLog.e(MAP_RENDER_LOG_TAG, "Rendu de la position utilisateur en échec", it)
@@ -487,31 +508,54 @@ object AntennaMapWidgetRenderer {
         val sourceBitmap = Bitmap.createBitmap(sourceWidth, sourceHeight, Bitmap.Config.ARGB_8888)
         val sourceCanvas = Canvas(sourceBitmap)
 
-        var drawn = 0
-        for (tileY in startTileY..endTileY) {
-            if (tileY !in 0 until tilesPerAxis) continue
-            for (tileXRaw in startTileX..endTileX) {
-                val tileX = floorMod(tileXRaw, tilesPerAxis)
-                trace.requested++
-                val tileBitmap = loadTile(context, source, viewport.zoom, tileX, tileY, trace) ?: run {
-                    trace.missing++
-                    continue
+        val tileCoords = buildList {
+            for (tileY in startTileY..endTileY) {
+                if (tileY !in 0 until tilesPerAxis) continue
+                for (tileXRaw in startTileX..endTileX) {
+                    add(tileXRaw to tileY)
                 }
-                try {
-                    val dstLeft = (tileXRaw * TILE_SIZE - sourceOriginX).toFloat()
-                    val dstTop = (tileY * TILE_SIZE - sourceOriginY).toFloat()
-                    sourceCanvas.drawBitmap(tileBitmap, dstLeft, dstTop, tilePaint)
-                } finally {
-                    // Les tuiles réseau/cache sont décodées pour ce rendu uniquement. Les tuiles
-                    // MapsForge appartiennent en revanche au moteur MapsForge et ne doivent pas
-                    // être recyclées ici.
-                    if (source.mapsForgeTileSource == null && !tileBitmap.isRecycled) {
-                        tileBitmap.recycle()
-                    }
-                }
-                drawn++
-                trace.drawn++
             }
+        }
+        trace.requested += tileCoords.size
+
+        val loadedTiles: List<Triple<Int, Int, Bitmap?>> = if (source.mapsForgeTileSource == null && tileCoords.size > 1) {
+            val futures = tileCoords.map { (tileXRaw, tileY) ->
+                val tileX = floorMod(tileXRaw, tilesPerAxis)
+                tileExecutor.submit(java.util.concurrent.Callable {
+                    val bmp = loadTile(context, source, viewport.zoom, tileX, tileY, trace)
+                    Triple(tileXRaw, tileY, bmp)
+                })
+            }
+            futures.map { future ->
+                runCatching { future.get() }.getOrElse { Triple(0, 0, null) }
+            }
+        } else {
+            tileCoords.map { (tileXRaw, tileY) ->
+                val tileX = floorMod(tileXRaw, tilesPerAxis)
+                Triple(tileXRaw, tileY, loadTile(context, source, viewport.zoom, tileX, tileY, trace))
+            }
+        }
+
+        var drawn = 0
+        for ((tileXRaw, tileY, tileBitmap) in loadedTiles) {
+            if (tileBitmap == null) {
+                trace.missing++
+                continue
+            }
+            try {
+                val dstLeft = (tileXRaw * TILE_SIZE - sourceOriginX).toFloat()
+                val dstTop = (tileY * TILE_SIZE - sourceOriginY).toFloat()
+                sourceCanvas.drawBitmap(tileBitmap, dstLeft, dstTop, tilePaint)
+            } finally {
+                // Les tuiles réseau/cache sont décodées pour ce rendu uniquement. Les tuiles
+                // MapsForge appartiennent en revanche au moteur MapsForge et ne doivent pas
+                // être recyclées ici.
+                if (source.mapsForgeTileSource == null && !tileBitmap.isRecycled) {
+                    tileBitmap.recycle()
+                }
+            }
+            drawn++
+            trace.drawn++
         }
 
         if (drawn > 0) {
@@ -647,7 +691,8 @@ object AntennaMapWidgetRenderer {
         viewport: WidgetViewport,
         density: Float,
         spec: RenderSpec,
-        options: WidgetMapRenderOptions
+        options: WidgetMapRenderOptions,
+        satelliteContrast: Boolean = false
     ) {
         data.sites
             .map { site ->
@@ -659,7 +704,17 @@ object AntennaMapWidgetRenderer {
             }
             .filter { it.x in -32f..(spec.width + 32f) && it.y in -32f..(spec.height + 32f) }
             .sortedByDescending { it.site.distanceMeters }
-            .forEach { projected -> drawAntennaMarker(context, canvas, projected, density, viewport, options) }
+            .forEach { projected ->
+                drawAntennaMarker(
+                    context = context,
+                    canvas = canvas,
+                    projected = projected,
+                    density = density,
+                    viewport = viewport,
+                    options = options,
+                    satelliteContrast = satelliteContrast
+                )
+            }
     }
 
     private fun drawAntennaMarker(
@@ -668,7 +723,8 @@ object AntennaMapWidgetRenderer {
         projected: ProjectedSite,
         density: Float,
         viewport: WidgetViewport,
-        options: WidgetMapRenderOptions
+        options: WidgetMapRenderOptions,
+        satelliteContrast: Boolean = false
     ) {
         val site = projected.site
         val x = projected.x
@@ -681,7 +737,8 @@ object AntennaMapWidgetRenderer {
             context = context,
             siteAntennas = antennas,
             showAzimuths = false,
-            defaultOp = options.defaultOperator
+            defaultOp = options.defaultOperator,
+            satelliteContrast = satelliteContrast
         )
         val markerBitmap = marker.bitmap ?: return
         val iconSize = 72f * density
@@ -928,8 +985,10 @@ object AntennaMapWidgetRenderer {
         userY: Float,
         targetX: Float,
         targetY: Float,
-        density: Float
+        density: Float,
+        accentColor: Int? = null
     ) {
+        val baseColor = accentColor ?: Color.rgb(72, 166, 255)
         val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = 5.5f * density
@@ -940,19 +999,26 @@ object AntennaMapWidgetRenderer {
             style = Paint.Style.STROKE
             strokeWidth = 3.2f * density
             strokeCap = Paint.Cap.ROUND
-            color = Color.argb(230, 72, 166, 255)
+            color = ColorUtils.setAlphaComponent(baseColor, 230)
         }
         canvas.drawLine(userX, userY, targetX, targetY, shadowPaint)
         canvas.drawLine(userX, userY, targetX, targetY, linePaint)
     }
 
-    private fun drawUserMarker(canvas: Canvas, centerX: Float, centerY: Float, density: Float) {
+    private fun drawUserMarker(
+        canvas: Canvas,
+        centerX: Float,
+        centerY: Float,
+        density: Float,
+        accentColor: Int? = null
+    ) {
+        val baseColor = accentColor ?: Color.rgb(72, 166, 255)
         val haloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(64, 75, 184, 255)
+            color = ColorUtils.setAlphaComponent(baseColor, 64)
             style = Paint.Style.FILL
         }
         val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(72, 166, 255)
+            color = baseColor
             style = Paint.Style.FILL
         }
         val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -1152,10 +1218,12 @@ object AntennaMapWidgetRenderer {
         var networkExceptions = 0
         private val failureSamples = ArrayList<String>(8)
 
+        @Synchronized
         fun failure(description: String) {
             if (failureSamples.size < 8) failureSamples += description
         }
 
+        @Synchronized
         fun log() {
             AppFileLog.i(
                 MAP_RENDER_LOG_TAG,

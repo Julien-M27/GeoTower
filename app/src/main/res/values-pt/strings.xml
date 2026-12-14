@@ -354,6 +354,7 @@
     <string name="car_map_center_antenna">Antena</string>
     <string name="car_map_user_and_antenna">Eu + Antena</string>
     <string name="car_menu_layers">Camadas</string>
+    <string name="car_menu_settings">Definições</string>
     <string name="car_menu_layers_description">Estilo do mapa</string>
     <string name="car_layers_title">Camada do mapa</string>
     <string name="car_layer_osm">OpenStreetMap</string>
@@ -3095,6 +3096,7 @@
     <string name="appstrings_release_v2142_summary_speedtests_ocr_max_priority_and_raw_text">Prioridade às velocidades principais sobre os picos MAX em OCR e visualização do texto OCR detetado nos detalhes</string>
     <string name="appstrings_release_v2143_summary_speedtests_ocr_dual_pass_and_decimals">Dupla passagem OCR em escala reduzida para dígitos grandes e normalização de decimais espaçados nos speedtests</string>
     <string name="appstrings_release_v2144_summary_speedtests_map_thumbnails_and_translations">Miniaturas clicáveis de speedtests no mapa, partilha e cópia OCR, e traduções completas da interface</string>
+    <string name="appstrings_release_v2182_summary_android_auto_settings_and_accent">Android Auto: mosaico Definições no ecrã inicial, marcador de utilizador com a cor do tema e mapa mais fluido</string>
     <string name="appstrings_release_v2181_summary_android_auto_layers_and_theme">Android Auto: novo ecrã Camadas para escolher o fundo de mapa e o tema (Auto, Claro, Escuro) com pré-visualização imediata</string>
     <string name="appstrings_release_v2180_summary_android_auto_details_and_operator_label">Android Auto: carregamento completo dos detalhes técnicos dos locais e etiqueta de operador no singular ou plural</string>
     <string name="appstrings_release_v2179_summary_android_auto_live_refresh_and_units">Android Auto: atualização automática das antenas próximas, estados por operador e respeito pela unidade de distância</string>

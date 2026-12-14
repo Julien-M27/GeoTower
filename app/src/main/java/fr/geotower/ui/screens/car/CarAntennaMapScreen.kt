@@ -67,6 +67,7 @@ class CarAntennaMapScreen(
                 carLog("Carte: onStart #${++lifecycleEventCount} (${mapDiagnosticState()})")
                 if (CarMapSurfaceController.supportsMapWithContent(carContext)) {
                     surfaceController.attach()
+                    surfaceController.refreshThemeIfNeeded()
                 }
                 if (state == CarSitesLoadResult.MissingLocationPermission && hasCarLocationPermission(carContext)) {
                     carLog("Carte: permission retrouvée pendant onStart, rechargement des sites")

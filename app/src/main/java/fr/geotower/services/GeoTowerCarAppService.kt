@@ -35,6 +35,10 @@ class GeoTowerCarAppService : CarAppService() {
         AppConfig.ignStyle.intValue = prefs.getInt("ign_style", 0)
         AppConfig.distanceUnit.intValue = prefs.getInt("distance_unit", 0)
         AppConfig.defaultOperator.value = prefs.getString("default_operator", "Aucun") ?: "Aucun"
+        AppConfig.colorPalette.value = prefs.getString(
+            AppConfig.PREF_COLOR_PALETTE,
+            AppConfig.DEFAULT_COLOR_PALETTE
+        ) ?: AppConfig.DEFAULT_COLOR_PALETTE
         AppConfig.loadMapDisplayPreferences(prefs)
     }
 

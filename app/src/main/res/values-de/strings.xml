@@ -354,6 +354,7 @@
     <string name="car_map_center_antenna">Antenne</string>
     <string name="car_map_user_and_antenna">Ich + Antenne</string>
     <string name="car_menu_layers">Ebenen</string>
+    <string name="car_menu_settings">Einstellungen</string>
     <string name="car_menu_layers_description">Kartenstil</string>
     <string name="car_layers_title">Kartenebene</string>
     <string name="car_layer_osm">OpenStreetMap</string>
@@ -3095,6 +3096,7 @@
     <string name="appstrings_release_v2142_summary_speedtests_ocr_max_priority_and_raw_text">Priorisierung der Hauptgeschwindigkeiten vor MAX-Spitzen in der OCR und Anzeige des erkannten OCR-Textes in den Details</string>
     <string name="appstrings_release_v2143_summary_speedtests_ocr_dual_pass_and_decimals">Zweiter OCR-Durchlauf mit reduzierter Skalierung für große Ziffern und Normalisierung getrennter Dezimalstellen bei Speedtests</string>
     <string name="appstrings_release_v2144_summary_speedtests_map_thumbnails_and_translations">Klickbare Speedtest-Vorschaubilder auf der Karte, Teilen/Kopieren von OCR-Text und vollständige Oberflächenübersetzungen</string>
+    <string name="appstrings_release_v2182_summary_android_auto_settings_and_accent">Android Auto: Einstellungs-Kachel auf der Startseite, Standortmarkierung in Themenfarbe und flüssigere Kartenaktualisierung</string>
     <string name="appstrings_release_v2181_summary_android_auto_layers_and_theme">Android Auto: neuer Ebenen-Bildschirm zur Wahl der Kartenebene und des Designs (Auto, Hell, Dunkel) sowie Sofortvorschau</string>
     <string name="appstrings_release_v2180_summary_android_auto_details_and_operator_label">Android Auto: vollständige technische Standortdetails geladen und Betreiberbezeichnung im Singular/Plural angepasst</string>
     <string name="appstrings_release_v2179_summary_android_auto_live_refresh_and_units">Android Auto: automatische Aktualisierung naher Antennen, Status pro Betreiber und Berücksichtigung der Entfernungseinheit</string>

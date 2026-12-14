@@ -388,6 +388,7 @@
     <string name="car_map_center_antenna">Antenne</string>
     <string name="car_map_user_and_antenna">Moi + Antenne</string>
     <string name="car_menu_layers">Calques</string>
+    <string name="car_menu_settings">Paramètres</string>
     <string name="car_menu_layers_description">Fond de carte</string>
     <string name="car_layers_title">Calque de carte</string>
     <string name="car_layer_osm">OpenStreetMap</string>
@@ -3097,6 +3098,7 @@
     <string name="appstrings_release_v2142_summary_speedtests_ocr_max_priority_and_raw_text">Priorité aux débits principaux sur les valeurs MAX en OCR et affichage du texte OCR détecté dans les détails</string>
     <string name="appstrings_release_v2143_summary_speedtests_ocr_dual_pass_and_decimals">Double passe OCR à échelle réduite pour les grands chiffres et normalisation des décimales espacées dans les speedtests</string>
     <string name="appstrings_release_v2144_summary_speedtests_map_thumbnails_and_translations">Miniatures des speedtests géolocalisés sur la carte, partage et copie OCR, et traductions complètes de l\'interface</string>
+    <string name="appstrings_release_v2182_summary_android_auto_settings_and_accent">Android Auto : tuile Paramètres sur l\'accueil, repère utilisateur aux couleurs du thème et rendu de carte plus fluide</string>
     <string name="appstrings_release_v2181_summary_android_auto_layers_and_theme">Android Auto : nouvel écran Calques pour choisir le fond de carte et le thème (Auto, Clair, Sombre), avec pré-affichage immédiat</string>
     <string name="appstrings_release_v2180_summary_android_auto_details_and_operator_label">Android Auto : chargement complet des détails techniques des sites et libellé Opérateur adapté au singulier/pluriel</string>
     <string name="appstrings_release_v2179_summary_android_auto_live_refresh_and_units">Android Auto : actualisation automatique des antennes proches, statuts par opérateur et prise en compte de l\'unité de distance</string>

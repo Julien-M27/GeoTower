@@ -32,7 +32,7 @@ internal data class ReleaseNoteItem(
 @Composable
 internal fun currentReleaseNotes(): ReleaseNotes = releaseNotes {
     section(stringResource(R.string.nav_map)) {
-        item(stringResource(R.string.appstrings_release_v2181_summary_android_auto_layers_and_theme))
+        item(stringResource(R.string.appstrings_release_v2182_summary_android_auto_settings_and_accent))
     }
 }
 
