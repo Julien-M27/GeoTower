@@ -3093,6 +3093,7 @@
     <string name="appstrings_release_v2142_summary_speedtests_ocr_max_priority_and_raw_text">Prioritized main speed values over chart MAX peaks in OCR and added raw OCR text viewer in speedtest details</string>
     <string name="appstrings_release_v2143_summary_speedtests_ocr_dual_pass_and_decimals">Dual-scale OCR pass for large display digits and spaced decimal normalization in speedtests</string>
     <string name="appstrings_release_v2144_summary_speedtests_map_thumbnails_and_translations">Clickable speedtest thumbnails on the map, speedtest image sharing and OCR copy, and complete UI translations</string>
+    <string name="appstrings_release_v2180_summary_android_auto_details_and_operator_label">Android Auto: full technical details loading for nearby sites and singular/plural operator label</string>
     <string name="appstrings_release_v2179_summary_android_auto_live_refresh_and_units">Android Auto: automatic nearby antennas refresh while driving, per-operator statuses, and support height unit setting</string>
     <string name="appstrings_release_v2178_summary_android_auto_tech_details_and_map_cache">Android Auto: operator-grouped technical details and instant map view mode switching</string>
     <string name="appstrings_release_v2177_summary_android_auto_selection_and_stability">Android Auto: tap a site to focus it on the map (tap again for details) and improved map surface stability</string>

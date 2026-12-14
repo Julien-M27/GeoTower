@@ -21,8 +21,19 @@ class CarSiteDetailScreen(
 
     override fun onGetTemplate(): Template = carTemplateOrError(carContext, "CarSiteDetailScreen") {
         carLog("Rendu de la fiche site ${site.idAnfr}")
+        val operatorCount = site.operators
+            .split(",")
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+            .size
+        val operatorTitleRes = if (operatorCount <= 1) {
+            R.string.car_technical_operator
+        } else {
+            R.string.car_technical_operators
+        }
         val pane = Pane.Builder()
-            .addRow(Row.Builder().setTitle(carContext.getString(R.string.car_operators)).addText(site.operators).build())
+            .addRow(Row.Builder().setTitle(carContext.getString(operatorTitleRes)).addText(site.operators).build())
             .addRow(Row.Builder().setTitle(carContext.getString(R.string.car_distance)).addText(formatCarDistance(site.distanceMeters)).build())
             .addRow(Row.Builder().setTitle(carContext.getString(R.string.car_address)).addText(site.title).addText(site.subtitle).build())
             .addRow(Row.Builder().setTitle(carContext.getString(R.string.car_coordinates)).addText(formatCoordinates()).build())

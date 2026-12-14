@@ -96,7 +96,7 @@ internal class CarNearbySitesLoader(
     }
 
     private suspend fun List<LocalisationEntity>.toCarSiteListItems(location: Location): List<CarSiteListItem> {
-        val techniqueById = repository.getTechniqueSummariesByIds(map { it.idAnfr })
+        val techniqueById = repository.getTechniqueDetailsByIds(map { it.idAnfr })
         val physiqueById = repository.getPhysiqueSummariesByIds(map { it.idAnfr })
         val siteAnfrLabel = carContext.getString(R.string.appstrings_site_anfr_label)
         return groupBy {
