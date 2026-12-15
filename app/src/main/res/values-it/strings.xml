@@ -353,6 +353,8 @@
     <string name="car_map_title">Mappa</string>
     <string name="car_map_center_antenna">Antenna</string>
     <string name="car_map_user_and_antenna">Io + Antenna</string>
+    <string name="car_map_track_nearest_on">Auto ✓</string>
+    <string name="car_map_track_nearest_off">Più vicina</string>
     <string name="car_menu_layers">Livelli</string>
     <string name="car_menu_settings">Impostazioni</string>
     <string name="car_menu_trips">Percorsi</string>
@@ -3106,6 +3108,7 @@
     <string name="appstrings_release_v2142_summary_speedtests_ocr_max_priority_and_raw_text">Priorità alle velocità principali rispetto ai picchi MAX in OCR e visualizzazione del testo OCR rilevato nei dettagli</string>
     <string name="appstrings_release_v2143_summary_speedtests_ocr_dual_pass_and_decimals">Doppia passata OCR in scala ridotta per le cifre grandi e normalizzazione dei decimali spaziati negli speedtest</string>
     <string name="appstrings_release_v2144_summary_speedtests_map_thumbnails_and_translations">Miniature cliccabili degli speedtest sulla mappa, condivisione e copia OCR, e traduzioni complete dell\'interfaccia</string>
+    <string name="appstrings_release_v2186_summary_android_auto_refresh_and_track_nearest">Android Auto: pulsante di aggiornamento manuale di posizione e mappa, e tracciamento automatico dell\'antenna più vicina</string>
     <string name="appstrings_release_v2185_summary_android_auto_trips_arcep_and_outage_source">Android Auto: monitoraggio dei percorsi passo dopo passo, ID ARCEP nei dettagli tecnici, banner di sessione attiva sul telefono e sincronizzazione della sorgente guasti</string>
     <string name="appstrings_release_v2184_summary_android_auto_freq_screen_and_fast_map">Android Auto: schermata dedicata per elenchi lunghi di frequenze e visualizzazione immediata della mappa dalla cache</string>
     <string name="appstrings_release_v2183_summary_android_auto_freqs_and_satellite_contrast">Android Auto: frequenze ordinate per operatore nei dettagli tecnici e contorni ad alto contrasto degli azimut su mappa satellitare</string>

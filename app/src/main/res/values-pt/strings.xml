@@ -353,6 +353,8 @@
     <string name="car_map_title">Mapa</string>
     <string name="car_map_center_antenna">Antena</string>
     <string name="car_map_user_and_antenna">Eu + Antena</string>
+    <string name="car_map_track_nearest_on">Auto ✓</string>
+    <string name="car_map_track_nearest_off">Mais próxima</string>
     <string name="car_menu_layers">Camadas</string>
     <string name="car_menu_settings">Definições</string>
     <string name="car_menu_trips">Rotas</string>
@@ -3106,6 +3108,7 @@
     <string name="appstrings_release_v2142_summary_speedtests_ocr_max_priority_and_raw_text">Prioridade às velocidades principais sobre os picos MAX em OCR e visualização do texto OCR detetado nos detalhes</string>
     <string name="appstrings_release_v2143_summary_speedtests_ocr_dual_pass_and_decimals">Dupla passagem OCR em escala reduzida para dígitos grandes e normalização de decimais espaçados nos speedtests</string>
     <string name="appstrings_release_v2144_summary_speedtests_map_thumbnails_and_translations">Miniaturas clicáveis de speedtests no mapa, partilha e cópia OCR, e traduções completas da interface</string>
+    <string name="appstrings_release_v2186_summary_android_auto_refresh_and_track_nearest">Android Auto: botão de atualização manual da posição e do mapa, e acompanhamento automático da antena mais próxima</string>
     <string name="appstrings_release_v2185_summary_android_auto_trips_arcep_and_outage_source">Android Auto: acompanhamento de trajetos passo a passo, IDs ARCEP nos detalhes técnicos, faixa de sessão ativa no telemóvel e sincronização da origem de falhas</string>
     <string name="appstrings_release_v2184_summary_android_auto_freq_screen_and_fast_map">Android Auto: ecrã dedicado para listas longas de frequências e apresentação instantânea do mapa em cache ao selecionar</string>
     <string name="appstrings_release_v2183_summary_android_auto_freqs_and_satellite_contrast">Android Auto: frequências ordenadas por operador nos detalhes técnicos e contornos contrastados dos azimutes em vista satélite</string>

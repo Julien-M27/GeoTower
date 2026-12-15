@@ -32,7 +32,7 @@ internal data class ReleaseNoteItem(
 @Composable
 internal fun currentReleaseNotes(): ReleaseNotes = releaseNotes {
     section(stringResource(R.string.nav_map)) {
-        item(stringResource(R.string.appstrings_release_v2185_summary_android_auto_trips_arcep_and_outage_source))
+        item(stringResource(R.string.appstrings_release_v2186_summary_android_auto_refresh_and_track_nearest))
     }
 }
 

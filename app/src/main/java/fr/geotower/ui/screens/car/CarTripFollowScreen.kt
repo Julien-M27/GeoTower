@@ -31,11 +31,15 @@ import fr.geotower.data.trip.TripPlanStore
 import fr.geotower.data.trip.TripStep
 import fr.geotower.data.trip.computeTripFollowStatus
 import fr.geotower.utils.AppFileLog
+import fr.geotower.utils.LocationHelper
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.roundToInt
 
 class CarTripFollowScreen(
@@ -53,6 +57,7 @@ class CarTripFollowScreen(
     private var plan: TripPlan? = TripPlanStore.readOne(carContext, tripId)
     private var currentLocation: Location? = initialKnownLocation()
     private var followStatus: TripFollowStatus? = null
+    private var manualRefreshJob: Job? = null
 
     private val locationCallback = object : LocationCallback() {
         override fun onLocationResult(result: LocationResult) {
@@ -253,6 +258,7 @@ class CarTripFollowScreen(
             return@carTemplateOrError runCatching {
                 MapWithContentTemplate.Builder()
                     .setContentTemplate(paneTemplate)
+                    .setActionStrip(surfaceController.buildRefreshActionStrip(::manualRefreshLocationAndMap))
                     .build()
             }.onFailure {
                 AppFileLog.e(CAR_LOG_TAG, "Echec MapWithContentTemplate trajet, repli PaneTemplate", it)
@@ -261,6 +267,23 @@ class CarTripFollowScreen(
             }
         }
         paneTemplate
+    }
+
+    private fun manualRefreshLocationAndMap() {
+        if (!hasCarLocationPermission(carContext)) {
+            surfaceController.forceRefresh()
+            return
+        }
+        manualRefreshJob?.cancel()
+        manualRefreshJob = screenScope.launch {
+            val fresh = withTimeoutOrNull(4_000L) {
+                LocationHelper(carContext).getCurrentLocation()
+            } ?: initialKnownLocation()
+            if (fresh != null) {
+                currentLocation = fresh
+            }
+            recomputeFollowStatus(invalidateUi = true)
+        }
     }
 
     private fun validateStep(stepIndex: Int) {

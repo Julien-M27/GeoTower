@@ -12,6 +12,7 @@ import androidx.car.app.SurfaceCallback
 import androidx.car.app.SurfaceContainer
 import androidx.car.app.model.Action
 import androidx.car.app.model.ActionStrip
+import androidx.car.app.model.CarColor
 import androidx.car.app.model.CarIcon
 import androidx.car.app.navigation.model.MapWithContentTemplate
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -251,6 +252,12 @@ internal class CarMapSurfaceController(
         }
     }
 
+    fun forceRefresh() {
+        manualCamera = null
+        clearBitmapCache()
+        scheduleRender()
+    }
+
     fun toggleViewMode() {
         viewMode = if (viewMode == MiniMapViewMode.UserToAntenna) {
             MiniMapViewMode.AntennaCentered
@@ -261,13 +268,18 @@ internal class CarMapSurfaceController(
         scheduleRender()
     }
 
-    fun buildViewModeActionStrip(onToggled: () -> Unit): ActionStrip {
+    fun buildViewModeActionStrip(
+        onRefresh: (() -> Unit)? = null,
+        trackNearest: Boolean? = null,
+        onToggleTrackNearest: (() -> Unit)? = null,
+        onToggled: () -> Unit
+    ): ActionStrip {
         val isUserMode = viewMode == MiniMapViewMode.UserToAntenna
         val title = carContext.getString(
             if (isUserMode) R.string.car_map_center_antenna else R.string.car_map_user_and_antenna
         )
         val iconRes = if (isUserMode) R.drawable.ic_place else R.drawable.ic_car_map
-        val action = Action.Builder()
+        val toggleAction = Action.Builder()
             .setTitle(title)
             .setIcon(CarIcon.Builder(IconCompat.createWithResource(carContext, iconRes)).build())
             .setOnClickListener {
@@ -275,8 +287,41 @@ internal class CarMapSurfaceController(
                 onToggled()
             }
             .build()
+        val builder = ActionStrip.Builder()
+        if (onRefresh != null) {
+            builder.addAction(buildRefreshAction(onRefresh))
+        }
+        if (onToggleTrackNearest != null && trackNearest != null) {
+            val tint = if (trackNearest) CarColor.PRIMARY else CarColor.DEFAULT
+            builder.addAction(
+                Action.Builder()
+                    .setIcon(
+                        CarIcon.Builder(IconCompat.createWithResource(carContext, R.drawable.ic_car_track))
+                            .setTint(tint)
+                            .build()
+                    )
+                    .setOnClickListener { onToggleTrackNearest() }
+                    .build()
+            )
+        }
+        return builder
+            .addAction(toggleAction)
+            .build()
+    }
+
+    fun buildRefreshActionStrip(onRefresh: () -> Unit): ActionStrip {
         return ActionStrip.Builder()
-            .addAction(action)
+            .addAction(buildRefreshAction(onRefresh))
+            .build()
+    }
+
+    private fun buildRefreshAction(onRefresh: () -> Unit): Action {
+        return Action.Builder()
+            .setIcon(CarIcon.Builder(IconCompat.createWithResource(carContext, R.drawable.ic_car_refresh)).build())
+            .setOnClickListener {
+                forceRefresh()
+                onRefresh()
+            }
             .build()
     }
 

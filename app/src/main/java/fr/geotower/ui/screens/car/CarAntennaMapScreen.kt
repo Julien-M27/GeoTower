@@ -64,6 +64,7 @@ class CarAntennaMapScreen(
     private val surfaceController = CarMapSurfaceController(carContext, screenScope)
     private var state: CarSitesLoadResult = CarSitesLoadResult.Loading
     private var selectedSiteId: String? = null
+    private var trackNearest: Boolean = true
     private var lastVisibleStartIndex: Int? = null
     private var refreshJob: Job? = null
     private var locationUpdateJob: Job? = null
@@ -157,7 +158,23 @@ class CarAntennaMapScreen(
         }
     }
 
-    private fun applyUpdatedSites(result: CarSitesLoadResult) {
+    private fun manualRefreshLocationAndMap() {
+        carLog("Carte: actualisation manuelle de la position et de la carte")
+        lastLoadedLocation = null
+        locationUpdateJob?.cancel()
+        locationUpdateJob = screenScope.launch {
+            runCatching { sitesLoader.load() }.onSuccess { result ->
+                if (result is CarSitesLoadResult.Loaded) {
+                    applyUpdatedSites(result, force = true)
+                } else {
+                    state = result
+                    invalidate()
+                }
+            }
+        }
+    }
+
+    private fun applyUpdatedSites(result: CarSitesLoadResult, force: Boolean = false) {
         if (result !is CarSitesLoadResult.Loaded) return
         val current = (state as? CarSitesLoadResult.Loaded)?.sites.orEmpty()
         val validNew = result.sites.filter(::hasValidCoordinates)
@@ -167,14 +184,19 @@ class CarAntennaMapScreen(
             latitude = first.userLatitude
             longitude = first.userLongitude
         }
-        if (current.isEmpty() || hasSignificantCarSiteChanges(current, validNew)) {
-            val listChanged = current.isEmpty() || hasSignificantCarListChanges(current, validNew)
+        if (force || current.isEmpty() || hasSignificantCarSiteChanges(current, validNew)) {
+            val listChanged = force || current.isEmpty() || hasSignificantCarListChanges(current, validNew)
             state = CarSitesLoadResult.Loaded(validNew)
             val shown = validNew.take(DEFAULT_MAP_PLACE_LIMIT)
-            val active = shown.firstOrNull { it.idAnfr == selectedSiteId } ?: shown.firstOrNull()
+            val active = if (trackNearest) {
+                shown.firstOrNull()
+            } else {
+                shown.firstOrNull { it.idAnfr == selectedSiteId } ?: shown.firstOrNull()
+            }
+            val selectionChanged = active?.idAnfr != selectedSiteId
             selectedSiteId = active?.idAnfr
             surfaceController.setSites(shown, selectedSite = active)
-            if (listChanged) {
+            if (listChanged || selectionChanged) {
                 invalidate()
             }
         }
@@ -292,7 +314,11 @@ class CarAntennaMapScreen(
                 .getContentLimit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST)
         }.getOrElse { DEFAULT_MAP_PLACE_LIMIT }.coerceAtLeast(1)
         val shownSites = sites.take(hostLimit)
-        val activeSite = shownSites.firstOrNull { it.idAnfr == selectedSiteId } ?: shownSites.firstOrNull()
+        val activeSite = if (trackNearest) {
+            shownSites.firstOrNull()
+        } else {
+            shownSites.firstOrNull { it.idAnfr == selectedSiteId } ?: shownSites.firstOrNull()
+        }
         selectedSiteId = activeSite?.idAnfr
         surfaceController.setSites(shownSites, selectedSite = activeSite)
 
@@ -303,13 +329,14 @@ class CarAntennaMapScreen(
                 if (previousStart != null && previousStart != startIndex) {
                     val scrolledSite = shownSites.getOrNull(startIndex) ?: return@setOnItemsVisibilityChangedListener
                     if (scrolledSite.idAnfr != selectedSiteId) {
+                        trackNearest = startIndex == 0
                         selectedSiteId = scrolledSite.idAnfr
                         surfaceController.selectSite(scrolledSite)
                         invalidate()
                     }
                 }
             }
-        shownSites.forEach { site ->
+        shownSites.forEachIndexed { index, site ->
             val isSelected = site.idAnfr == selectedSiteId
             val rowTitle = if (isSelected) "▶ ${site.title}" else site.title
             itemList.addItem(
@@ -320,6 +347,7 @@ class CarAntennaMapScreen(
                     .addText(carSiteDescriptionLine(site))
                     .setOnClickListener {
                         if (site.idAnfr != selectedSiteId) {
+                            trackNearest = index == 0
                             selectedSiteId = site.idAnfr
                             surfaceController.selectSite(site)
                             invalidate()
@@ -339,7 +367,23 @@ class CarAntennaMapScreen(
 
         return MapWithContentTemplate.Builder()
             .setContentTemplate(listTemplate)
-            .setActionStrip(surfaceController.buildViewModeActionStrip { invalidate() })
+            .setActionStrip(
+                surfaceController.buildViewModeActionStrip(
+                    onRefresh = ::manualRefreshLocationAndMap,
+                    trackNearest = trackNearest,
+                    onToggleTrackNearest = {
+                        trackNearest = !trackNearest
+                        if (trackNearest) {
+                            lastVisibleStartIndex = null
+                            shownSites.firstOrNull()?.let { nearest ->
+                                selectedSiteId = nearest.idAnfr
+                                surfaceController.selectSite(nearest)
+                            }
+                        }
+                        invalidate()
+                    }
+                ) { invalidate() }
+            )
             .build()
     }
 
