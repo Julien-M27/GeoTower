@@ -27,10 +27,16 @@ data class ChangelogMilestone(
 object AppChangelogRepository {
     val milestones: List<ChangelogMilestone> = listOf(
         ChangelogMilestone(
-            versionName = "2.1.87",
+            versionName = "2.1.88",
             releaseDate = "2026-12-15",
             isCurrent = true,
             badge = MilestoneBadge.CURRENT,
+            summary = "Suivi de trajet sur la carte : bascule entre l'orientation au cap et le nord en haut depuis le bouton boussole",
+            itemResIds = listOf(R.string.appstrings_release_v2188_summary_trip_follow_north_up_toggle)
+        ),
+        ChangelogMilestone(
+            versionName = "2.1.87",
+            releaseDate = "2026-12-15",
             summary = "Synchronisation téléphone ↔ Android Auto (panneau de contrôle, envoi de fiche vers la voiture et suivi de trajet) et filtre opérateurs regroupé par zones géographiques",
             itemResIds = listOf(R.string.appstrings_release_v2187_summary_car_phone_sync_and_operator_zones)
         ),

@@ -2188,6 +2188,8 @@ fun MapScreen(
      * chaque relevé GPS ramènerait la vue et le geste serait impossible.
      */
     var navCameraLocked by remember { mutableStateOf(true) }
+    /** En suivi de trajet, `true` force la carte nord en haut au lieu de l'orienter au cap. */
+    var navNorthUp by remember { mutableStateOf(false) }
 
     /**
      * Un survol est en cours : la caméra appartient à l'animation, pas à la boucle d'images ni aux
@@ -2834,6 +2836,9 @@ fun MapScreen(
     // le capteur reprendrait la main dans la foulée.
     val resetMapOrientation: () -> Unit = {
         if (AppConfig.mapFollowOrientation.value) setFollowOrientation(false)
+        if (tripMode == TRIP_MODE_FOLLOW) {
+            navNorthUp = true
+        }
         if (is3DMode || (is3DSupported && useMapLibre2D && mapViewRef?.tileProvider !is MapsForgeTileProvider)) {
             map3dBearing = 0f
             map3dRecenterTrigger++
@@ -3120,71 +3125,17 @@ fun MapScreen(
         }
     }
 
-    LaunchedEffect(isSharedPhotoSelectionMode, pendingSharedPhotoDraftId) {
-        val draftId = pendingSharedPhotoDraftId ?: return@LaunchedEffect
-        if (isSharedPhotoSelectionMode) {
-            MapFilterDefaults.beginSharedPhotoSession(draftId, prefs)
-        } else {
-            MapFilterDefaults.endSharedPhotoSession(draftId, prefs)
-        }
-    }
-
-    DisposableEffect(pendingSharedPhotoDraftId) {
-        onDispose {
-            val draftId = pendingSharedPhotoDraftId ?: return@onDispose
-            if (SignalQuestUploadDraftStore.peek(draftId).isEmpty()) {
-                MapFilterDefaults.endSharedPhotoSession(draftId, prefs)
-            }
-        }
-    }
-
     val adminAreaSessionId = adminArea?.takeIf { it.isNotBlank() && statsFilterId.isNullOrBlank() }?.let { "admin_area:$it" }
-    LaunchedEffect(adminAreaSessionId) {
-        val sessionId = adminAreaSessionId ?: return@LaunchedEffect
-        MapFilterDefaults.beginTemporarySession(sessionId, prefs, MapFilterDefaults.factoryReference())
-    }
-
-    @Suppress("RestrictedApi")
-    DisposableEffect(adminAreaSessionId, onCloseSplitScreen) {
-        onDispose {
-            val sessionId = adminAreaSessionId ?: return@onDispose
-            if (onCloseSplitScreen != null) {
-                MapFilterDefaults.endTemporarySession(sessionId, prefs)
-            } else {
-                val stillInBackStack = navController.currentBackStack.value.any { entry ->
-                    entry.arguments?.getString("adminArea") == adminArea
-                }
-                if (!stillInBackStack) {
-                    MapFilterDefaults.endTemporarySession(sessionId, prefs)
-                }
-            }
-        }
-    }
-
-    LaunchedEffect(statsFilterId) {
-        if (statsFilterId.isNullOrBlank()) {
-            MapFilterDefaults.endAllLabeledTemporarySessions(prefs)
-        } else {
-            MapFilterDefaults.ensureTemporarySessionApplied(statsFilterId, prefs)
-        }
-    }
-
-    @Suppress("RestrictedApi")
-    DisposableEffect(statsFilterId, onCloseSplitScreen) {
-        onDispose {
-            val sessionId = statsFilterId ?: return@onDispose
-            if (onCloseSplitScreen != null) {
-                MapFilterDefaults.endTemporarySession(sessionId, prefs)
-            } else {
-                val stillInBackStack = navController.currentBackStack.value.any { entry ->
-                    entry.arguments?.getString("statsFilterId") == sessionId
-                }
-                if (!stillInBackStack) {
-                    MapFilterDefaults.endTemporarySession(sessionId, prefs)
-                }
-            }
-        }
-    }
+    MapScreenFilterSessionEffects(
+        isSharedPhotoSelectionMode = isSharedPhotoSelectionMode,
+        pendingSharedPhotoDraftId = pendingSharedPhotoDraftId,
+        adminArea = adminArea,
+        adminAreaSessionId = adminAreaSessionId,
+        statsFilterId = statsFilterId,
+        onCloseSplitScreen = onCloseSplitScreen,
+        navController = navController,
+        prefs = prefs
+    )
 
     // ✅ CORRECTION : Gère le geste "Retour" physique du téléphone
     /**
@@ -3596,6 +3547,7 @@ fun MapScreen(
             isTrackingActive = false
             locationOverlayRef?.disableFollowLocation()
             navCameraLocked = true
+            navNorthUp = false
             // Pas de `setZoom` ici : la carte cadre encore toute la tournée, et sauter au zoom de
             // navigation d'un coup ferait perdre l'échelle qu'on quitte. C'est le survol qui
             // l'emmène, dès la première position connue.
@@ -3607,6 +3559,7 @@ fun MapScreen(
             // nord en haut, état déterminé, et le cap de marche prend le relais au premier mètre.
             tripHeadingSmoother.reset()
             navHeadingDegrees = null
+            navNorthUp = false
             mapViewRef?.applyOrientation(0f)
             mapOrientationState.floatValue = 0f
         }
@@ -3616,6 +3569,7 @@ fun MapScreen(
             if (following && hadFollowOrientation) setFollowOrientation(true)
             tripHeadingSmoother.reset()
             navHeadingDegrees = null
+            navNorthUp = false
             // Un nouveau suivi reproposera les photos : on refait la tournée, on la rephotographie.
             tripAnnouncedSteps.clear()
             tripArrivalStepIndex = null
@@ -3772,8 +3726,13 @@ fun MapScreen(
         zoom: Double? = null,
         swoop: Boolean = false
     ) {
-        val heading = navEffectiveHeading()
-        if (heading != null) {
+        val heading = if (navNorthUp) null else navEffectiveHeading()
+        if (navNorthUp) {
+            if (map.mapOrientation % 360f != 0f) {
+                map.applyOrientation(0f)
+                mapOrientationState.floatValue = 0f
+            }
+        } else if (heading != null) {
             val wanted = normalizeMapOrientation(-heading.toFloat())
             val next = if (snapOrientation) {
                 wanted
@@ -3911,7 +3870,7 @@ fun MapScreen(
     LaunchedEffect(
         myCurrentLoc, navHeadingDegrees, plannerApproachPoints,
         plannerFollowStatus?.nextStepIndex, tripMode, navCameraLocked,
-        mapViewRef, mapSwoopActive
+        navNorthUp, mapViewRef, mapSwoopActive
     ) {
         if (tripMode != TRIP_MODE_FOLLOW || !navCameraLocked) return@LaunchedEffect
         val map = mapViewRef ?: return@LaunchedEffect
@@ -4019,7 +3978,26 @@ fun MapScreen(
         }
     }
     val toggleFollowOrientation: () -> Unit = {
-        applyFollowOrientation(!AppConfig.mapFollowOrientation.value)
+        if (tripMode == TRIP_MODE_FOLLOW) {
+            navNorthUp = toggleTripFollowOrientation(
+                currentNorthUp = navNorthUp,
+                map = mapViewRef,
+                navCameraLocked = navCameraLocked,
+                location = myCurrentLoc ?: locationOverlayRef?.myLocation,
+                effectiveHeading = navEffectiveHeading(),
+                mapOrientationState = mapOrientationState,
+                applyNavCamera = { map, lat, lon ->
+                    applyNavigationCamera(
+                        map = map,
+                        latitude = lat,
+                        longitude = lon,
+                        snapOrientation = true
+                    )
+                }
+            )
+        } else {
+            applyFollowOrientation(!AppConfig.mapFollowOrientation.value)
+        }
     }
 
     /**
@@ -6719,124 +6697,21 @@ fun MapScreen(
         // Piloté image par image, et à partir du cap déjà lissé du capteur plutôt que de l'état
         // d'interface : ce dernier est bridé en cadence pour ne pas rejouer l'écran à chaque
         // relevé, et faire tourner la carte à ce rythme la faisait avancer par paliers.
-        LaunchedEffect(followOrientation) {
-            if (!followOrientation) return@LaunchedEffect
-            // Le réglage est relu à chaque pas, et pas seulement à l'entrée : couper l'alignement
-            // puis remettre le nord en haut se fait dans le même geste (appui sur la rose des
-            // vents), or cet effet n'est annulé qu'à la recomposition suivante — un pas de plus et
-            // la carte repartirait aussitôt sur le cap.
-            var lastFrameNs = 0L
-            while (PowerProfile.mapFollowOrientation && AppConfig.hasCompass.value) {
-                val map = mapViewRef
-                val delta = if (map == null) {
-                    0f
-                } else {
-                    shortestAngleDelta(map.mapOrientation, normalizeMapOrientation(-continuousAzimuth[0]))
-                }
-                if (map == null || abs(delta) < MAP_FOLLOW_ORIENTATION_DEAD_ZONE_DEG) {
-                    // Cap stable : on lâche le moteur d'images plutôt que de le réveiller à chaque
-                    // image pour ne rien faire tourner.
-                    lastFrameNs = 0L
-                    delay(MAP_FOLLOW_ORIENTATION_IDLE_POLL_MS)
-                    continue
-                }
+        MapFollowOrientationEffect(
+            followOrientation = followOrientation,
+            mapViewRef = mapViewRef,
+            continuousAzimuth = continuousAzimuth,
+            mapOrientationState = mapOrientationState
+        )
 
-                // Un pas par image : c'est la régularité de la cadence qui se lit comme de la
-                // fluidité, pas le nombre de degrés parcourus.
-                val frameNs = withFrameNanos { it }
-                val elapsedMs = if (lastFrameNs == 0L) {
-                    MAP_FOLLOW_ORIENTATION_REFERENCE_FRAME_MS
-                } else {
-                    // Borné : une image sautée ne doit pas rattraper tout l'écart d'un coup.
-                    ((frameNs - lastFrameNs) / 1_000_000L).toFloat().coerceIn(1f, 100f)
-                }
-                lastFrameNs = frameNs
-
-                val easing = 1f - exp(-elapsedMs / MAP_FOLLOW_ORIENTATION_TIME_CONSTANT_MS)
-                val next = normalizeMapOrientation(map.mapOrientation + delta * easing)
-                map.applyOrientation(next)
-                mapOrientationState.floatValue = next
-            }
-        }
-
-        // --- Sens de circulation du trajet ------------------------------------------------------
-        // Le tracé entier défile : toutes les flèches avancent ensemble, du départ vers l'arrivée.
-        // C'est le fil lui-même qui glisse, et il dit d'un coup d'œil dans quel sens la tournée se
-        // parcourt — ce qu'une flèche fixe ne montre que localement.
-        //
-        // Peinte ICI, au-dessus de la MapView, et non dans un calque osmdroid : animer un calque
-        // imposerait de réinvalider toute la carte — donc de redessiner les milliers de marqueurs
-        // d'antennes — à chaque image, pour n'animer qu'une poignée de chevrons.
         if (isPlannerMode && tripMode != TRIP_MODE_FOLLOW && tripFlowArrows.isNotEmpty()) {
-            val flowTransition = rememberInfiniteTransition(label = "tripFlow")
-            val flowCursor by flowTransition.animateFloat(
-                initialValue = 0f,
-                targetValue = 1f,
-                animationSpec = infiniteRepeatable(
-                    animation = tween(TRIP_FLOW_CYCLE_MS, easing = LinearEasing),
-                    repeatMode = RepeatMode.Restart
-                ),
-                label = "tripFlowCursor"
+            TripFlowChevronsOverlay(
+                isMapLibreShown = isMapLibreShown,
+                mapViewRef = mapViewRef,
+                mapOrientation = mapOrientationState.floatValue,
+                mapViewportTick = mapViewportTick,
+                tripFlowArrows = tripFlowArrows
             )
-            val flowPixel = remember { android.graphics.Point() }
-            val flowPoint = remember { GeoPoint(0.0, 0.0) }
-
-            ComposeCanvas(modifier = Modifier.fillMaxSize()) {
-                if (isMapLibreShown) return@ComposeCanvas
-                val map = mapViewRef ?: return@ComposeCanvas
-                // La MapView n'est pas observable : sans cette lecture, un déplacement de la carte
-                // laisserait la lueur collée à ses anciens pixels.
-                @Suppress("UNUSED_EXPRESSION")
-                mapOrientationState.floatValue
-                @Suppress("UNUSED_EXPRESSION")
-                mapViewportTick
-
-                val track = tripFlowArrows
-                if (track.size < 2) return@ComposeCanvas
-
-                // Le même décalage est appliqué à **toutes** les flèches : c'est ce qui fait glisser
-                // le fil d'un bloc. Il parcourt exactement un intervalle par cycle, si bien qu'au
-                // rebouclage chaque flèche reprend la place de la suivante, sans saut visible.
-                val advance = flowCursor * TRIP_FLOW_STRIDE
-                val ratio = advance - advance.toInt()
-                val lastIndex = track.size - 1
-                val fadeSpan = TRIP_FLOW_STRIDE.toFloat()
-
-                var position = advance
-                while (position < lastIndex) {
-                    // Interpolation entre deux points du rail : sans elle, les flèches sauteraient
-                    // d'un point à l'autre au lieu d'avancer.
-                    val base = position.toInt()
-                    val from = track[base]
-                    val to = track[base + 1]
-                    flowPoint.setCoords(
-                        from.latitude + (to.latitude - from.latitude) * ratio,
-                        from.longitude + (to.longitude - from.longitude) * ratio
-                    )
-                    map.projection.toPixels(flowPoint, flowPixel)
-                    map.projectedPointToScreen(flowPixel)
-                    val x = flowPixel.x.toFloat()
-                    val y = flowPixel.y.toFloat()
-                    // Hors écran : ne rien peindre plutôt que de laisser le canevas rogner.
-                    val onScreen = x > -60f && y > -60f &&
-                        x < this.size.width + 60f && y < this.size.height + 60f
-                    if (onScreen) {
-                        drawTripFlowChevron(
-                            centerX = x,
-                            centerY = y,
-                            angleDegrees = map.screenAngleOf(from.bearingDegrees.toFloat()),
-                            // Fondu aux deux bouts : une flèche qui disparaît à l'arrivée pendant
-                            // qu'une autre naît au départ le ferait sinon en clignotant.
-                            alpha = minOf(
-                                1f,
-                                position / fadeSpan,
-                                (lastIndex - position) / fadeSpan
-                            ).coerceAtLeast(0f)
-                        )
-                    }
-                    position += TRIP_FLOW_STRIDE
-                }
-            }
         }
 
         // --- Couche de rendu fluide du repère de position ---------------------------------------
@@ -6844,161 +6719,33 @@ fun MapScreen(
         // calque imposerait de réinvalider toute la carte — donc de redessiner les milliers de
         // marqueurs d'antennes — à chaque image, alors que cette couche ne repeint qu'un rond.
         if (smoothLocationEnabled && !isMapLibreShown) {
-            val markerPainter = locationMarkerPainter
-            val drawPixel = remember { android.graphics.Point() }
-            val drawPoint = remember { GeoPoint(0.0, 0.0) }
-
-            ComposeCanvas(modifier = Modifier.fillMaxSize()) {
-                // Lire le compteur d'images force ce dessin à être rejoué à chaque image, APRÈS
-                // celui de la MapView : la projection obtenue est donc celle de l'image courante, et
-                // le repère reste collé à la carte même pendant une inertie ou un pincement.
-                @Suppress("UNUSED_EXPRESSION")
-                smoothFrameTick
-                // Même raison pour l'orientation : la MapView n'est pas observable, donc sans cette
-                // lecture une rotation au doigt laisserait le repère collé à son ancien pixel tant
-                // que rien d'autre ne rejoue ce dessin.
-                @Suppress("UNUSED_EXPRESSION")
-                mapOrientationState.floatValue
-                @Suppress("UNUSED_EXPRESSION")
-                mapViewportTick
-                // Le repère reste visible pendant un suivi même s'il est masqué dans les réglages :
-                // se guider sans se voir n'a pas de sens. Cela vaut caméra accrochée ou non — s'être
-                // détaché pour regarder la suite du trajet ne doit pas faire disparaître sa position.
-                val following = tripMode == TRIP_MODE_FOLLOW
-                if (!showLocationMarker && !following) return@ComposeCanvas
-                val map = mapViewRef ?: return@ComposeCanvas
-                val position = smoothEngine.sample(SystemClock.elapsedRealtime())
-                    ?: return@ComposeCanvas
-
-                drawPoint.setCoords(position.latitude, position.longitude)
-                map.projection.toPixels(drawPoint, drawPixel)
-                // Cette couche est peinte au-dessus de la MapView, donc hors du canevas que
-                // osmdroid a tourné : la rotation de la carte, elle, est à appliquer à la main.
-                map.projectedPointToScreen(drawPixel)
-
-                // Suivi de tournée, caméra accrochée : si la carte est bien calée sur le repère
-                // (à 2 px et 1° près), on ancre le curseur au point fixe pour éviter tout
-                // frémissement d'un pixel à l'autre. Sinon (survol, rotation en cours ou caméra
-                // pas encore alignée), on dessine à la vraie position projetée.
-                if (following && navCameraLocked && !mapSwoopActive) {
-                    val anchorY = navAnchorInMapOrNull(map.height)
-                        ?: (map.height * (0.5 + NAV_CAMERA_AHEAD_FRACTION)).toInt()
-                    val centerX = map.width / 2f
-                    val screenHeading = navEffectiveHeading()?.let {
-                        shortestAngleDelta(0f, map.screenAngleOf(it.toFloat()))
-                    } ?: 0f
-                    if (abs(drawPixel.x - centerX) <= 2f &&
-                        abs(drawPixel.y - anchorY) <= 2f &&
-                        abs(screenHeading) <= 1f
-                    ) {
-                        markerPainter.draw(
-                            canvas = drawContext.canvas.nativeCanvas,
-                            x = centerX,
-                            y = anchorY.toFloat(),
-                            // La carte est orientée cap de marche en haut : la flèche pointe donc
-                            // toujours vers le haut de l'écran, comme dans les applis de guidage.
-                            rotationDegrees = 0f,
-                            showDirection = true
-                        )
-                        return@ComposeCanvas
-                    }
-                }
-                markerPainter.draw(
-                    canvas = drawContext.canvas.nativeCanvas,
-                    x = drawPixel.x.toFloat(),
-                    y = drawPixel.y.toFloat(),
-                    rotationDegrees = map.screenAngleOf(
-                        when {
-                            // Suivi, caméra détachée : le repère est à sa vraie place et garde le
-                            // cap de MARCHE — aligné sur le tracé tant qu'on va dans son sens. Le
-                            // faire tourner avec la boussole ici le ferait désigner autre chose que
-                            // la direction suivie.
-                            following -> navEffectiveHeading()?.toFloat() ?: 0f
-                            PowerProfile.mapCompassRotation -> azimuth
-                            else -> 0f
-                        }
-                    ),
-                    showDirection = following || AppConfig.hasCompass.value
-                )
-            }
-
-            LaunchedEffect(mapViewRef, mapSwoopActive) {
-                if (mapViewRef != null && (mapSwoopActive || !smoothEngine.isIdle(SystemClock.elapsedRealtime()))) {
-                    smoothWakeChannel.trySend(Unit)
-                }
-            }
-
-            // Boucle d'animation : une passe par image, mais uniquement tant qu'il y a quelque chose
-            // à bouger — à l'arrêt le moteur se déclare au repos et attend un réveil par événement.
-            LaunchedEffect(Unit) {
-                val projected = android.graphics.Point()
-                val target = GeoPoint(0.0, 0.0)
-                var lastX = Int.MIN_VALUE
-                var lastY = Int.MIN_VALUE
-
-                while (true) {
-                    val map = mapViewRef
-                    // Le survol garde la boucle éveillée même à l'arrêt : c'est la carte qui bouge
-                    // sous le repère, et sans image le repère resterait collé à son ancien pixel.
-                    if (map == null ||
-                        (smoothEngine.isIdle(SystemClock.elapsedRealtime()) && !mapSwoopActive)
-                    ) {
-                        // Rien à animer : on suspend la coroutine jusqu'au prochain relevé ou survol.
-                        smoothWakeChannel.receive()
-                        continue
-                    }
-
-                    withFrameNanos { }
-                    val now = SystemClock.elapsedRealtime()
-                    val position = smoothEngine.sample(now) ?: continue
-
-                    target.setCoords(position.latitude, position.longitude)
-                    map.projection.toPixels(target, projected)
-                    // Coordonnées réellement affichées : `toPixels` rend le repère « carte au
-                    // nord », alors qu'en suivi la carte est tournée.
-                    map.projectedPointToScreen(projected)
-
-                    if (mapSwoopActive) {
-                        // Survol en cours : la caméra appartient à l'animation. Recaler ici la
-                        // couperait dès la première image.
-                    } else if (tripMode == TRIP_MODE_FOLLOW && navCameraLocked) {
-                        // Suivi de tournée : le repère est verrouillé à la hauteur des boutons de
-                        // zoom, pas au centre. Recaler ici, à chaque image, et non à chaque relevé
-                        // GPS : une fois par seconde, le repère glissait puis la carte sautait.
-                        //
-                        // Rotation amenée en douceur, comme le fait déjà l'alignement sur la
-                        // boussole : la poser d'un coup à chaque relevé donnait une carte qui tourne
-                        // par à-coups. Le cap, lui, vient du tracé tant qu'on va dans son sens.
-                        val anchorY = navAnchorInMapOrNull(map.height)
-                            ?: (map.height * (0.5 + NAV_CAMERA_AHEAD_FRACTION)).toInt()
-                        val centerX = map.width / 2
-                        applyNavigationCamera(
-                            map = map,
-                            latitude = position.latitude,
-                            longitude = position.longitude,
-                            snapOrientation = false,
-                            // Déjà cadré au pixel près : redessiner la carte n'y changerait rien.
-                            recenter = abs(projected.x - centerX) >= 1 ||
-                                abs(projected.y - anchorY) >= 1
-                        )
-                    } else if (isTrackingActive) {
-                        // Poursuite : la carte glisse sous un repère qui reste au centre. On ne
-                        // recentre qu'au-delà du pixel, sinon on redessinerait la carte entière
-                        // soixante fois par seconde pour un déplacement invisible.
-                        val centerX = map.width / 2
-                        val centerY = map.height / 2
-                        if (abs(projected.x - centerX) >= 1 || abs(projected.y - centerY) >= 1) {
-                            map.controller.setCenter(GeoPoint(position.latitude, position.longitude))
-                        }
-                    }
-
-                    if (projected.x != lastX || projected.y != lastY) {
-                        lastX = projected.x
-                        lastY = projected.y
-                        smoothFrameTick++
-                    }
-                }
-            }
+            SmoothLocationMarkerOverlay(
+                markerPainter = locationMarkerPainter,
+                smoothFrameTick = smoothFrameTick,
+                onIncrementSmoothFrameTick = { smoothFrameTick++ },
+                mapOrientation = mapOrientationState.floatValue,
+                mapViewportTick = mapViewportTick,
+                tripMode = tripMode,
+                showLocationMarker = showLocationMarker,
+                mapViewRef = mapViewRef,
+                smoothEngine = smoothEngine,
+                navCameraLocked = navCameraLocked,
+                mapSwoopActive = mapSwoopActive,
+                navAnchorInMapOrNull = { navAnchorInMapOrNull(it) },
+                navEffectiveHeading = { navEffectiveHeading() },
+                azimuth = azimuth,
+                smoothWakeChannel = smoothWakeChannel,
+                applyNavigationCamera = { map, lat, lon, snap, recenter ->
+                    applyNavigationCamera(
+                        map = map,
+                        latitude = lat,
+                        longitude = lon,
+                        snapOrientation = snap,
+                        recenter = recenter
+                    )
+                },
+                isTrackingActive = isTrackingActive
+            )
         }
 
         /**
@@ -7828,7 +7575,7 @@ fun MapScreen(
                 MapCompassButton(
                     azimuth = azimuth,
                     mapOrientation = { mapOrientationState.floatValue },
-                    followActive = followOrientation,
+                    followActive = if (tripMode == TRIP_MODE_FOLLOW) !navNorthUp else followOrientation,
                     onToggleFollow = if (PowerProfile.isEco) null else toggleFollowOrientation,
                     modifier = Modifier.size(mapControlButtonDiameter)
                 ) {
@@ -7846,25 +7593,15 @@ fun MapScreen(
         val drawLocationMarker: ((android.graphics.Canvas) -> Unit)? =
             if (smoothLocationEnabled && showLocationMarker) {
                 { canvas ->
-                    val map = mapViewRef
-                    val position = smoothEngine.sample(SystemClock.elapsedRealtime())
-                    if (map != null && position != null) {
-                        val pixel = android.graphics.Point()
-                        map.projection.toPixels(
-                            GeoPoint(position.latitude, position.longitude),
-                            pixel
-                        )
-                        // La capture rend la MapView déjà tournée : le repère, repeint par-dessus,
-                        // doit suivre la même rotation (cf. la couche fluide à l'écran).
-                        map.projectedPointToScreen(pixel)
-                        locationMarkerPainter.draw(
-                            canvas = canvas,
-                            x = pixel.x.toFloat(),
-                            y = pixel.y.toFloat(),
-                            rotationDegrees = map.screenAngleOf(if (PowerProfile.mapCompassRotation) azimuth else 0f),
-                            showDirection = AppConfig.hasCompass.value
-                        )
-                    }
+                    paintSmoothLocationMarkerOnCanvas(
+                        canvas = canvas,
+                        map = mapViewRef,
+                        smoothEngine = smoothEngine,
+                        locationMarkerPainter = locationMarkerPainter,
+                        azimuth = azimuth,
+                        useCompassRotation = PowerProfile.mapCompassRotation,
+                        hasCompass = AppConfig.hasCompass.value
+                    )
                 }
             } else {
                 null
@@ -7882,27 +7619,23 @@ fun MapScreen(
             if (mapViewRef == null && mapLibreMapRef == null) return@LaunchedEffect
             fr.geotower.data.db.DatabaseCountryStore.consumePendingMapCountryViewport()
             manualMapCountry = null
-            val targetPoint = GeoPoint(targetViewport.lat, targetViewport.lon)
             val targetZoom = targetViewport.zoom
             currentLat = targetViewport.lat
             currentZoom = targetZoom
-            lastStableMapCenter = targetPoint
+            lastStableMapCenter = GeoPoint(targetViewport.lat, targetViewport.lon)
             map3dLat = targetViewport.lat
             map3dLon = targetViewport.lon
             map3dZoom = (targetZoom - mapLibreZoomOffset).coerceAtLeast(1.0)
-            mapViewRef?.let { map ->
-                map.controller.stopAnimation(false)
-                map.controller.setCenter(targetPoint)
-                map.controller.setZoom(targetZoom)
-                map.loadVisibleAntennas(viewModel)
-                map.postInvalidateOnAnimation()
-            }
-            mapLibreMapRef?.let { mapLibre ->
-                val cameraPosition = org.maplibre.android.camera.CameraPosition.Builder()
-                    .target(org.maplibre.android.geometry.LatLng(targetViewport.lat, targetViewport.lon))
-                    .zoom(map3dZoom)
-                    .build()
-                mapLibre.moveCamera(org.maplibre.android.camera.CameraUpdateFactory.newCameraPosition(cameraPosition))
+            applyPendingCountryViewportToMaps(
+                map = mapViewRef,
+                mapLibre = mapLibreMapRef,
+                lat = targetViewport.lat,
+                lon = targetViewport.lon,
+                zoom = targetZoom,
+                map3dZoom = map3dZoom,
+                viewModel = viewModel
+            )
+            if (mapLibreMapRef != null) {
                 map3dViewportReloadTrigger++
             }
         }
@@ -8137,7 +7870,7 @@ fun MapScreen(
                         MapCompassButton(
                             azimuth = azimuth,
                             mapOrientation = { mapOrientationState.floatValue },
-                            followActive = followOrientation,
+                            followActive = if (tripMode == TRIP_MODE_FOLLOW) !navNorthUp else followOrientation,
                             onToggleFollow = if (PowerProfile.isEco) null else toggleFollowOrientation,
                             modifier = Modifier.fillMaxSize()
                         ) {
@@ -8446,7 +8179,7 @@ fun MapScreen(
                                     MapCompassButton(
                                         azimuth = azimuth,
                                         mapOrientation = { mapOrientationState.floatValue },
-                                        followActive = followOrientation,
+                                        followActive = if (tripMode == TRIP_MODE_FOLLOW) !navNorthUp else followOrientation,
                                         onToggleFollow = if (PowerProfile.isEco) null else toggleFollowOrientation,
                                         modifier = Modifier.fillMaxSize()
                                     ) {
@@ -8824,7 +8557,7 @@ fun MapScreen(
                         MapCompassButton(
                             azimuth = azimuth,
                             mapOrientation = { mapOrientationState.floatValue },
-                            followActive = followOrientation,
+                            followActive = if (tripMode == TRIP_MODE_FOLLOW) !navNorthUp else followOrientation,
                             onToggleFollow = if (PowerProfile.isEco) null else toggleFollowOrientation,
                             modifier = Modifier.fillMaxSize()
                         ) {
@@ -9080,6 +8813,7 @@ fun MapScreen(
                                     val known = myCurrentLoc ?: locationOverlayRef?.myLocation
                                     if (tripMode == TRIP_MODE_FOLLOW) {
                                         navCameraLocked = true
+            navNorthUp = false
                                         if (known != null) {
                                             map3dLat = known.latitude
                                             map3dLon = known.longitude
@@ -9127,6 +8861,7 @@ fun MapScreen(
                                 // l'écran et écraserait ce cadrage.
                                 if (tripMode == TRIP_MODE_FOLLOW) {
                                     navCameraLocked = true
+            navNorthUp = false
                                     // Poser la caméra ICI, tout de suite. Se contenter de la rattacher
                                     // laissait la vue là où le doigt l'avait emmenée quand la boucle
                                     // d'images dort — c'est-à-dire dès qu'on est à l'arrêt. Le survol
@@ -9236,237 +8971,43 @@ fun MapScreen(
         }
 
         plannerPlan?.let { plan ->
-            when (tripMode) {
-                TRIP_MODE_FOLLOW -> TripFollowBar(
-                    plan = plan,
-                    status = plannerFollowStatus,
-                    routeLoading = plannerApproachLoading || plannerBusy,
-                    distanceUnit = AppConfig.distanceUnit.intValue,
-                    routeErrorRes = plannerRouteErrorRes,
-                    onRetryRoute = { plannerRouteRetryTrigger++ },
-                    onCheckNext = {
-                        val index = plannerFollowStatus?.nextStepIndex
-                        if (index != null && index in plan.steps.indices) {
-                            savePlan(
-                                plan.withUpdatedStepVisits(
-                                    plan.steps.toMutableList().apply {
-                                        set(index, this[index].copy(visitedAtMillis = System.currentTimeMillis()))
-                                    }
-                                )
-                            )
-                            mapViewRef?.let { refreshTripLayers(it) }
-                        }
-                    },
-                    // Arrêter le suivi ramène à la consultation, pas à l'édition : on vient de
-                    // parcourir la tournée, pas de vouloir la redessiner.
-                    onStop = { tripMode = TRIP_MODE_VIEW },
-                    onOptimizeRemaining = {
-                        val nextIdx = plannerFollowStatus?.nextStepIndex
-                        if (nextIdx != null && nextIdx in plan.steps.indices) {
-                            val outcome = TripOrderOptimizer.optimizeRemainingSteps(plan, nextIdx)
-                            if (outcome.changed) {
-                                savePlan(outcome.plan)
-                                mapViewRef?.let { refreshTripLayers(it) }
-                            }
-                        }
-                    },
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .onGloballyPositioned { tripBarHeightPx = it.size.height }
-                )
-
-                TRIP_MODE_VIEW -> TripViewBar(
-                    plan = plan,
-                    distanceUnit = AppConfig.distanceUnit.intValue,
-                    routeErrorRes = plannerRouteErrorRes,
-                    onRetryRoute = { plannerRouteRetryTrigger++ },
-                    onFollow = {
-                        if (fr.geotower.services.CarSessionStatus.isActive.value) {
-                            fr.geotower.services.CarPhoneSyncBridge.sendCommand(
-                                fr.geotower.services.CarCommand.StartTripOnCar(plan.id)
-                            )
-                        }
-                        tripMode = TRIP_MODE_FOLLOW
-                    },
-                    onEdit = { tripMode = TRIP_MODE_EDIT },
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .onGloballyPositioned { tripBarHeightPx = it.size.height }
-                )
-
-                else -> TripPlannerBar(
+            MapScreenTripOverlay(
                 plan = plan,
-                busy = plannerBusy,
-                distanceUnit = AppConfig.distanceUnit.intValue,
-                routeErrorRes = plannerRouteErrorRes,
+                tripMode = tripMode,
+                onTripModeChange = { tripMode = it },
+                plannerFollowStatus = plannerFollowStatus,
+                plannerApproachLoading = plannerApproachLoading,
+                plannerBusy = plannerBusy,
+                plannerRouteErrorRes = plannerRouteErrorRes,
                 onRetryRoute = { plannerRouteRetryTrigger++ },
-                onToggleProfile = {
-                    val next = if (plan.profile == RouteApi.PROFILE_PEDESTRIAN) {
-                        RouteApi.PROFILE_CAR
-                    } else {
-                        RouteApi.PROFILE_PEDESTRIAN
-                    }
-                    // Changer de profil périme TOUS les segments : un tracé voiture ne vaut rien
-                    // pour un trajet à pied, et l'inverse encore moins.
-                    savePlan(plan.copy(profile = next, legs = emptyList()))
-                },
-                onToggleReturnToStart = { savePlan(plan.copy(returnToStart = !plan.returnToStart)) },
-                onOptimize = {
-                    val outcome = TripOrderOptimizer.optimize(plan)
-                    if (outcome.changed) savePlan(outcome.plan)
-                    mapViewRef?.let { refreshTripLayers(it) }
-                },
-                onUndo = {
-                    val remaining = plan.steps.dropLast(1)
-                    savePlan(
-                        plan.copy(
-                            steps = remaining,
-                            legs = plan.legs.filter { it.isWithin(remaining.size) }
-                        )
-                    )
-                    mapViewRef?.let { refreshTripLayers(it) }
-                },
-                onFinish = leaveTripEditing,
-                insertAfterNumber = plannerInsertAfterIndex?.plus(2),
-                // Pas de `navigationBarsPadding` ici : la surface doit descendre jusqu'au bord de
-                // l'écran, sans bande de carte visible dessous. C'est le contenu de la barre qui
-                // s'écarte de la barre système, à l'intérieur.
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .onGloballyPositioned { tripBarHeightPx = it.size.height }
+                savePlan = { savePlan(it) },
+                mapViewRef = mapViewRef,
+                refreshTripLayers = { refreshTripLayers(it) },
+                onLeaveTripEditing = leaveTripEditing,
+                plannerInsertAfterIndex = plannerInsertAfterIndex,
+                onPlannerInsertAfterIndexChange = { plannerInsertAfterIndex = it },
+                onTripBarHeightChange = { tripBarHeightPx = it },
+                plannerAskToSave = plannerAskToSave,
+                onPlannerAskToSaveChange = { plannerAskToSave = it },
+                plannerSaving = plannerSaving,
+                onPlannerSavingChange = { plannerSaving = it },
+                context = context,
+                locale = configuration.locales[0],
+                onDiscardTripEditing = discardTripEditing,
+                onNavigateBackAfterSave = { safeBackNavigation.navigateBack() },
+                plannerStepMenuIndex = plannerStepMenuIndex,
+                onPlannerStepMenuIndexChange = { plannerStepMenuIndex = it },
+                mutateTripSteps = { mutateTripSteps(it) },
+                tripArrivalStepIndex = tripArrivalStepIndex,
+                onTripArrivalStepIndexChange = { tripArrivalStepIndex = it },
+                tripArrivalSupports = tripArrivalSupports,
+                tripArrivalLoading = tripArrivalLoading,
+                tripArrivalNote = tripArrivalNote,
+                onTripArrivalNoteChange = { tripArrivalNote = it },
+                canUploadTripPhotos = canUploadTripPhotos,
+                commitTripArrivalNote = { commitTripArrivalNote(it) },
+                openTripPhotoUpload = { id, idx, sup, ops -> openTripPhotoUpload(id, idx, sup, ops) }
             )
-            }
-
-            if (plannerAskToSave) {
-                PaneAlertDialog(
-                    // Fermer sans choisir ramène à la carte : ni enregistrement ni perte.
-                    onDismissRequest = { plannerAskToSave = false },
-                    title = { Text(stringResource(R.string.trips_save_prompt_title)) },
-                    text = { Text(stringResource(R.string.trips_save_prompt_message)) },
-                    confirmButton = {
-                        TextButton(onClick = {
-                            plannerAskToSave = false
-                            plannerSaving = true
-                        }) {
-                            Text(stringResource(R.string.trips_save_prompt_save))
-                        }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = discardTripEditing) {
-                            Text(stringResource(R.string.trips_save_prompt_discard))
-                        }
-                    }
-                )
-            }
-
-            if (plannerSaving) {
-                TripScheduleDialog(
-                    plan = plan,
-                    // Nom, date et heure d'un seul geste : c'est le moment où l'on décide ce que
-                    // devient la tournée.
-                    editableName = true,
-                    onDismiss = { plannerSaving = false },
-                    onConfirm = { name, plannedAtMillis, reminderOffsets, stopMinutes ->
-                        val next = plan.withSchedule(
-                            context = context,
-                            plannedAtMillis = plannedAtMillis,
-                            reminderOffsetsMinutes = reminderOffsets,
-                            stopDurationMinutes = stopMinutes,
-                            locale = configuration.locales[0],
-                            editedName = name
-                        )
-                        savePlan(next)
-                        TripReminderScheduler.reschedule(context, next)
-                        plannerSaving = false
-                        safeBackNavigation.navigateBack()
-                    }
-                )
-            }
-
-            plannerStepMenuIndex?.let { index ->
-                val step = plan.steps.getOrNull(index)
-                if (step == null) {
-                    plannerStepMenuIndex = null
-                } else {
-                    TripStepActionsDialog(
-                        stepNumber = index + 1,
-                        label = step.label,
-                        visited = step.visitedAtMillis != null,
-                        photosSentCount = step.photosSentCount,
-                        note = step.note.orEmpty(),
-                        canMoveUp = index > 0,
-                        canMoveDown = index < plan.steps.lastIndex,
-                        onMoveUp = {
-                            mutateTripSteps { it.add(index - 1, it.removeAt(index)) }
-                            plannerStepMenuIndex = null
-                            mapViewRef?.let { refreshTripLayers(it) }
-                        },
-                        onMoveDown = {
-                            mutateTripSteps { it.add(index + 1, it.removeAt(index)) }
-                            plannerStepMenuIndex = null
-                            mapViewRef?.let { refreshTripLayers(it) }
-                        },
-                        onInsertAfter = {
-                            plannerInsertAfterIndex = index
-                            plannerStepMenuIndex = null
-                        },
-                        onToggleVisited = {
-                            val visitedAt = if (step.visitedAtMillis == null) {
-                                System.currentTimeMillis()
-                            } else {
-                                null
-                            }
-                            // Cocher ne change pas l'ordre : les segments restent valables, on ne
-                            // passe donc pas par mutateTripSteps.
-                            savePlan(
-                                plan.withUpdatedStepVisits(
-                                    plan.steps.toMutableList().apply {
-                                        set(index, step.copy(visitedAtMillis = visitedAt))
-                                    }
-                                )
-                            )
-                            plannerStepMenuIndex = null
-                            mapViewRef?.let { refreshTripLayers(it) }
-                        },
-                        onDelete = {
-                            mutateTripSteps { it.removeAt(index) }
-                            plannerStepMenuIndex = null
-                            mapViewRef?.let { refreshTripLayers(it) }
-                        },
-                        onDismiss = { plannerStepMenuIndex = null }
-                    )
-                }
-            }
-
-            tripArrivalStepIndex?.let { index ->
-                val step = plan.steps.getOrNull(index)
-                if (step == null) {
-                    tripArrivalStepIndex = null
-                } else {
-                    TripArrivalSheet(
-                        stepNumber = index + 1,
-                        stepLabel = step.label,
-                        supports = tripArrivalSupports,
-                        loading = tripArrivalLoading,
-                        note = tripArrivalNote,
-                        photosSentCount = step.photosSentCount,
-                        distanceUnit = AppConfig.distanceUnit.intValue,
-                        canUploadPhotos = canUploadTripPhotos,
-                        onNoteChange = { tripArrivalNote = it },
-                        onSendPhotos = { support, operators ->
-                            commitTripArrivalNote(index)
-                            tripArrivalStepIndex = null
-                            openTripPhotoUpload(plan.id, index, support, operators)
-                        },
-                        // Fermer enregistre : au pied d'un pylône, on balaie la feuille sans y
-                        // penser, et perdre la note qu'on vient d'écrire serait impardonnable.
-                        onDismiss = {
-                            commitTripArrivalNote(index)
-                            tripArrivalStepIndex = null
-                        }
-                    )
-                }
-            }
         }
 
         // Sur écran court ou en paysage, la colonne bas-gauche peut remonter jusqu'aux boutons
@@ -9633,10 +9174,7 @@ fun MapScreen(
 
 
         if (showLayerSheet && canUseLayerSelector) {
-            // ✅ On vérifie l'état du réseau dès que le menu s'ouvre
             val isOnline = remember(showLayerSheet) { isNetworkAvailable(context) }
-
-            // 🚀 NOUVEAU : On vérifie si au moins une carte est téléchargée
             val hasOfflineMaps = remember(showLayerSheet) {
                 val offlineDir = java.io.File(context.getExternalFilesDir(null), "maps")
                 val files = offlineDir.listFiles { file -> file.extension == "map" && file.length() > 0L }
@@ -9656,12 +9194,10 @@ fun MapScreen(
                 onDismissRequest = { showLayerSheet = false },
                 containerColor = MaterialTheme.colorScheme.surface
             ) {
-                // ✅ 1. ON CRÉE LA COLONNE GLOBALE QUI APPLIQUE LE PADDING À TOUT
                 Column(
                     modifier = Modifier.padding(horizontal = sizing.spacing(24.dp)).padding(bottom = sizing.spacing(24.dp))
                 ) {
                     if (is3DMode || (isMapLibre2DActive && mapLibreUseVector)) {
-                        // Choix des calques / styles vectoriels pour MapLibre (3D ou 2D vectoriel)
                         val selected3d = if (map3dStyleId != -1) map3dStyleId else if (ignStyle == 1) 1 else 0
                         Text(
                             text = stringResource(R.string.appstrings_map_3d_style_title),
@@ -9697,12 +9233,10 @@ fun MapScreen(
                             }
                         }
                     } else {
-                        // ✅ 2. LA COLONNE DES PREMIERS BOUTONS
                         Column(
                             modifier = Modifier.fillMaxWidth(),
                             verticalArrangement = Arrangement.spacedBy(sizing.spacing(10.dp))
                         ) {
-                            // 🌐 ON N'AFFICHE LES CARTES EN LIGNE QUE SI ON A INTERNET
                             if (isOnline) {
                                 val isIgnAvailableHere = isMapProviderEnabled(0) &&
                                     activeMapCountry != fr.geotower.data.db.DatabaseCountry.CA
@@ -9742,7 +9276,6 @@ fun MapScreen(
                                     }
                                 }
                             } else {
-                                // 📵 MESSAGE HORS-LIGNE
                                 Surface(
                                     modifier = Modifier.fillMaxWidth(),
                                     shape = RoundedCornerShape(20.dp),
@@ -9794,7 +9327,6 @@ fun MapScreen(
                                 }
                             }
 
-                            // 🗺️ LE BOUTON HORS-LIGNE NE S'AFFICHE QUE SI UNE CARTE EXISTE
                             if (hasOfflineMaps && isMapProviderEnabled(4)) {
                                 MapLayerButton(txtMapOfflineLayer, mapProvider == 4, Modifier.fillMaxWidth()) {
                                     AppConfig.mapProvider.value = 4
@@ -9805,7 +9337,6 @@ fun MapScreen(
                             }
                         }
 
-                        // ✅ 3. L'ANIMATION DES STYLES (Cachée si on est hors ligne !)
                         AnimatedVisibility(
                             visible = isOnline && (effectiveProvider == 0 || effectiveProvider == 1),
                             enter = fadeIn() + slideInHorizontally(initialOffsetX = { it }) + expandVertically(expandFrom = Alignment.Top),
@@ -12796,5 +12327,692 @@ internal fun createHsMarkerIcon(
 
     return android.graphics.drawable.BitmapDrawable(context.resources, combinedBitmap).also { drawable ->
         hsMarkerIconCache.put(cacheKey, drawable)
+    }
+}
+
+private fun toggleTripFollowOrientation(
+    currentNorthUp: Boolean,
+    map: org.osmdroid.views.MapView?,
+    navCameraLocked: Boolean,
+    location: org.osmdroid.util.GeoPoint?,
+    effectiveHeading: Double?,
+    mapOrientationState: androidx.compose.runtime.MutableFloatState,
+    applyNavCamera: (org.osmdroid.views.MapView, Double, Double) -> Unit
+): Boolean {
+    val nextNorthUp = !currentNorthUp
+    if (map != null) {
+        if (navCameraLocked && location != null) {
+            applyNavCamera(map, location.latitude, location.longitude)
+        } else {
+            val targetOrientation = if (nextNorthUp) {
+                0f
+            } else {
+                effectiveHeading?.let { normalizeMapOrientation(-it.toFloat()) } ?: 0f
+            }
+            map.applyOrientation(targetOrientation)
+            mapOrientationState.floatValue = targetOrientation
+        }
+    }
+    return nextNorthUp
+}
+
+private fun paintSmoothLocationMarkerOnCanvas(
+    canvas: android.graphics.Canvas,
+    map: org.osmdroid.views.MapView?,
+    smoothEngine: SmoothLocationEngine,
+    locationMarkerPainter: LocationMarkerPainter,
+    azimuth: Float,
+    useCompassRotation: Boolean,
+    hasCompass: Boolean
+) {
+    val position = smoothEngine.sample(SystemClock.elapsedRealtime())
+    if (map != null && position != null) {
+        val pixel = android.graphics.Point()
+        map.projection.toPixels(
+            GeoPoint(position.latitude, position.longitude),
+            pixel
+        )
+        map.projectedPointToScreen(pixel)
+        locationMarkerPainter.draw(
+            canvas = canvas,
+            x = pixel.x.toFloat(),
+            y = pixel.y.toFloat(),
+            rotationDegrees = map.screenAngleOf(if (useCompassRotation) azimuth else 0f),
+            showDirection = hasCompass
+        )
+    }
+}
+
+private fun applyPendingCountryViewportToMaps(
+    map: org.osmdroid.views.MapView?,
+    mapLibre: org.maplibre.android.maps.MapLibreMap?,
+    lat: Double,
+    lon: Double,
+    zoom: Double,
+    map3dZoom: Double,
+    viewModel: MapViewModel
+) {
+    map?.let { osm ->
+        osm.controller.stopAnimation(false)
+        osm.controller.setCenter(GeoPoint(lat, lon))
+        osm.controller.setZoom(zoom)
+        osm.loadVisibleAntennas(viewModel)
+        osm.postInvalidateOnAnimation()
+    }
+    mapLibre?.let { ml ->
+        val cameraPosition = org.maplibre.android.camera.CameraPosition.Builder()
+            .target(org.maplibre.android.geometry.LatLng(lat, lon))
+            .zoom(map3dZoom)
+            .build()
+        ml.moveCamera(org.maplibre.android.camera.CameraUpdateFactory.newCameraPosition(cameraPosition))
+    }
+}
+
+@Composable
+private fun TripSaveAndScheduleDialogs(
+    plannerAskToSave: Boolean,
+    plannerSaving: Boolean,
+    plan: TripPlan,
+    context: Context,
+    locale: java.util.Locale,
+    onDismissAskToSave: () -> Unit,
+    onConfirmSavePrompt: () -> Unit,
+    onDiscardEditing: () -> Unit,
+    onDismissSaving: () -> Unit,
+    onSaveAndFinish: (TripPlan) -> Unit
+) {
+    if (plannerAskToSave) {
+        PaneAlertDialog(
+            // Fermer sans choisir ramène à la carte : ni enregistrement ni perte.
+            onDismissRequest = onDismissAskToSave,
+            title = { Text(stringResource(R.string.trips_save_prompt_title)) },
+            text = { Text(stringResource(R.string.trips_save_prompt_message)) },
+            confirmButton = {
+                TextButton(onClick = onConfirmSavePrompt) {
+                    Text(stringResource(R.string.trips_save_prompt_save))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onDiscardEditing) {
+                    Text(stringResource(R.string.trips_save_prompt_discard))
+                }
+            }
+        )
+    }
+
+    if (plannerSaving) {
+        TripScheduleDialog(
+            plan = plan,
+            // Nom, date et heure d'un seul geste : c'est le moment où l'on décide ce que
+            // devient la tournée.
+            editableName = true,
+            onDismiss = onDismissSaving,
+            onConfirm = { name, plannedAtMillis, reminderOffsets, stopMinutes ->
+                val next = plan.withSchedule(
+                    context = context,
+                    plannedAtMillis = plannedAtMillis,
+                    reminderOffsetsMinutes = reminderOffsets,
+                    stopDurationMinutes = stopMinutes,
+                    locale = locale,
+                    editedName = name
+                )
+                onSaveAndFinish(next)
+            }
+        )
+    }
+}
+
+@Composable
+private fun MapScreenFilterSessionEffects(
+    isSharedPhotoSelectionMode: Boolean,
+    pendingSharedPhotoDraftId: String?,
+    adminArea: String?,
+    adminAreaSessionId: String?,
+    statsFilterId: String?,
+    onCloseSplitScreen: (() -> Unit)?,
+    navController: NavController,
+    prefs: android.content.SharedPreferences
+) {
+    LaunchedEffect(isSharedPhotoSelectionMode, pendingSharedPhotoDraftId) {
+        val draftId = pendingSharedPhotoDraftId ?: return@LaunchedEffect
+        if (isSharedPhotoSelectionMode) {
+            MapFilterDefaults.beginSharedPhotoSession(draftId, prefs)
+        } else {
+            MapFilterDefaults.endSharedPhotoSession(draftId, prefs)
+        }
+    }
+
+    DisposableEffect(pendingSharedPhotoDraftId) {
+        onDispose {
+            val draftId = pendingSharedPhotoDraftId ?: return@onDispose
+            if (SignalQuestUploadDraftStore.peek(draftId).isEmpty()) {
+                MapFilterDefaults.endSharedPhotoSession(draftId, prefs)
+            }
+        }
+    }
+
+    LaunchedEffect(adminAreaSessionId) {
+        val sessionId = adminAreaSessionId ?: return@LaunchedEffect
+        MapFilterDefaults.beginTemporarySession(sessionId, prefs, MapFilterDefaults.factoryReference())
+    }
+
+    @Suppress("RestrictedApi")
+    DisposableEffect(adminAreaSessionId, onCloseSplitScreen) {
+        onDispose {
+            val sessionId = adminAreaSessionId ?: return@onDispose
+            if (onCloseSplitScreen != null) {
+                MapFilterDefaults.endTemporarySession(sessionId, prefs)
+            } else {
+                val stillInBackStack = navController.currentBackStack.value.any { entry ->
+                    entry.arguments?.getString("adminArea") == adminArea
+                }
+                if (!stillInBackStack) {
+                    MapFilterDefaults.endTemporarySession(sessionId, prefs)
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(statsFilterId) {
+        if (statsFilterId.isNullOrBlank()) {
+            MapFilterDefaults.endAllLabeledTemporarySessions(prefs)
+        } else {
+            MapFilterDefaults.ensureTemporarySessionApplied(statsFilterId, prefs)
+        }
+    }
+
+    @Suppress("RestrictedApi")
+    DisposableEffect(statsFilterId, onCloseSplitScreen) {
+        onDispose {
+            val sessionId = statsFilterId ?: return@onDispose
+            if (onCloseSplitScreen != null) {
+                MapFilterDefaults.endTemporarySession(sessionId, prefs)
+            } else {
+                val stillInBackStack = navController.currentBackStack.value.any { entry ->
+                    entry.arguments?.getString("statsFilterId") == sessionId
+                }
+                if (!stillInBackStack) {
+                    MapFilterDefaults.endTemporarySession(sessionId, prefs)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.MapScreenTripOverlay(
+    plan: TripPlan,
+    tripMode: String,
+    onTripModeChange: (String) -> Unit,
+    plannerFollowStatus: TripFollowStatus?,
+    plannerApproachLoading: Boolean,
+    plannerBusy: Boolean,
+    plannerRouteErrorRes: Int?,
+    onRetryRoute: () -> Unit,
+    savePlan: (TripPlan) -> Unit,
+    mapViewRef: org.osmdroid.views.MapView?,
+    refreshTripLayers: (org.osmdroid.views.MapView) -> Unit,
+    onLeaveTripEditing: () -> Unit,
+    plannerInsertAfterIndex: Int?,
+    onPlannerInsertAfterIndexChange: (Int?) -> Unit,
+    onTripBarHeightChange: (Int) -> Unit,
+    plannerAskToSave: Boolean,
+    onPlannerAskToSaveChange: (Boolean) -> Unit,
+    plannerSaving: Boolean,
+    onPlannerSavingChange: (Boolean) -> Unit,
+    context: Context,
+    locale: java.util.Locale,
+    onDiscardTripEditing: () -> Unit,
+    onNavigateBackAfterSave: () -> Unit,
+    plannerStepMenuIndex: Int?,
+    onPlannerStepMenuIndexChange: (Int?) -> Unit,
+    mutateTripSteps: ((MutableList<TripStep>) -> Unit) -> Unit,
+    tripArrivalStepIndex: Int?,
+    onTripArrivalStepIndexChange: (Int?) -> Unit,
+    tripArrivalSupports: List<TripArrivalSupport>,
+    tripArrivalLoading: Boolean,
+    tripArrivalNote: String,
+    onTripArrivalNoteChange: (String) -> Unit,
+    canUploadTripPhotos: Boolean,
+    commitTripArrivalNote: (Int) -> Unit,
+    openTripPhotoUpload: (String, Int, TripArrivalSupport, List<SupportSharedPhotoUploadOperator>) -> Unit
+) {
+    when (tripMode) {
+        TRIP_MODE_FOLLOW -> TripFollowBar(
+            plan = plan,
+            status = plannerFollowStatus,
+            routeLoading = plannerApproachLoading || plannerBusy,
+            distanceUnit = AppConfig.distanceUnit.intValue,
+            routeErrorRes = plannerRouteErrorRes,
+            onRetryRoute = onRetryRoute,
+            onCheckNext = {
+                val index = plannerFollowStatus?.nextStepIndex
+                if (index != null && index in plan.steps.indices) {
+                    savePlan(
+                        plan.withUpdatedStepVisits(
+                            plan.steps.toMutableList().apply {
+                                set(index, this[index].copy(visitedAtMillis = System.currentTimeMillis()))
+                            }
+                        )
+                    )
+                    mapViewRef?.let { refreshTripLayers(it) }
+                }
+            },
+            onStop = { onTripModeChange(TRIP_MODE_VIEW) },
+            onOptimizeRemaining = {
+                val nextIdx = plannerFollowStatus?.nextStepIndex
+                if (nextIdx != null && nextIdx in plan.steps.indices) {
+                    val outcome = TripOrderOptimizer.optimizeRemainingSteps(plan, nextIdx)
+                    if (outcome.changed) {
+                        savePlan(outcome.plan)
+                        mapViewRef?.let { refreshTripLayers(it) }
+                    }
+                }
+            },
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .onGloballyPositioned { onTripBarHeightChange(it.size.height) }
+        )
+
+        TRIP_MODE_VIEW -> TripViewBar(
+            plan = plan,
+            distanceUnit = AppConfig.distanceUnit.intValue,
+            routeErrorRes = plannerRouteErrorRes,
+            onRetryRoute = onRetryRoute,
+            onFollow = {
+                if (fr.geotower.services.CarSessionStatus.isActive.value) {
+                    fr.geotower.services.CarPhoneSyncBridge.sendCommand(
+                        fr.geotower.services.CarCommand.StartTripOnCar(plan.id)
+                    )
+                }
+                onTripModeChange(TRIP_MODE_FOLLOW)
+            },
+            onEdit = { onTripModeChange(TRIP_MODE_EDIT) },
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .onGloballyPositioned { onTripBarHeightChange(it.size.height) }
+        )
+
+        else -> TripPlannerBar(
+            plan = plan,
+            busy = plannerBusy,
+            distanceUnit = AppConfig.distanceUnit.intValue,
+            routeErrorRes = plannerRouteErrorRes,
+            onRetryRoute = onRetryRoute,
+            onToggleProfile = {
+                val next = if (plan.profile == RouteApi.PROFILE_PEDESTRIAN) {
+                    RouteApi.PROFILE_CAR
+                } else {
+                    RouteApi.PROFILE_PEDESTRIAN
+                }
+                savePlan(plan.copy(profile = next, legs = emptyList()))
+            },
+            onToggleReturnToStart = { savePlan(plan.copy(returnToStart = !plan.returnToStart)) },
+            onOptimize = {
+                val outcome = TripOrderOptimizer.optimize(plan)
+                if (outcome.changed) savePlan(outcome.plan)
+                mapViewRef?.let { refreshTripLayers(it) }
+            },
+            onUndo = {
+                val remaining = plan.steps.dropLast(1)
+                savePlan(
+                    plan.copy(
+                        steps = remaining,
+                        legs = plan.legs.filter { it.isWithin(remaining.size) }
+                    )
+                )
+                mapViewRef?.let { refreshTripLayers(it) }
+            },
+            onFinish = onLeaveTripEditing,
+            insertAfterNumber = plannerInsertAfterIndex?.plus(2),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .onGloballyPositioned { onTripBarHeightChange(it.size.height) }
+        )
+    }
+
+    TripSaveAndScheduleDialogs(
+        plannerAskToSave = plannerAskToSave,
+        plannerSaving = plannerSaving,
+        plan = plan,
+        context = context,
+        locale = locale,
+        onDismissAskToSave = { onPlannerAskToSaveChange(false) },
+        onConfirmSavePrompt = {
+            onPlannerAskToSaveChange(false)
+            onPlannerSavingChange(true)
+        },
+        onDiscardEditing = onDiscardTripEditing,
+        onDismissSaving = { onPlannerSavingChange(false) },
+        onSaveAndFinish = { next ->
+            savePlan(next)
+            TripReminderScheduler.reschedule(context, next)
+            onPlannerSavingChange(false)
+            onNavigateBackAfterSave()
+        }
+    )
+
+    plannerStepMenuIndex?.let { index ->
+        val step = plan.steps.getOrNull(index)
+        if (step == null) {
+            onPlannerStepMenuIndexChange(null)
+        } else {
+            TripStepActionsDialog(
+                stepNumber = index + 1,
+                label = step.label,
+                visited = step.visitedAtMillis != null,
+                photosSentCount = step.photosSentCount,
+                note = step.note.orEmpty(),
+                canMoveUp = index > 0,
+                canMoveDown = index < plan.steps.lastIndex,
+                onMoveUp = {
+                    mutateTripSteps { it.add(index - 1, it.removeAt(index)) }
+                    onPlannerStepMenuIndexChange(null)
+                    mapViewRef?.let { refreshTripLayers(it) }
+                },
+                onMoveDown = {
+                    mutateTripSteps { it.add(index + 1, it.removeAt(index)) }
+                    onPlannerStepMenuIndexChange(null)
+                    mapViewRef?.let { refreshTripLayers(it) }
+                },
+                onInsertAfter = {
+                    onPlannerInsertAfterIndexChange(index)
+                    onPlannerStepMenuIndexChange(null)
+                },
+                onToggleVisited = {
+                    val visitedAt = if (step.visitedAtMillis == null) {
+                        System.currentTimeMillis()
+                    } else {
+                        null
+                    }
+                    savePlan(
+                        plan.withUpdatedStepVisits(
+                            plan.steps.toMutableList().apply {
+                                set(index, step.copy(visitedAtMillis = visitedAt))
+                            }
+                        )
+                    )
+                    onPlannerStepMenuIndexChange(null)
+                    mapViewRef?.let { refreshTripLayers(it) }
+                },
+                onDelete = {
+                    mutateTripSteps { it.removeAt(index) }
+                    onPlannerStepMenuIndexChange(null)
+                    mapViewRef?.let { refreshTripLayers(it) }
+                },
+                onDismiss = { onPlannerStepMenuIndexChange(null) }
+            )
+        }
+    }
+
+    tripArrivalStepIndex?.let { index ->
+        val step = plan.steps.getOrNull(index)
+        if (step == null) {
+            onTripArrivalStepIndexChange(null)
+        } else {
+            TripArrivalSheet(
+                stepNumber = index + 1,
+                stepLabel = step.label,
+                supports = tripArrivalSupports,
+                loading = tripArrivalLoading,
+                note = tripArrivalNote,
+                photosSentCount = step.photosSentCount,
+                distanceUnit = AppConfig.distanceUnit.intValue,
+                canUploadPhotos = canUploadTripPhotos,
+                onNoteChange = onTripArrivalNoteChange,
+                onSendPhotos = { support, operators ->
+                    commitTripArrivalNote(index)
+                    onTripArrivalStepIndexChange(null)
+                    openTripPhotoUpload(plan.id, index, support, operators)
+                },
+                onDismiss = {
+                    commitTripArrivalNote(index)
+                    onTripArrivalStepIndexChange(null)
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun SmoothLocationMarkerOverlay(
+    markerPainter: LocationMarkerPainter,
+    smoothFrameTick: Int,
+    onIncrementSmoothFrameTick: () -> Unit,
+    mapOrientation: Float,
+    mapViewportTick: Int,
+    tripMode: String,
+    showLocationMarker: Boolean,
+    mapViewRef: org.osmdroid.views.MapView?,
+    smoothEngine: SmoothLocationEngine,
+    navCameraLocked: Boolean,
+    mapSwoopActive: Boolean,
+    navAnchorInMapOrNull: (Int) -> Int?,
+    navEffectiveHeading: () -> Double?,
+    azimuth: Float,
+    smoothWakeChannel: kotlinx.coroutines.channels.Channel<Unit>,
+    applyNavigationCamera: (org.osmdroid.views.MapView, Double, Double, Boolean, Boolean) -> Unit,
+    isTrackingActive: Boolean
+) {
+    val drawPixel = remember { android.graphics.Point() }
+    val drawPoint = remember { GeoPoint(0.0, 0.0) }
+
+    ComposeCanvas(modifier = Modifier.fillMaxSize()) {
+        @Suppress("UNUSED_EXPRESSION")
+        smoothFrameTick
+        @Suppress("UNUSED_EXPRESSION")
+        mapOrientation
+        @Suppress("UNUSED_EXPRESSION")
+        mapViewportTick
+        val following = tripMode == TRIP_MODE_FOLLOW
+        if (!showLocationMarker && !following) return@ComposeCanvas
+        val map = mapViewRef ?: return@ComposeCanvas
+        val position = smoothEngine.sample(SystemClock.elapsedRealtime())
+            ?: return@ComposeCanvas
+
+        drawPoint.setCoords(position.latitude, position.longitude)
+        map.projection.toPixels(drawPoint, drawPixel)
+        map.projectedPointToScreen(drawPixel)
+
+        if (following && navCameraLocked && !mapSwoopActive) {
+            val anchorY = navAnchorInMapOrNull(map.height)
+                ?: (map.height * (0.5 + NAV_CAMERA_AHEAD_FRACTION)).toInt()
+            val centerX = map.width / 2f
+            val screenHeading = navEffectiveHeading()?.let {
+                shortestAngleDelta(0f, map.screenAngleOf(it.toFloat()))
+            } ?: 0f
+            if (abs(drawPixel.x - centerX) <= 2f &&
+                abs(drawPixel.y - anchorY) <= 2f &&
+                abs(screenHeading) <= 1f
+            ) {
+                markerPainter.draw(
+                    canvas = drawContext.canvas.nativeCanvas,
+                    x = centerX,
+                    y = anchorY.toFloat(),
+                    rotationDegrees = 0f,
+                    showDirection = true
+                )
+                return@ComposeCanvas
+            }
+        }
+        markerPainter.draw(
+            canvas = drawContext.canvas.nativeCanvas,
+            x = drawPixel.x.toFloat(),
+            y = drawPixel.y.toFloat(),
+            rotationDegrees = map.screenAngleOf(
+                when {
+                    following -> navEffectiveHeading()?.toFloat() ?: 0f
+                    PowerProfile.mapCompassRotation -> azimuth
+                    else -> 0f
+                }
+            ),
+            showDirection = following || AppConfig.hasCompass.value
+        )
+    }
+
+    LaunchedEffect(mapViewRef, mapSwoopActive) {
+        if (mapViewRef != null && (mapSwoopActive || !smoothEngine.isIdle(SystemClock.elapsedRealtime()))) {
+            smoothWakeChannel.trySend(Unit)
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        val projected = android.graphics.Point()
+        val target = GeoPoint(0.0, 0.0)
+        var lastX = Int.MIN_VALUE
+        var lastY = Int.MIN_VALUE
+
+        while (true) {
+            val map = mapViewRef
+            if (map == null ||
+                (smoothEngine.isIdle(SystemClock.elapsedRealtime()) && !mapSwoopActive)
+            ) {
+                smoothWakeChannel.receive()
+                continue
+            }
+
+            withFrameNanos { }
+            val now = SystemClock.elapsedRealtime()
+            val position = smoothEngine.sample(now) ?: continue
+
+            target.setCoords(position.latitude, position.longitude)
+            map.projection.toPixels(target, projected)
+            map.projectedPointToScreen(projected)
+
+            if (mapSwoopActive) {
+            } else if (tripMode == TRIP_MODE_FOLLOW && navCameraLocked) {
+                val anchorY = navAnchorInMapOrNull(map.height)
+                    ?: (map.height * (0.5 + NAV_CAMERA_AHEAD_FRACTION)).toInt()
+                val centerX = map.width / 2
+                applyNavigationCamera(
+                    map,
+                    position.latitude,
+                    position.longitude,
+                    false,
+                    abs(projected.x - centerX) >= 1 ||
+                        abs(projected.y - anchorY) >= 1
+                )
+            } else if (isTrackingActive) {
+                val centerX = map.width / 2
+                val centerY = map.height / 2
+                if (abs(projected.x - centerX) >= 1 || abs(projected.y - centerY) >= 1) {
+                    map.controller.setCenter(GeoPoint(position.latitude, position.longitude))
+                }
+            }
+
+            if (projected.x != lastX || projected.y != lastY) {
+                lastX = projected.x
+                lastY = projected.y
+                onIncrementSmoothFrameTick()
+            }
+        }
+    }
+}
+
+@Composable
+private fun MapFollowOrientationEffect(
+    followOrientation: Boolean,
+    mapViewRef: org.osmdroid.views.MapView?,
+    continuousAzimuth: FloatArray,
+    mapOrientationState: androidx.compose.runtime.MutableFloatState
+) {
+    LaunchedEffect(followOrientation) {
+        if (!followOrientation) return@LaunchedEffect
+        var lastFrameNs = 0L
+        while (PowerProfile.mapFollowOrientation && AppConfig.hasCompass.value) {
+            val map = mapViewRef
+            val delta = if (map == null) {
+                0f
+            } else {
+                shortestAngleDelta(map.mapOrientation, normalizeMapOrientation(-continuousAzimuth[0]))
+            }
+            if (map == null || abs(delta) < MAP_FOLLOW_ORIENTATION_DEAD_ZONE_DEG) {
+                lastFrameNs = 0L
+                delay(MAP_FOLLOW_ORIENTATION_IDLE_POLL_MS)
+                continue
+            }
+
+            val frameNs = withFrameNanos { it }
+            val elapsedMs = if (lastFrameNs == 0L) {
+                MAP_FOLLOW_ORIENTATION_REFERENCE_FRAME_MS
+            } else {
+                ((frameNs - lastFrameNs) / 1_000_000L).toFloat().coerceIn(1f, 100f)
+            }
+            lastFrameNs = frameNs
+
+            val easing = 1f - exp(-elapsedMs / MAP_FOLLOW_ORIENTATION_TIME_CONSTANT_MS)
+            val next = normalizeMapOrientation(map.mapOrientation + delta * easing)
+            map.applyOrientation(next)
+            mapOrientationState.floatValue = next
+        }
+    }
+}
+
+@Composable
+private fun TripFlowChevronsOverlay(
+    isMapLibreShown: Boolean,
+    mapViewRef: org.osmdroid.views.MapView?,
+    mapOrientation: Float,
+    mapViewportTick: Int,
+    tripFlowArrows: List<TripArrow>
+) {
+    val flowTransition = rememberInfiniteTransition(label = "tripFlow")
+    val flowCursor by flowTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(TRIP_FLOW_CYCLE_MS, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "tripFlowCursor"
+    )
+    val flowPixel = remember { android.graphics.Point() }
+    val flowPoint = remember { GeoPoint(0.0, 0.0) }
+
+    ComposeCanvas(modifier = Modifier.fillMaxSize()) {
+        if (isMapLibreShown) return@ComposeCanvas
+        val map = mapViewRef ?: return@ComposeCanvas
+        @Suppress("UNUSED_EXPRESSION")
+        mapOrientation
+        @Suppress("UNUSED_EXPRESSION")
+        mapViewportTick
+
+        val track = tripFlowArrows
+        if (track.size < 2) return@ComposeCanvas
+
+        val advance = flowCursor * TRIP_FLOW_STRIDE
+        val ratio = advance - advance.toInt()
+        val lastIndex = track.size - 1
+        val fadeSpan = TRIP_FLOW_STRIDE.toFloat()
+
+        var position = advance
+        while (position < lastIndex) {
+            val base = position.toInt()
+            val from = track[base]
+            val to = track[base + 1]
+            flowPoint.setCoords(
+                from.latitude + (to.latitude - from.latitude) * ratio,
+                from.longitude + (to.longitude - from.longitude) * ratio
+            )
+            map.projection.toPixels(flowPoint, flowPixel)
+            map.projectedPointToScreen(flowPixel)
+            val x = flowPixel.x.toFloat()
+            val y = flowPixel.y.toFloat()
+            val onScreen = x > -60f && y > -60f &&
+                x < this.size.width + 60f && y < this.size.height + 60f
+            if (onScreen) {
+                drawTripFlowChevron(
+                    centerX = x,
+                    centerY = y,
+                    angleDegrees = map.screenAngleOf(from.bearingDegrees.toFloat()),
+                    alpha = minOf(
+                        1f,
+                        position / fadeSpan,
+                        (lastIndex - position) / fadeSpan
+                    ).coerceAtLeast(0f)
+                )
+            }
+            position += TRIP_FLOW_STRIDE
+        }
     }
 }

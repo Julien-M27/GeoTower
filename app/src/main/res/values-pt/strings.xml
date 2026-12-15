@@ -3121,6 +3121,7 @@
     <string name="appstrings_release_v2142_summary_speedtests_ocr_max_priority_and_raw_text">Prioridade às velocidades principais sobre os picos MAX em OCR e visualização do texto OCR detetado nos detalhes</string>
     <string name="appstrings_release_v2143_summary_speedtests_ocr_dual_pass_and_decimals">Dupla passagem OCR em escala reduzida para dígitos grandes e normalização de decimais espaçados nos speedtests</string>
     <string name="appstrings_release_v2144_summary_speedtests_map_thumbnails_and_translations">Miniaturas clicáveis de speedtests no mapa, partilha e cópia OCR, e traduções completas da interface</string>
+    <string name="appstrings_release_v2188_summary_trip_follow_north_up_toggle">Acompanhamento de trajeto no mapa: alternar entre orientação por rumo e norte para cima através do botão da bússola</string>
     <string name="appstrings_release_v2187_summary_car_phone_sync_and_operator_zones">Sincronização telemóvel ↔ Android Auto (painel de controlo, envio de ficha para o carro e trajetos) e filtro de operadores agrupado por zonas geográficas</string>
     <string name="appstrings_release_v2186_summary_android_auto_refresh_and_track_nearest">Android Auto: botão de atualização manual da posição e do mapa, e acompanhamento automático da antena mais próxima</string>
     <string name="appstrings_release_v2185_summary_android_auto_trips_arcep_and_outage_source">Android Auto: acompanhamento de trajetos passo a passo, IDs ARCEP nos detalhes técnicos, faixa de sessão ativa no telemóvel e sincronização da origem de falhas</string>

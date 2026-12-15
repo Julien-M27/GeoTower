@@ -3121,6 +3121,7 @@
     <string name="appstrings_release_v2142_summary_speedtests_ocr_max_priority_and_raw_text">Prioritized main speed values over chart MAX peaks in OCR and added raw OCR text viewer in speedtest details</string>
     <string name="appstrings_release_v2143_summary_speedtests_ocr_dual_pass_and_decimals">Dual-scale OCR pass for large display digits and spaced decimal normalization in speedtests</string>
     <string name="appstrings_release_v2144_summary_speedtests_map_thumbnails_and_translations">Clickable speedtest thumbnails on the map, speedtest image sharing and OCR copy, and complete UI translations</string>
+    <string name="appstrings_release_v2188_summary_trip_follow_north_up_toggle">Map trip follow: toggle between heading-up and north-up orientation from the compass button</string>
     <string name="appstrings_release_v2187_summary_car_phone_sync_and_operator_zones">Phone–Android Auto sync (remote control sheet, send support to car, and trip sync) plus overseas operator filter grouped by geographic zone</string>
     <string name="appstrings_release_v2186_summary_android_auto_refresh_and_track_nearest">Android Auto: manual refresh button for location and map, plus toggle to automatically track the nearest antenna</string>
     <string name="appstrings_release_v2185_summary_android_auto_trips_arcep_and_outage_source">Android Auto: new Trips screen with step-by-step follow, ARCEP IDs in technical details, active session banner on phone, and outage source mode sync</string>
