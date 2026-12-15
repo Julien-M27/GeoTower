@@ -7,13 +7,18 @@ import androidx.car.app.ScreenManager
 import androidx.car.app.Session
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.lifecycleScope
 import fr.geotower.GeoTowerApp
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import fr.geotower.data.config.RemoteFeatureFlags
 import fr.geotower.ui.screens.car.CarErrorScreen
 import fr.geotower.ui.screens.car.CarHomeScreen
+import fr.geotower.ui.screens.car.CarSiteDetailScreen
+import fr.geotower.ui.screens.car.CarTripFollowScreen
 import fr.geotower.ui.screens.car.CarUnavailableScreen
 import fr.geotower.utils.AppFileLog
 import fr.geotower.utils.AppLogger
@@ -28,16 +33,57 @@ object CarSessionStatus {
 }
 
 class GeoTowerCarSession : Session() {
+    private var commandJob: Job? = null
+
     init {
         lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) {
                 CarSessionStatus.setActive(true)
+                startCommandListener()
+            }
+
+            override fun onStop(owner: LifecycleOwner) {
+                commandJob?.cancel()
+                commandJob = null
             }
 
             override fun onDestroy(owner: LifecycleOwner) {
+                commandJob?.cancel()
+                commandJob = null
                 CarSessionStatus.setActive(false)
+                CarPhoneSyncBridge.reset()
             }
         })
+    }
+
+    private fun startCommandListener() {
+        commandJob?.cancel()
+        commandJob = lifecycleScope.launch {
+            CarPhoneSyncBridge.commands.collect { command ->
+                val screenManager = runCatching {
+                    carContext.getCarService(ScreenManager::class.java)
+                }.getOrNull() ?: return@collect
+                when (command) {
+                    is CarCommand.ShowSiteOnCar -> {
+                        runCatching {
+                            screenManager.push(CarSiteDetailScreen(carContext, command.site))
+                        }.onFailure {
+                            AppFileLog.e(TAG, "Echec ouverture site depuis le téléphone", it)
+                        }
+                    }
+                    is CarCommand.StartTripOnCar -> {
+                        runCatching {
+                            screenManager.push(CarTripFollowScreen(carContext, command.tripId))
+                        }.onFailure {
+                            AppFileLog.e(TAG, "Echec ouverture trajet depuis le téléphone", it)
+                        }
+                    }
+                    CarCommand.RefreshCar,
+                    is CarCommand.SetTrackNearest,
+                    CarCommand.RefreshMapConfig -> Unit
+                }
+            }
+        }
     }
     /** L'accueil voiture propose les deux parcours adaptés à Android Auto. */
     override fun onCreateScreen(intent: Intent): Screen {

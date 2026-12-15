@@ -12,6 +12,8 @@ import androidx.car.app.model.Template
 import androidx.core.graphics.drawable.IconCompat
 import fr.geotower.R
 import fr.geotower.data.AnfrRepository
+import fr.geotower.services.CarActiveScreen
+import fr.geotower.services.CarPhoneSyncBridge
 
 /** Menu d'accueil Android Auto, volontairement limité aux deux usages utiles en voiture. */
 class CarHomeScreen(
@@ -20,6 +22,7 @@ class CarHomeScreen(
 ) : Screen(carContext) {
 
     override fun onGetTemplate(): Template = carTemplateOrError(carContext, "CarHomeScreen") {
+        CarPhoneSyncBridge.updateContext { it.copy(screen = CarActiveScreen.HOME) }
         val screenManager = carContext.getCarService(ScreenManager::class.java)
         val items = ItemList.Builder()
             .addItem(

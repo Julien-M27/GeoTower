@@ -4,6 +4,9 @@ import androidx.car.app.CarContext
 import androidx.car.app.Screen
 import androidx.car.app.ScreenManager
 import androidx.car.app.model.Action
+import androidx.car.app.model.ActionStrip
+import androidx.car.app.model.CarIcon
+import androidx.core.graphics.drawable.IconCompat
 import androidx.car.app.model.ItemList
 import androidx.car.app.model.ListTemplate
 import androidx.car.app.model.MessageTemplate
@@ -14,6 +17,9 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import fr.geotower.R
 import fr.geotower.data.AnfrRepository
+import fr.geotower.services.CarActiveScreen
+import fr.geotower.services.CarCommand
+import fr.geotower.services.CarPhoneSyncBridge
 import fr.geotower.utils.AppFileLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -37,6 +43,7 @@ class CarNearbySitesScreen(
     private val sitesLoader = CarNearbySitesLoader(carContext, repository)
     private var state: NearbySitesState = NearbySitesState.Loading
     private var refreshJob: Job? = null
+    private var syncCommandJob: Job? = null
 
     init {
         lifecycle.addObserver(object : DefaultLifecycleObserver {
@@ -48,11 +55,14 @@ class CarNearbySitesScreen(
                     loadNearbySites()
                 }
                 startPeriodicRefresh()
+                startSyncCommandListener()
             }
 
             override fun onStop(owner: LifecycleOwner) {
                 refreshJob?.cancel()
                 refreshJob = null
+                syncCommandJob?.cancel()
+                syncCommandJob = null
             }
 
             override fun onDestroy(owner: LifecycleOwner) {
@@ -81,7 +91,28 @@ class CarNearbySitesScreen(
         }
     }
 
+    private fun startSyncCommandListener() {
+        syncCommandJob?.cancel()
+        syncCommandJob = screenScope.launch {
+            CarPhoneSyncBridge.commands.collect { command ->
+                when (command) {
+                    CarCommand.RefreshCar,
+                    CarCommand.RefreshMapConfig -> loadNearbySites()
+                    else -> Unit
+                }
+            }
+        }
+    }
+
     override fun onGetTemplate(): Template = carTemplateOrError(carContext, "CarNearbySitesScreen") {
+        val loadedSites = (state as? NearbySitesState.Loaded)?.sites
+        CarPhoneSyncBridge.updateContext {
+            it.copy(
+                screen = CarActiveScreen.NEARBY,
+                nearbySiteCount = loadedSites?.size,
+                selectedSite = loadedSites?.firstOrNull() ?: it.selectedSite
+            )
+        }
         when (val currentState = state) {
             NearbySitesState.Loading -> loadingTemplate()
             NearbySitesState.MissingLocationPermission -> missingPermissionTemplate()
@@ -166,6 +197,20 @@ class CarNearbySitesScreen(
 
         return ListTemplate.Builder()
             .setSingleList(itemListBuilder.build())
+            .setActionStrip(
+                ActionStrip.Builder()
+                    .addAction(
+                        Action.Builder()
+                            .setIcon(
+                                CarIcon.Builder(
+                                    IconCompat.createWithResource(carContext, R.drawable.ic_car_refresh)
+                                ).build()
+                            )
+                            .setOnClickListener { loadNearbySites() }
+                            .build()
+                    )
+                    .build()
+            )
             .setTitle(carContext.getString(R.string.car_sites_around_me))
             .setHeaderAction(carHeaderAction())
             .build()

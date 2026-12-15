@@ -10,6 +10,8 @@ import androidx.car.app.model.ListTemplate
 import androidx.car.app.model.Row
 import androidx.car.app.model.Template
 import fr.geotower.R
+import fr.geotower.services.CarActiveScreen
+import fr.geotower.services.CarPhoneSyncBridge
 import fr.geotower.utils.AppConfig
 import fr.geotower.utils.MapProviderRules
 import fr.geotower.utils.PreferenceStores
@@ -53,6 +55,7 @@ class CarMapLayerScreen(carContext: CarContext) : Screen(carContext) {
     )
 
     override fun onGetTemplate(): Template = carTemplateOrError(carContext, "CarMapLayerScreen") {
+        CarPhoneSyncBridge.updateContext { it.copy(screen = CarActiveScreen.SETTINGS) }
         val currentProvider = MapProviderRules.sanitize(AppConfig.mapProvider.intValue)
         val currentStyle = AppConfig.ignStyle.intValue
         val themeMode = getCarMapThemeMode(carContext)

@@ -50,6 +50,19 @@
     <string name="country_source_ca_short">ISED</string>
     <string name="operator_region_metro">Französisches Festland</string>
     <string name="operator_region_overseas">Übersee</string>
+    <string name="operator_zone_current">Aktuelle Zone</string>
+    <string name="operator_zone_guadeloupe">Guadeloupe</string>
+    <string name="operator_zone_martinique">Martinique</string>
+    <string name="operator_zone_guyane">Französisch-Guayana</string>
+    <string name="operator_zone_saint_martin_barthelemy">Saint-Martin &amp; Saint-Barthélemy</string>
+    <string name="operator_zone_reunion">Réunion</string>
+    <string name="operator_zone_mayotte">Mayotte</string>
+    <string name="operator_zone_saint_pierre_miquelon">Saint-Pierre und Miquelon</string>
+    <string name="operator_zone_nouvelle_caledonie">Neukaledonien</string>
+    <string name="operator_zone_polynesie">Französisch-Polynesien</string>
+    <string name="operator_zone_wallis_futuna">Wallis und Futuna</string>
+    <string name="operator_zone_antilles_guyane">Antillen &amp; Guayana</string>
+    <string name="operator_zone_reunion_mayotte">Réunion &amp; Mayotte</string>
     <string name="settings_units_title">Maßeinheiten</string>
     <string name="settings_units_desc">Entfernung und Geschwindigkeit</string>
     <string name="settings_pages_customization_title">Seiten anpassen</string>
@@ -3108,6 +3121,7 @@
     <string name="appstrings_release_v2142_summary_speedtests_ocr_max_priority_and_raw_text">Priorisierung der Hauptgeschwindigkeiten vor MAX-Spitzen in der OCR und Anzeige des erkannten OCR-Textes in den Details</string>
     <string name="appstrings_release_v2143_summary_speedtests_ocr_dual_pass_and_decimals">Zweiter OCR-Durchlauf mit reduzierter Skalierung für große Ziffern und Normalisierung getrennter Dezimalstellen bei Speedtests</string>
     <string name="appstrings_release_v2144_summary_speedtests_map_thumbnails_and_translations">Klickbare Speedtest-Vorschaubilder auf der Karte, Teilen/Kopieren von OCR-Text und vollständige Oberflächenübersetzungen</string>
+    <string name="appstrings_release_v2187_summary_car_phone_sync_and_operator_zones">Telefon–Android Auto-Synchronisierung (Steuerungsmenü, Standort an Auto senden, Routensync) und Betreiberfilter nach geografischen Zonen</string>
     <string name="appstrings_release_v2186_summary_android_auto_refresh_and_track_nearest">Android Auto: manuelle Aktualisierung für Standort und Karte sowie automatische Verfolgung der nächsten Antenne</string>
     <string name="appstrings_release_v2185_summary_android_auto_trips_arcep_and_outage_source">Android Auto: Schritt-für-Schritt-Routenverfolgung, ARCEP-IDs in den technischen Details, aktives Banner am Telefon und Synchronisierung der Störungsquelle</string>
     <string name="appstrings_release_v2184_summary_android_auto_freq_screen_and_fast_map">Android Auto: eigene Frequenzansicht für lange Listen und sofortige Kartenanzeige aus dem Cache bei Auswahl</string>
@@ -3691,4 +3705,14 @@
     <string name="compass_calibrate_offset_label">Manuelle Korrektur: %1$s</string>
     <string name="compass_calibrate_offset_reset">Zurücksetzen (0°)</string>
     <string name="compass_calibrate_done">Fertig</string>
+    <string name="car_control_sheet_title">Android Auto</string>
+    <string name="car_control_open_site">Standort öffnen</string>
+    <string name="car_control_add_photo">Foto hinzufügen</string>
+    <string name="car_control_follow_trip_phone">Route am Telefon verfolgen</string>
+    <string name="car_control_track_nearest">Nächsten Mast verfolgen</string>
+    <string name="car_control_map_layer">Kartenebene im Auto</string>
+    <string name="car_control_car_theme">Kartendesign im Auto</string>
+    <string name="car_control_refresh_car">Android Auto aktualisieren</string>
+    <string name="car_send_to_android_auto">Auf Android Auto anzeigen</string>
+    <string name="car_sent_to_android_auto">An Android Auto gesendet</string>
 </resources>

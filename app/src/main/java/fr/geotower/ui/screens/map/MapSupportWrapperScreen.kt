@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -232,6 +233,7 @@ fun MapSupportWrapperScreen(
                 return@AnimatedSplitPane
             }
             if (showFiltersPane || (selectedSupportId == null && lastSplitWasFilters)) {
+                val viewportCenter by viewModel.viewportCenter.collectAsState()
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -245,7 +247,9 @@ fun MapSupportWrapperScreen(
                             navController.navigate(fr.geotower.ui.screens.fh.FH_MAP_ROUTE) {
                                 launchSingleTop = true
                             }
-                        }
+                        },
+                        mapCenterLat = viewportCenter?.first,
+                        mapCenterLon = viewportCenter?.second
                     )
                 }
                 return@AnimatedSplitPane

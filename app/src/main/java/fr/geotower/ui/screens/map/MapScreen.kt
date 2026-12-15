@@ -3807,9 +3807,9 @@ fun MapScreen(
         val target = navigationCameraTarget(
             latitude = latitude,
             longitude = longitude,
-            // Ni cap de marche ni tracé à lire : on vise dans l'axe de la carte, pour que le repère
-            // se pose au même endroit au lieu de sauter au centre.
-            headingDegrees = heading ?: normalizeDegrees(-map.mapOrientation.toDouble()),
+            // Toujours viser dans l'axe RÉEL de la carte (après rotation lissée ou immédiate) :
+            // utiliser le cap cible pendant une rotation en cours décalerait le repère sur le côté.
+            headingDegrees = normalizeDegrees(-map.mapOrientation.toDouble()),
             zoom = finalZoom,
             screenHeightPixels = map.height,
             aheadFraction = aheadFraction
@@ -3910,7 +3910,8 @@ fun MapScreen(
     // après avoir rattaché la caméra. Le cap vient alors du tracé, pas du GPS qui se tait.
     LaunchedEffect(
         myCurrentLoc, navHeadingDegrees, plannerApproachPoints,
-        plannerFollowStatus?.nextStepIndex, tripMode, navCameraLocked
+        plannerFollowStatus?.nextStepIndex, tripMode, navCameraLocked,
+        mapViewRef, mapSwoopActive
     ) {
         if (tripMode != TRIP_MODE_FOLLOW || !navCameraLocked) return@LaunchedEffect
         val map = mapViewRef ?: return@LaunchedEffect
@@ -6869,33 +6870,39 @@ fun MapScreen(
                 val position = smoothEngine.sample(SystemClock.elapsedRealtime())
                     ?: return@ComposeCanvas
 
-                // Suivi de tournée, caméra accrochée : le repère est VERROUILLÉ au point d'ancrage et
-                // pointe vers le haut ; c'est la carte qui glisse dessous. On ne le projette donc
-                // pas — une projection recalculée à chaque image le ferait frémir d'un pixel à
-                // l'autre, et la moindre latence de la caméra se lirait comme un flottement.
-                // Pendant un survol, le repère n'est PAS à son ancrage : la carte vole encore. On le
-                // projette donc à sa vraie place, et il vient se poser sur l'ancrage à l'atterrissage
-                // — le survol finit exactement sur la cible de la caméra.
-                if (following && navCameraLocked && !mapSwoopActive) {
-                    val anchorY = navAnchorInMapOrNull(map.height)
-                        ?: (map.height * (0.5 + NAV_CAMERA_AHEAD_FRACTION)).toInt()
-                    markerPainter.draw(
-                        canvas = drawContext.canvas.nativeCanvas,
-                        x = map.width / 2f,
-                        y = anchorY.toFloat(),
-                        // La carte est orientée cap de marche en haut : la flèche pointe donc
-                        // toujours vers le haut de l'écran, comme dans les applis de guidage.
-                        rotationDegrees = 0f,
-                        showDirection = true
-                    )
-                    return@ComposeCanvas
-                }
-
                 drawPoint.setCoords(position.latitude, position.longitude)
                 map.projection.toPixels(drawPoint, drawPixel)
                 // Cette couche est peinte au-dessus de la MapView, donc hors du canevas que
                 // osmdroid a tourné : la rotation de la carte, elle, est à appliquer à la main.
                 map.projectedPointToScreen(drawPixel)
+
+                // Suivi de tournée, caméra accrochée : si la carte est bien calée sur le repère
+                // (à 2 px et 1° près), on ancre le curseur au point fixe pour éviter tout
+                // frémissement d'un pixel à l'autre. Sinon (survol, rotation en cours ou caméra
+                // pas encore alignée), on dessine à la vraie position projetée.
+                if (following && navCameraLocked && !mapSwoopActive) {
+                    val anchorY = navAnchorInMapOrNull(map.height)
+                        ?: (map.height * (0.5 + NAV_CAMERA_AHEAD_FRACTION)).toInt()
+                    val centerX = map.width / 2f
+                    val screenHeading = navEffectiveHeading()?.let {
+                        shortestAngleDelta(0f, map.screenAngleOf(it.toFloat()))
+                    } ?: 0f
+                    if (abs(drawPixel.x - centerX) <= 2f &&
+                        abs(drawPixel.y - anchorY) <= 2f &&
+                        abs(screenHeading) <= 1f
+                    ) {
+                        markerPainter.draw(
+                            canvas = drawContext.canvas.nativeCanvas,
+                            x = centerX,
+                            y = anchorY.toFloat(),
+                            // La carte est orientée cap de marche en haut : la flèche pointe donc
+                            // toujours vers le haut de l'écran, comme dans les applis de guidage.
+                            rotationDegrees = 0f,
+                            showDirection = true
+                        )
+                        return@ComposeCanvas
+                    }
+                }
                 markerPainter.draw(
                     canvas = drawContext.canvas.nativeCanvas,
                     x = drawPixel.x.toFloat(),
@@ -9273,7 +9280,14 @@ fun MapScreen(
                     distanceUnit = AppConfig.distanceUnit.intValue,
                     routeErrorRes = plannerRouteErrorRes,
                     onRetryRoute = { plannerRouteRetryTrigger++ },
-                    onFollow = { tripMode = TRIP_MODE_FOLLOW },
+                    onFollow = {
+                        if (fr.geotower.services.CarSessionStatus.isActive.value) {
+                            fr.geotower.services.CarPhoneSyncBridge.sendCommand(
+                                fr.geotower.services.CarCommand.StartTripOnCar(plan.id)
+                            )
+                        }
+                        tripMode = TRIP_MODE_FOLLOW
+                    },
                     onEdit = { tripMode = TRIP_MODE_EDIT },
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
@@ -9912,6 +9926,16 @@ fun MapScreen(
             }
         }
         if (showSettingsSheet) {
+            val currentCenter = if (isMapLibreShown) {
+                map3dLat to map3dLon
+            } else {
+                val center = mapViewRef?.mapCenter ?: lastStableMapCenter
+                if (center != null) {
+                    center.latitude to center.longitude
+                } else {
+                    viewModel.viewportCenter.value
+                }
+            }
             MapSettingsSheet(
                 onDismiss = { showSettingsSheet = false },
                 onOpenFhMap = {
@@ -9919,7 +9943,9 @@ fun MapScreen(
                     navController.navigate(fr.geotower.ui.screens.fh.FH_MAP_ROUTE) {
                         launchSingleTop = true
                     }
-                }
+                },
+                mapCenterLat = currentCenter?.first,
+                mapCenterLon = currentCenter?.second
             )
         }
         if (showActiveFiltersDialog) {

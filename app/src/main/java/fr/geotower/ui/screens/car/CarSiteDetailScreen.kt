@@ -6,11 +6,15 @@ import androidx.car.app.CarContext
 import androidx.car.app.Screen
 import androidx.car.app.ScreenManager
 import androidx.car.app.model.Action
+import androidx.car.app.model.ActionStrip
 import androidx.car.app.model.Pane
 import androidx.car.app.model.PaneTemplate
 import androidx.car.app.model.Row
 import androidx.car.app.model.Template
 import fr.geotower.R
+import fr.geotower.data.models.RadioFilterMasks
+import fr.geotower.services.CarActiveScreen
+import fr.geotower.services.CarPhoneSyncBridge
 import fr.geotower.utils.AppFileLog
 import java.util.Locale
 
@@ -21,6 +25,9 @@ class CarSiteDetailScreen(
 
     override fun onGetTemplate(): Template = carTemplateOrError(carContext, "CarSiteDetailScreen") {
         carLog("Rendu de la fiche site ${site.idAnfr}")
+        CarPhoneSyncBridge.updateContext {
+            it.copy(screen = CarActiveScreen.SITE_DETAIL, selectedSite = site)
+        }
         val operatorCount = site.operators
             .split(",")
             .map { it.trim() }
@@ -32,8 +39,10 @@ class CarSiteDetailScreen(
         } else {
             R.string.car_technical_operators
         }
+        val operatorEntries = buildOperatorEntries()
+        val operatorText = formatOperatorsWithTechnologies(operatorEntries)
         val pane = Pane.Builder()
-            .addRow(Row.Builder().setTitle(carContext.getString(operatorTitleRes)).addText(site.operators).build())
+            .addRow(Row.Builder().setTitle(carContext.getString(operatorTitleRes)).addText(operatorText).build())
             .addRow(Row.Builder().setTitle(carContext.getString(R.string.car_distance)).addText(formatCarDistance(site.distanceMeters)).build())
             .addRow(Row.Builder().setTitle(carContext.getString(R.string.car_address)).addText(site.title).addText(site.subtitle).build())
             .addRow(Row.Builder().setTitle(carContext.getString(R.string.car_coordinates)).addText(formatCoordinates()).build())
@@ -64,10 +73,26 @@ class CarSiteDetailScreen(
             else ->
                 carContext.getString(R.string.site_anfr_title, site.idAnfr)
         }
-        PaneTemplate.Builder(pane)
+        val templateBuilder = PaneTemplate.Builder(pane)
             .setTitle(screenTitle)
             .setHeaderAction(Action.BACK)
-            .build()
+        if (operatorEntries.size > 2 || operatorText.length > 80) {
+            val operatorsTitle = carContext.getString(R.string.car_technical_operators)
+            templateBuilder.setActionStrip(
+                ActionStrip.Builder()
+                    .addAction(
+                        Action.Builder()
+                            .setTitle(operatorsTitle)
+                            .setOnClickListener {
+                                carContext.getCarService(ScreenManager::class.java)
+                                    .push(CarSiteDetailListScreen(carContext, operatorsTitle, operatorEntries))
+                            }
+                            .build()
+                    )
+                    .build()
+            )
+        }
+        templateBuilder.build()
     }
 
     private fun startNavigation() {
@@ -82,6 +107,46 @@ class CarSiteDetailScreen(
             carContext.startCarApp(Intent(CarContext.ACTION_NAVIGATE, simpleUri))
         }.onFailure {
             AppFileLog.e(CAR_LOG_TAG, "Echec du lancement de la navigation vers ${site.idAnfr}", it)
+        }
+    }
+
+    private fun buildOperatorEntries(): List<CarDetailListEntry> {
+        if (site.antennas.isNotEmpty()) {
+            val entries = site.antennas
+                .groupBy { formatCarOperatorName(it.operateur.orEmpty()) }
+                .entries
+                .filter { it.key.isNotBlank() }
+                .map { (operator, antennas) ->
+                    val rawValues = antennas.flatMap { antenna ->
+                        listOfNotNull(antenna.filtres, RadioFilterMasks.techMaskToString(antenna.techMask))
+                    }
+                    val techs = extractCarTechnologies(rawValues)
+                    CarDetailListEntry(
+                        title = operator,
+                        text = techs.takeIf { it.isNotEmpty() }?.joinToString(" · ")
+                    )
+                }
+            if (entries.isNotEmpty()) return entries
+        }
+        val fallbackTechs = site.technologies.takeIf { it.isNotEmpty() }?.joinToString(" · ")
+        return site.operators
+            .split(",")
+            .map { formatCarOperatorName(it) }
+            .filter { it.isNotBlank() }
+            .distinct()
+            .map { CarDetailListEntry(title = it, text = fallbackTechs) }
+    }
+
+    private fun formatOperatorsWithTechnologies(entries: List<CarDetailListEntry>): String {
+        if (site.antennas.isNotEmpty() && entries.isNotEmpty()) {
+            return entries.joinToString("\n") { entry ->
+                if (!entry.text.isNullOrBlank()) "${entry.title} (${entry.text})" else entry.title
+            }
+        }
+        return if (site.technologies.isNotEmpty()) {
+            "${site.operators} (${site.technologies.joinToString(" · ")})"
+        } else {
+            site.operators
         }
     }
 

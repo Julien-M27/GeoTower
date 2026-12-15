@@ -17,6 +17,7 @@ import kotlin.math.roundToInt
 
 private const val DEFAULT_TECHNICAL_DETAIL_LIMIT = 6
 private const val MAX_DETAIL_TEXT_CHARS = 240
+private const val OVERFLOW_TEXT_THRESHOLD = 80
 private const val DETAIL_SEPARATOR = " · "
 
 /** Détails techniques du même regroupement de site que celui présenté sur le téléphone. */
@@ -37,13 +38,13 @@ class CarSiteTechnicalDetailScreen(
         }
 
         val rows: List<Row> = listOfNotNull(
-            operatorRow(operatorNames)?.toRow(),
-            technologyRow(groupedAntennas)?.toRow(),
-            supportRow()?.toRow(),
-            anfrIdRow(groupedAntennas)?.toRow(),
-            arcepIdRow(groupedAntennas)?.toRow(),
-            azimuthRow(groupedAntennas)?.toRow(),
-            statusRow(groupedAntennas)?.toRow(),
+            operatorRow(operatorNames),
+            technologyRow(groupedAntennas),
+            supportRow(),
+            anfrIdRow(groupedAntennas),
+            arcepIdRow(groupedAntennas),
+            azimuthRow(groupedAntennas),
+            statusRow(groupedAntennas),
             frequencyRow()
         )
 
@@ -63,15 +64,17 @@ class CarSiteTechnicalDetailScreen(
             .build()
     }
 
-    private fun operatorRow(operatorNames: List<String>): Pair<String, String>? {
-        val value = operatorNames.joinToString(DETAIL_SEPARATOR).take(MAX_DETAIL_TEXT_CHARS)
+    private fun operatorRow(operatorNames: List<String>): Row? {
+        val value = operatorNames.joinToString(DETAIL_SEPARATOR)
         if (value.isBlank()) return null
         val titleRes = if (operatorNames.size <= 1) R.string.car_technical_operator else R.string.car_technical_operators
-        return carContext.getString(titleRes) to value
+        val entries = operatorNames.map { CarDetailListEntry(title = it) }
+        return buildDetailRow(carContext.getString(titleRes), value, entries, lineCount = operatorNames.size)
     }
 
-    private fun technologyRow(grouped: Map<String, List<LocalisationEntity>>): Pair<String, String>? {
+    private fun technologyRow(grouped: Map<String, List<LocalisationEntity>>): Row? {
         val lines = mutableListOf<String>()
+        val entries = mutableListOf<CarDetailListEntry>()
         val allTechs = linkedSetOf<String>()
         grouped.forEach { (operator, antennas) ->
             val techs = extractCarTechnologies(
@@ -87,7 +90,9 @@ class CarSiteTechnicalDetailScreen(
             )
             if (techs.isNotEmpty()) {
                 allTechs.addAll(techs)
-                lines.add("$operator : ${techs.joinToString(DETAIL_SEPARATOR)}")
+                val joined = techs.joinToString(DETAIL_SEPARATOR)
+                lines.add("$operator : $joined")
+                entries.add(CarDetailListEntry(title = operator, text = joined))
             }
         }
         val text = if (lines.isNotEmpty()) {
@@ -95,13 +100,13 @@ class CarSiteTechnicalDetailScreen(
         } else {
             allTechs.addAll(site.technologies)
             site.technologies.joinToString(DETAIL_SEPARATOR)
-        }.take(MAX_DETAIL_TEXT_CHARS)
+        }
         if (text.isBlank()) return null
         val titleRes = if (allTechs.size <= 1) R.string.car_technical_technology else R.string.car_technical_technologies
-        return carContext.getString(titleRes) to text
+        return buildDetailRow(carContext.getString(titleRes), text, entries, lineCount = lines.size)
     }
 
-    private fun supportRow(): Pair<String, String>? {
+    private fun supportRow(): Row? {
         val formatted = site.supportDetails.map { support ->
             buildList {
                 if (support.idSupport.isNotBlank()) add("n°${support.idSupport}")
@@ -118,18 +123,22 @@ class CarSiteTechnicalDetailScreen(
         }
         if (fallback.isEmpty()) return null
         val titleRes = if (fallback.size <= 1) R.string.car_technical_support else R.string.car_technical_supports
-        return carContext.getString(titleRes) to fallback.joinToString("\n").take(MAX_DETAIL_TEXT_CHARS)
+        val entries = fallback.map { CarDetailListEntry(title = it) }
+        return buildDetailRow(carContext.getString(titleRes), fallback.joinToString("\n"), entries, lineCount = fallback.size)
     }
 
-    private fun anfrIdRow(grouped: Map<String, List<LocalisationEntity>>): Pair<String, String>? {
+    private fun anfrIdRow(grouped: Map<String, List<LocalisationEntity>>): Row? {
         val isIsde = site.idAnfr.startsWith("CA-", ignoreCase = true)
         val lines = mutableListOf<String>()
+        val entries = mutableListOf<CarDetailListEntry>()
         val allIds = linkedSetOf<String>()
         grouped.forEach { (operator, antennas) ->
             val ids = antennas.map { it.idAnfr.trim() }.filter(String::isNotBlank).distinct()
             if (ids.isNotEmpty()) {
                 allIds.addAll(ids)
-                lines.add("$operator : ${ids.joinToString(DETAIL_SEPARATOR)}")
+                val joined = ids.joinToString(DETAIL_SEPARATOR)
+                lines.add("$operator : $joined")
+                entries.add(CarDetailListEntry(title = operator, text = joined))
             }
         }
         val text = if (lines.isNotEmpty()) {
@@ -138,7 +147,7 @@ class CarSiteTechnicalDetailScreen(
             val fallbackIds = site.anfrIds.ifEmpty { listOf(site.idAnfr) }.filter(String::isNotBlank).distinct()
             allIds.addAll(fallbackIds)
             fallbackIds.joinToString(DETAIL_SEPARATOR)
-        }.take(MAX_DETAIL_TEXT_CHARS)
+        }
         if (text.isBlank()) return null
         val titleRes = when {
             isIsde && allIds.size <= 1 -> R.string.car_technical_id_isde_singular
@@ -146,31 +155,35 @@ class CarSiteTechnicalDetailScreen(
             allIds.size <= 1 -> R.string.car_technical_id_singular
             else -> R.string.car_technical_ids
         }
-        return carContext.getString(titleRes) to text
+        return buildDetailRow(carContext.getString(titleRes), text, entries, lineCount = lines.size)
     }
 
-    private fun arcepIdRow(grouped: Map<String, List<LocalisationEntity>>): Pair<String, String>? {
+    private fun arcepIdRow(grouped: Map<String, List<LocalisationEntity>>): Row? {
         val lines = mutableListOf<String>()
+        val entries = mutableListOf<CarDetailListEntry>()
         val allIds = linkedSetOf<String>()
         grouped.forEach { (operator, antennas) ->
             val ids = antennas.mapNotNull { it.arcepNidt?.trim()?.takeIf(String::isNotBlank) }.distinct()
             if (ids.isNotEmpty()) {
                 allIds.addAll(ids)
-                lines.add("$operator : ${ids.joinToString(DETAIL_SEPARATOR)}")
+                val joined = ids.joinToString(DETAIL_SEPARATOR)
+                lines.add("$operator : $joined")
+                entries.add(CarDetailListEntry(title = operator, text = joined))
             }
         }
-        val text = lines.joinToString("\n").take(MAX_DETAIL_TEXT_CHARS)
+        val text = lines.joinToString("\n")
         if (text.isBlank()) return null
         val titleRes = if (allIds.size <= 1) {
             R.string.car_technical_arcep_id_singular
         } else {
             R.string.car_technical_arcep_ids
         }
-        return carContext.getString(titleRes) to text
+        return buildDetailRow(carContext.getString(titleRes), text, entries, lineCount = lines.size)
     }
 
-    private fun azimuthRow(grouped: Map<String, List<LocalisationEntity>>): Pair<String, String>? {
+    private fun azimuthRow(grouped: Map<String, List<LocalisationEntity>>): Row? {
         val lines = mutableListOf<String>()
+        val entries = mutableListOf<CarDetailListEntry>()
         var totalAzimuthCount = 0
         grouped.forEach { (operator, antennas) ->
             val angles = antennas.flatMap { antenna ->
@@ -180,7 +193,9 @@ class CarSiteTechnicalDetailScreen(
                 .distinct()
             if (angles.isNotEmpty()) {
                 totalAzimuthCount += angles.size
-                lines.add("$operator : ${angles.joinToString(DETAIL_SEPARATOR) { "$it°" }}")
+                val joined = angles.joinToString(DETAIL_SEPARATOR) { "$it°" }
+                lines.add("$operator : $joined")
+                entries.add(CarDetailListEntry(title = operator, text = joined))
             }
         }
         val text = if (lines.isNotEmpty()) {
@@ -189,14 +204,15 @@ class CarSiteTechnicalDetailScreen(
             val fallbackAngles = site.azimuths.flatMap { parseAzimuthTokens(it) }.distinct()
             totalAzimuthCount = fallbackAngles.size
             fallbackAngles.joinToString(DETAIL_SEPARATOR) { "$it°" }
-        }.take(MAX_DETAIL_TEXT_CHARS)
+        }
         if (text.isBlank()) return null
         val titleRes = if (totalAzimuthCount <= 1) R.string.car_technical_azimuth else R.string.car_technical_azimuths
-        return carContext.getString(titleRes) to text
+        return buildDetailRow(carContext.getString(titleRes), text, entries, lineCount = lines.size)
     }
 
-    private fun statusRow(grouped: Map<String, List<LocalisationEntity>>): Pair<String, String>? {
+    private fun statusRow(grouped: Map<String, List<LocalisationEntity>>): Row? {
         val lines = mutableListOf<String>()
+        val entries = mutableListOf<CarDetailListEntry>()
         val allStatuses = linkedSetOf<String>()
         if (site.statusesByOperator.isNotEmpty()) {
             site.statusesByOperator.forEach { (rawOp, statuses) ->
@@ -204,7 +220,9 @@ class CarSiteTechnicalDetailScreen(
                 if (cleanStatuses.isNotEmpty()) {
                     allStatuses.addAll(cleanStatuses)
                     val opLabel = formatOperatorDisplayName(rawOp).ifBlank { rawOp }
-                    lines.add("$opLabel : ${cleanStatuses.joinToString(DETAIL_SEPARATOR)}")
+                    val joined = cleanStatuses.joinToString(DETAIL_SEPARATOR)
+                    lines.add("$opLabel : $joined")
+                    entries.add(CarDetailListEntry(title = opLabel, text = joined))
                 }
             }
         } else {
@@ -212,7 +230,9 @@ class CarSiteTechnicalDetailScreen(
                 val statuses = antennas.mapNotNull { it.statut?.trim()?.takeIf(String::isNotBlank) }.distinct()
                 if (statuses.isNotEmpty()) {
                     allStatuses.addAll(statuses)
-                    lines.add("$operator : ${statuses.joinToString(DETAIL_SEPARATOR)}")
+                    val joined = statuses.joinToString(DETAIL_SEPARATOR)
+                    lines.add("$operator : $joined")
+                    entries.add(CarDetailListEntry(title = operator, text = joined))
                 }
             }
         }
@@ -221,14 +241,30 @@ class CarSiteTechnicalDetailScreen(
         } else {
             allStatuses.addAll(site.statuses)
             site.statuses.joinToString(DETAIL_SEPARATOR)
-        }.take(MAX_DETAIL_TEXT_CHARS)
+        }
         if (text.isBlank()) return null
         val titleRes = if (allStatuses.size <= 1) R.string.car_technical_status_singular else R.string.car_technical_status
-        return carContext.getString(titleRes) to text
+        return buildDetailRow(carContext.getString(titleRes), text, entries, lineCount = lines.size)
     }
 
-    private fun Pair<String, String>.toRow(): Row {
-        return Row.Builder().setTitle(first).addText(second).build()
+    private fun buildDetailRow(
+        title: String,
+        text: String,
+        entries: List<CarDetailListEntry>,
+        lineCount: Int = entries.size
+    ): Row {
+        val builder = Row.Builder()
+            .setTitle(title)
+            .addText(text.take(MAX_DETAIL_TEXT_CHARS))
+        if (entries.isNotEmpty() && (lineCount > 2 || text.length > OVERFLOW_TEXT_THRESHOLD)) {
+            builder
+                .setBrowsable(true)
+                .setOnClickListener {
+                    carContext.getCarService(ScreenManager::class.java)
+                        .push(CarSiteDetailListScreen(carContext, title, entries))
+                }
+        }
+        return builder.build()
     }
 
     private fun frequencyRow(): Row? {

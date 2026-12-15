@@ -35,6 +35,9 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import fr.geotower.R
 import fr.geotower.data.AnfrRepository
+import fr.geotower.services.CarActiveScreen
+import fr.geotower.services.CarCommand
+import fr.geotower.services.CarPhoneSyncBridge
 import fr.geotower.utils.AppFileLog
 import fr.geotower.utils.AppConfig
 import kotlinx.coroutines.CancellationException
@@ -68,6 +71,7 @@ class CarAntennaMapScreen(
     private var lastVisibleStartIndex: Int? = null
     private var refreshJob: Job? = null
     private var locationUpdateJob: Job? = null
+    private var syncCommandJob: Job? = null
     private var lastLoadedLocation: Location? = null
     private val fusedLocationClient = LocationServices.getFusedLocationProviderClient(carContext)
     private val locationCallback = object : LocationCallback() {
@@ -98,12 +102,15 @@ class CarAntennaMapScreen(
         loadSites()
                 }
                 startLocationUpdates()
+                startSyncCommandListener()
             }
 
             override fun onStop(owner: LifecycleOwner) {
                 stopLocationUpdates()
                 refreshJob?.cancel()
                 refreshJob = null
+                syncCommandJob?.cancel()
+                syncCommandJob = null
                 surfaceController.pause()
             }
 
@@ -118,6 +125,34 @@ class CarAntennaMapScreen(
         })
         loadPreviewLocation()
         loadSites()
+    }
+
+    private fun startSyncCommandListener() {
+        syncCommandJob?.cancel()
+        syncCommandJob = screenScope.launch {
+            CarPhoneSyncBridge.commands.collect { command ->
+                when (command) {
+                    CarCommand.RefreshCar -> manualRefreshLocationAndMap()
+                    CarCommand.RefreshMapConfig -> {
+                        surfaceController.refreshThemeIfNeeded()
+                        manualRefreshLocationAndMap()
+                    }
+                    is CarCommand.SetTrackNearest -> {
+                        trackNearest = command.enabled
+                        if (trackNearest) {
+                            lastVisibleStartIndex = null
+                            (state as? CarSitesLoadResult.Loaded)?.sites?.firstOrNull()?.let { nearest ->
+                                selectedSiteId = nearest.idAnfr
+                                surfaceController.selectSite(nearest)
+                            }
+                        }
+                        CarPhoneSyncBridge.updateContext { it.copy(trackNearest = trackNearest) }
+                        invalidate()
+                    }
+                    else -> Unit
+                }
+            }
+        }
     }
 
     @android.annotation.SuppressLint("MissingPermission")
@@ -320,6 +355,14 @@ class CarAntennaMapScreen(
             shownSites.firstOrNull { it.idAnfr == selectedSiteId } ?: shownSites.firstOrNull()
         }
         selectedSiteId = activeSite?.idAnfr
+        CarPhoneSyncBridge.updateContext {
+            it.copy(
+                screen = CarActiveScreen.MAP,
+                selectedSite = activeSite ?: it.selectedSite,
+                nearbySiteCount = sites.size,
+                trackNearest = trackNearest
+            )
+        }
         surfaceController.setSites(shownSites, selectedSite = activeSite)
 
         val itemList = ItemList.Builder()

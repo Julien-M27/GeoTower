@@ -1453,6 +1453,9 @@ object AppConfig {
             .putBoolean("show_bouygues", showBouygues.value)
             .putBoolean("show_free", showFree.value)
             .apply()
+        if (fr.geotower.services.CarSessionStatus.isActive.value) {
+            fr.geotower.services.CarPhoneSyncBridge.sendCommand(fr.geotower.services.CarCommand.RefreshMapConfig)
+        }
     }
 
     fun saveSelectedSignalQuestCoverageOperatorKeys(prefs: SharedPreferences, keys: Set<String>) {

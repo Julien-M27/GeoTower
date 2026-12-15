@@ -1354,6 +1354,11 @@ class MainActivity : ComponentActivity() {
                                             navController.navigate("map?tripId=${Uri.encode(id)}")
                                         },
                                         onFollowTrip = { id ->
+                                            if (fr.geotower.services.CarSessionStatus.isActive.value) {
+                                                fr.geotower.services.CarPhoneSyncBridge.sendCommand(
+                                                    fr.geotower.services.CarCommand.StartTripOnCar(id)
+                                                )
+                                            }
                                             navController.navigate(
                                                 "map?tripId=${Uri.encode(id)}&tripMode=follow"
                                             )

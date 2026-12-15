@@ -10,6 +10,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -85,6 +86,7 @@ import fr.geotower.data.workers.LocalDbBuildWorker
 import fr.geotower.data.workers.OperationPauseStore
 import fr.geotower.data.workers.RadioDatabaseDownloadWorker
 import fr.geotower.ui.theme.LocalGeoTowerUiSizing
+import fr.geotower.services.CarPhoneSyncBridge
 import fr.geotower.services.CarSessionStatus
 import fr.geotower.ui.theme.LocalGeoTowerUiStyle
 import fr.geotower.utils.AppConfig
@@ -384,6 +386,8 @@ fun HomeStatusBanners(
     val isDbUnavailable = effectiveDbMissing || effectiveDbInvalid
     val isDbBannerVisible = isDbUnavailable || effectiveUpdateAvailable || isDownloading || isGeneratingDb
     val isCarActive by CarSessionStatus.isActive.collectAsState()
+    val carLiveContext by CarPhoneSyncBridge.liveContext.collectAsState()
+    var showCarControlSheet by remember { mutableStateOf(false) }
     val hideHomeLogo = isDbBannerVisible || isServerUnreachable || isCarActive
 
     val languageTag = LocalConfiguration.current.locales[0]?.toLanguageTag()
@@ -567,6 +571,7 @@ fun HomeStatusBanners(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = sizing.spacing(8.dp))
+                    .clickable { showCarControlSheet = true }
             ) {
                 Row(
                     modifier = Modifier.padding(sizing.spacing(16.dp)),
@@ -579,13 +584,28 @@ fun HomeStatusBanners(
                         tint = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                     Spacer(modifier = Modifier.width(sizing.spacing(12.dp)))
-                    Text(
-                        text = stringResource(R.string.home_banner_android_auto_active),
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.home_banner_android_auto_active),
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = formatCarLiveSubtitle(context, carLiveContext),
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
                 }
             }
+        }
+
+        if (showCarControlSheet && isCarActive) {
+            CarControlBottomSheet(
+                navController = navController,
+                liveContext = carLiveContext,
+                onDismiss = { showCarControlSheet = false }
+            )
         }
 
         AnimatedVisibility(

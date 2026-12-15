@@ -164,6 +164,14 @@ class MapViewModel(
     private val _adminAreaStatsAntennas = MutableStateFlow<List<LocalisationEntity>>(emptyList())
     val adminAreaStatsAntennas = _adminAreaStatsAntennas.asStateFlow()
 
+    private val _viewportCenter = MutableStateFlow<Pair<Double, Double>?>(null)
+    val viewportCenter = _viewportCenter.asStateFlow()
+
+    fun updateViewportCenter(lat: Double, lon: Double) {
+        if (!lat.isFinite() || !lon.isFinite()) return
+        _viewportCenter.value = lat to lon
+    }
+
     private val _isAdminAreaStatsLoading = MutableStateFlow(false)
     val isAdminAreaStatsLoading = _isAdminAreaStatsLoading.asStateFlow()
 
@@ -185,6 +193,7 @@ class MapViewModel(
     private var isCityLocked = false
 
     fun loadAntennasForCity(latNorth: Double, lonEast: Double, latSouth: Double, lonWest: Double, polygons: List<List<GeoPoint>>) {
+        updateViewportCenter((latNorth + latSouth) / 2.0, (lonEast + lonWest) / 2.0)
         searchJob?.cancel()
         cityPolygons = polygons
         isCityLocked = true // ✅ ON VERROUILLE LE CHARGEMENT AUTOMATIQUE
@@ -304,6 +313,7 @@ class MapViewModel(
     }
 
     fun loadAntennasInBox(zoom: Double, latNorth: Double, lonEast: Double, latSouth: Double, lonWest: Double) {
+        updateViewportCenter((latNorth + latSouth) / 2.0, (lonEast + lonWest) / 2.0)
         if (isCityLocked) return // ✅ MAGIQUE : Si on regarde une ville, on ne recalcule RIEN quand on bouge la carte !
 
         searchJob?.cancel()

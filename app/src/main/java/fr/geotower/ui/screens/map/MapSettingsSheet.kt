@@ -62,6 +62,7 @@ import fr.geotower.utils.MobileTechnologyOnly
 import fr.geotower.utils.MapDisplayPrefs
 import fr.geotower.utils.OperatorColorSpec
 import fr.geotower.utils.OperatorColors
+import fr.geotower.utils.OperatorZones
 import fr.geotower.utils.PowerProfile
 import fr.geotower.utils.FrequencyStatusPalette
 import fr.geotower.utils.ScreenPageTarget
@@ -86,7 +87,9 @@ private const val PREF_OPERATOR_FILTER_CANADA_EXPANDED = "map_operator_filter_ca
 @Composable
 fun MapSettingsSheet(
     onDismiss: () -> Unit,
-    onOpenFhMap: (() -> Unit)? = null
+    onOpenFhMap: (() -> Unit)? = null,
+    mapCenterLat: Double? = null,
+    mapCenterLon: Double? = null
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     val sizing = LocalGeoTowerUiStyle.current.sizing
@@ -109,7 +112,9 @@ fun MapSettingsSheet(
                 .settingsPopupFadingEdge(scrollState)
                 .verticalScroll(scrollState)
                 .padding(bottom = sizing.spacing(64.dp)),
-            onOpenFhMap = onOpenFhMap
+            onOpenFhMap = onOpenFhMap,
+            mapCenterLat = mapCenterLat,
+            mapCenterLon = mapCenterLon
         )
     }
 }
@@ -122,6 +127,8 @@ fun MapSettingsSheet(
 fun MapFiltersSidePane(
     onDismiss: () -> Unit,
     onOpenFhMap: (() -> Unit)? = null,
+    mapCenterLat: Double? = null,
+    mapCenterLon: Double? = null,
     modifier: Modifier = Modifier
 ) {
     val sizing = LocalGeoTowerUiStyle.current.sizing
@@ -149,7 +156,9 @@ fun MapFiltersSidePane(
                 .settingsPopupFadingEdge(scrollState)
                 .verticalScroll(scrollState)
                 .padding(bottom = sizing.spacing(64.dp)),
-            onOpenFhMap = onOpenFhMap
+            onOpenFhMap = onOpenFhMap,
+            mapCenterLat = mapCenterLat,
+            mapCenterLon = mapCenterLon
         )
     }
 }
@@ -164,7 +173,9 @@ fun MapFiltersSidePane(
 @Composable
 fun MapFiltersControls(
     modifier: Modifier = Modifier,
-    onOpenFhMap: (() -> Unit)? = null
+    onOpenFhMap: (() -> Unit)? = null,
+    mapCenterLat: Double? = null,
+    mapCenterLon: Double? = null
 ) {
     val sizing = LocalGeoTowerUiStyle.current.sizing
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -264,16 +275,40 @@ fun MapFiltersControls(
                     OperatorColors.specForKey(OperatorColors.BOUYGUES_KEY)?.copy(label = "Bouygues"),
                     OperatorColors.specForKey(OperatorColors.FREE_KEY)?.copy(label = "Free")
                 )
+                val activeOverseasZone = OperatorZones.detectOverseasZone(mapCenterLat, mapCenterLon)
+                val overseasGroupedOperators = OperatorZones.overseasGroups.map { group ->
+                    stringResource(group.labelResId) to group.operators()
+                }
                 val defaultOperatorKey = OperatorColors.keyFor(AppConfig.defaultOperator.value)
                 val defaultOperatorIsMetro = metroOperators.any { it.key == defaultOperatorKey }
                 val defaultOperatorIsOverseas = OperatorColors.overseas.any { it.key == defaultOperatorKey }
-                var isMetroExpanded by remember(defaultOperatorKey) {
-                    mutableStateOf(prefs.getBoolean(PREF_OPERATOR_FILTER_METRO_EXPANDED, defaultOperatorIsMetro))
+                var isCurrentZoneExpanded by remember(activeOverseasZone?.id) {
+                    mutableStateOf(true)
                 }
-                var isOverseasExpanded by remember(defaultOperatorKey) {
-                    mutableStateOf(prefs.getBoolean(PREF_OPERATOR_FILTER_OVERSEAS_EXPANDED, defaultOperatorIsOverseas))
+                var isMetroExpanded by remember(defaultOperatorKey, activeOverseasZone?.id) {
+                    mutableStateOf(
+                        if (activeOverseasZone != null) false
+                        else prefs.getBoolean(PREF_OPERATOR_FILTER_METRO_EXPANDED, defaultOperatorIsMetro)
+                    )
+                }
+                var isOverseasExpanded by remember(defaultOperatorKey, activeOverseasZone?.id) {
+                    mutableStateOf(
+                        if (activeOverseasZone != null) false
+                        else prefs.getBoolean(PREF_OPERATOR_FILTER_OVERSEAS_EXPANDED, defaultOperatorIsOverseas)
+                    )
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(sizing.spacing(12.dp))) {
+                    if (activeOverseasZone != null) {
+                        OperatorFilterGroup(
+                            title = "${stringResource(activeOverseasZone.labelResId)} · ${stringResource(R.string.operator_zone_current)}",
+                            operators = activeOverseasZone.operators(),
+                            selectedKeys = selectedOperatorKeys,
+                            isExpanded = isCurrentZoneExpanded,
+                            onExpandedChange = { isCurrentZoneExpanded = it },
+                            onSelectionChange = ::saveOperatorSelection
+                        )
+                    }
+
                     OperatorFilterGroup(
                         title = stringResource(R.string.operator_region_metro),
                         operators = metroOperators,
@@ -281,7 +316,9 @@ fun MapFiltersControls(
                         isExpanded = isMetroExpanded,
                         onExpandedChange = {
                             isMetroExpanded = it
-                            prefs.edit().putBoolean(PREF_OPERATOR_FILTER_METRO_EXPANDED, it).apply()
+                            if (activeOverseasZone == null) {
+                                prefs.edit().putBoolean(PREF_OPERATOR_FILTER_METRO_EXPANDED, it).apply()
+                            }
                         },
                         onSelectionChange = ::saveOperatorSelection
                     )
@@ -293,9 +330,12 @@ fun MapFiltersControls(
                         isExpanded = isOverseasExpanded,
                         onExpandedChange = {
                             isOverseasExpanded = it
-                            prefs.edit().putBoolean(PREF_OPERATOR_FILTER_OVERSEAS_EXPANDED, it).apply()
+                            if (activeOverseasZone == null) {
+                                prefs.edit().putBoolean(PREF_OPERATOR_FILTER_OVERSEAS_EXPANDED, it).apply()
+                            }
                         },
-                        onSelectionChange = ::saveOperatorSelection
+                        onSelectionChange = ::saveOperatorSelection,
+                        groupedOperators = overseasGroupedOperators
                     )
                 }
             } else {
@@ -843,7 +883,8 @@ fun OperatorFilterGroup(
     isExpanded: Boolean,
     onExpandedChange: (Boolean) -> Unit,
     onSelectionChange: (Set<String>) -> Unit,
-    singleSelection: Boolean = false
+    singleSelection: Boolean = false,
+    groupedOperators: List<Pair<String, List<OperatorColorSpec>>>? = null
 ) {
     val sizing = LocalGeoTowerUiStyle.current.sizing
     val selectedCount = operators.count { it.key in selectedKeys }
@@ -890,30 +931,42 @@ fun OperatorFilterGroup(
                     .fillMaxWidth()
                     .padding(top = sizing.spacing(12.dp))
             ) {
-                operators.chunked(2).forEach { rowOperators ->
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(sizing.spacing(12.dp)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        rowOperators.forEach { operator ->
-                            SelectableButton(
-                                label = operator.label,
-                                isSelected = operator.key in selectedKeys,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(sizing.component(OperatorFilterButtonHeight)),
-                                selectedColor = Color(operator.colorArgb)
-                            ) { selected ->
-                                val next = if (singleSelection) {
-                                    if (selected) setOf(operator.key) else emptySet()
-                                } else {
-                                    if (selected) selectedKeys + operator.key else selectedKeys - operator.key
+                val sections = groupedOperators ?: listOf(null to operators)
+                sections.forEach { (sectionTitle, sectionOperators) ->
+                    if (sectionTitle != null) {
+                        Text(
+                            text = sectionTitle,
+                            style = sizing.textStyle(MaterialTheme.typography.labelMedium),
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = sizing.spacing(4.dp))
+                        )
+                    }
+                    sectionOperators.chunked(2).forEach { rowOperators ->
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(sizing.spacing(12.dp)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            rowOperators.forEach { operator ->
+                                SelectableButton(
+                                    label = operator.label,
+                                    isSelected = operator.key in selectedKeys,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(sizing.component(OperatorFilterButtonHeight)),
+                                    selectedColor = Color(operator.colorArgb)
+                                ) { selected ->
+                                    val next = if (singleSelection) {
+                                        if (selected) setOf(operator.key) else emptySet()
+                                    } else {
+                                        if (selected) selectedKeys + operator.key else selectedKeys - operator.key
+                                    }
+                                    onSelectionChange(next)
                                 }
-                                onSelectionChange(next)
                             }
-                        }
-                        if (rowOperators.size == 1) {
-                            Spacer(modifier = Modifier.weight(1f))
+                            if (rowOperators.size == 1) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
                         }
                     }
                 }

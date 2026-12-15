@@ -15,6 +15,8 @@ import androidx.lifecycle.LifecycleOwner
 import fr.geotower.R
 import fr.geotower.data.trip.TripPlan
 import fr.geotower.data.trip.TripPlanStore
+import fr.geotower.services.CarActiveScreen
+import fr.geotower.services.CarPhoneSyncBridge
 
 private const val DEFAULT_TRIPS_LIST_LIMIT = 6
 
@@ -45,6 +47,7 @@ class CarTripsScreen(carContext: CarContext) : Screen(carContext) {
     }
 
     override fun onGetTemplate(): Template = carTemplateOrError(carContext, "CarTripsScreen") {
+        CarPhoneSyncBridge.updateContext { it.copy(screen = CarActiveScreen.TRIPS) }
         if (plans.isEmpty()) {
             return@carTemplateOrError MessageTemplate.Builder(carContext.getString(R.string.car_trips_empty))
                 .setTitle(carContext.getString(R.string.car_menu_trips))

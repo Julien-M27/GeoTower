@@ -30,6 +30,9 @@ import fr.geotower.data.trip.TripPlan
 import fr.geotower.data.trip.TripPlanStore
 import fr.geotower.data.trip.TripStep
 import fr.geotower.data.trip.computeTripFollowStatus
+import fr.geotower.services.CarActiveScreen
+import fr.geotower.services.CarCommand
+import fr.geotower.services.CarPhoneSyncBridge
 import fr.geotower.utils.AppFileLog
 import fr.geotower.utils.LocationHelper
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -58,6 +61,7 @@ class CarTripFollowScreen(
     private var currentLocation: Location? = initialKnownLocation()
     private var followStatus: TripFollowStatus? = null
     private var manualRefreshJob: Job? = null
+    private var syncJob: Job? = null
 
     private val locationCallback = object : LocationCallback() {
         override fun onLocationResult(result: LocationResult) {
@@ -77,11 +81,14 @@ class CarTripFollowScreen(
                     surfaceController.refreshThemeIfNeeded()
                 }
                 startLocationUpdates()
+                startSyncListeners()
                 recomputeFollowStatus(invalidateUi = true)
             }
 
             override fun onStop(owner: LifecycleOwner) {
                 stopLocationUpdates()
+                syncJob?.cancel()
+                syncJob = null
                 surfaceController.pause()
             }
 
@@ -92,6 +99,35 @@ class CarTripFollowScreen(
             }
         })
         recomputeFollowStatus(invalidateUi = false)
+    }
+
+    private fun startSyncListeners() {
+        syncJob?.cancel()
+        syncJob = screenScope.launch {
+            launch {
+                CarPhoneSyncBridge.tripUpdates.collect { updatedTripId ->
+                    if (updatedTripId == tripId) {
+                        plan = TripPlanStore.readOne(carContext, tripId)
+                        recomputeFollowStatus(invalidateUi = true)
+                    }
+                }
+            }
+            launch {
+                CarPhoneSyncBridge.commands.collect { command ->
+                    when (command) {
+                        CarCommand.RefreshCar -> {
+                            plan = TripPlanStore.readOne(carContext, tripId)
+                            recomputeFollowStatus(invalidateUi = true)
+                        }
+                        CarCommand.RefreshMapConfig -> {
+                            surfaceController.refreshThemeIfNeeded()
+                            recomputeFollowStatus(invalidateUi = true)
+                        }
+                        else -> Unit
+                    }
+                }
+            }
+        }
     }
 
     @SuppressLint("MissingPermission")
@@ -183,6 +219,15 @@ class CarTripFollowScreen(
 
         val nextIdx = followStatus?.nextStepIndex
             ?: currentPlan.steps.indexOfFirst { it.visitedAtMillis == null }.takeIf { it >= 0 }
+        CarPhoneSyncBridge.updateContext {
+            it.copy(
+                screen = CarActiveScreen.TRIP_FOLLOW,
+                activeTripId = currentPlan.id,
+                activeTripName = currentPlan.name,
+                activeTripStepNumber = nextIdx?.plus(1),
+                activeTripTotalSteps = currentPlan.steps.size
+            )
+        }
         val nextStep = nextIdx?.let { currentPlan.steps.getOrNull(it) }
         val paneBuilder = Pane.Builder()
 

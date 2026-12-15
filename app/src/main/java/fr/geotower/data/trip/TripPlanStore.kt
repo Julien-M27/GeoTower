@@ -43,6 +43,7 @@ object TripPlanStore {
         val index = plans.indexOfFirst { it.id == sanitized.id }
         val next = if (index >= 0) plans.toMutableList().apply { set(index, sanitized) } else plans + sanitized
         saveInternal(context.applicationContext, next)
+        fr.geotower.services.CarPhoneSyncBridge.notifyTripUpdated(sanitized.id)
     }
 
     /**

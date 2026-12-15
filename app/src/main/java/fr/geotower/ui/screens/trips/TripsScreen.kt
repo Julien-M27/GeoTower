@@ -58,6 +58,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -498,6 +499,8 @@ private fun TripCard(
     onDelete: () -> Unit
 ) {
     val sizing = LocalGeoTowerUiStyle.current.sizing
+    val context = LocalContext.current
+    val isCarActive by fr.geotower.services.CarSessionStatus.isActive.collectAsState()
     var menuOpen by remember { mutableStateOf(false) }
 
     Card(
@@ -539,6 +542,26 @@ private fun TripCard(
                         .weight(1f)
                         .padding(start = sizing.spacing(8.dp))
                 )
+                if (isCarActive && plan.steps.isNotEmpty()) {
+                    IconButton(
+                        onClick = {
+                            fr.geotower.services.CarPhoneSyncBridge.sendCommand(
+                                fr.geotower.services.CarCommand.StartTripOnCar(plan.id)
+                            )
+                            android.widget.Toast.makeText(
+                                context,
+                                context.getString(R.string.car_sent_to_android_auto),
+                                android.widget.Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.DirectionsCar,
+                            contentDescription = stringResource(R.string.car_send_to_android_auto),
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
                 Box {
                     IconButton(onClick = { menuOpen = true }) {
                         Icon(

@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PhotoLibrary
@@ -115,6 +116,12 @@ import fr.geotower.ui.components.GeoTowerNavigationBreadcrumbBar
 import fr.geotower.ui.components.GeoTowerPullToRefreshBox
 import fr.geotower.ui.components.InfoLine
 import fr.geotower.ui.components.MiniMapViewMode
+import fr.geotower.services.CarCommand
+import fr.geotower.services.CarPhoneSyncBridge
+import fr.geotower.services.CarSessionStatus
+import fr.geotower.ui.screens.car.CarSiteListItem
+import fr.geotower.ui.screens.car.CarSupportInfo
+import fr.geotower.ui.screens.car.formatCarOperatorName
 import fr.geotower.ui.components.RadioShareMenu
 import fr.geotower.ui.components.SupportShareMenu
 import fr.geotower.ui.components.PageScrollEdgeButtons
@@ -848,6 +855,76 @@ fun SupportDetailScreen(
                     backgroundColor = mainBgColor,
                     backEnabled = isSplitScreen || !safeBackNavigation.isLocked,
                     actions = {
+                        val isCarActive by CarSessionStatus.isActive.collectAsState()
+                        if (isCarActive && antennas.isNotEmpty()) {
+                            IconButton(
+                                onClick = {
+                                    safeClick {
+                                        val first = antennas.first()
+                                        val operators = antennas
+                                            .mapNotNull { it.operateur?.let(::formatCarOperatorName)?.takeIf(String::isNotBlank) }
+                                            .distinct()
+                                            .joinToString(", ")
+                                            .ifBlank { first.operateur.orEmpty() }
+                                        val anfrIds = antennas.map { it.idAnfr }.filter(String::isNotBlank).distinct()
+                                        val supportDetails = physique?.let { p ->
+                                            listOf(
+                                                CarSupportInfo(
+                                                    idSupport = p.idSupport,
+                                                    nature = p.natureSupport,
+                                                    owner = p.proprietaire,
+                                                    operator = operators.takeIf(String::isNotBlank),
+                                                    heightMeters = p.hauteur,
+                                                    azimuthsAndTypes = p.azimutsEtTypes
+                                                )
+                                            )
+                                        }.orEmpty()
+                                        val loc = userLocation ?: getLocalLastKnownLocation(context)
+                                        val computedDistanceMeters = if (loc != null) {
+                                            val res = FloatArray(1)
+                                            Location.distanceBetween(
+                                                loc.latitude,
+                                                loc.longitude,
+                                                first.latitude,
+                                                first.longitude,
+                                                res
+                                            )
+                                            res[0]
+                                        } else {
+                                            0f
+                                        }
+                                        val siteItem = CarSiteListItem(
+                                            idAnfr = first.idAnfr,
+                                            title = physique?.natureSupport?.takeIf(String::isNotBlank)
+                                                ?: context.getString(R.string.car_technical_support) + " n°$siteId",
+                                            subtitle = first.codeInsee.orEmpty(),
+                                            operators = operators,
+                                            distanceMeters = computedDistanceMeters,
+                                            latitude = first.latitude,
+                                            longitude = first.longitude,
+                                            userLatitude = loc?.latitude ?: first.latitude,
+                                            userLongitude = loc?.longitude ?: first.longitude,
+                                            antennas = antennas,
+                                            supportDetails = supportDetails,
+                                            anfrIds = anfrIds,
+                                            supportIds = listOfNotNull(physique?.idSupport?.takeIf(String::isNotBlank) ?: siteId)
+                                        )
+                                        CarPhoneSyncBridge.sendCommand(CarCommand.ShowSiteOnCar(siteItem))
+                                        Toast.makeText(
+                                            context,
+                                            context.getString(R.string.car_sent_to_android_auto),
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.DirectionsCar,
+                                    contentDescription = stringResource(R.string.car_send_to_android_auto),
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
                         fr.geotower.ui.components.PageCustomizationHint(
                             page = fr.geotower.utils.PageScrollPrefs.SUPPORT,
                             onOpenSettings = { safeClick { openPageCustomization() } }
