@@ -18,7 +18,10 @@ class OutageLocalConfig(private val prefs: SharedPreferences) {
 
     /** Mode de source pour les pannes : direct opérateurs (temps réel) ou journalier consolidé (Arcep). */
     var sourceMode: OutageSourceMode
-        get() = OutageSourceMode.fromKey(prefs.getString(KEY_SOURCE_MODE, OutageSourceMode.OPERATORS.key))
+        get() = OutageSourceMode.fromKey(
+            prefs.getString(fr.geotower.utils.AppConfig.PREF_OUTAGE_SOURCE_MODE, null)
+                ?: prefs.getString(KEY_SOURCE_MODE, OutageSourceMode.OPERATORS.key)
+        )
         set(value) = prefs.edit().putString(KEY_SOURCE_MODE, value.key).apply()
 
     /** Mode de source utilisé lors de la dernière génération réussie. */

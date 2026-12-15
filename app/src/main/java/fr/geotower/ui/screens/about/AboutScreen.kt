@@ -1883,10 +1883,11 @@ private fun readSitesHsState(context: Context): SitesHsState {
     val prefs = context.getSharedPreferences(OutageLocalConfig.PREFS_NAME, Context.MODE_PRIVATE)
     val config = OutageLocalConfig(prefs)
     val generatedLocally = AppConfig.outagesLocal()
+    val sourceMode = AppConfig.outageSourceMode.value
     return SitesHsState(
-        serverDate = OutageServerInfo.lastUpdate(prefs),
-        serverGeneratedAtMillis = if (generatedLocally) 0L else OutageServerInfo.generatedAtMillis(prefs),
-        localGeneratedAtMillis = if (generatedLocally) config.lastGeneratedAtMillis else 0L
+        serverDate = OutageServerInfo.lastUpdate(prefs, sourceMode),
+        serverGeneratedAtMillis = if (generatedLocally) 0L else OutageServerInfo.generatedAtMillis(prefs, sourceMode),
+        localGeneratedAtMillis = if (generatedLocally) config.getLastGeneratedAtMillis(sourceMode) else 0L
     )
 }
 

@@ -54,13 +54,18 @@ class CarSiteDetailScreen(
             )
             .build()
 
-        val titleRes = if (site.idAnfr.startsWith("CA-", ignoreCase = true)) {
-            R.string.site_isde_title
-        } else {
-            R.string.site_anfr_title
+        val screenTitle = when {
+            site.supportIds.isNotEmpty() ->
+                "${carContext.getString(R.string.car_technical_support)} n°${site.supportIds.first()}"
+            site.anfrIds.size > 1 ->
+                carContext.getString(R.string.appstrings_support_detail_title)
+            site.idAnfr.startsWith("CA-", ignoreCase = true) ->
+                carContext.getString(R.string.site_isde_title, site.idAnfr)
+            else ->
+                carContext.getString(R.string.site_anfr_title, site.idAnfr)
         }
         PaneTemplate.Builder(pane)
-            .setTitle(carContext.getString(titleRes, site.idAnfr))
+            .setTitle(screenTitle)
             .setHeaderAction(Action.BACK)
             .build()
     }

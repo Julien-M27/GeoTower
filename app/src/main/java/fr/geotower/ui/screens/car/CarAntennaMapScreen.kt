@@ -1,8 +1,17 @@
 package fr.geotower.ui.screens.car
 
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.os.Looper
 import android.text.Spannable
 import android.text.SpannableString
 import androidx.car.app.CarContext
+import com.google.android.gms.location.LocationCallback
+import com.google.android.gms.location.LocationRequest
+import com.google.android.gms.location.LocationResult
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
 import androidx.car.app.Screen
 import androidx.car.app.ScreenManager
 import androidx.car.app.constraints.ConstraintManager
@@ -55,7 +64,20 @@ class CarAntennaMapScreen(
     private val surfaceController = CarMapSurfaceController(carContext, screenScope)
     private var state: CarSitesLoadResult = CarSitesLoadResult.Loading
     private var selectedSiteId: String? = null
+    private var lastVisibleStartIndex: Int? = null
     private var refreshJob: Job? = null
+    private var locationUpdateJob: Job? = null
+    private var lastLoadedLocation: Location? = null
+    private val fusedLocationClient = LocationServices.getFusedLocationProviderClient(carContext)
+    private val locationCallback = object : LocationCallback() {
+        override fun onLocationResult(result: LocationResult) {
+            val location = result.lastLocation ?: return
+            onNewCarLocation(location)
+        }
+    }
+    private val gpsLocationListener = LocationListener { location ->
+        onNewCarLocation(location)
+    }
     private var templateRequestCount = 0L
     private var lifecycleEventCount = 0L
 
@@ -74,10 +96,11 @@ class CarAntennaMapScreen(
                     loadPreviewLocation()
         loadSites()
                 }
-                startPeriodicRefresh()
+                startLocationUpdates()
             }
 
             override fun onStop(owner: LifecycleOwner) {
+                stopLocationUpdates()
                 refreshJob?.cancel()
                 refreshJob = null
                 surfaceController.pause()
@@ -85,7 +108,9 @@ class CarAntennaMapScreen(
 
             override fun onDestroy(owner: LifecycleOwner) {
                 carLog("Carte: onDestroy #${++lifecycleEventCount} (${mapDiagnosticState()})")
+                stopLocationUpdates()
                 refreshJob?.cancel()
+                locationUpdateJob?.cancel()
                 surfaceController.destroy()
                 screenScope.cancel()
             }
@@ -94,21 +119,63 @@ class CarAntennaMapScreen(
         loadSites()
     }
 
-    private fun startPeriodicRefresh() {
-        refreshJob?.cancel()
-        refreshJob = screenScope.launch {
-            while (isActive) {
-                delay(15_000L)
-                if (state !is CarSitesLoadResult.Loaded && state !is CarSitesLoadResult.Empty) continue
-                runCatching { sitesLoader.load() }.onSuccess { result ->
-                    if (result is CarSitesLoadResult.Loaded) {
-                        val current = (state as? CarSitesLoadResult.Loaded)?.sites.orEmpty()
-                        if (hasSignificantCarSiteChanges(current, result.sites)) {
-                            state = result
-                            invalidate()
-                        }
-                    }
-                }
+    @android.annotation.SuppressLint("MissingPermission")
+    private fun startLocationUpdates() {
+        if (!hasCarLocationPermission(carContext)) return
+        runCatching {
+            val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 2_000L)
+                .setMinUpdateIntervalMillis(1_000L)
+                .setMinUpdateDistanceMeters(5f)
+                .build()
+            fusedLocationClient.requestLocationUpdates(request, locationCallback, Looper.getMainLooper())
+        }
+        runCatching {
+            val lm = carContext.getSystemService(android.content.Context.LOCATION_SERVICE) as? LocationManager
+            if (lm?.isProviderEnabled(LocationManager.GPS_PROVIDER) == true) {
+                lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2_000L, 5f, gpsLocationListener, Looper.getMainLooper())
+            }
+        }
+    }
+
+    private fun stopLocationUpdates() {
+        runCatching { fusedLocationClient.removeLocationUpdates(locationCallback) }
+        runCatching {
+            val lm = carContext.getSystemService(android.content.Context.LOCATION_SERVICE) as? LocationManager
+            lm?.removeUpdates(gpsLocationListener)
+        }
+    }
+
+    private fun onNewCarLocation(location: Location) {
+        val prev = lastLoadedLocation
+        if (prev != null && prev.distanceTo(location) < 5f) return
+        lastLoadedLocation = location
+        locationUpdateJob?.cancel()
+        locationUpdateJob = screenScope.launch {
+            runCatching { sitesLoader.loadAt(location) }.onSuccess { result ->
+                applyUpdatedSites(result)
+            }
+        }
+    }
+
+    private fun applyUpdatedSites(result: CarSitesLoadResult) {
+        if (result !is CarSitesLoadResult.Loaded) return
+        val current = (state as? CarSitesLoadResult.Loaded)?.sites.orEmpty()
+        val validNew = result.sites.filter(::hasValidCoordinates)
+        if (validNew.isEmpty()) return
+        val first = validNew.first()
+        lastLoadedLocation = Location("car").apply {
+            latitude = first.userLatitude
+            longitude = first.userLongitude
+        }
+        if (current.isEmpty() || hasSignificantCarSiteChanges(current, validNew)) {
+            val listChanged = current.isEmpty() || hasSignificantCarListChanges(current, validNew)
+            state = CarSitesLoadResult.Loaded(validNew)
+            val shown = validNew.take(DEFAULT_MAP_PLACE_LIMIT)
+            val active = shown.firstOrNull { it.idAnfr == selectedSiteId } ?: shown.firstOrNull()
+            selectedSiteId = active?.idAnfr
+            surfaceController.setSites(shown, selectedSite = active)
+            if (listChanged) {
+                invalidate()
             }
         }
     }
@@ -230,6 +297,18 @@ class CarAntennaMapScreen(
         surfaceController.setSites(shownSites, selectedSite = activeSite)
 
         val itemList = ItemList.Builder()
+            .setOnItemsVisibilityChangedListener { startIndex, _ ->
+                val previousStart = lastVisibleStartIndex
+                lastVisibleStartIndex = startIndex
+                if (previousStart != null && previousStart != startIndex) {
+                    val scrolledSite = shownSites.getOrNull(startIndex) ?: return@setOnItemsVisibilityChangedListener
+                    if (scrolledSite.idAnfr != selectedSiteId) {
+                        selectedSiteId = scrolledSite.idAnfr
+                        surfaceController.selectSite(scrolledSite)
+                        invalidate()
+                    }
+                }
+            }
         shownSites.forEach { site ->
             val isSelected = site.idAnfr == selectedSiteId
             val rowTitle = if (isSelected) "▶ ${site.title}" else site.title

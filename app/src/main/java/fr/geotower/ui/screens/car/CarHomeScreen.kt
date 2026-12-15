@@ -42,6 +42,15 @@ class CarHomeScreen(
             )
             .addItem(
                 GridItem.Builder()
+                    .setTitle(carContext.getString(R.string.car_menu_trips))
+                    .setImage(carMenuIcon(carContext, R.drawable.ic_car_trips), GridItem.IMAGE_TYPE_ICON)
+                    .setOnClickListener {
+                        screenManager.push(CarTripsScreen(carContext))
+                    }
+                    .build()
+            )
+            .addItem(
+                GridItem.Builder()
                     .setTitle(carContext.getString(R.string.car_menu_settings))
                     .setImage(carMenuIcon(carContext, R.drawable.ic_car_settings), GridItem.IMAGE_TYPE_ICON)
                     .setOnClickListener {

@@ -51,6 +51,10 @@ internal class CarNearbySitesLoader(
         val location = getCarLocation()
             ?: return CarSitesLoadResult.Error(carContext.getString(R.string.car_location_unavailable))
 
+        return loadAt(location)
+    }
+
+    suspend fun loadAt(location: Location): CarSitesLoadResult {
         val sites = withContext(Dispatchers.IO) {
             val rawNearest = repository.getNearest100(location.latitude, location.longitude)
             fr.geotower.data.hidden.HiddenSitesStore.filter(carContext, rawNearest)
@@ -241,7 +245,22 @@ internal class CarNearbySitesLoader(
                 }
             }
         }
-        return result.mapValues { it.value.toList() }
+        return result.mapValues { (_, values) ->
+            values.sortedWith(compareBy<String>(
+                { statusSortPriority(it) },
+                { it }
+            ))
+        }
+    }
+
+    private fun statusSortPriority(status: String): Int {
+        val lower = status.lowercase(java.util.Locale.ROOT)
+        return when {
+            lower.contains("en service") -> 0
+            lower.contains("opérationnel") || lower.contains("operationnel") -> 1
+            lower.contains("projet") -> 2
+            else -> 3
+        }
     }
 
     private fun buildFrequenciesByOperator(

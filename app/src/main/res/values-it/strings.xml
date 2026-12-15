@@ -355,6 +355,14 @@
     <string name="car_map_user_and_antenna">Io + Antenna</string>
     <string name="car_menu_layers">Livelli</string>
     <string name="car_menu_settings">Impostazioni</string>
+    <string name="car_menu_trips">Percorsi</string>
+    <string name="car_trips_empty">Nessun percorso salvato. Crea prima un percorso sul telefono.</string>
+    <string name="car_trip_step_progress">Tappa %1$d / %2$d</string>
+    <string name="car_trip_remaining">Rimanente</string>
+    <string name="car_trip_validate_step">Completa tappa</string>
+    <string name="car_trip_completed">Percorso completato</string>
+    <string name="car_trip_step_fallback">Tappa %1$d</string>
+    <string name="home_banner_android_auto_active">Android Auto è attualmente in uso</string>
     <string name="car_menu_layers_description">Stile mappa</string>
     <string name="car_layers_title">Livello mappa</string>
     <string name="car_layer_osm">OpenStreetMap</string>
@@ -391,6 +399,8 @@
     <string name="car_technical_technology">Tecnologia</string>
     <string name="car_technical_support">Supporto</string>
     <string name="car_technical_id_singular">Identificativo ANFR</string>
+    <string name="car_technical_arcep_id_singular">Identificativo ARCEP</string>
+    <string name="car_technical_arcep_ids">Identificativi ARCEP</string>
     <string name="car_technical_id_isde_singular">Identificativo ISED</string>
     <string name="car_technical_azimuth">Azimut</string>
     <string name="car_technical_azimuths">Azimut</string>
@@ -3096,6 +3106,7 @@
     <string name="appstrings_release_v2142_summary_speedtests_ocr_max_priority_and_raw_text">Priorità alle velocità principali rispetto ai picchi MAX in OCR e visualizzazione del testo OCR rilevato nei dettagli</string>
     <string name="appstrings_release_v2143_summary_speedtests_ocr_dual_pass_and_decimals">Doppia passata OCR in scala ridotta per le cifre grandi e normalizzazione dei decimali spaziati negli speedtest</string>
     <string name="appstrings_release_v2144_summary_speedtests_map_thumbnails_and_translations">Miniature cliccabili degli speedtest sulla mappa, condivisione e copia OCR, e traduzioni complete dell\'interfaccia</string>
+    <string name="appstrings_release_v2185_summary_android_auto_trips_arcep_and_outage_source">Android Auto: monitoraggio dei percorsi passo dopo passo, ID ARCEP nei dettagli tecnici, banner di sessione attiva sul telefono e sincronizzazione della sorgente guasti</string>
     <string name="appstrings_release_v2184_summary_android_auto_freq_screen_and_fast_map">Android Auto: schermata dedicata per elenchi lunghi di frequenze e visualizzazione immediata della mappa dalla cache</string>
     <string name="appstrings_release_v2183_summary_android_auto_freqs_and_satellite_contrast">Android Auto: frequenze ordinate per operatore nei dettagli tecnici e contorni ad alto contrasto degli azimut su mappa satellitare</string>
     <string name="appstrings_release_v2182_summary_android_auto_settings_and_accent">Android Auto: riquadro Impostazioni nella schermata iniziale, indicatore utente nel colore del tema e mappa più fluida</string>

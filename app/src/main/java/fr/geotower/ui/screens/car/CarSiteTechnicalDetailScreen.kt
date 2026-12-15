@@ -41,6 +41,7 @@ class CarSiteTechnicalDetailScreen(
             technologyRow(groupedAntennas)?.toRow(),
             supportRow()?.toRow(),
             anfrIdRow(groupedAntennas)?.toRow(),
+            arcepIdRow(groupedAntennas)?.toRow(),
             azimuthRow(groupedAntennas)?.toRow(),
             statusRow(groupedAntennas)?.toRow(),
             frequencyRow()
@@ -144,6 +145,26 @@ class CarSiteTechnicalDetailScreen(
             isIsde -> R.string.car_technical_ids_isde
             allIds.size <= 1 -> R.string.car_technical_id_singular
             else -> R.string.car_technical_ids
+        }
+        return carContext.getString(titleRes) to text
+    }
+
+    private fun arcepIdRow(grouped: Map<String, List<LocalisationEntity>>): Pair<String, String>? {
+        val lines = mutableListOf<String>()
+        val allIds = linkedSetOf<String>()
+        grouped.forEach { (operator, antennas) ->
+            val ids = antennas.mapNotNull { it.arcepNidt?.trim()?.takeIf(String::isNotBlank) }.distinct()
+            if (ids.isNotEmpty()) {
+                allIds.addAll(ids)
+                lines.add("$operator : ${ids.joinToString(DETAIL_SEPARATOR)}")
+            }
+        }
+        val text = lines.joinToString("\n").take(MAX_DETAIL_TEXT_CHARS)
+        if (text.isBlank()) return null
+        val titleRes = if (allIds.size <= 1) {
+            R.string.car_technical_arcep_id_singular
+        } else {
+            R.string.car_technical_arcep_ids
         }
         return carContext.getString(titleRes) to text
     }
@@ -262,17 +283,7 @@ class CarSiteTechnicalDetailScreen(
         return map
     }
 
-    private fun formatOperatorDisplayName(raw: String): String {
-        val trimmed = raw.trim()
-        if (trimmed.isBlank()) return ""
-        return when (trimmed.uppercase(Locale.ROOT)) {
-            "ORANGE" -> "Orange"
-            "SFR" -> "SFR"
-            "FREE MOBILE", "FREE" -> "Free"
-            "BOUYGUES TELECOM", "BOUYGUES" -> "Bouygues Telecom"
-            else -> trimmed.lowercase(Locale.ROOT).replaceFirstChar { it.titlecase(Locale.ROOT) }
-        }
-    }
+    private fun formatOperatorDisplayName(raw: String): String = formatCarOperatorName(raw)
 
     private fun formatSupportHeight(heightMeters: Double): String {
         if (AppConfig.distanceUnit.intValue == 1) {

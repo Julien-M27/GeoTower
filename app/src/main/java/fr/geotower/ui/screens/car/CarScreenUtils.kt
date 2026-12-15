@@ -83,6 +83,34 @@ internal fun hasSignificantCarSiteChanges(
     val prevTop = previous.take(limit)
     val nextTop = updated.take(limit)
     if (prevTop.size != nextTop.size) return true
+    val prevFirst = prevTop.firstOrNull()
+    val nextFirst = nextTop.firstOrNull()
+    if (prevFirst != null && nextFirst != null) {
+        val userMovedMeters = calculateCarDistance(
+            prevFirst.userLatitude,
+            prevFirst.userLongitude,
+            nextFirst.userLatitude,
+            nextFirst.userLongitude
+        )
+        if (userMovedMeters >= 10f) return true
+    }
+    for (i in prevTop.indices) {
+        val oldItem = prevTop[i]
+        val newItem = nextTop[i]
+        if (oldItem.idAnfr != newItem.idAnfr) return true
+        if (kotlin.math.abs(oldItem.distanceMeters - newItem.distanceMeters) >= 20f) return true
+    }
+    return false
+}
+
+internal fun hasSignificantCarListChanges(
+    previous: List<CarSiteListItem>,
+    updated: List<CarSiteListItem>,
+    limit: Int = 6
+): Boolean {
+    val prevTop = previous.take(limit)
+    val nextTop = updated.take(limit)
+    if (prevTop.size != nextTop.size) return true
     for (i in prevTop.indices) {
         val oldItem = prevTop[i]
         val newItem = nextTop[i]
@@ -118,10 +146,22 @@ internal fun calculateCarDistance(
     return result[0]
 }
 
+internal fun formatCarOperatorName(raw: String): String {
+    val trimmed = raw.trim()
+    if (trimmed.isBlank()) return ""
+    return when (trimmed.uppercase(Locale.ROOT)) {
+        "ORANGE" -> "Orange"
+        "SFR" -> "SFR"
+        "FREE MOBILE", "FREE" -> "Free"
+        "BOUYGUES TELECOM", "BOUYGUES" -> "Bouygues Telecom"
+        else -> trimmed.lowercase(Locale.ROOT).replaceFirstChar { it.titlecase(Locale.ROOT) }
+    }
+}
+
 internal fun LocalisationEntity.operatorSummary(context: Context): String {
     return operateur
         ?.split(Regex("[/,\\-]"))
-        ?.map { it.trim().uppercase(Locale.ROOT) }
+        ?.map { formatCarOperatorName(it) }
         ?.filter { it.isNotEmpty() }
         ?.distinct()
         ?.joinToString(", ")

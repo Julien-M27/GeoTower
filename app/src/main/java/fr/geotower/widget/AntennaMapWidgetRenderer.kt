@@ -78,6 +78,14 @@ data class WidgetMapImagePaths(
     val squareExpandedPath: String
 )
 
+data class WidgetRouteStepData(
+    val number: Int,
+    val latitude: Double,
+    val longitude: Double,
+    val visited: Boolean,
+    val isNext: Boolean
+)
+
 data class WidgetMapRenderOptions(
     val defaultOperator: String,
     val showAzimuths: Boolean,
@@ -88,7 +96,11 @@ data class WidgetMapRenderOptions(
     /** Cible optionnelle (lat, lon) pour tracer la ligne directe depuis la position utilisateur. */
     val userPathTarget: Pair<Double, Double>? = null,
     /** Couleur ARGB optionnelle du point de localisation et du trait vers l'antenne. */
-    val userLocationColor: Int? = null
+    val userLocationColor: Int? = null,
+    /** Segments du trajet (liste de polylignes lat/lon) à afficher sur la carte voiture. */
+    val routeSegments: List<List<Pair<Double, Double>>> = emptyList(),
+    /** Étapes numérotées du trajet à dessiner sur la carte voiture. */
+    val routeSteps: List<WidgetRouteStepData> = emptyList()
 )
 
 /** Caméra persistante de la carte voiture, exprimée en centre géographique et niveau de zoom. */
@@ -370,6 +382,20 @@ object AntennaMapWidgetRenderer {
                     AppFileLog.e(MAP_RENDER_LOG_TAG, "Rendu des tuiles en échec", it)
                 }
             }
+            if (options.routeSegments.isNotEmpty()) {
+                runCatching {
+                    drawRouteSegments(
+                        canvas = canvas,
+                        viewport = viewport,
+                        segments = options.routeSegments,
+                        density = density,
+                        accentColor = options.userLocationColor
+                    )
+                }.onFailure {
+                    tileTrace.failure("drawRouteSegments:${it.javaClass.simpleName}")
+                    AppFileLog.e(MAP_RENDER_LOG_TAG, "Rendu du tracé de trajet en échec", it)
+                }
+            }
             if (options.userPathTarget != null) {
                 runCatching {
                     drawUserPathLine(
@@ -407,6 +433,20 @@ object AntennaMapWidgetRenderer {
             } else {
                 tileTrace.failure("drawSites:diagnosticDésactivé")
                 AppFileLog.i(MAP_RENDER_LOG_TAG, "Dessin des sites désactivé pour ce rendu de diagnostic")
+            }
+            if (options.routeSteps.isNotEmpty()) {
+                runCatching {
+                    drawRouteSteps(
+                        canvas = canvas,
+                        viewport = viewport,
+                        steps = options.routeSteps,
+                        density = density,
+                        accentColor = options.userLocationColor
+                    )
+                }.onFailure {
+                    tileTrace.failure("drawRouteSteps:${it.javaClass.simpleName}")
+                    AppFileLog.e(MAP_RENDER_LOG_TAG, "Rendu des étapes du trajet en échec", it)
+                }
             }
             runCatching {
                 drawUserMarker(
@@ -1061,6 +1101,81 @@ object AntennaMapWidgetRenderer {
         }
     }
 
+    private fun drawRouteSegments(
+        canvas: Canvas,
+        viewport: WidgetViewport,
+        segments: List<List<Pair<Double, Double>>>,
+        density: Float,
+        accentColor: Int?
+    ) {
+        val baseColor = accentColor ?: Color.rgb(33, 150, 243)
+        val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 9f * density
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+            color = Color.argb(225, 255, 255, 255)
+        }
+        val routePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 5.5f * density
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+            color = ColorUtils.setAlphaComponent(baseColor, 235)
+        }
+        segments.forEach { points ->
+            if (points.size < 2) return@forEach
+            val path = android.graphics.Path()
+            points.forEachIndexed { index, (lat, lon) ->
+                val x = viewport.projectX(lon)
+                val y = viewport.projectY(lat)
+                if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            }
+            canvas.drawPath(path, borderPaint)
+            canvas.drawPath(path, routePaint)
+        }
+    }
+
+    private fun drawRouteSteps(
+        canvas: Canvas,
+        viewport: WidgetViewport,
+        steps: List<WidgetRouteStepData>,
+        density: Float,
+        accentColor: Int?
+    ) {
+        val nextColor = accentColor ?: Color.rgb(33, 150, 243)
+        val visitedColor = Color.rgb(46, 125, 50)
+        val pendingColor = Color.rgb(96, 125, 139)
+        val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 3f * density
+            color = Color.WHITE
+        }
+        val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+        }
+        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.DEFAULT_BOLD
+            textSize = 14f * density
+        }
+        steps.forEach { step ->
+            val x = viewport.projectX(step.longitude)
+            val y = viewport.projectY(step.latitude)
+            val radius = if (step.isNext) 18f * density else 14f * density
+            fillPaint.color = when {
+                step.visited -> visitedColor
+                step.isNext -> nextColor
+                else -> pendingColor
+            }
+            canvas.drawCircle(x, y, radius, fillPaint)
+            canvas.drawCircle(x, y, radius, strokePaint)
+            val textY = y - (textPaint.ascent() + textPaint.descent()) / 2f
+            canvas.drawText(step.number.toString(), x, textY, textPaint)
+        }
+    }
+
     private fun drawUserPathLine(
         canvas: Canvas,
         userX: Float,
@@ -1073,15 +1188,15 @@ object AntennaMapWidgetRenderer {
         val baseColor = accentColor ?: Color.rgb(72, 166, 255)
         val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            strokeWidth = 5.5f * density
+            strokeWidth = 8f * density
             strokeCap = Paint.Cap.ROUND
-            color = Color.argb(210, 255, 255, 255)
+            color = Color.argb(225, 255, 255, 255)
         }
         val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            strokeWidth = 3.2f * density
+            strokeWidth = 4.5f * density
             strokeCap = Paint.Cap.ROUND
-            color = ColorUtils.setAlphaComponent(baseColor, 230)
+            color = ColorUtils.setAlphaComponent(baseColor, 240)
         }
         canvas.drawLine(userX, userY, targetX, targetY, shadowPaint)
         canvas.drawLine(userX, userY, targetX, targetY, linePaint)

@@ -26,6 +26,7 @@ import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Language
@@ -84,6 +85,7 @@ import fr.geotower.data.workers.LocalDbBuildWorker
 import fr.geotower.data.workers.OperationPauseStore
 import fr.geotower.data.workers.RadioDatabaseDownloadWorker
 import fr.geotower.ui.theme.LocalGeoTowerUiSizing
+import fr.geotower.services.CarSessionStatus
 import fr.geotower.ui.theme.LocalGeoTowerUiStyle
 import fr.geotower.utils.AppConfig
 import fr.geotower.utils.AppLocale
@@ -381,7 +383,8 @@ fun HomeStatusBanners(
     val effectiveUpdateAvailable = isUpdateAvailable || isFrUpdateAvailable || isCaUpdateAvailable
     val isDbUnavailable = effectiveDbMissing || effectiveDbInvalid
     val isDbBannerVisible = isDbUnavailable || effectiveUpdateAvailable || isDownloading || isGeneratingDb
-    val hideHomeLogo = isDbBannerVisible || isServerUnreachable
+    val isCarActive by CarSessionStatus.isActive.collectAsState()
+    val hideHomeLogo = isDbBannerVisible || isServerUnreachable || isCarActive
 
     val languageTag = LocalConfiguration.current.locales[0]?.toLanguageTag()
     val announcement = featureFlags.homeAnnouncement
@@ -398,7 +401,8 @@ fun HomeStatusBanners(
         hideHomeLogo ||
         (readiness != LocationReadiness.Ready) ||
         isAnnouncementVisible ||
-        systemLanguageChangeNotice != null
+        systemLanguageChangeNotice != null ||
+        isCarActive
 
     LaunchedEffect(hideHomeLogo, hasBanner) {
         onBannerVisibilityChange?.invoke(hideHomeLogo, hasBanner)
@@ -547,6 +551,42 @@ fun HomeStatusBanners(
                 prefs.edit().putString(PREF_HOME_ANNOUNCEMENT_DISMISSED, dismissKey).apply()
             }
         )
+
+        AnimatedVisibility(
+            visible = isCarActive,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = sizing.spacing(12.dp), start = sizing.spacing(16.dp), end = sizing.spacing(16.dp))
+        ) {
+            Surface(
+                color = MaterialTheme.colorScheme.primaryContainer,
+                shape = RoundedCornerShape(16.dp),
+                shadowElevation = 2.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = sizing.spacing(8.dp))
+            ) {
+                Row(
+                    modifier = Modifier.padding(sizing.spacing(16.dp)),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.DirectionsCar,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                    Spacer(modifier = Modifier.width(sizing.spacing(12.dp)))
+                    Text(
+                        text = stringResource(R.string.home_banner_android_auto_active),
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
 
         AnimatedVisibility(
             visible = !isOnline,

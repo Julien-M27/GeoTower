@@ -480,6 +480,14 @@
     <string name="car_map_user_and_antenna">Route</string>
     <string name="car_menu_layers">Layers</string>
     <string name="car_menu_settings">Settings</string>
+    <string name="car_menu_trips">Trips</string>
+    <string name="car_trips_empty">No saved trips. Create a trip on your phone first.</string>
+    <string name="car_trip_step_progress">Step %1$d / %2$d</string>
+    <string name="car_trip_remaining">Remaining</string>
+    <string name="car_trip_validate_step">Complete step</string>
+    <string name="car_trip_completed">Trip completed</string>
+    <string name="car_trip_step_fallback">Step %1$d</string>
+    <string name="home_banner_android_auto_active">Android Auto is currently in use</string>
     <string name="car_menu_layers_description">Map style</string>
     <string name="car_layers_title">Map layer</string>
     <string name="car_layer_osm">OpenStreetMap</string>
@@ -516,6 +524,8 @@
     <string name="car_technical_technology">Technology</string>
     <string name="car_technical_support">Support</string>
     <string name="car_technical_id_singular">ANFR identifier</string>
+    <string name="car_technical_arcep_id_singular">ARCEP identifier</string>
+    <string name="car_technical_arcep_ids">ARCEP identifiers</string>
     <string name="car_technical_id_isde_singular">ISED identifier</string>
     <string name="car_technical_azimuth">Azimuth</string>
     <string name="car_technical_azimuths">Azimuths</string>
@@ -3109,6 +3119,7 @@
     <string name="appstrings_release_v2142_summary_speedtests_ocr_max_priority_and_raw_text">Prioritized main speed values over chart MAX peaks in OCR and added raw OCR text viewer in speedtest details</string>
     <string name="appstrings_release_v2143_summary_speedtests_ocr_dual_pass_and_decimals">Dual-scale OCR pass for large display digits and spaced decimal normalization in speedtests</string>
     <string name="appstrings_release_v2144_summary_speedtests_map_thumbnails_and_translations">Clickable speedtest thumbnails on the map, speedtest image sharing and OCR copy, and complete UI translations</string>
+    <string name="appstrings_release_v2185_summary_android_auto_trips_arcep_and_outage_source">Android Auto: new Trips screen with step-by-step follow, ARCEP IDs in technical details, active session banner on phone, and outage source mode sync</string>
     <string name="appstrings_release_v2184_summary_android_auto_freq_screen_and_fast_map">Android Auto: dedicated Frequencies screen for long lists and instant cached map display on antenna selection</string>
     <string name="appstrings_release_v2183_summary_android_auto_freqs_and_satellite_contrast">Android Auto: per-operator sorted frequencies in technical details and contrasted azimuth outlines on satellite maps</string>
     <string name="appstrings_release_v2182_summary_android_auto_settings_and_accent">Android Auto: Settings tile on home screen, theme-matched user marker color, and smoother map surface updates</string>

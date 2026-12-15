@@ -63,7 +63,7 @@ class OutageGenerationWorker(
             // Pendant du verrou de la page : sans base ANFR, le géocodage n'a pas de référentiel et
             // les pannes sortiraient sans identifiant de station. En mode journalier (Arcep), les identifiants
             // sont déjà présents dans le fichier consolidé.
-            val isDaily = config.sourceMode == fr.geotower.data.outages.OutageSourceMode.DAILY
+            val isDaily = fr.geotower.utils.AppConfig.outageSourceMode.value == fr.geotower.data.outages.OutageSourceMode.DAILY
             val databaseReady = isDaily || withContext(Dispatchers.IO) {
                 GeoTowerDatabaseValidator.getInstalledDatabaseStatus(context).state ==
                     GeoTowerDatabaseValidator.LocalDatabaseState.VALID

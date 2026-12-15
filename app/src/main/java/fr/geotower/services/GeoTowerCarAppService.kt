@@ -70,6 +70,7 @@ class GeoTowerCarAppService : CarAppService() {
     }
 
     override fun onDestroy() {
+        CarSessionStatus.setActive(false)
         AppFileLog.i(TAG, "Service voiture détruit")
         super.onDestroy()
     }

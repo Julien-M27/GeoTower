@@ -66,12 +66,12 @@ class CarNearbySitesScreen(
         refreshJob?.cancel()
         refreshJob = screenScope.launch {
             while (isActive) {
-                delay(15_000L)
+                delay(10_000L)
                 if (state !is NearbySitesState.Loaded && state !is NearbySitesState.Empty) continue
                 runCatching { sitesLoader.load() }.onSuccess { result ->
                     if (result is CarSitesLoadResult.Loaded) {
                         val current = (state as? NearbySitesState.Loaded)?.sites.orEmpty()
-                        if (hasSignificantCarSiteChanges(current, result.sites)) {
+                        if (hasSignificantCarListChanges(current, result.sites)) {
                             state = NearbySitesState.Loaded(result.sites)
                             invalidate()
                         }

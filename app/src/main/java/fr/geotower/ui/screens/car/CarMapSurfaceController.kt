@@ -19,6 +19,7 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.drawable.IconCompat
 import fr.geotower.R
+import fr.geotower.data.trip.TripPlan
 import fr.geotower.ui.components.MiniMapViewMode
 import fr.geotower.ui.theme.AppColorPalette
 import fr.geotower.ui.theme.appAccessibleDarkColorScheme
@@ -32,6 +33,7 @@ import fr.geotower.widget.WidgetMapCamera
 import fr.geotower.widget.WidgetMapData
 import fr.geotower.widget.WidgetMapRenderOptions
 import fr.geotower.widget.WidgetMapSiteData
+import fr.geotower.widget.WidgetRouteStepData
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -64,6 +66,9 @@ internal class CarMapSurfaceController(
 
     private var sites: List<CarSiteListItem> = emptyList()
     private var previewLocation: Pair<Double, Double>? = null
+    private var routeSegments: List<List<Pair<Double, Double>>> = emptyList()
+    private var routeSteps: List<WidgetRouteStepData> = emptyList()
+    private var routeSignature: String = ""
     var focusedSite: CarSiteListItem? = null
         private set
     private var manualCamera: WidgetMapCamera? = null
@@ -133,6 +138,8 @@ internal class CarMapSurfaceController(
         }.onFailure {
             AppFileLog.e(CAR_SURFACE_LOG_TAG, "Impossible d'enregistrer le SurfaceCallback", it)
         }
+        // Si la Surface est déjà disponible (retour depuis un autre écran carte), on redessine immédiatement.
+        scheduleRender()
     }
 
     fun pause() {
@@ -165,6 +172,9 @@ internal class CarMapSurfaceController(
     }
 
     fun setSites(newSites: List<CarSiteListItem>, selectedSite: CarSiteListItem? = null) {
+        routeSegments = emptyList()
+        routeSteps = emptyList()
+        routeSignature = ""
         val target = selectedSite ?: newSites.firstOrNull { it.idAnfr == focusedSite?.idAnfr } ?: newSites.firstOrNull()
         val unchanged = sites == newSites && focusedSite?.idAnfr == target?.idAnfr
         sites = newSites
@@ -173,6 +183,57 @@ internal class CarMapSurfaceController(
             manualCamera = null
             scheduleRender()
         }
+    }
+
+    fun setTripRoute(plan: TripPlan, userLat: Double, userLon: Double, nextStepIndex: Int?) {
+        val segments = plan.legPairs().mapNotNull { (fromIdx, toIdx) ->
+            val leg = plan.legBetween(fromIdx, toIdx)
+            val pts = leg?.points().orEmpty()
+            if (pts.size >= 2) {
+                pts.map { it[0] to it[1] }
+            } else {
+                val from = plan.steps.getOrNull(fromIdx)
+                val to = plan.steps.getOrNull(toIdx)
+                if (from != null && to != null) {
+                    listOf(from.latitude to from.longitude, to.latitude to to.longitude)
+                } else {
+                    null
+                }
+            }
+        }
+        val stepsData = plan.steps.mapIndexed { index, step ->
+            WidgetRouteStepData(
+                number = index + 1,
+                latitude = step.latitude,
+                longitude = step.longitude,
+                visited = step.visitedAtMillis != null,
+                isNext = index == nextStepIndex
+            )
+        }
+        val targetStepIdx = nextStepIndex
+            ?: plan.steps.indexOfFirst { it.visitedAtMillis == null }.takeIf { it >= 0 }
+            ?: 0
+        val targetStep = plan.steps.getOrNull(targetStepIdx)
+        routeSegments = segments
+        routeSteps = stepsData
+        routeSignature = "${plan.id}:${plan.visitedCount()}:$nextStepIndex"
+        sites = emptyList()
+        focusedSite = targetStep?.let { step ->
+            CarSiteListItem(
+                idAnfr = "trip_step_$targetStepIdx",
+                title = step.label,
+                subtitle = "",
+                operators = "",
+                distanceMeters = calculateCarDistance(userLat, userLon, step.latitude, step.longitude),
+                latitude = step.latitude,
+                longitude = step.longitude,
+                userLatitude = userLat,
+                userLongitude = userLon
+            )
+        }
+        previewLocation = userLat to userLon
+        manualCamera = null
+        scheduleRender()
     }
 
     fun selectSite(site: CarSiteListItem) {
@@ -332,13 +393,15 @@ internal class CarMapSurfaceController(
             showAzimuths = AppConfig.showAzimuths.value,
             showAzimuthCones = AppConfig.showAzimuthsCone.value,
             showTechnoFh = AppConfig.showTechnoFH.value,
-            drawSiteOverlays = true,
-            userPathTarget = if (mode == MiniMapViewMode.UserToAntenna && target != null) {
+            drawSiteOverlays = routeSteps.isEmpty(),
+            userPathTarget = if (routeSteps.isEmpty() && mode == MiniMapViewMode.UserToAntenna && target != null) {
                 target.latitude to target.longitude
             } else {
                 null
             },
-            userLocationColor = userAccentColor
+            userLocationColor = userAccentColor,
+            routeSegments = routeSegments,
+            routeSteps = routeSteps
         )
     }
 
@@ -401,10 +464,13 @@ internal class CarMapSurfaceController(
         val target = focusedSite
         val userAccentColor = resolveUserAccentColor(effectiveIgnStyle)
         val providerKey = "${AppConfig.mapProvider.intValue}:$effectiveIgnStyle:$userAccentColor"
-        val key = if (sites.isEmpty()) {
-            "preview|$providerKey|${data.userLat},${data.userLon}|${width}x${height}|$areaKey"
+        val userLocKey = "${String.format(java.util.Locale.US, "%.5f", data.userLat)},${String.format(java.util.Locale.US, "%.5f", data.userLon)}"
+        val key = if (routeSignature.isNotEmpty()) {
+            "trip|$providerKey|$routeSignature|$userLocKey|${width}x${height}|$areaKey"
+        } else if (sites.isEmpty()) {
+            "preview|$providerKey|$userLocKey|${width}x${height}|$areaKey"
         } else {
-            "$providerKey|${target?.idAnfr}|${sites.size}|${width}x${height}|$areaKey"
+            "$providerKey|${target?.idAnfr}|$userLocKey|${sites.size}|${width}x${height}|$areaKey"
         }
 
         if (manualCamera == null) {
