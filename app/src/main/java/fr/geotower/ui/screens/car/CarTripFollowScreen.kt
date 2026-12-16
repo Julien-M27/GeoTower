@@ -145,16 +145,16 @@ class CarTripFollowScreen(
     private fun startLocationUpdates() {
         if (!hasCarLocationPermission(carContext)) return
         runCatching {
-            val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 2_000L)
-                .setMinUpdateIntervalMillis(1_000L)
-                .setMinUpdateDistanceMeters(5f)
+            val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 1_000L)
+                .setMinUpdateIntervalMillis(500L)
+                .setMinUpdateDistanceMeters(0f)
                 .build()
             fusedLocationClient.requestLocationUpdates(request, locationCallback, Looper.getMainLooper())
         }
         runCatching {
             val lm = carContext.getSystemService(android.content.Context.LOCATION_SERVICE) as? LocationManager
             if (lm?.isProviderEnabled(LocationManager.GPS_PROVIDER) == true) {
-                lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2_000L, 5f, gpsLocationListener, Looper.getMainLooper())
+                lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1_000L, 0f, gpsLocationListener, Looper.getMainLooper())
             }
         }
     }
@@ -168,6 +168,7 @@ class CarTripFollowScreen(
     }
 
     private fun onNewLocation(location: Location) {
+        surfaceController.updateLiveLocation(location)
         val prev = currentLocation
         if (prev != null && prev.distanceTo(location) < 5f) return
         currentLocation = location
@@ -304,7 +305,6 @@ class CarTripFollowScreen(
                 MapWithContentTemplate.Builder()
                     .setContentTemplate(paneTemplate)
                     .setActionStrip(surfaceController.buildRefreshActionStrip(::manualRefreshLocationAndMap))
-                    .setMapController(surfaceController.buildMapController())
                     .build()
             }.onFailure {
                 AppFileLog.e(CAR_LOG_TAG, "Echec MapWithContentTemplate trajet, repli PaneTemplate", it)

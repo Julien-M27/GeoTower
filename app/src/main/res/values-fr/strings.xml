@@ -421,11 +421,11 @@
     <string name="car_layer_opentopo">OpenTopoMap</string>
     <string name="car_layer_offline">Carte hors-ligne</string>
     <string name="car_layer_selected">Sélectionné</string>
-    <string name="car_layer_theme_title">Thème (carte et app voiture) : %1$s</string>
+    <string name="car_layer_theme_title">Thème du fond de carte : %1$s</string>
     <string name="car_layer_theme_auto">Auto (voiture)</string>
     <string name="car_layer_theme_light">Clair</string>
     <string name="car_layer_theme_dark">Sombre</string>
-    <string name="car_layer_theme_hint">S\'applique à la carte et à l\'app voiture</string>
+    <string name="car_layer_theme_hint">S\'applique au fond de carte</string>
     <string name="car_sites_around_me">À proximité</string>
     <string name="car_no_sites_nearby">Aucun site trouvé autour de votre position.</string>
     <string name="car_grant_permission">Autoriser la localisation</string>
@@ -3728,4 +3728,10 @@
     <string name="car_continue_on_phone_toast">Ouverture sur le téléphone…</string>
     <string name="appstrings_release_v2190_android_auto_updates">Android Auto : calque OSM Satellite, fréquence de rafraîchissement de la carte et bouton « Sur le tel » pour ouvrir la fiche sur le téléphone</string>
     <string name="appstrings_release_v2190_location_and_onboarding">Masquage automatique des émetteurs à proximité sans localisation et passage automatique à l\'étape suivante après validation des permissions au premier démarrage</string>
+    <string name="car_settings_refresh_realtime">Temps réel (1 s)</string>
+    <string name="car_settings_engine_title">Moteur carte : %1$s</string>
+    <string name="car_settings_engine_maplibre">MapLibre</string>
+    <string name="car_settings_engine_canvas">Canvas</string>
+    <string name="car_settings_engine_hint">Appuyez pour changer de moteur</string>
+    <string name="appstrings_release_v2191_car_maplibre_realtime">Android Auto : nouveau moteur de carte MapLibre (avec bascule MapLibre / Canvas) et option de rafraîchissement en temps réel (1 s)</string>
 </resources>

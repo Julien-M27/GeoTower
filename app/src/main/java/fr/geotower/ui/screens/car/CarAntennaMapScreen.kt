@@ -171,16 +171,16 @@ class CarAntennaMapScreen(
         startPeriodicRefresh(intervalMs)
         if (!hasCarLocationPermission(carContext)) return
         runCatching {
-            val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, intervalMs)
-                .setMinUpdateIntervalMillis((intervalMs / 2).coerceAtLeast(1_000L))
-                .setMinUpdateDistanceMeters(5f)
+            val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 1_000L)
+                .setMinUpdateIntervalMillis(500L)
+                .setMinUpdateDistanceMeters(0f)
                 .build()
             fusedLocationClient.requestLocationUpdates(request, locationCallback, Looper.getMainLooper())
         }
         runCatching {
             val lm = carContext.getSystemService(android.content.Context.LOCATION_SERVICE) as? LocationManager
             if (lm?.isProviderEnabled(LocationManager.GPS_PROVIDER) == true) {
-                lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, intervalMs, 5f, gpsLocationListener, Looper.getMainLooper())
+                lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1_000L, 0f, gpsLocationListener, Looper.getMainLooper())
             }
         }
     }
@@ -208,6 +208,7 @@ class CarAntennaMapScreen(
     }
 
     private fun onNewCarLocation(location: Location) {
+        surfaceController.updateLiveLocation(location)
         val prev = lastLoadedLocation
         if (prev != null && prev.distanceTo(location) < 5f) return
         lastLoadedLocation = location
@@ -422,7 +423,6 @@ class CarAntennaMapScreen(
             return MapWithContentTemplate.Builder()
                 .setContentTemplate(resetList)
                 .setActionStrip(actionStrip)
-                .setMapController(surfaceController.buildMapController())
                 .build()
         }
 
@@ -476,7 +476,6 @@ class CarAntennaMapScreen(
         return MapWithContentTemplate.Builder()
             .setContentTemplate(listTemplate)
             .setActionStrip(actionStrip)
-            .setMapController(surfaceController.buildMapController())
             .build()
     }
 

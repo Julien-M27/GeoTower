@@ -100,7 +100,7 @@ object MapEngineConfig {
         return resolveRasterStyleUri(effectiveProvider, ignStyle)
     }
 
-    private fun resolveRasterStyleUri(effectiveProvider: Int, ignStyle: Int): String {
+    internal fun resolveRasterStyleUri(effectiveProvider: Int, ignStyle: Int): String {
         return when {
             effectiveProvider == 0 && ignStyle == 2 ->
                 "raster:https://data.geopf.fr/wmts?SERVICE=WMTS&VERSION=1.0.0&REQUEST=GetTile&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&FORMAT=image/jpeg&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}"

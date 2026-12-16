@@ -387,11 +387,11 @@
     <string name="car_layer_opentopo">OpenTopoMap</string>
     <string name="car_layer_offline">Mapa sin conexión</string>
     <string name="car_layer_selected">Seleccionado</string>
-    <string name="car_layer_theme_title">Tema (mapa y app del coche): %1$s</string>
+    <string name="car_layer_theme_title">Tema del fondo del mapa: %1$s</string>
     <string name="car_layer_theme_auto">Auto (coche)</string>
     <string name="car_layer_theme_light">Claro</string>
     <string name="car_layer_theme_dark">Oscuro</string>
-    <string name="car_layer_theme_hint">Se aplica al mapa y a la app del coche</string>
+    <string name="car_layer_theme_hint">Se aplica al fondo del mapa</string>
     <string name="car_sites_around_me">Cerca</string>
     <string name="car_no_sites_nearby">No se encontró ningún sitio cerca de tu posición.</string>
     <string name="car_grant_permission">Permitir la ubicación</string>
@@ -3726,4 +3726,10 @@
     <string name="car_continue_on_phone_toast">Abriendo en el teléfono…</string>
     <string name="appstrings_release_v2190_android_auto_updates">Android Auto: capa OSM Satélite, frecuencia de actualización del mapa y botón «En el móvil» para abrir la ficha en el teléfono</string>
     <string name="appstrings_release_v2190_location_and_onboarding">Ocultación automática de emisores cercanos sin ubicación y avance automático al siguiente paso tras conceder permisos en el primer inicio</string>
+    <string name="car_settings_refresh_realtime">Tiempo real (1 s)</string>
+    <string name="car_settings_engine_title">Motor del mapa: %1$s</string>
+    <string name="car_settings_engine_maplibre">MapLibre</string>
+    <string name="car_settings_engine_canvas">Canvas</string>
+    <string name="car_settings_engine_hint">Toca para cambiar de motor</string>
+    <string name="appstrings_release_v2191_car_maplibre_realtime">Android Auto: nuevo motor de mapas MapLibre (con cambio entre MapLibre y Canvas) y opción de actualización en tiempo real (1 s)</string>
 </resources>

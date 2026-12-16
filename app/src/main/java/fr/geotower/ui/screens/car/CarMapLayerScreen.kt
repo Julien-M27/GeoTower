@@ -25,7 +25,8 @@ internal const val CAR_THEME_DARK = 2
 
 internal const val CAR_PREF_MAP_REFRESH_INTERVAL_SEC = "car_map_refresh_interval_sec"
 internal const val DEFAULT_CAR_MAP_REFRESH_SEC = 5
-private val CAR_REFRESH_OPTIONS_SEC = listOf(2, 5, 10, 30, 0)
+private val CAR_REFRESH_OPTIONS_SEC = listOf(1, 2, 5, 10, 30, 0)
+internal const val CAR_PREF_MAP_ENGINE_MAPLIBRE = "car_map_engine_maplibre"
 
 internal fun getCarMapThemeMode(context: Context): Int {
     val value = context.getSharedPreferences(PreferenceStores.APP, Context.MODE_PRIVATE)
@@ -37,6 +38,11 @@ internal fun getCarMapRefreshIntervalSec(context: Context): Int {
     val value = context.getSharedPreferences(PreferenceStores.APP, Context.MODE_PRIVATE)
         .getInt(CAR_PREF_MAP_REFRESH_INTERVAL_SEC, DEFAULT_CAR_MAP_REFRESH_SEC)
     return if (value in CAR_REFRESH_OPTIONS_SEC) value else DEFAULT_CAR_MAP_REFRESH_SEC
+}
+
+internal fun isCarMapLibreEnabled(context: Context): Boolean {
+    return context.getSharedPreferences(PreferenceStores.APP, Context.MODE_PRIVATE)
+        .getBoolean(CAR_PREF_MAP_ENGINE_MAPLIBRE, true)
 }
 
 internal fun resolveCarIgnStyle(carContext: CarContext): Int {
@@ -114,10 +120,10 @@ class CarMapLayerScreen(carContext: CarContext) : Screen(carContext) {
                 .build()
         )
 
-        val refreshLabel = if (refreshSec <= 0) {
-            carContext.getString(R.string.car_settings_refresh_manual)
-        } else {
-            carContext.getString(R.string.car_settings_refresh_seconds, refreshSec)
+        val refreshLabel = when {
+            refreshSec <= 0 -> carContext.getString(R.string.car_settings_refresh_manual)
+            refreshSec == 1 -> carContext.getString(R.string.car_settings_refresh_realtime)
+            else -> carContext.getString(R.string.car_settings_refresh_seconds, refreshSec)
         }
         itemList.addItem(
             Row.Builder()
@@ -126,6 +132,20 @@ class CarMapLayerScreen(carContext: CarContext) : Screen(carContext) {
                 .setOnClickListener { cycleRefreshInterval(refreshSec) }
                 .build()
         )
+
+        if (AppConfig.supports3DMap.value) {
+            val useMapLibre = isCarMapLibreEnabled(carContext)
+            val engineLabel = carContext.getString(
+                if (useMapLibre) R.string.car_settings_engine_maplibre else R.string.car_settings_engine_canvas
+            )
+            itemList.addItem(
+                Row.Builder()
+                    .setTitle(carContext.getString(R.string.car_settings_engine_title, engineLabel))
+                    .addText(carContext.getString(R.string.car_settings_engine_hint))
+                    .setOnClickListener { toggleMapEngine(useMapLibre) }
+                    .build()
+            )
+        }
 
         ListTemplate.Builder()
             .setSingleList(itemList.build())
@@ -153,6 +173,17 @@ class CarMapLayerScreen(carContext: CarContext) : Screen(carContext) {
             .putInt(CAR_PREF_MAP_REFRESH_INTERVAL_SEC, nextSec)
             .apply()
         carLog("Fréquence de rafraîchissement carte voiture changée: ${nextSec}s")
+        CarPhoneSyncBridge.sendCommand(CarCommand.RefreshMapConfig)
+        invalidate()
+    }
+
+    private fun toggleMapEngine(currentUseMapLibre: Boolean) {
+        val next = !currentUseMapLibre
+        carContext.getSharedPreferences(PreferenceStores.APP, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(CAR_PREF_MAP_ENGINE_MAPLIBRE, next)
+            .apply()
+        carLog("Moteur carte voiture changé: mapLibre=$next")
         CarPhoneSyncBridge.sendCommand(CarCommand.RefreshMapConfig)
         invalidate()
     }

@@ -93,6 +93,8 @@ data class WidgetMapRenderOptions(
     val showTechnoFh: Boolean,
     /** Permet d'isoler le pipeline de fond du dessin des sites pendant un diagnostic Android Auto. */
     val drawSiteOverlays: Boolean = true,
+    /** Dessine la position utilisateur et le trait dans la bitmap (false si dessinés en surimpression temps réel). */
+    val drawUserOverlay: Boolean = true,
     /** Cible optionnelle (lat, lon) pour tracer la ligne directe depuis la position utilisateur. */
     val userPathTarget: Pair<Double, Double>? = null,
     /** Couleur ARGB optionnelle du point de localisation et du trait vers l'antenne. */
@@ -188,6 +190,36 @@ object AntennaMapWidgetRenderer {
      * La surface n'a pas les dimensions fixes d'un widget : on réutilise donc exactement le
      * moteur de tuiles et les marqueurs du widget avec une spécification adaptée à la surface.
      */
+    data class SurfaceRenderResult(
+        val bitmap: Bitmap,
+        val hasMissingTiles: Boolean
+    )
+
+    fun renderForSurfaceWithStatus(
+        context: Context,
+        data: WidgetMapData,
+        mapProvider: Int,
+        ignStyle: Int,
+        width: Int,
+        height: Int,
+        options: WidgetMapRenderOptions,
+        camera: WidgetMapCamera? = null,
+        drawBaseTiles: Boolean = true,
+        allowNetwork: Boolean = true
+    ): SurfaceRenderResult {
+        return renderInternal(
+            context = context,
+            data = data,
+            mapProvider = mapProvider,
+            ignStyle = ignStyle,
+            spec = surfaceRenderSpec(width, height),
+            options = options,
+            camera = camera,
+            drawBaseTiles = drawBaseTiles,
+            allowNetwork = allowNetwork
+        )
+    }
+
     fun renderForSurface(
         context: Context,
         data: WidgetMapData,
@@ -200,7 +232,7 @@ object AntennaMapWidgetRenderer {
         drawBaseTiles: Boolean = true,
         allowNetwork: Boolean = true
     ): Bitmap {
-        return render(
+        return renderInternal(
             context = context,
             data = data,
             mapProvider = mapProvider,
@@ -210,7 +242,7 @@ object AntennaMapWidgetRenderer {
             camera = camera,
             drawBaseTiles = drawBaseTiles,
             allowNetwork = allowNetwork
-        )
+        ).bitmap
     }
 
     fun initialSurfaceCamera(data: WidgetMapData, width: Int, height: Int): WidgetMapCamera {
@@ -371,7 +403,29 @@ object AntennaMapWidgetRenderer {
         camera: WidgetMapCamera? = null,
         drawBaseTiles: Boolean = true,
         allowNetwork: Boolean = true
-    ): Bitmap {
+    ): Bitmap = renderInternal(
+        context = context,
+        data = data,
+        mapProvider = mapProvider,
+        ignStyle = ignStyle,
+        spec = spec,
+        options = options,
+        camera = camera,
+        drawBaseTiles = drawBaseTiles,
+        allowNetwork = allowNetwork
+    ).bitmap
+
+    private fun renderInternal(
+        context: Context,
+        data: WidgetMapData,
+        mapProvider: Int,
+        ignStyle: Int,
+        spec: RenderSpec = WIDE_SPEC,
+        options: WidgetMapRenderOptions = defaultRenderOptions(),
+        camera: WidgetMapCamera? = null,
+        drawBaseTiles: Boolean = true,
+        allowNetwork: Boolean = true
+    ): SurfaceRenderResult {
         val bitmap = Bitmap.createBitmap(spec.width, spec.height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val density = spec.width.toFloat() / spec.logicalWidth
@@ -428,7 +482,7 @@ object AntennaMapWidgetRenderer {
                     AppFileLog.e(MAP_RENDER_LOG_TAG, "Rendu du tracé de trajet en échec", it)
                 }
             }
-            if (options.userPathTarget != null) {
+            if (options.drawUserOverlay && options.userPathTarget != null) {
                 runCatching {
                     drawUserPathLine(
                         canvas = canvas,
@@ -480,17 +534,19 @@ object AntennaMapWidgetRenderer {
                     AppFileLog.e(MAP_RENDER_LOG_TAG, "Rendu des étapes du trajet en échec", it)
                 }
             }
-            runCatching {
-                drawUserMarker(
-                    canvas = canvas,
-                    centerX = viewport.projectX(data.userLon),
-                    centerY = viewport.projectY(data.userLat),
-                    density = density,
-                    accentColor = options.userLocationColor
-                )
-            }.onFailure {
-                tileTrace.failure("drawUserMarker:${it.javaClass.simpleName}")
-                AppFileLog.e(MAP_RENDER_LOG_TAG, "Rendu de la position utilisateur en échec", it)
+            if (options.drawUserOverlay) {
+                runCatching {
+                    drawUserMarker(
+                        canvas = canvas,
+                        centerX = viewport.projectX(data.userLon),
+                        centerY = viewport.projectY(data.userLat),
+                        density = density,
+                        accentColor = options.userLocationColor
+                    )
+                }.onFailure {
+                    tileTrace.failure("drawUserMarker:${it.javaClass.simpleName}")
+                    AppFileLog.e(MAP_RENDER_LOG_TAG, "Rendu de la position utilisateur en échec", it)
+                }
             }
         } finally {
             runCatching { tileSource.mapsForgeTileSource?.dispose() }
@@ -500,7 +556,7 @@ object AntennaMapWidgetRenderer {
                 }
             tileTrace.log()
         }
-        return bitmap
+        return SurfaceRenderResult(bitmap, tileTrace.missing > 0)
     }
 
     private fun widgetViewport(
@@ -1208,6 +1264,42 @@ object AntennaMapWidgetRenderer {
         }
     }
 
+    fun drawUserOverlayOnSurface(
+        canvas: Canvas,
+        camera: WidgetMapCamera,
+        width: Int,
+        height: Int,
+        userLat: Double,
+        userLon: Double,
+        targetLat: Double?,
+        targetLon: Double?,
+        density: Float,
+        accentColor: Int?
+    ) {
+        val spec = surfaceRenderSpec(width, height)
+        val viewport = widgetViewport(WidgetMapData(userLat, userLon, emptyList()), spec, MAX_ZOOM, camera)
+        val userX = viewport.projectX(userLon)
+        val userY = viewport.projectY(userLat)
+        if (targetLat != null && targetLon != null) {
+            drawUserPathLine(
+                canvas = canvas,
+                userX = userX,
+                userY = userY,
+                targetX = viewport.projectX(targetLon),
+                targetY = viewport.projectY(targetLat),
+                density = density,
+                accentColor = accentColor
+            )
+        }
+        drawUserMarker(
+            canvas = canvas,
+            centerX = userX,
+            centerY = userY,
+            density = density,
+            accentColor = accentColor
+        )
+    }
+
     private fun drawUserPathLine(
         canvas: Canvas,
         userX: Float,
@@ -1398,12 +1490,12 @@ object AntennaMapWidgetRenderer {
         return PixelBounds(minX, maxX, minY, maxY)
     }
 
-    private fun lonToPixelX(lon: Double, zoom: Int): Double {
+    internal fun lonToPixelX(lon: Double, zoom: Int): Double {
         val worldSize = (1 shl zoom) * TILE_SIZE.toDouble()
         return ((lon + 180.0) / 360.0) * worldSize
     }
 
-    private fun latToPixelY(lat: Double, zoom: Int): Double {
+    internal fun latToPixelY(lat: Double, zoom: Int): Double {
         val safeLat = lat.coerceIn(-85.05112878, 85.05112878)
         val sinLat = kotlin.math.sin(Math.toRadians(safeLat))
         val worldSize = (1 shl zoom) * TILE_SIZE.toDouble()
