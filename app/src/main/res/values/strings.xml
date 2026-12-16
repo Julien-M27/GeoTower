@@ -512,11 +512,11 @@
     <string name="car_layer_opentopo">OpenTopoMap</string>
     <string name="car_layer_offline">Offline map</string>
     <string name="car_layer_selected">Selected</string>
-    <string name="car_layer_theme_title">Theme: %1$s</string>
+    <string name="car_layer_theme_title">Theme (car map &amp; app): %1$s</string>
     <string name="car_layer_theme_auto">Auto (car)</string>
     <string name="car_layer_theme_light">Light</string>
     <string name="car_layer_theme_dark">Dark</string>
-    <string name="car_layer_theme_hint">Tap to switch</string>
+    <string name="car_layer_theme_hint">Applies to map and car app</string>
     <string name="car_sites_around_me">Nearby</string>
     <string name="car_no_sites_nearby">No site found around your position.</string>
     <string name="car_grant_permission">Allow location</string>
@@ -3729,4 +3729,14 @@
     <string name="car_control_refresh_car">Refresh Android Auto</string>
     <string name="car_send_to_android_auto">Show on Android Auto</string>
     <string name="car_sent_to_android_auto">Sent to Android Auto</string>
+    <string name="car_settings_map_layer_title">Map layer</string>
+    <string name="car_settings_refresh_title">Map refresh: %1$s</string>
+    <string name="car_settings_refresh_hint">Tap to change refresh rate</string>
+    <string name="car_settings_refresh_seconds">Every %1$d s</string>
+    <string name="car_settings_refresh_manual">Manual</string>
+    <string name="car_layer_osm_satellite">OSM Satellite</string>
+    <string name="car_continue_on_phone">On phone</string>
+    <string name="car_continue_on_phone_toast">Opening on phone…</string>
+    <string name="appstrings_release_v2190_android_auto_updates">Android Auto: OSM Satellite layer, configurable map refresh interval, and On phone action to open site details on your phone</string>
+    <string name="appstrings_release_v2190_location_and_onboarding">Automatic hiding of Nearby Emitters when location is unavailable and automatic step advance after granting permissions during first launch</string>
 </resources>

@@ -68,6 +68,7 @@ class CarAntennaMapScreen(
     private var state: CarSitesLoadResult = CarSitesLoadResult.Loading
     private var selectedSiteId: String? = null
     private var trackNearest: Boolean = true
+    private var forceScrollToTop: Boolean = false
     private var lastVisibleStartIndex: Int? = null
     private var refreshJob: Job? = null
     private var locationUpdateJob: Job? = null
@@ -135,12 +136,15 @@ class CarAntennaMapScreen(
                     CarCommand.RefreshCar -> manualRefreshLocationAndMap()
                     CarCommand.RefreshMapConfig -> {
                         surfaceController.refreshThemeIfNeeded()
+                        stopLocationUpdates()
+                        startLocationUpdates()
                         manualRefreshLocationAndMap()
                     }
                     is CarCommand.SetTrackNearest -> {
                         trackNearest = command.enabled
                         if (trackNearest) {
                             lastVisibleStartIndex = null
+                            forceScrollToTop = true
                             (state as? CarSitesLoadResult.Loaded)?.sites?.firstOrNull()?.let { nearest ->
                                 selectedSiteId = nearest.idAnfr
                                 surfaceController.selectSite(nearest)
@@ -157,10 +161,18 @@ class CarAntennaMapScreen(
 
     @android.annotation.SuppressLint("MissingPermission")
     private fun startLocationUpdates() {
+        val refreshSec = getCarMapRefreshIntervalSec(carContext)
+        if (refreshSec <= 0) {
+            refreshJob?.cancel()
+            refreshJob = null
+            return
+        }
+        val intervalMs = refreshSec * 1_000L
+        startPeriodicRefresh(intervalMs)
         if (!hasCarLocationPermission(carContext)) return
         runCatching {
-            val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 2_000L)
-                .setMinUpdateIntervalMillis(1_000L)
+            val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, intervalMs)
+                .setMinUpdateIntervalMillis((intervalMs / 2).coerceAtLeast(1_000L))
                 .setMinUpdateDistanceMeters(5f)
                 .build()
             fusedLocationClient.requestLocationUpdates(request, locationCallback, Looper.getMainLooper())
@@ -168,7 +180,21 @@ class CarAntennaMapScreen(
         runCatching {
             val lm = carContext.getSystemService(android.content.Context.LOCATION_SERVICE) as? LocationManager
             if (lm?.isProviderEnabled(LocationManager.GPS_PROVIDER) == true) {
-                lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2_000L, 5f, gpsLocationListener, Looper.getMainLooper())
+                lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, intervalMs, 5f, gpsLocationListener, Looper.getMainLooper())
+            }
+        }
+    }
+
+    private fun startPeriodicRefresh(intervalMs: Long) {
+        refreshJob?.cancel()
+        refreshJob = screenScope.launch {
+            while (isActive) {
+                delay(intervalMs)
+                runCatching { sitesLoader.load() }.onSuccess { result ->
+                    if (result is CarSitesLoadResult.Loaded) {
+                        applyUpdatedSites(result, force = false)
+                    }
+                }
             }
         }
     }
@@ -365,6 +391,41 @@ class CarAntennaMapScreen(
         }
         surfaceController.setSites(shownSites, selectedSite = activeSite)
 
+        val actionStrip = surfaceController.buildViewModeActionStrip(
+            onRefresh = ::manualRefreshLocationAndMap,
+            trackNearest = trackNearest,
+            onToggleTrackNearest = {
+                trackNearest = !trackNearest
+                if (trackNearest) {
+                    lastVisibleStartIndex = null
+                    forceScrollToTop = true
+                    shownSites.firstOrNull()?.let { nearest ->
+                        selectedSiteId = nearest.idAnfr
+                        surfaceController.selectSite(nearest)
+                    }
+                }
+                invalidate()
+            }
+        ) { invalidate() }
+
+        if (forceScrollToTop) {
+            forceScrollToTop = false
+            screenScope.launch {
+                delay(60L)
+                invalidate()
+            }
+            val resetList = ListTemplate.Builder()
+                .setLoading(true)
+                .setTitle(carContext.getString(R.string.car_map_title))
+                .setHeaderAction(carHeaderAction())
+                .build()
+            return MapWithContentTemplate.Builder()
+                .setContentTemplate(resetList)
+                .setActionStrip(actionStrip)
+                .setMapController(surfaceController.buildMapController())
+                .build()
+        }
+
         val itemList = ItemList.Builder()
             .setOnItemsVisibilityChangedListener { startIndex, _ ->
                 val previousStart = lastVisibleStartIndex
@@ -372,7 +433,9 @@ class CarAntennaMapScreen(
                 if (previousStart != null && previousStart != startIndex) {
                     val scrolledSite = shownSites.getOrNull(startIndex) ?: return@setOnItemsVisibilityChangedListener
                     if (scrolledSite.idAnfr != selectedSiteId) {
-                        trackNearest = startIndex == 0
+                        if (startIndex > 0) {
+                            trackNearest = false
+                        }
                         selectedSiteId = scrolledSite.idAnfr
                         surfaceController.selectSite(scrolledSite)
                         invalidate()
@@ -390,7 +453,9 @@ class CarAntennaMapScreen(
                     .addText(carSiteDescriptionLine(site))
                     .setOnClickListener {
                         if (site.idAnfr != selectedSiteId) {
-                            trackNearest = index == 0
+                            if (index > 0) {
+                                trackNearest = false
+                            }
                             selectedSiteId = site.idAnfr
                             surfaceController.selectSite(site)
                             invalidate()
@@ -410,23 +475,8 @@ class CarAntennaMapScreen(
 
         return MapWithContentTemplate.Builder()
             .setContentTemplate(listTemplate)
-            .setActionStrip(
-                surfaceController.buildViewModeActionStrip(
-                    onRefresh = ::manualRefreshLocationAndMap,
-                    trackNearest = trackNearest,
-                    onToggleTrackNearest = {
-                        trackNearest = !trackNearest
-                        if (trackNearest) {
-                            lastVisibleStartIndex = null
-                            shownSites.firstOrNull()?.let { nearest ->
-                                selectedSiteId = nearest.idAnfr
-                                surfaceController.selectSite(nearest)
-                            }
-                        }
-                        invalidate()
-                    }
-                ) { invalidate() }
-            )
+            .setActionStrip(actionStrip)
+            .setMapController(surfaceController.buildMapController())
             .build()
     }
 

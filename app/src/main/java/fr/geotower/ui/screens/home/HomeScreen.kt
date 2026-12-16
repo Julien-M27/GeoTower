@@ -693,7 +693,12 @@ fun MenuButtonsList(
     val showLogo = prefs.getBoolean("show_home_logo", true)
     val featureFlags by RemoteFeatureFlags.config
 
-    val showNearby = AppConfig.showNearbyPage.value && featureFlags.isScreenEnabled(RemoteFeatureFlags.Screens.NEARBY)
+    val locationReadiness by rememberLocationReadinessState()
+    val isLocationReady = locationReadiness == LocationReadiness.Ready
+
+    val showNearby = AppConfig.showNearbyPage.value &&
+        featureFlags.isScreenEnabled(RemoteFeatureFlags.Screens.NEARBY) &&
+        isLocationReady
     val showMap = AppConfig.showMapPage.value && featureFlags.isScreenEnabled(RemoteFeatureFlags.Screens.MAP)
     // Lu dans les préférences comme « Trajets » : le miroir d'AppConfig n'est rafraîchi qu'à
     // l'ouverture des réglages, et la boussole étant désormais éteinte par défaut, ce décalage

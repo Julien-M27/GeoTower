@@ -14,6 +14,7 @@ import androidx.car.app.model.Action
 import androidx.car.app.model.ActionStrip
 import androidx.car.app.model.CarColor
 import androidx.car.app.model.CarIcon
+import androidx.car.app.navigation.model.MapController
 import androidx.car.app.navigation.model.MapWithContentTemplate
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -73,6 +74,7 @@ internal class CarMapSurfaceController(
     var focusedSite: CarSiteListItem? = null
         private set
     private var manualCamera: WidgetMapCamera? = null
+    private var userZoomOffset: Int = 0
     private var renderJob: Job? = null
     private var inFlightKey: String? = null
     private var inFlightMode: MiniMapViewMode? = null
@@ -127,9 +129,7 @@ internal class CarMapSurfaceController(
                 scaleFactor < 0.85f -> -1
                 else -> return
             }
-            val baseCamera = currentCamera() ?: return
-            manualCamera = AntennaMapWidgetRenderer.zoomSurfaceCamera(baseCamera, zoomDelta)
-            scheduleRender()
+            zoomBy(zoomDelta)
         }
     }
 
@@ -177,9 +177,13 @@ internal class CarMapSurfaceController(
         routeSteps = emptyList()
         routeSignature = ""
         val target = selectedSite ?: newSites.firstOrNull { it.idAnfr == focusedSite?.idAnfr } ?: newSites.firstOrNull()
-        val unchanged = sites == newSites && focusedSite?.idAnfr == target?.idAnfr
+        val targetChanged = focusedSite?.idAnfr != target?.idAnfr
+        val unchanged = sites == newSites && !targetChanged
         sites = newSites
         focusedSite = target
+        if (targetChanged) {
+            userZoomOffset = 0
+        }
         if (!unchanged) {
             manualCamera = null
             scheduleRender()
@@ -241,6 +245,7 @@ internal class CarMapSurfaceController(
         if (focusedSite?.idAnfr == site.idAnfr) return
         focusedSite = site
         manualCamera = null
+        userZoomOffset = 0
         scheduleRender()
     }
 
@@ -254,6 +259,7 @@ internal class CarMapSurfaceController(
 
     fun forceRefresh() {
         manualCamera = null
+        userZoomOffset = 0
         clearBitmapCache()
         scheduleRender()
     }
@@ -292,11 +298,16 @@ internal class CarMapSurfaceController(
             builder.addAction(buildRefreshAction(onRefresh))
         }
         if (onToggleTrackNearest != null && trackNearest != null) {
-            val tint = if (trackNearest) CarColor.PRIMARY else CarColor.DEFAULT
+            val iconResTrack = if (trackNearest) R.drawable.ic_car_track else R.drawable.ic_car_track_off
+            val tint = if (trackNearest) {
+                CarColor.createCustom(resolveUserAccentColor(0), resolveUserAccentColor(1))
+            } else {
+                CarColor.DEFAULT
+            }
             builder.addAction(
                 Action.Builder()
                     .setIcon(
-                        CarIcon.Builder(IconCompat.createWithResource(carContext, R.drawable.ic_car_track))
+                        CarIcon.Builder(IconCompat.createWithResource(carContext, iconResTrack))
                             .setTint(tint)
                             .build()
                     )
@@ -313,6 +324,67 @@ internal class CarMapSurfaceController(
         return ActionStrip.Builder()
             .addAction(buildRefreshAction(onRefresh))
             .build()
+    }
+
+    fun buildMapController(): MapController {
+        val mapStrip = ActionStrip.Builder()
+            .addAction(
+                Action.Builder()
+                    .setIcon(CarIcon.Builder(IconCompat.createWithResource(carContext, R.drawable.ic_car_zoom_in)).build())
+                    .setOnClickListener { zoomBy(1) }
+                    .build()
+            )
+            .addAction(
+                Action.Builder()
+                    .setIcon(CarIcon.Builder(IconCompat.createWithResource(carContext, R.drawable.ic_car_zoom_out)).build())
+                    .setOnClickListener { zoomBy(-1) }
+                    .build()
+            )
+            .build()
+        return MapController.Builder()
+            .setMapActionStrip(mapStrip)
+            .build()
+    }
+
+    private fun resolveMinZoom(width: Int, height: Int, area: Rect?): Int {
+        if (sites.isEmpty()) return 4
+        val first = focusedSite ?: sites.first()
+        val allPoints = buildList {
+            add(first.userLatitude to first.userLongitude)
+            sites.forEach { add(it.latitude to it.longitude) }
+        }
+        return AntennaMapWidgetRenderer.fitZoomForPoints(allPoints, width, height, area, maxZoom = CAR_SURFACE_CENTERED_ZOOM)
+    }
+
+    private fun zoomBy(delta: Int) {
+        val width: Int
+        val height: Int
+        val area: Rect?
+        synchronized(surfaceLock) {
+            width = surfaceWidth
+            height = surfaceHeight
+            area = stableArea
+        }
+        val minZoom = resolveMinZoom(width, height, area)
+        val currentManual = manualCamera
+        if (currentManual == null) {
+            val baseCamera = currentCamera() ?: return
+            val targetZoom = (baseCamera.zoom + delta).coerceIn(minZoom, 17)
+            val actualDelta = targetZoom - baseCamera.zoom
+            if (actualDelta == 0) return
+            userZoomOffset += actualDelta
+            scheduleRender()
+            return
+        }
+        manualCamera = AntennaMapWidgetRenderer.zoomSurfaceCamera(
+            currentManual,
+            delta,
+            width,
+            height,
+            area,
+            minZoom = minZoom
+        )
+        scheduleRender()
     }
 
     private fun buildRefreshAction(onRefresh: () -> Unit): Action {
@@ -376,18 +448,19 @@ internal class CarMapSurfaceController(
             return AntennaMapWidgetRenderer.surfaceCameraCenteredOn(
                 latitude = preview.first,
                 longitude = preview.second,
-                zoom = 15,
+                zoom = (15 + userZoomOffset).coerceIn(4, 17),
                 width = width,
                 height = height,
                 stableArea = area
             )
         }
+        val minZoom = resolveMinZoom(width, height, area)
         return when (mode) {
             MiniMapViewMode.AntennaCentered -> {
                 AntennaMapWidgetRenderer.surfaceCameraCenteredOn(
                     latitude = target.latitude,
                     longitude = target.longitude,
-                    zoom = CAR_SURFACE_CENTERED_ZOOM,
+                    zoom = (CAR_SURFACE_CENTERED_ZOOM + userZoomOffset).coerceIn(minZoom, 17),
                     width = width,
                     height = height,
                     stableArea = area
@@ -411,7 +484,9 @@ internal class CarMapSurfaceController(
                     points = points,
                     width = width,
                     height = height,
-                    stableArea = area
+                    stableArea = area,
+                    zoomOffset = userZoomOffset,
+                    minZoom = minZoom
                 )
             }
         }
@@ -508,7 +583,7 @@ internal class CarMapSurfaceController(
         val camera = currentCamera(mode) ?: return
         val target = focusedSite
         val userAccentColor = resolveUserAccentColor(effectiveIgnStyle)
-        val providerKey = "${AppConfig.mapProvider.intValue}:$effectiveIgnStyle:$userAccentColor"
+        val providerKey = "${AppConfig.mapProvider.intValue}:$effectiveIgnStyle:$userAccentColor:z$userZoomOffset"
         val userLocKey = "${String.format(java.util.Locale.US, "%.5f", data.userLat)},${String.format(java.util.Locale.US, "%.5f", data.userLon)}"
         val key = if (routeSignature.isNotEmpty()) {
             "trip|$providerKey|$routeSignature|$userLocKey|${width}x${height}|$areaKey"

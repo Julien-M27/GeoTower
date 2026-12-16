@@ -387,11 +387,11 @@
     <string name="car_layer_opentopo">OpenTopoMap</string>
     <string name="car_layer_offline">Mapa sin conexión</string>
     <string name="car_layer_selected">Seleccionado</string>
-    <string name="car_layer_theme_title">Tema: %1$s</string>
+    <string name="car_layer_theme_title">Tema (mapa y app del coche): %1$s</string>
     <string name="car_layer_theme_auto">Auto (coche)</string>
     <string name="car_layer_theme_light">Claro</string>
     <string name="car_layer_theme_dark">Oscuro</string>
-    <string name="car_layer_theme_hint">Toca para cambiar</string>
+    <string name="car_layer_theme_hint">Se aplica al mapa y a la app del coche</string>
     <string name="car_sites_around_me">Cerca</string>
     <string name="car_no_sites_nearby">No se encontró ningún sitio cerca de tu posición.</string>
     <string name="car_grant_permission">Permitir la ubicación</string>
@@ -3716,4 +3716,14 @@
     <string name="car_control_refresh_car">Actualizar Android Auto</string>
     <string name="car_send_to_android_auto">Mostrar en Android Auto</string>
     <string name="car_sent_to_android_auto">Enviado a Android Auto</string>
+    <string name="car_settings_map_layer_title">Capa del mapa</string>
+    <string name="car_settings_refresh_title">Actualización del mapa: %1$s</string>
+    <string name="car_settings_refresh_hint">Toca para cambiar la frecuencia</string>
+    <string name="car_settings_refresh_seconds">Cada %1$d s</string>
+    <string name="car_settings_refresh_manual">Manual</string>
+    <string name="car_layer_osm_satellite">OSM Satélite</string>
+    <string name="car_continue_on_phone">En el móvil</string>
+    <string name="car_continue_on_phone_toast">Abriendo en el teléfono…</string>
+    <string name="appstrings_release_v2190_android_auto_updates">Android Auto: capa OSM Satélite, frecuencia de actualización del mapa y botón «En el móvil» para abrir la ficha en el teléfono</string>
+    <string name="appstrings_release_v2190_location_and_onboarding">Ocultación automática de emisores cercanos sin ubicación y avance automático al siguiente paso tras conceder permisos en el primer inicio</string>
 </resources>

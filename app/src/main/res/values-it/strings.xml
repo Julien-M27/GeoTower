@@ -387,11 +387,11 @@
     <string name="car_layer_opentopo">OpenTopoMap</string>
     <string name="car_layer_offline">Mappa offline</string>
     <string name="car_layer_selected">Selezionato</string>
-    <string name="car_layer_theme_title">Tema: %1$s</string>
+    <string name="car_layer_theme_title">Tema (mappa e app auto): %1$s</string>
     <string name="car_layer_theme_auto">Auto (veicolo)</string>
     <string name="car_layer_theme_light">Chiaro</string>
     <string name="car_layer_theme_dark">Scuro</string>
-    <string name="car_layer_theme_hint">Tocca per cambiare</string>
+    <string name="car_layer_theme_hint">Si applica a mappa e app in auto</string>
     <string name="car_sites_around_me">Nelle vicinanze</string>
     <string name="car_no_sites_nearby">Nessun sito trovato intorno alla tua posizione.</string>
     <string name="car_grant_permission">Consenti la posizione</string>
@@ -3716,4 +3716,14 @@
     <string name="car_control_refresh_car">Aggiorna Android Auto</string>
     <string name="car_send_to_android_auto">Mostra su Android Auto</string>
     <string name="car_sent_to_android_auto">Inviato ad Android Auto</string>
+    <string name="car_settings_map_layer_title">Livello mappa</string>
+    <string name="car_settings_refresh_title">Aggiornamento mappa: %1$s</string>
+    <string name="car_settings_refresh_hint">Tocca per cambiare la frequenza</string>
+    <string name="car_settings_refresh_seconds">Ogni %1$d s</string>
+    <string name="car_settings_refresh_manual">Manuale</string>
+    <string name="car_layer_osm_satellite">OSM Satellite</string>
+    <string name="car_continue_on_phone">Sul telefono</string>
+    <string name="car_continue_on_phone_toast">Apertura sul telefono…</string>
+    <string name="appstrings_release_v2190_android_auto_updates">Android Auto: livello OSM Satellite, frequenza di aggiornamento della mappa e pulsante «Sul telefono» per aprire i dettagli sul telefono</string>
+    <string name="appstrings_release_v2190_location_and_onboarding">Oscuramento automatico dei ripetitori vicini senza posizione e avanzamento automatico al passaggio successivo dopo la concessione dei permessi al primo avvio</string>
 </resources>

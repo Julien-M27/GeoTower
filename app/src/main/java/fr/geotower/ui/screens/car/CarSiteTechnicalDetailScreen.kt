@@ -4,6 +4,7 @@ import androidx.car.app.CarContext
 import androidx.car.app.Screen
 import androidx.car.app.ScreenManager
 import androidx.car.app.constraints.ConstraintManager
+import androidx.car.app.model.ActionStrip
 import androidx.car.app.model.ItemList
 import androidx.car.app.model.ListTemplate
 import androidx.car.app.model.Row
@@ -60,6 +61,11 @@ class CarSiteTechnicalDetailScreen(
         ListTemplate.Builder()
             .setTitle(carContext.getString(R.string.car_site_more_details))
             .setHeaderAction(carHeaderAction())
+            .setActionStrip(
+                ActionStrip.Builder()
+                    .addAction(buildContinueOnPhoneAction(carContext, site))
+                    .build()
+            )
             .setSingleList(items.build())
             .build()
     }

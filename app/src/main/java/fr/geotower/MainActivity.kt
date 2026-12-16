@@ -92,8 +92,11 @@ import fr.geotower.utils.AppConfig
 import fr.geotower.utils.AppLocale
 import fr.geotower.utils.AppUiMode
 import fr.geotower.utils.GeoTowerLocaleProvider
+import fr.geotower.utils.LocationReadiness
 import fr.geotower.utils.OperatorColors
 import fr.geotower.utils.PreferenceStores
+import fr.geotower.utils.locationReadiness
+import fr.geotower.utils.rememberLocationReadinessState
 import fr.geotower.data.api.RetrofitClient
 import fr.geotower.data.api.SignalQuestOperators
 import fr.geotower.data.config.RemoteFeatureFlags
@@ -265,7 +268,7 @@ private fun DisabledFeatureRoute(navController: NavHostController, message: Stri
         // En mode simplifié il n'y a pas d'accueil : le repli est la carte.
         // Si la route courante est déjà la route de repli (ex. carte désactivée), basculer sur settings pour éviter une boucle.
         val currentRoute = navController.currentBackStackEntry?.destination?.route
-        val homeFallback = AppConfig.homeRoute()
+        val homeFallback = AppConfig.homeRoute(context)
         val fallback = if (currentRoute == homeFallback || currentRoute?.startsWith("$homeFallback?") == true) {
             "settings"
         } else {
@@ -777,8 +780,9 @@ class MainActivity : ComponentActivity() {
         // qui devient la racine du backstack (le retour système quitte l'app, comme depuis l'accueil).
         val simpleModeAtLaunch = AppConfig.isSimpleModeActive(sharedPref)
         val bottomNavAtLaunch = AppConfig.isBottomNavActive(sharedPref)
+        val isLocationReadyAtLaunch = locationReadiness(this) == LocationReadiness.Ready
         val simpleModeHomeRoute = "map"
-        val bottomNavDefaultStartupRoute = "emitters"
+        val bottomNavDefaultStartupRoute = if (isLocationReadyAtLaunch) "emitters" else "map"
         val savedStartupPage = if (simpleModeAtLaunch) {
             simpleModeHomeRoute
         } else if (bottomNavAtLaunch) {
@@ -790,7 +794,7 @@ class MainActivity : ComponentActivity() {
 
         val startupRoute = when (savedStartupPage) {
             "home" -> "home"
-            "nearby" -> "emitters"
+            "nearby" -> if (isLocationReadyAtLaunch) "emitters" else if (bottomNavAtLaunch) "map" else "home"
             "map" -> "map"
             "trips" -> "trips"
             "compass" -> "compass"
@@ -992,6 +996,11 @@ class MainActivity : ComponentActivity() {
 
                 // 🌟 4. ÉCOUTEUR : Naviguer instantanément (QR Code, Notif, Widget)
                 LaunchedEffect(Unit) {
+                    launch {
+                        fr.geotower.services.CarPhoneSyncBridge.phoneOpenRequests.collect { route ->
+                            navController.navigate(route)
+                        }
+                    }
                     navigateToSiteFlow.collect { destination ->
                         if (destination.startsWith("geotower://")) {
                             // ✅ C'est un Deep Link (QR Code ou Notif moderne)
@@ -1005,16 +1014,19 @@ class MainActivity : ComponentActivity() {
 
                 val navBackStackEntry by navController.currentBackStackEntryAsState()
                 val currentRoute = navBackStackEntry?.destination?.route?.substringBefore('?')
+                val locationReadiness by rememberLocationReadinessState()
+                val isLocationReady = locationReadiness == LocationReadiness.Ready
                 val isBottomNavActive = AppConfig.isBottomNavActive()
                 val configuredTabs = remember(AppConfig.bottomNavTabs.value) {
                     AppConfig.bottomNavTabs.value.mapNotNull { fr.geotower.ui.components.BottomNavTab.fromId(it) }
                 }
-                val rootTabsList = remember(configuredTabs) {
-                    if (configuredTabs.isEmpty()) {
+                val rootTabsList = remember(configuredTabs, isLocationReady) {
+                    val base = if (configuredTabs.isEmpty()) {
                         listOf("emitters", "map", "trips", "stats", "more")
                     } else {
                         configuredTabs.map { it.route } + "more"
                     }
+                    if (isLocationReady) base else base.filterNot { it == "emitters" }
                 }
                 val bottomNavTabs = remember(rootTabsList) { rootTabsList.toSet() }
                 val isStatsFilterMapRoute = (currentRoute == "map" || currentRoute?.startsWith("map") == true) && (
@@ -1029,7 +1041,7 @@ class MainActivity : ComponentActivity() {
                     !navBackStackEntry?.arguments?.getString("tripId").isNullOrBlank() ||
                     !navBackStackEntry?.arguments?.getString("photoDraftId").isNullOrBlank()
                 )
-                val isRootTab = isBottomNavActive && (currentRoute in bottomNavTabs || isStatsSubRoute) && !isMapSubFlow
+                val isRootTab = isBottomNavActive && (currentRoute in bottomNavTabs || currentRoute == "emitters" || isStatsSubRoute) && !isMapSubFlow
                 val isMapRoute = currentRoute == "map" || currentRoute?.startsWith("map") == true || currentRoute == "fh_map" || currentRoute == CHANGES_MAP_ROUTE
                 val isSwipeBetweenTabsEnabled = isBottomNavActive && currentRoute in bottomNavTabs && !isMapSubFlow && !isMapRoute
                 val bottomNavStartRoute = if (destinationApresSplash in bottomNavTabs) destinationApresSplash else "map"

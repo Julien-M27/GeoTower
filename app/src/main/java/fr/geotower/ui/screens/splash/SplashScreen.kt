@@ -85,7 +85,7 @@ fun SplashScreen(
             }
         }.onFailure {
             runCatching {
-                navController.navigate(fr.geotower.utils.AppConfig.homeRoute()) {
+                navController.navigate(fr.geotower.utils.AppConfig.homeRoute(context)) {
                     popUpTo("splash") { inclusive = true }
                 }
             }

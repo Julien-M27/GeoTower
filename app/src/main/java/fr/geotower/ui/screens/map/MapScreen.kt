@@ -4769,7 +4769,9 @@ fun MapScreen(
             return
         }
 
-        if (onSupportClick?.invoke(supportId, antenna.operateur, antenna.latitude, antenna.longitude) == true) {
+        // On n'impose pas d'opérateur ciblé depuis un clic carte : les opérateurs filtrés sont déjà
+        // résolus via applyMapFilters (comme dans la navigation standard avec operator=).
+        if (onSupportClick?.invoke(supportId, null, antenna.latitude, antenna.longitude) == true) {
             if (isMapLibreShown) {
                 map3dLat = targetPoint.latitude
                 map3dLon = targetPoint.longitude

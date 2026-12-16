@@ -48,6 +48,9 @@ object CarPhoneSyncBridge {
     private val _tripUpdates = MutableSharedFlow<String>(extraBufferCapacity = 16)
     val tripUpdates: SharedFlow<String> = _tripUpdates.asSharedFlow()
 
+    private val _phoneOpenRequests = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    val phoneOpenRequests: SharedFlow<String> = _phoneOpenRequests.asSharedFlow()
+
     fun updateContext(transform: (CarLiveContext) -> CarLiveContext) {
         _liveContext.update(transform)
     }
@@ -58,6 +61,10 @@ object CarPhoneSyncBridge {
 
     fun notifyTripUpdated(tripId: String) {
         _tripUpdates.tryEmit(tripId)
+    }
+
+    fun requestOpenOnPhone(route: String) {
+        _phoneOpenRequests.tryEmit(route)
     }
 
     fun reset() {

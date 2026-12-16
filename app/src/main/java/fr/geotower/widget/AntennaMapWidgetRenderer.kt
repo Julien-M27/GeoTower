@@ -220,8 +220,8 @@ object AntennaMapWidgetRenderer {
 
     fun panSurfaceCamera(camera: WidgetMapCamera, distanceX: Float, distanceY: Float): WidgetMapCamera {
         val worldSize = (1 shl camera.zoom) * TILE_SIZE.toDouble()
-        val centerX = lonToPixelX(camera.centerLon, camera.zoom) - distanceX
-        val centerY = latToPixelY(camera.centerLat, camera.zoom) - distanceY
+        val centerX = lonToPixelX(camera.centerLon, camera.zoom) + distanceX
+        val centerY = latToPixelY(camera.centerLat, camera.zoom) + distanceY
         val wrappedX = ((centerX % worldSize) + worldSize) % worldSize
         return camera.copy(
             centerLat = pixelYToLat(centerY, camera.zoom).coerceIn(-85.05112878, 85.05112878),
@@ -229,23 +229,40 @@ object AntennaMapWidgetRenderer {
         )
     }
 
-    fun zoomSurfaceCamera(camera: WidgetMapCamera, zoomDelta: Int): WidgetMapCamera {
-        return camera.copy(zoom = (camera.zoom + zoomDelta).coerceIn(MIN_ZOOM, MAX_ZOOM))
+    fun zoomSurfaceCamera(
+        camera: WidgetMapCamera,
+        zoomDelta: Int,
+        width: Int = 0,
+        height: Int = 0,
+        stableArea: Rect? = null,
+        minZoom: Int = MIN_ZOOM
+    ): WidgetMapCamera {
+        val nextZoom = (camera.zoom + zoomDelta).coerceIn(minZoom.coerceAtLeast(MIN_ZOOM), MAX_ZOOM)
+        if (stableArea == null || stableArea.isEmpty || width <= 0 || height <= 0) {
+            return camera.copy(zoom = nextZoom)
+        }
+        val shiftX = stableArea.exactCenterX() - width / 2f
+        val shiftY = stableArea.exactCenterY() - height / 2f
+        if (kotlin.math.abs(shiftX) < 1f && kotlin.math.abs(shiftY) < 1f) {
+            return camera.copy(zoom = nextZoom)
+        }
+        val focused = panSurfaceCamera(camera, shiftX, shiftY)
+        return offsetCameraForStableArea(focused.copy(zoom = nextZoom), width, height, stableArea)
     }
 
-    fun surfaceCameraForPoints(
+    fun fitZoomForPoints(
         points: List<Pair<Double, Double>>,
         width: Int,
         height: Int,
         stableArea: Rect? = null,
         maxZoom: Int = MAX_ZOOM
-    ): WidgetMapCamera {
+    ): Int {
         val safeWidth = width.coerceAtLeast(1)
         val safeHeight = height.coerceAtLeast(1)
         val areaWidth = stableArea?.width()?.takeIf { it > 0 } ?: safeWidth
         val areaHeight = stableArea?.height()?.takeIf { it > 0 } ?: safeHeight
         val padding = minOf(56.0, areaWidth / 8.0, areaHeight / 8.0)
-        val fitZoom = if (points.size <= 1) {
+        return if (points.size <= 1) {
             maxZoom.coerceIn(MIN_ZOOM, MAX_ZOOM)
         } else {
             (maxZoom.coerceAtMost(MAX_ZOOM) downTo MIN_ZOOM).firstOrNull { candidateZoom ->
@@ -254,11 +271,26 @@ object AntennaMapWidgetRenderer {
                     bounds.height <= areaHeight - padding * 2.0
             } ?: MIN_ZOOM
         }
+    }
+
+    fun surfaceCameraForPoints(
+        points: List<Pair<Double, Double>>,
+        width: Int,
+        height: Int,
+        stableArea: Rect? = null,
+        maxZoom: Int = MAX_ZOOM,
+        zoomOffset: Int = 0,
+        minZoom: Int = MIN_ZOOM
+    ): WidgetMapCamera {
+        val safeWidth = width.coerceAtLeast(1)
+        val safeHeight = height.coerceAtLeast(1)
+        val fitZoom = fitZoomForPoints(points, safeWidth, safeHeight, stableArea, maxZoom)
         val bounds = pixelBounds(points, fitZoom)
         val targetLat = pixelYToLat(bounds.centerY, fitZoom)
         val targetLon = pixelXToLon(bounds.centerX, fitZoom)
+        val effectiveZoom = (fitZoom + zoomOffset).coerceIn(minZoom.coerceAtLeast(MIN_ZOOM), MAX_ZOOM)
         return offsetCameraForStableArea(
-            WidgetMapCamera(targetLat, targetLon, fitZoom),
+            WidgetMapCamera(targetLat, targetLon, effectiveZoom),
             safeWidth,
             safeHeight,
             stableArea
@@ -291,7 +323,7 @@ object AntennaMapWidgetRenderer {
         val shiftX = stableArea.exactCenterX() - width / 2f
         val shiftY = stableArea.exactCenterY() - height / 2f
         if (kotlin.math.abs(shiftX) < 1f && kotlin.math.abs(shiftY) < 1f) return camera
-        return panSurfaceCamera(camera, shiftX, shiftY)
+        return panSurfaceCamera(camera, -shiftX, -shiftY)
     }
 
     private fun surfaceRenderSpec(width: Int, height: Int): RenderSpec {

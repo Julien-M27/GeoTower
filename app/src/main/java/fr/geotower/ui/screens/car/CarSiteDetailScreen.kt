@@ -73,26 +73,25 @@ class CarSiteDetailScreen(
             else ->
                 carContext.getString(R.string.site_anfr_title, site.idAnfr)
         }
-        val templateBuilder = PaneTemplate.Builder(pane)
-            .setTitle(screenTitle)
-            .setHeaderAction(Action.BACK)
+        val actionStripBuilder = ActionStrip.Builder()
+            .addAction(buildContinueOnPhoneAction(carContext, site))
         if (operatorEntries.size > 2 || operatorText.length > 80) {
             val operatorsTitle = carContext.getString(R.string.car_technical_operators)
-            templateBuilder.setActionStrip(
-                ActionStrip.Builder()
-                    .addAction(
-                        Action.Builder()
-                            .setTitle(operatorsTitle)
-                            .setOnClickListener {
-                                carContext.getCarService(ScreenManager::class.java)
-                                    .push(CarSiteDetailListScreen(carContext, operatorsTitle, operatorEntries))
-                            }
-                            .build()
-                    )
+            actionStripBuilder.addAction(
+                Action.Builder()
+                    .setTitle(operatorsTitle)
+                    .setOnClickListener {
+                        carContext.getCarService(ScreenManager::class.java)
+                            .push(CarSiteDetailListScreen(carContext, operatorsTitle, operatorEntries))
+                    }
                     .build()
             )
         }
-        templateBuilder.build()
+        PaneTemplate.Builder(pane)
+            .setTitle(screenTitle)
+            .setHeaderAction(Action.BACK)
+            .setActionStrip(actionStripBuilder.build())
+            .build()
     }
 
     private fun startNavigation() {

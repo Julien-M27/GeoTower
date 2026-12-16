@@ -11,6 +11,7 @@ import androidx.car.app.model.Row
 import androidx.car.app.model.Template
 import fr.geotower.R
 import fr.geotower.services.CarActiveScreen
+import fr.geotower.services.CarCommand
 import fr.geotower.services.CarPhoneSyncBridge
 import fr.geotower.utils.AppConfig
 import fr.geotower.utils.MapProviderRules
@@ -22,10 +23,20 @@ internal const val CAR_THEME_AUTO = 0
 internal const val CAR_THEME_LIGHT = 1
 internal const val CAR_THEME_DARK = 2
 
+internal const val CAR_PREF_MAP_REFRESH_INTERVAL_SEC = "car_map_refresh_interval_sec"
+internal const val DEFAULT_CAR_MAP_REFRESH_SEC = 5
+private val CAR_REFRESH_OPTIONS_SEC = listOf(2, 5, 10, 30, 0)
+
 internal fun getCarMapThemeMode(context: Context): Int {
     val value = context.getSharedPreferences(PreferenceStores.APP, Context.MODE_PRIVATE)
         .getInt(CAR_PREF_MAP_THEME_MODE, CAR_THEME_AUTO)
     return if (value in CAR_THEME_AUTO..CAR_THEME_DARK) value else CAR_THEME_AUTO
+}
+
+internal fun getCarMapRefreshIntervalSec(context: Context): Int {
+    val value = context.getSharedPreferences(PreferenceStores.APP, Context.MODE_PRIVATE)
+        .getInt(CAR_PREF_MAP_REFRESH_INTERVAL_SEC, DEFAULT_CAR_MAP_REFRESH_SEC)
+    return if (value in CAR_REFRESH_OPTIONS_SEC) value else DEFAULT_CAR_MAP_REFRESH_SEC
 }
 
 internal fun resolveCarIgnStyle(carContext: CarContext): Int {
@@ -38,33 +49,41 @@ internal fun resolveCarIgnStyle(carContext: CarContext): Int {
     }
 }
 
+internal fun isCarAppDarkTheme(carContext: CarContext): Boolean {
+    return when (getCarMapThemeMode(carContext)) {
+        CAR_THEME_LIGHT -> false
+        CAR_THEME_DARK -> true
+        else -> carContext.isDarkMode
+    }
+}
+
 private data class CarMapLayerOption(
     val titleRes: Int,
     val provider: Int,
     val ignStyle: Int
 )
 
-class CarMapLayerScreen(carContext: CarContext) : Screen(carContext) {
+private val carMapLayerOptions = listOf(
+    CarMapLayerOption(R.string.car_layer_osm, MapProviderRules.OSM, 0),
+    CarMapLayerOption(R.string.car_layer_osm_satellite, MapProviderRules.OSM, 2),
+    CarMapLayerOption(R.string.car_layer_ign_plan, MapProviderRules.IGN, 0),
+    CarMapLayerOption(R.string.car_layer_ign_satellite, MapProviderRules.IGN, 2),
+    CarMapLayerOption(R.string.car_layer_opentopo, MapProviderRules.OPEN_TOPO, 0),
+    CarMapLayerOption(R.string.car_layer_offline, MapProviderRules.OFFLINE, 0)
+)
 
-    private val options = listOf(
-        CarMapLayerOption(R.string.car_layer_osm, MapProviderRules.OSM, 0),
-        CarMapLayerOption(R.string.car_layer_ign_plan, MapProviderRules.IGN, 0),
-        CarMapLayerOption(R.string.car_layer_ign_satellite, MapProviderRules.IGN, 2),
-        CarMapLayerOption(R.string.car_layer_opentopo, MapProviderRules.OPEN_TOPO, 0),
-        CarMapLayerOption(R.string.car_layer_offline, MapProviderRules.OFFLINE, 0)
-    )
+class CarMapLayerScreen(carContext: CarContext) : Screen(carContext) {
 
     override fun onGetTemplate(): Template = carTemplateOrError(carContext, "CarMapLayerScreen") {
         CarPhoneSyncBridge.updateContext { it.copy(screen = CarActiveScreen.SETTINGS) }
         val currentProvider = MapProviderRules.sanitize(AppConfig.mapProvider.intValue)
         val currentStyle = AppConfig.ignStyle.intValue
         val themeMode = getCarMapThemeMode(carContext)
-        val hostLimit = runCatching {
-            carContext.getCarService(ConstraintManager::class.java)
-                .getContentLimit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST)
-        }.getOrElse { DEFAULT_LAYER_LIST_LIMIT }.coerceAtLeast(1)
+        val refreshSec = getCarMapRefreshIntervalSec(carContext)
+        val screenManager = carContext.getCarService(ScreenManager::class.java)
 
         val itemList = ItemList.Builder()
+
         val themeLabel = carContext.getString(
             when (themeMode) {
                 CAR_THEME_LIGHT -> R.string.car_layer_theme_light
@@ -80,18 +99,33 @@ class CarMapLayerScreen(carContext: CarContext) : Screen(carContext) {
                 .build()
         )
 
-        val remainingSlots = (hostLimit - 1).coerceAtLeast(0)
-        options.take(remainingSlots).forEach { option ->
-            val isSelected = isOptionSelected(option, currentProvider, currentStyle)
-            val label = carContext.getString(option.titleRes)
-            val rowBuilder = Row.Builder()
-                .setTitle(if (isSelected) "✓ $label" else label)
-                .setOnClickListener { selectLayer(option) }
-            if (isSelected) {
-                rowBuilder.addText(carContext.getString(R.string.car_layer_selected))
-            }
-            itemList.addItem(rowBuilder.build())
+        val activeLayerOption = carMapLayerOptions.firstOrNull {
+            isOptionSelected(it, currentProvider, currentStyle)
         }
+        val activeLayerLabel = activeLayerOption?.let { carContext.getString(it.titleRes) } ?: "-"
+        itemList.addItem(
+            Row.Builder()
+                .setTitle(carContext.getString(R.string.car_settings_map_layer_title))
+                .addText(activeLayerLabel)
+                .setBrowsable(true)
+                .setOnClickListener {
+                    screenManager.push(CarMapLayerSelectScreen(carContext))
+                }
+                .build()
+        )
+
+        val refreshLabel = if (refreshSec <= 0) {
+            carContext.getString(R.string.car_settings_refresh_manual)
+        } else {
+            carContext.getString(R.string.car_settings_refresh_seconds, refreshSec)
+        }
+        itemList.addItem(
+            Row.Builder()
+                .setTitle(carContext.getString(R.string.car_settings_refresh_title, refreshLabel))
+                .addText(carContext.getString(R.string.car_settings_refresh_hint))
+                .setOnClickListener { cycleRefreshInterval(refreshSec) }
+                .build()
+        )
 
         ListTemplate.Builder()
             .setSingleList(itemList.build())
@@ -106,20 +140,52 @@ class CarMapLayerScreen(carContext: CarContext) : Screen(carContext) {
             .edit()
             .putInt(CAR_PREF_MAP_THEME_MODE, nextMode)
             .apply()
-        carLog("Thème carte voiture changé: mode=$nextMode (isDarkMode=${carContext.isDarkMode})")
+        carLog("Thème carte/app voiture changé: mode=$nextMode (isDarkMode=${carContext.isDarkMode})")
+        CarPhoneSyncBridge.sendCommand(CarCommand.RefreshMapConfig)
         invalidate()
     }
 
-    private fun isOptionSelected(
-        option: CarMapLayerOption,
-        currentProvider: Int,
-        currentStyle: Int
-    ): Boolean {
-        if (option.provider != currentProvider) return false
-        return when (option.provider) {
-            MapProviderRules.IGN -> (option.ignStyle == 2) == (currentStyle == 2)
-            else -> true
+    private fun cycleRefreshInterval(currentSec: Int) {
+        val currentIdx = CAR_REFRESH_OPTIONS_SEC.indexOf(currentSec)
+        val nextSec = CAR_REFRESH_OPTIONS_SEC[(currentIdx + 1) % CAR_REFRESH_OPTIONS_SEC.size]
+        carContext.getSharedPreferences(PreferenceStores.APP, Context.MODE_PRIVATE)
+            .edit()
+            .putInt(CAR_PREF_MAP_REFRESH_INTERVAL_SEC, nextSec)
+            .apply()
+        carLog("Fréquence de rafraîchissement carte voiture changée: ${nextSec}s")
+        CarPhoneSyncBridge.sendCommand(CarCommand.RefreshMapConfig)
+        invalidate()
+    }
+}
+
+class CarMapLayerSelectScreen(carContext: CarContext) : Screen(carContext) {
+
+    override fun onGetTemplate(): Template = carTemplateOrError(carContext, "CarMapLayerSelectScreen") {
+        val currentProvider = MapProviderRules.sanitize(AppConfig.mapProvider.intValue)
+        val currentStyle = AppConfig.ignStyle.intValue
+        val hostLimit = runCatching {
+            carContext.getCarService(ConstraintManager::class.java)
+                .getContentLimit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST)
+        }.getOrElse { DEFAULT_LAYER_LIST_LIMIT }.coerceAtLeast(1)
+
+        val itemList = ItemList.Builder()
+        carMapLayerOptions.take(hostLimit).forEach { option ->
+            val isSelected = isOptionSelected(option, currentProvider, currentStyle)
+            val label = carContext.getString(option.titleRes)
+            val rowBuilder = Row.Builder()
+                .setTitle(if (isSelected) "✓ $label" else label)
+                .setOnClickListener { selectLayer(option) }
+            if (isSelected) {
+                rowBuilder.addText(carContext.getString(R.string.car_layer_selected))
+            }
+            itemList.addItem(rowBuilder.build())
         }
+
+        ListTemplate.Builder()
+            .setSingleList(itemList.build())
+            .setTitle(carContext.getString(R.string.car_settings_map_layer_title))
+            .setHeaderAction(carHeaderAction())
+            .build()
     }
 
     private fun selectLayer(option: CarMapLayerOption) {
@@ -131,6 +197,20 @@ class CarMapLayerScreen(carContext: CarContext) : Screen(carContext) {
             .putInt("ign_style", option.ignStyle)
             .apply()
         carLog("Calque sélectionné: provider=${option.provider}, ignStyle=${option.ignStyle}")
+        CarPhoneSyncBridge.sendCommand(CarCommand.RefreshMapConfig)
         carContext.getCarService(ScreenManager::class.java).pop()
+    }
+}
+
+private fun isOptionSelected(
+    option: CarMapLayerOption,
+    currentProvider: Int,
+    currentStyle: Int
+): Boolean {
+    if (option.provider != currentProvider) return false
+    return when (option.provider) {
+        MapProviderRules.IGN,
+        MapProviderRules.OSM -> (option.ignStyle == 2) == (currentStyle == 2)
+        else -> true
     }
 }

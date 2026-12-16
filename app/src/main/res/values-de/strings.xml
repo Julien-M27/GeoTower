@@ -387,11 +387,11 @@
     <string name="car_layer_opentopo">OpenTopoMap</string>
     <string name="car_layer_offline">Offline-Karte</string>
     <string name="car_layer_selected">Ausgewählt</string>
-    <string name="car_layer_theme_title">Design: %1$s</string>
+    <string name="car_layer_theme_title">Design (Autokarte &amp; App): %1$s</string>
     <string name="car_layer_theme_auto">Auto (Fahrzeug)</string>
     <string name="car_layer_theme_light">Hell</string>
     <string name="car_layer_theme_dark">Dunkel</string>
-    <string name="car_layer_theme_hint">Zum Wechseln tippen</string>
+    <string name="car_layer_theme_hint">Gilt für Karte und Auto-App</string>
     <string name="car_sites_around_me">In der Nähe</string>
     <string name="car_no_sites_nearby">Kein Standort in der Nähe deiner Position gefunden.</string>
     <string name="car_grant_permission">Standort zulassen</string>
@@ -3716,4 +3716,14 @@
     <string name="car_control_refresh_car">Android Auto aktualisieren</string>
     <string name="car_send_to_android_auto">Auf Android Auto anzeigen</string>
     <string name="car_sent_to_android_auto">An Android Auto gesendet</string>
+    <string name="car_settings_map_layer_title">Kartenebene</string>
+    <string name="car_settings_refresh_title">Kartenaktualisierung: %1$s</string>
+    <string name="car_settings_refresh_hint">Tippen zum Ändern der Frequenz</string>
+    <string name="car_settings_refresh_seconds">Alle %1$d s</string>
+    <string name="car_settings_refresh_manual">Manuell</string>
+    <string name="car_layer_osm_satellite">OSM-Satellit</string>
+    <string name="car_continue_on_phone">Am Telefon</string>
+    <string name="car_continue_on_phone_toast">Wird am Telefon geöffnet…</string>
+    <string name="appstrings_release_v2190_android_auto_updates">Android Auto: OSM-Satellitenebene, konfigurierbares Kartenaktualisierungsintervall und Schaltfläche „Am Telefon“ zum Öffnen der Standortdetails auf dem Smartphone</string>
+    <string name="appstrings_release_v2190_location_and_onboarding">Automatisches Ausblenden der Sender in der Nähe ohne Standort und automatischer Schrittwechsel nach erteilten Berechtigungen beim ersten Start</string>
 </resources>

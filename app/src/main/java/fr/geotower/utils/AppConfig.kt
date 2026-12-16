@@ -1123,9 +1123,12 @@ object AppConfig {
         prefs.edit().putBoolean(PREF_MORE_LONG_PRESS_REORDER, enabled).apply()
     }
 
-    /** Route d'accueil : en mode barre inférieure, la page d'accueil par défaut est la liste des émetteurs à proximité. */
-    fun homeRoute(): String = when {
-        isBottomNavActive() -> "emitters"
+    /** Route d'accueil : en mode barre inférieure, la page d'accueil par défaut est la liste des émetteurs à proximité (ou la carte si la localisation est indisponible). */
+    fun homeRoute(context: Context? = null): String = when {
+        isBottomNavActive() -> {
+            val isLocationReady = context == null || locationReadiness(context) == LocationReadiness.Ready
+            if (isLocationReady) "emitters" else "map"
+        }
         simpleModeActive() -> "map"
         else -> "home"
     }

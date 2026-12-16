@@ -421,11 +421,11 @@
     <string name="car_layer_opentopo">OpenTopoMap</string>
     <string name="car_layer_offline">Carte hors-ligne</string>
     <string name="car_layer_selected">Sélectionné</string>
-    <string name="car_layer_theme_title">Thème : %1$s</string>
+    <string name="car_layer_theme_title">Thème (carte et app voiture) : %1$s</string>
     <string name="car_layer_theme_auto">Auto (voiture)</string>
     <string name="car_layer_theme_light">Clair</string>
     <string name="car_layer_theme_dark">Sombre</string>
-    <string name="car_layer_theme_hint">Appuyez pour changer</string>
+    <string name="car_layer_theme_hint">S\'applique à la carte et à l\'app voiture</string>
     <string name="car_sites_around_me">À proximité</string>
     <string name="car_no_sites_nearby">Aucun site trouvé autour de votre position.</string>
     <string name="car_grant_permission">Autoriser la localisation</string>
@@ -3718,4 +3718,14 @@
     <string name="car_control_refresh_car">Actualiser Android Auto</string>
     <string name="car_send_to_android_auto">Afficher sur Android Auto</string>
     <string name="car_sent_to_android_auto">Envoyé sur Android Auto</string>
+    <string name="car_settings_map_layer_title">Calque de carte</string>
+    <string name="car_settings_refresh_title">Rafraîchissement carte : %1$s</string>
+    <string name="car_settings_refresh_hint">Appuyez pour changer la fréquence</string>
+    <string name="car_settings_refresh_seconds">Toutes les %1$d s</string>
+    <string name="car_settings_refresh_manual">Manuel</string>
+    <string name="car_layer_osm_satellite">OSM Satellite</string>
+    <string name="car_continue_on_phone">Sur le tel</string>
+    <string name="car_continue_on_phone_toast">Ouverture sur le téléphone…</string>
+    <string name="appstrings_release_v2190_android_auto_updates">Android Auto : calque OSM Satellite, fréquence de rafraîchissement de la carte et bouton « Sur le tel » pour ouvrir la fiche sur le téléphone</string>
+    <string name="appstrings_release_v2190_location_and_onboarding">Masquage automatique des émetteurs à proximité sans localisation et passage automatique à l\'étape suivante après validation des permissions au premier démarrage</string>
 </resources>

@@ -87,7 +87,9 @@ import androidx.compose.ui.unit.sp
 import fr.geotower.R
 import fr.geotower.ui.theme.LocalGeoTowerUiStyle
 import fr.geotower.utils.AppConfig
+import fr.geotower.utils.LocationReadiness
 import fr.geotower.utils.PowerProfile
+import fr.geotower.utils.rememberLocationReadinessState
 
 val LocalGeoTowerBottomBarPadding = compositionLocalOf { 0.dp }
 
@@ -139,12 +141,15 @@ fun GeoTowerBottomNavBar(
     modifier: Modifier = Modifier
 ) {
     val uiStyle = LocalGeoTowerUiStyle.current
+    val locationReadiness by rememberLocationReadinessState()
+    val isLocationReady = locationReadiness == LocationReadiness.Ready
     val configuredTabs = AppConfig.bottomNavTabs.value.mapNotNull { BottomNavTab.fromId(it) }
-    val tabs = if (configuredTabs.isEmpty()) {
+    val rawTabs = if (configuredTabs.isEmpty()) {
         listOf(BottomNavTab.NEARBY, BottomNavTab.MAP, BottomNavTab.TRIPS, BottomNavTab.STATS, BottomNavTab.MORE)
     } else {
         configuredTabs + BottomNavTab.MORE
     }
+    val tabs = if (isLocationReady) rawTabs else rawTabs.filterNot { it == BottomNavTab.NEARBY }
 
     val activeTab = tabs.find { tab ->
         if (tab.route == "map") {

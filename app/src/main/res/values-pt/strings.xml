@@ -387,11 +387,11 @@
     <string name="car_layer_opentopo">OpenTopoMap</string>
     <string name="car_layer_offline">Mapa offline</string>
     <string name="car_layer_selected">Selecionado</string>
-    <string name="car_layer_theme_title">Tema: %1$s</string>
+    <string name="car_layer_theme_title">Tema (mapa e app carro): %1$s</string>
     <string name="car_layer_theme_auto">Auto (carro)</string>
     <string name="car_layer_theme_light">Claro</string>
     <string name="car_layer_theme_dark">Escuro</string>
-    <string name="car_layer_theme_hint">Toque para alternar</string>
+    <string name="car_layer_theme_hint">Aplica-se ao mapa e à app no carro</string>
     <string name="car_sites_around_me">Perto</string>
     <string name="car_no_sites_nearby">Nenhum site encontrado à volta da sua posição.</string>
     <string name="car_grant_permission">Permitir localização</string>
@@ -3716,4 +3716,14 @@
     <string name="car_control_refresh_car">Atualizar Android Auto</string>
     <string name="car_send_to_android_auto">Mostrar no Android Auto</string>
     <string name="car_sent_to_android_auto">Enviado para Android Auto</string>
+    <string name="car_settings_map_layer_title">Camada do mapa</string>
+    <string name="car_settings_refresh_title">Atualização do mapa: %1$s</string>
+    <string name="car_settings_refresh_hint">Toque para mudar a frequência</string>
+    <string name="car_settings_refresh_seconds">A cada %1$d s</string>
+    <string name="car_settings_refresh_manual">Manual</string>
+    <string name="car_layer_osm_satellite">OSM Satélite</string>
+    <string name="car_continue_on_phone">No telemóvel</string>
+    <string name="car_continue_on_phone_toast">A abrir no telemóvel…</string>
+    <string name="appstrings_release_v2190_android_auto_updates">Android Auto: camada OSM Satélite, frequência de atualização do mapa e botão «No telemóvel» para abrir os detalhes no telemóvel</string>
+    <string name="appstrings_release_v2190_location_and_onboarding">Ocultação automática dos emissores próximos sem localização e avanço automático para o passo seguinte após conceder permissões no primeiro arranque</string>
 </resources>

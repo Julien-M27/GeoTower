@@ -158,6 +158,45 @@ internal fun formatCarOperatorName(raw: String): String {
     }
 }
 
+internal fun buildContinueOnPhoneAction(carContext: CarContext, site: CarSiteListItem): Action {
+    return Action.Builder()
+        .setTitle(carContext.getString(R.string.car_continue_on_phone))
+        .setOnClickListener { openSiteOnPhoneFromCar(carContext, site) }
+        .build()
+}
+
+internal fun openSiteOnPhoneFromCar(carContext: CarContext, site: CarSiteListItem) {
+    val supportId = site.supportIds.firstOrNull()?.takeIf(String::isNotBlank)
+    val route = if (supportId != null) {
+        "support_detail/${android.net.Uri.encode(supportId)}?operator=&fromMap=false"
+    } else {
+        "site_detail/${android.net.Uri.encode(site.idAnfr)}"
+    }
+    fr.geotower.services.CarPhoneSyncBridge.requestOpenOnPhone(route)
+    val intent = android.content.Intent(carContext, fr.geotower.MainActivity::class.java).apply {
+        addFlags(
+            android.content.Intent.FLAG_ACTIVITY_NEW_TASK or
+                android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP
+        )
+        if (supportId != null) {
+            putExtra("TARGET_SUPPORT_ID", supportId)
+        } else {
+            putExtra("TARGET_SITE_ID", site.idAnfr)
+        }
+    }
+    runCatching {
+        carContext.startActivity(intent)
+    }.onFailure {
+        AppFileLog.e(CAR_LOG_TAG, "Impossible d'ouvrir la fiche sur le téléphone", it)
+    }
+    androidx.car.app.CarToast.makeText(
+        carContext,
+        carContext.getString(R.string.car_continue_on_phone_toast),
+        androidx.car.app.CarToast.LENGTH_SHORT
+    ).show()
+}
+
 internal fun LocalisationEntity.operatorSummary(context: Context): String {
     return operateur
         ?.split(Regex("[/,\\-]"))

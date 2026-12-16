@@ -304,6 +304,7 @@ class CarTripFollowScreen(
                 MapWithContentTemplate.Builder()
                     .setContentTemplate(paneTemplate)
                     .setActionStrip(surfaceController.buildRefreshActionStrip(::manualRefreshLocationAndMap))
+                    .setMapController(surfaceController.buildMapController())
                     .build()
             }.onFailure {
                 AppFileLog.e(CAR_LOG_TAG, "Echec MapWithContentTemplate trajet, repli PaneTemplate", it)

@@ -224,6 +224,7 @@ internal fun CarControlBottomSheet(
             )
             val layers = listOf(
                 Triple(R.string.car_layer_osm, MapProviderRules.OSM, 0),
+                Triple(R.string.car_layer_osm_satellite, MapProviderRules.OSM, 2),
                 Triple(R.string.car_layer_ign_plan, MapProviderRules.IGN, 0),
                 Triple(R.string.car_layer_ign_satellite, MapProviderRules.IGN, 2),
                 Triple(R.string.car_layer_opentopo, MapProviderRules.OPEN_TOPO, 0),
@@ -234,8 +235,8 @@ internal fun CarControlBottomSheet(
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 layers.forEach { (labelRes, provider, ignStyle) ->
-                    val selected = if (provider == MapProviderRules.IGN) {
-                        currentProvider == MapProviderRules.IGN &&
+                    val selected = if (provider == MapProviderRules.IGN || provider == MapProviderRules.OSM) {
+                        currentProvider == provider &&
                             (if (ignStyle == 2) currentIgnStyle == 2 else currentIgnStyle != 2)
                     } else {
                         currentProvider == provider
@@ -245,14 +246,14 @@ internal fun CarControlBottomSheet(
                         onClick = {
                             currentProvider = provider
                             AppConfig.mapProvider.intValue = provider
-                            if (provider == MapProviderRules.IGN) {
+                            if (provider == MapProviderRules.IGN || provider == MapProviderRules.OSM) {
                                 currentIgnStyle = ignStyle
                                 AppConfig.ignStyle.intValue = ignStyle
                             }
                             prefs.edit()
                                 .putInt("map_provider", provider)
                                 .apply {
-                                    if (provider == MapProviderRules.IGN) {
+                                    if (provider == MapProviderRules.IGN || provider == MapProviderRules.OSM) {
                                         putInt("ign_style", ignStyle)
                                     }
                                 }

@@ -262,6 +262,9 @@ fun FirstStartScreen(
 
         if (isLocationGranted) {
             isLocationPermissionHandled = true
+            if (steps.getOrNull(currentStep) == OnboardingStep.Location) {
+                goToNextStep()
+            }
         } else {
             showLocationPermissionDialog = true
         }
@@ -275,6 +278,9 @@ fun FirstStartScreen(
     ) { isGranted ->
         if (isGranted) {
             isNotificationPermissionHandled = true
+            if (steps.getOrNull(currentStep) == OnboardingStep.Notifications) {
+                goToNextStep()
+            }
         } else {
             showNotificationPermissionDialog = true
         }
@@ -285,6 +291,9 @@ fun FirstStartScreen(
     ) { isGranted ->
         if (isGranted) {
             isNearbyDevicesPermissionHandled = true
+            if (steps.getOrNull(currentStep) == OnboardingStep.NearbyDevices) {
+                goToNextStep()
+            }
         } else {
             showNearbyDevicesPermissionDialog = true
         }
@@ -361,7 +370,10 @@ fun FirstStartScreen(
             modifier = Modifier
                 .padding(innerPadding)
                 .fillMaxSize()
-                .padding(horizontal = sizing.spacing(24.dp)),
+                .padding(
+                    horizontal = sizing.spacing(24.dp),
+                    vertical = sizing.spacing(16.dp)
+                ),
         ) {
 
             PagerIndicator(totalSteps = totalSteps, currentStep = currentStep)

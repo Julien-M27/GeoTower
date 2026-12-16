@@ -80,8 +80,10 @@ import fr.geotower.ui.theme.LocalGeoTowerUiStyle
 import fr.geotower.utils.AppConfig
 import fr.geotower.utils.AppIconManager
 import fr.geotower.utils.AppLogoDrawingResources
+import fr.geotower.utils.LocationReadiness
 import fr.geotower.utils.PreferenceStores
 import fr.geotower.utils.SimpleDrawerPrefs
+import fr.geotower.utils.rememberLocationReadinessState
 import kotlinx.coroutines.launch
 
 /**
@@ -198,7 +200,9 @@ private fun SimpleModeDrawerContent(
     val prefs = remember(context) { context.getSharedPreferences(PreferenceStores.APP, Context.MODE_PRIVATE) }
     val simpleDrawerOrder by AppConfig.simpleDrawerOrder
     val longPressReorder by AppConfig.simpleDrawerLongPressReorder
-    val showEmitters by AppConfig.simpleDrawerShowEmitters
+    val locationReadiness by rememberLocationReadinessState()
+    val isLocationReady = locationReadiness == LocationReadiness.Ready
+    val showEmitters = AppConfig.simpleDrawerShowEmitters.value && isLocationReady
     val showMap by AppConfig.simpleDrawerShowMap
     val showTrips by AppConfig.simpleDrawerShowTrips
     val showStats by AppConfig.simpleDrawerShowStats

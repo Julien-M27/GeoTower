@@ -79,8 +79,10 @@ import fr.geotower.utils.AppConfig
 import fr.geotower.utils.AppIconManager
 import fr.geotower.utils.AppLogoDrawingResources
 import fr.geotower.utils.HomePrefs
+import fr.geotower.utils.LocationReadiness
 import fr.geotower.utils.OperatorLogos
 import fr.geotower.utils.PreferenceStores
+import fr.geotower.utils.rememberLocationReadinessState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -151,7 +153,9 @@ fun MoreScreen(navController: NavController) {
     val showAbout by AppConfig.moreShowAbout
     val showHelp by AppConfig.moreShowHelp
     val showCompass by AppConfig.moreShowCompass
-    val showNearby by AppConfig.moreShowNearby
+    val locationReadiness by rememberLocationReadinessState()
+    val isLocationReady = locationReadiness == LocationReadiness.Ready
+    val showNearby = AppConfig.moreShowNearby.value && isLocationReady
     val showMap by AppConfig.moreShowMap
     val showTrips by AppConfig.moreShowTrips
     val showFhMap by AppConfig.moreShowFhMap
