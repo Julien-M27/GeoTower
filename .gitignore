@@ -7,6 +7,7 @@
 /.idea/workspace.xml
 /.idea/navEditor.xml
 /.idea/assetWizardSettings.xml
+/.idea/deploymentTargetSelector.xml
 .DS_Store
 /build
 /app/build/
@@ -52,4 +53,16 @@ __pycache__/
 *.py[cod]
 *.egg-info/
 .venv/
+
+# Cache de compilation Rust (les .so compiles sont dans app/src/main/jniLibs/)
+/rust/geotower_builder/target/
+
+# Instructions locales d'agent
+/AGENTS.md
 venv/
+
+# Cache de compilation Rust (les .so compiles sont dans app/src/main/jniLibs/)
+/rust/geotower_builder/target/
+
+# Instructions locales d'agent
+/AGENTS.md
