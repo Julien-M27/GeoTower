@@ -1452,9 +1452,7 @@ fun Map3DView(
                     PropertyFactory.iconAllowOverlap(true),
                     PropertyFactory.iconIgnorePlacement(true),
                     PropertyFactory.iconSize(1.0f),
-                    PropertyFactory.visibility(
-                        if (smoothLocationEngine != null) Property.NONE else Property.VISIBLE
-                    )
+                    PropertyFactory.visibility(Property.VISIBLE)
                 )
             }
             style.addLayer(userArrowLayer)
@@ -1577,7 +1575,6 @@ fun Map3DView(
     var swoopToken by remember { mutableIntStateOf(0) }
     var isSwoopActive by remember { mutableStateOf(false) }
     var isRecenterAnimating by remember { mutableStateOf(false) }
-    var smoothOverlayTick by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(mapLibreMapInstance, splitRightFraction, mapView.width) {
         val map = mapLibreMapInstance ?: return@LaunchedEffect
@@ -1740,8 +1737,6 @@ fun Map3DView(
         if (!isStyleLoaded) return@LaunchedEffect
 
         smoothWakeChannel?.trySend(Unit)
-        smoothOverlayTick++
-        if (smoothLocationEngine != null && !miniMapZoomScaling) return@LaunchedEffect
 
         val source = style.getSourceAs<GeoJsonSource>(USER_LOCATION_SOURCE_ID) ?: return@LaunchedEffect
         val smoothPos = smoothLocationEngine?.sample(android.os.SystemClock.elapsedRealtime())
@@ -1772,13 +1767,15 @@ fun Map3DView(
         val style = map.style ?: return@LaunchedEffect
         if (!isStyleLoaded) return@LaunchedEffect
 
+        // Toujours afficher le repère natif MapLibre : partagé avec la même passe OpenGL que la
+        // carte, il ne se décale jamais lors d'un déplacement, zoom ou rotation.
         val userArrowLayer = style.getLayer(USER_ARROW_LAYER_ID)
-        userArrowLayer?.setProperties(
-            PropertyFactory.visibility(
-                if (smoothLocationEngine != null) Property.NONE else Property.VISIBLE
-            )
-        )
+        userArrowLayer?.setProperties(PropertyFactory.visibility(Property.VISIBLE))
+        val userLocationSource = style.getSourceAs<GeoJsonSource>(USER_LOCATION_SOURCE_ID)
         val engine = smoothLocationEngine ?: return@LaunchedEffect
+        var lastPushedLat = Double.NaN
+        var lastPushedLon = Double.NaN
+        var lastPushedHeading = Float.NaN
 
         while (true) {
             if (engine.isIdle(android.os.SystemClock.elapsedRealtime())) {
@@ -1793,7 +1790,20 @@ fun Map3DView(
             withFrameNanos { }
             val pos = engine.sample(android.os.SystemClock.elapsedRealtime()) ?: continue
             val heading = currentUserHeading
-            smoothOverlayTick++
+            val latChanged = lastPushedLat.isNaN() || kotlin.math.abs(pos.latitude - lastPushedLat) > 1e-7
+            val lonChanged = lastPushedLon.isNaN() || kotlin.math.abs(pos.longitude - lastPushedLon) > 1e-7
+            val headingDiff = if (lastPushedHeading.isNaN()) 180f else {
+                val raw = kotlin.math.abs(heading - lastPushedHeading) % 360f
+                if (raw > 180f) 360f - raw else raw
+            }
+            if (userLocationSource != null && (latChanged || lonChanged || headingDiff >= 0.1f)) {
+                lastPushedLat = pos.latitude
+                lastPushedLon = pos.longitude
+                lastPushedHeading = heading
+                val feature = Feature.fromGeometry(Point.fromLngLat(pos.longitude, pos.latitude))
+                feature.addNumberProperty("bearing", heading)
+                userLocationSource.setGeoJson(FeatureCollection.fromFeatures(listOf(feature)))
+            }
 
             if (!isSwoopActive && !isRecenterAnimating && followUserLocation && tripMode != TRIP_MODE_FOLLOW) {
                 val cam = map.cameraPosition
@@ -3122,9 +3132,6 @@ fun Map3DView(
                         var lastReportedMoveBearing = bearing
 
                         map.addOnCameraMoveListener {
-                            if (smoothLocationEngine != null) {
-                                smoothOverlayTick++
-                            }
                             val cam = map.cameraPosition
                             val target = cam.target
                             val currentBearing = cam.bearing.toFloat()
@@ -3169,70 +3176,6 @@ fun Map3DView(
                 }
             }
         )
-
-        // Couche Compose 120 Hz pour le repère de localisation fluide (zéro GeoJSON par image, incliné à plat en 3D)
-        val currentUserLat by rememberUpdatedState(userLatitude)
-        val currentUserLon by rememberUpdatedState(userLongitude)
-        DisposableEffect(mapLibreMapInstance, smoothLocationEngine, miniMapZoomScaling, primaryColorInt) {
-            val map = mapLibreMapInstance
-            if (map != null && smoothLocationEngine != null && !miniMapZoomScaling) {
-                val density = context.resources.displayMetrics.density
-                val painter = LocationMarkerPainter(density, primaryColorInt)
-                fr.geotower.utils.MapEngineConfig.registerSnapshotPostProcessor(map) { bmp ->
-                    val pos = smoothLocationEngine.sample(android.os.SystemClock.elapsedRealtime())
-                    val lat = pos?.latitude ?: currentUserLat
-                    val lon = pos?.longitude ?: currentUserLon
-                    if (lat != null && lon != null) {
-                        val pt = map.projection.toScreenLocation(LatLng(lat, lon))
-                        val cam = map.cameraPosition
-                        val canvas = android.graphics.Canvas(bmp)
-                        val scaleX = if (mapView.width > 0) bmp.width.toFloat() / mapView.width.toFloat() else 1f
-                        val scaleY = if (mapView.height > 0) bmp.height.toFloat() / mapView.height.toFloat() else 1f
-                        canvas.save()
-                        canvas.scale(scaleX, scaleY)
-                        painter.draw(
-                            canvas = canvas,
-                            x = pt.x,
-                            y = pt.y,
-                            rotationDegrees = currentUserHeading - cam.bearing.toFloat(),
-                            showDirection = true,
-                            tiltDegrees = cam.tilt.toFloat()
-                        )
-                        canvas.restore()
-                    }
-                }
-            }
-            onDispose {
-                if (map != null) {
-                    fr.geotower.utils.MapEngineConfig.unregisterSnapshotPostProcessor(map)
-                }
-            }
-        }
-
-        if (smoothLocationEngine != null && !miniMapZoomScaling && userLatitude != null && userLongitude != null) {
-            val density = context.resources.displayMetrics.density
-            val markerPainter = remember(density, primaryColorInt) {
-                LocationMarkerPainter(density, primaryColorInt)
-            }
-            androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
-                @Suppress("UNUSED_EXPRESSION")
-                smoothOverlayTick
-                val map = mapLibreMapInstance ?: return@Canvas
-                val pos = smoothLocationEngine.sample(android.os.SystemClock.elapsedRealtime())
-                val lat = pos?.latitude ?: userLatitude
-                val lon = pos?.longitude ?: userLongitude
-                val pt = map.projection.toScreenLocation(LatLng(lat, lon))
-                val cam = map.cameraPosition
-                markerPainter.draw(
-                    canvas = drawContext.canvas.nativeCanvas,
-                    x = pt.x,
-                    y = pt.y,
-                    rotationDegrees = currentUserHeading - cam.bearing.toFloat(),
-                    showDirection = true,
-                    tiltDegrees = cam.tilt.toFloat()
-                )
-            }
-        }
 
         // Fil animé des chevrons de direction directement dans la couche MapLibre : ainsi les
         // chevrons partagent la même projection et la même passe OpenGL que le tracé, sans jamais

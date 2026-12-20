@@ -27,10 +27,16 @@ data class ChangelogMilestone(
 object AppChangelogRepository {
     val milestones: List<ChangelogMilestone> = listOf(
         ChangelogMilestone(
-            versionName = "2.1.92",
+            versionName = "2.1.93",
             releaseDate = "2026-12-20",
             isCurrent = true,
             badge = MilestoneBadge.CURRENT,
+            summary = "Carte 3D : repère de position natif MapLibre pour éviter tout décalage lors des déplacements, zooms et rotations",
+            itemResIds = listOf(R.string.appstrings_release_v2193_map3d_native_location_marker)
+        ),
+        ChangelogMilestone(
+            versionName = "2.1.92",
+            releaseDate = "2026-12-20",
             summary = "Optimisation native (couverture théorique, carte 3D et pannes), cache de terrain, améliorations Android Auto et indication du pays au premier démarrage",
             itemResIds = listOf(
                 R.string.appstrings_release_v2192_coverage_and_native_perf,

@@ -3735,4 +3735,5 @@
     <string name="appstrings_release_v2191_car_maplibre_realtime">Android Auto: novo motor de mapa MapLibre (com alternância entre MapLibre e Canvas) e opção de atualização em tempo real (1 s)</string>
     <string name="appstrings_release_v2192_coverage_and_native_perf">Otimizações nativas (cobertura teórica, mapa 3D e leitura de avarias) e cache de relevo para cálculos de cobertura mais rápidos e fiáveis</string>
     <string name="appstrings_release_v2192_car_and_onboarding">Melhorias na apresentação do mapa no Android Auto e indicação do país ativo durante a transferência da base de dados no primeiro arranque</string>
+    <string name="appstrings_release_v2193_map3d_native_location_marker">Mapa 3D: marcador de posição nativo MapLibre para eliminar desalinhamentos ao mover, fazer zoom ou rodar</string>
 </resources>

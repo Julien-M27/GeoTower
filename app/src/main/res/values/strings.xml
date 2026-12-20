@@ -3748,4 +3748,5 @@
     <string name="appstrings_release_v2191_car_maplibre_realtime">Android Auto: new MapLibre map engine (with MapLibre / Canvas switcher) and real-time (1 s) map refresh option</string>
     <string name="appstrings_release_v2192_coverage_and_native_perf">Native performance optimizations (theoretical coverage, 3D map, and outage parsing) and terrain field caching for faster, more reliable coverage calculations</string>
     <string name="appstrings_release_v2192_car_and_onboarding">Android Auto map rendering refinements and active country hint during first-launch database download</string>
+    <string name="appstrings_release_v2193_map3d_native_location_marker">3D map: native MapLibre location marker to eliminate drift when panning, zooming, or rotating</string>
 </resources>
