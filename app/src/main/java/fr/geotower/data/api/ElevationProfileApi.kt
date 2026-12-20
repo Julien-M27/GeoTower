@@ -12,6 +12,8 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
 import java.util.Locale
+import java.util.concurrent.Callable
+import java.util.concurrent.FutureTask
 
 data class ElevationProfileApiPoint(
     val latitude: Double,
@@ -53,27 +55,43 @@ object ElevationProfileApi {
         // En mode obstacles, on échantillonne plus finement pour mieux « toucher » les bâtiments.
         val sampling = samplingForDistance(fallbackDistanceMeters, includeObstacles)
 
-        val terrain = requestProfile(
-            fromLatitude = fromLatitude,
-            fromLongitude = fromLongitude,
-            toLatitude = toLatitude,
-            toLongitude = toLongitude,
-            sampling = sampling,
-            fallbackDistanceMeters = fallbackDistanceMeters
-        )
+        // Lance la requête WFS bâtiments en parallèle du profil terrain pour éviter d'additionner les deux latences réseau.
+        val buildingsFuture = if (includeObstacles) {
+            FutureTask(Callable {
+                runCatching {
+                    BdTopoBuildingsApi.fetchBuildingsForSegment(
+                        fromLatitude = fromLatitude,
+                        fromLongitude = fromLongitude,
+                        toLatitude = toLatitude,
+                        toLongitude = toLongitude
+                    )
+                }.getOrNull()
+            }).also { task ->
+                RetrofitClient.currentClient.dispatcher.executorService.execute(task)
+            }
+        } else {
+            null
+        }
+
+        val terrain = try {
+            requestProfile(
+                fromLatitude = fromLatitude,
+                fromLongitude = fromLongitude,
+                toLatitude = toLatitude,
+                toLongitude = toLongitude,
+                sampling = sampling,
+                fallbackDistanceMeters = fallbackDistanceMeters
+            )
+        } catch (t: Throwable) {
+            buildingsFuture?.cancel(true)
+            throw t
+        }
 
         if (!includeObstacles) return terrain
 
         // Obstacles : on surélève les points qui tombent sur un bâtiment BD TOPO (altitude de toit).
         // Si le WFS échoue, on retombe proprement sur le profil terrain (obstaclesIncluded reste false).
-        val buildings = runCatching {
-            BdTopoBuildingsApi.fetchBuildingsForSegment(
-                fromLatitude = fromLatitude,
-                fromLongitude = fromLongitude,
-                toLatitude = toLatitude,
-                toLongitude = toLongitude
-            )
-        }.getOrNull() ?: return terrain
+        val buildings = runCatching { buildingsFuture?.get() }.getOrNull() ?: return terrain
 
         // Index spatial : chaque point ne teste qu'une poignée de bâtiments (sa cellule) au lieu de TOUS
         // (jusqu'à 5000 en ville) → O(N) au lieu de O(N×M). surfaceAltitude renvoie déjà

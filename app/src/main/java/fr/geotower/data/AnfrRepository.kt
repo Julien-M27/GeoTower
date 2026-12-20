@@ -4,7 +4,7 @@ import kotlin.math.roundToInt
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
-import fr.geotower.data.api.AnfrService
+import fr.geotower.data.api.AnfrApi
 import fr.geotower.data.api.LiveDatabaseStatus
 import fr.geotower.data.api.LiveSitesClient
 import fr.geotower.data.api.SitesHsRebuildDto
@@ -427,7 +427,7 @@ internal fun liveNearbyRadiusEscalationKm(baseRadiusKm: Double): List<Double> {
 }
 
 class AnfrRepository(
-    private val api: AnfrService,
+    private val api: AnfrApi,
     private val context: Context // ✅ NOUVEAU : On passe le context
 ) {
 

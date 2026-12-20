@@ -9,7 +9,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class TripHistoryTest {
+class TripHistoryScreenTest {
     @Test
     fun marksTripDoneOnlyWhenAllStepsAreVisited() {
         val initial = plan(ladder(2)).copy(status = TripPlan.STATUS_PLANNED, plannedAtMillis = 10_000L)

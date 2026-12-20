@@ -1,5 +1,6 @@
 package fr.geotower.data.outages
 
+import fr.geotower.data.RustNativeEngine
 import fr.geotower.data.models.SiteHsEntity
 import fr.geotower.utils.OperatorColors
 import org.json.JSONObject
@@ -21,6 +22,9 @@ object SitesHsGeoJsonParser {
     }
 
     fun parse(jsonString: String, sourceLastUpdate: String? = null): ParseResult {
+        RustNativeEngine.parseSitesHsGeoJson(jsonString, sourceLastUpdate, ::normalizeOperator)?.let { (sites, generatedAt) ->
+            return ParseResult(sites, generatedAt)
+        }
         val jsonObject = JSONObject(jsonString)
         val features = jsonObject.optJSONArray("features") ?: return ParseResult(emptyList())
         val generatedAtIso = jsonObject.optJSONObject("metadata")?.optNullableString("generated_at")

@@ -167,6 +167,7 @@ import fr.geotower.utils.AppConfig
 import fr.geotower.utils.AppLogger
 import fr.geotower.utils.activeOperatorKeysForSiteStatusFilter
 import fr.geotower.utils.combineOperatorKeyFilters
+import fr.geotower.utils.normalizedAnfrId
 import fr.geotower.utils.resolveActiveOperatorKeys
 import fr.geotower.utils.parseServiceDateInt
 import fr.geotower.utils.OperatorColors
@@ -422,6 +423,7 @@ fun SiteDetailScreen(
     var hsDataMap by remember { mutableStateOf<Map<String, fr.geotower.data.models.SiteHsEntity>>(emptyMap()) } // 🚨 AJOUT
     var supportAntennas by remember { mutableStateOf<List<LocalisationEntity>>(emptyList()) }
     var fullSupportHsData by remember { mutableStateOf<Map<String, fr.geotower.data.models.SiteHsEntity>>(emptyMap()) }
+    var isOutageDataLoaded by remember(antennaId) { mutableStateOf(false) }
     var userLocation by remember { mutableStateOf<Location?>(null) }
     var communityPhotos by remember { mutableStateOf<List<CommunityPhoto>>(emptyList()) }
 
@@ -855,8 +857,8 @@ fun SiteDetailScreen(
                 // Pannes réellement déclarées sur ce site physique (tous opérateurs confondus).
                 val declaredOnSite = mutableMapOf<String, fr.geotower.data.models.SiteHsEntity>()
                 siblings.forEach { sib ->
-                    val sibId = sib.idAnfr.toLongOrNull()
-                    val match = allHs.firstOrNull { hs -> sibId != null && hs.idAnfr.toLongOrNull() == sibId }
+                    val sibId = normalizedAnfrId(sib.idAnfr)
+                    val match = allHs.firstOrNull { hs -> sibId.isNotBlank() && normalizedAnfrId(hs.idAnfr) == sibId }
                     if (match != null) declaredOnSite[sib.idAnfr] = match
                 }
 
@@ -868,6 +870,7 @@ fun SiteDetailScreen(
                 fullSupportHsData = tempOutageMap
                 // Cet écran n'affiche qu'un opérateur → on ne garde que son entrée (déclarée ou déduite).
                 hsDataMap = tempOutageMap.filterKeys { it == anchor.idAnfr }
+                isOutageDataLoaded = true
             } catch (e: Exception) { AppLogger.w(TAG_SITE_DETAIL, "Outage data request failed", e) }
 
             // Densité locale → zoom eNB-Analytics : nb de sites physiques distincts dans ~1,5 km.
@@ -1321,6 +1324,7 @@ fun SiteDetailScreen(
                 allSupportAntennas,
                 fullSupportHsData,
                 hsDataMap,
+                isOutageDataLoaded,
                 applyMapFilters,
                 AppConfig.selectedOperatorKeys.value,
                 AppConfig.showSitesInService.value,
@@ -1337,7 +1341,8 @@ fun SiteDetailScreen(
                     sitesHs = fullSupportHsData.values.ifEmpty { hsDataMap.values },
                     applyFilters = true,
                     timeSliderActive = AppConfig.timeSliderActive.value,
-                    timeSliderThreshold = AppConfig.timeSliderThreshold.value
+                    timeSliderThreshold = AppConfig.timeSliderThreshold.value,
+                    outageDataLoaded = isOutageDataLoaded
                 )
             }
             val isTimeMuted = AppConfig.timeSliderActive.value && AppConfig.timeSliderThreshold.value != null &&
@@ -1611,7 +1616,7 @@ fun SiteDetailScreen(
             }
 
             if (showNavigationSheet && canUseExternalNavigation) {
-                fr.geotower.ui.components.NavigationBottomSheet(latitude = info.latitude, longitude = info.longitude, onDismiss = { showNavigationSheet = false }, sheetState = sheetState, useOneUi = useOneUi)
+                fr.geotower.ui.components.NavigationSheet(latitude = info.latitude, longitude = info.longitude, onDismiss = { showNavigationSheet = false }, sheetState = sheetState, useOneUi = useOneUi)
             }
 
             SiteDetailScrollContainer(
@@ -2835,7 +2840,7 @@ fun RadioSiteDetailScreen(
             }
 
             if (showNavigationSheet && site != null) {
-                fr.geotower.ui.components.NavigationBottomSheet(
+                fr.geotower.ui.components.NavigationSheet(
                     latitude = site.latitude,
                     longitude = site.longitude,
                     onDismiss = { showNavigationSheet = false },

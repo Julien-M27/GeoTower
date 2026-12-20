@@ -172,6 +172,7 @@ internal class CarMapLibreRenderer(
                     isTiltGesturesEnabled = false
                 }
                 applyPadding(map)
+                map.addOnCameraIdleListener { updateAzimuthSourcesOnly() }
                 loadCurrentStyle(map)
             }
         }.onFailure { error ->
@@ -370,7 +371,7 @@ internal class CarMapLibreRenderer(
         style.addLayer(
             LineLayer(LYR_AZIMUTS_OUTLINE, SRC_AZIMUTHS).withProperties(
                 PropertyFactory.lineColor(Color.WHITE),
-                PropertyFactory.lineWidth(5.5f),
+                PropertyFactory.lineWidth(6.0f),
                 PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
                 PropertyFactory.lineOpacity(0f)
             )
@@ -378,7 +379,7 @@ internal class CarMapLibreRenderer(
         style.addLayer(
             LineLayer(LYR_AZIMUTS_FILL, SRC_AZIMUTHS).withProperties(
                 PropertyFactory.lineColor(Expression.get("color")),
-                PropertyFactory.lineWidth(2.6f),
+                PropertyFactory.lineWidth(3.2f),
                 PropertyFactory.lineCap(Property.LINE_CAP_ROUND)
             )
         )
@@ -468,8 +469,6 @@ internal class CarMapLibreRenderer(
         }
         style.getSourceAs<GeoJsonSource>(SRC_ROUTE)?.setGeoJson(FeatureCollection.fromFeatures(routeFeatures))
 
-        val azimutFeatures = mutableListOf<Feature>()
-        val azimutTipFeatures = mutableListOf<Feature>()
         val siteFeatures = mutableListOf<Feature>()
         val satelliteContrast = resolveCarIgnStyle(carContext) == 2
         style.getLayerAs<LineLayer>(LYR_AZIMUTS_OUTLINE)?.setProperties(
@@ -479,8 +478,6 @@ internal class CarMapLibreRenderer(
             PropertyFactory.circleStrokeWidth(if (satelliteContrast) 1.5f else 0f)
         )
         if (routeSteps.isEmpty()) {
-            val showAzimuths = AppConfig.showAzimuths.value
-            val showTechnoFh = AppConfig.showTechnoFH.value
             sites.forEach { site ->
                 val iconId = "car-site-${site.idAnfr}-$satelliteContrast"
                 val existingBmp = style.getImage(iconId)
@@ -499,33 +496,8 @@ internal class CarMapLibreRenderer(
                 ).apply {
                     addStringProperty("iconId", iconId)
                 }
-
-                if (showAzimuths) {
-                    site.antennas.forEach { antenna ->
-                        val antColor = OperatorColors.colorInt(antenna.operateur)
-                        val antHex = String.format("#%06X", 0xFFFFFF and antColor)
-                        val angles = parseAngles(antenna.azimuts) +
-                            if (showTechnoFh) parseAngles(antenna.azimutsFh) else emptyList()
-                        angles.distinct().forEach { deg ->
-                            val end = destinationLatLng(site.latitude, site.longitude, deg, 42.0)
-                            azimutFeatures += Feature.fromGeometry(
-                                LineString.fromLngLats(
-                                    listOf(
-                                        Point.fromLngLat(site.longitude, site.latitude),
-                                        Point.fromLngLat(end.second, end.first)
-                                    )
-                                )
-                            ).apply { addStringProperty("color", antHex) }
-                            azimutTipFeatures += Feature.fromGeometry(
-                                Point.fromLngLat(end.second, end.first)
-                            ).apply { addStringProperty("color", antHex) }
-                        }
-                    }
-                }
             }
         }
-        style.getSourceAs<GeoJsonSource>(SRC_AZIMUTHS)?.setGeoJson(FeatureCollection.fromFeatures(azimutFeatures))
-        style.getSourceAs<GeoJsonSource>(SRC_AZIMUTH_TIPS)?.setGeoJson(FeatureCollection.fromFeatures(azimutTipFeatures))
         style.getSourceAs<GeoJsonSource>(SRC_SITES)?.setGeoJson(FeatureCollection.fromFeatures(siteFeatures))
 
         val stepFeatures = routeSteps.map { step ->
@@ -541,7 +513,48 @@ internal class CarMapLibreRenderer(
         }
         style.getSourceAs<GeoJsonSource>(SRC_STEPS)?.setGeoJson(FeatureCollection.fromFeatures(stepFeatures))
 
+        updateAzimuthSourcesOnly()
         updateUserSourcesOnly()
+    }
+
+    private fun updateAzimuthSourcesOnly() {
+        val map = mapLibreMap ?: return
+        val style = map.style ?: return
+        if (!style.isFullyLoaded) return
+        val azimutFeatures = mutableListOf<Feature>()
+        val azimutTipFeatures = mutableListOf<Feature>()
+        if (routeSteps.isEmpty() && AppConfig.showAzimuths.value) {
+            val showTechnoFh = AppConfig.showTechnoFH.value
+            val currentZoom = map.cameraPosition.zoom
+            val targetDp = 44.0
+            sites.forEach { site ->
+                // MapLibre utilise des tuiles de 512 px : la résolution est moitié moindre que la formule 256 px.
+                val metersPerDp = 78271.51696 * cos(Math.toRadians(site.latitude)) / Math.pow(2.0, currentZoom)
+                val beamMeters = (targetDp * metersPerDp).coerceIn(15.0, 2000.0)
+                site.antennas.forEach { antenna ->
+                    val antColor = OperatorColors.colorInt(antenna.operateur)
+                    val antHex = String.format("#%06X", 0xFFFFFF and antColor)
+                    val angles = parseAngles(antenna.azimuts) +
+                        if (showTechnoFh) parseAngles(antenna.azimutsFh) else emptyList()
+                    angles.distinct().forEach { deg ->
+                        val end = destinationLatLng(site.latitude, site.longitude, deg, beamMeters)
+                        azimutFeatures += Feature.fromGeometry(
+                            LineString.fromLngLats(
+                                listOf(
+                                    Point.fromLngLat(site.longitude, site.latitude),
+                                    Point.fromLngLat(end.second, end.first)
+                                )
+                            )
+                        ).apply { addStringProperty("color", antHex) }
+                        azimutTipFeatures += Feature.fromGeometry(
+                            Point.fromLngLat(end.second, end.first)
+                        ).apply { addStringProperty("color", antHex) }
+                    }
+                }
+            }
+        }
+        style.getSourceAs<GeoJsonSource>(SRC_AZIMUTHS)?.setGeoJson(FeatureCollection.fromFeatures(azimutFeatures))
+        style.getSourceAs<GeoJsonSource>(SRC_AZIMUTH_TIPS)?.setGeoJson(FeatureCollection.fromFeatures(azimutTipFeatures))
     }
 
     private fun updateUserSourcesOnly() {
@@ -575,14 +588,17 @@ internal class CarMapLibreRenderer(
     }
 
     private fun stablePaddingArray(): DoubleArray {
-        val area = stableArea?.takeUnless { it.isEmpty } ?: return doubleArrayOf(0.0, 0.0, 0.0, 0.0)
         if (surfaceWidth <= 0 || surfaceHeight <= 0) return doubleArrayOf(0.0, 0.0, 0.0, 0.0)
-        return doubleArrayOf(
-            area.left.coerceAtLeast(0).toDouble(),
-            area.top.coerceAtLeast(0).toDouble(),
-            (surfaceWidth - area.right).coerceAtLeast(0).toDouble(),
-            (surfaceHeight - area.bottom).coerceAtLeast(0).toDouble()
-        )
+        val scale = maxOf(surfaceDpi / 160f, surfaceHeight / 480f).coerceIn(1.5f, 3.0f)
+        val controlsReserve = (76f * scale).toDouble()
+        val area = stableArea?.takeUnless { it.isEmpty }
+        val left = area?.left?.coerceAtLeast(0)?.toDouble() ?: 0.0
+        val top = area?.top?.coerceAtLeast(0)?.toDouble() ?: 0.0
+        val areaRightPad = area?.let { (surfaceWidth - it.right).coerceAtLeast(0).toDouble() } ?: 0.0
+        val maxRightPad = (surfaceWidth - left - 80.0).coerceAtLeast(0.0)
+        val right = maxOf(areaRightPad, controlsReserve).coerceAtMost(maxRightPad)
+        val bottom = area?.let { (surfaceHeight - it.bottom).coerceAtLeast(0).toDouble() } ?: 0.0
+        return doubleArrayOf(left, top, right, bottom)
     }
 
     private fun updateCamera(animate: Boolean) {
@@ -625,11 +641,17 @@ internal class CarMapLibreRenderer(
                     )
                 } else {
                     val pad = (40 * (surfaceDpi / 160f)).roundToInt()
+                    val maxHPad = (surfaceWidth - 40).coerceAtLeast(0)
+                    val maxVPad = (surfaceHeight - 40).coerceAtLeast(0)
+                    val rawLeft = camPad[0].roundToInt() + pad
+                    val rawRight = camPad[2].roundToInt() + pad
+                    val rawTop = camPad[1].roundToInt() + pad
+                    val rawBottom = camPad[3].roundToInt() + pad
                     val boundsPad = intArrayOf(
-                        camPad[0].roundToInt() + pad,
-                        camPad[1].roundToInt() + pad,
-                        camPad[2].roundToInt() + pad,
-                        camPad[3].roundToInt() + pad
+                        rawLeft.coerceAtMost(maxHPad),
+                        rawTop.coerceAtMost(maxVPad),
+                        rawRight.coerceAtMost((maxHPad - rawLeft).coerceAtLeast(0)),
+                        rawBottom.coerceAtMost((maxVPad - rawTop).coerceAtLeast(0))
                     )
                     val boundsCam = map.getCameraForLatLngBounds(builder.build(), boundsPad)
                     if (boundsCam != null) {

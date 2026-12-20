@@ -73,9 +73,10 @@ class CarSiteDetailScreen(
             else ->
                 carContext.getString(R.string.site_anfr_title, site.idAnfr)
         }
+        val hasOperatorsOverflow = operatorEntries.size > 2 || operatorText.length > 80
         val actionStripBuilder = ActionStrip.Builder()
-            .addAction(buildContinueOnPhoneAction(carContext, site))
-        if (operatorEntries.size > 2 || operatorText.length > 80) {
+            .addAction(buildContinueOnPhoneAction(carContext, site, iconOnly = hasOperatorsOverflow))
+        if (hasOperatorsOverflow) {
             val operatorsTitle = carContext.getString(R.string.car_technical_operators)
             actionStripBuilder.addAction(
                 Action.Builder()

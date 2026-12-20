@@ -32,6 +32,8 @@ import androidx.wear.compose.material.ChipDefaults
 import androidx.wear.compose.material.CompactChip
 import androidx.wear.compose.material.Icon
 import androidx.wear.compose.material.MaterialTheme
+import androidx.wear.compose.material.PositionIndicator
+import androidx.wear.compose.material.Scaffold
 import androidx.wear.compose.material.Text
 import fr.geotower.wear.BuildConfig
 import fr.geotower.wear.data.model.DataSourceMode
@@ -74,12 +76,16 @@ fun SettingsScreen(
         DataSourceMode.WEB_API to "API Web directe (Wi-Fi/4G)"
     )
 
+    Scaffold(
+        positionIndicator = { PositionIndicator(scalingLazyListState = listState) },
+        modifier = modifier.fillMaxSize().background(Color.Black)
+    ) {
     ScalingLazyColumn(
         state = listState,
         autoCentering = AutoCenteringParams(itemIndex = 1),
         contentPadding = PaddingValues(start = 10.dp, top = 16.dp, end = 10.dp, bottom = 26.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = modifier.fillMaxSize().background(Color.Black)
+        modifier = Modifier.fillMaxSize().background(Color.Black)
     ) {
         // En-tête compactée pour placer le bandeau de sélection directement au centre
         item {
@@ -137,7 +143,11 @@ fun SettingsScreen(
                     Text(
                         text = subtitle,
                         fontSize = 9.sp,
-                        color = if (!isAvailable) Color(0xFFFF453A) else MaterialTheme.colors.onSurfaceVariant
+                        color = when {
+                            !isAvailable -> Color(0xFFFF453A)
+                            isSelected -> Color.White.copy(alpha = 0.85f)
+                            else -> MaterialTheme.colors.onSurfaceVariant
+                        }
                     )
                 },
                 colors = if (isSelected) ChipDefaults.primaryChipColors() else ChipDefaults.secondaryChipColors(),
@@ -453,5 +463,6 @@ fun SettingsScreen(
                 modifier = Modifier.fillMaxWidth()
             )
         }
+    }
     }
 }

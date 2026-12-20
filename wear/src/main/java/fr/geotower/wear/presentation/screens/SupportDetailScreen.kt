@@ -28,6 +28,8 @@ import androidx.wear.compose.material.Chip
 import androidx.wear.compose.material.ChipDefaults
 import androidx.wear.compose.material.CompactChip
 import androidx.wear.compose.material.MaterialTheme
+import androidx.wear.compose.material.PositionIndicator
+import androidx.wear.compose.material.Scaffold
 import androidx.wear.compose.material.Text
 import fr.geotower.wear.data.model.DistanceUnit
 import fr.geotower.wear.data.model.TechOrder
@@ -55,14 +57,18 @@ fun SupportDetailScreen(
     distanceUnit: DistanceUnit = DistanceUnit.METRIC,
     techOrder: TechOrder = TechOrder.DESCENDING
 ) {
-    val listState = rememberScalingLazyListState()
+    val listState = rememberScalingLazyListState(initialCenterItemIndex = 0, initialCenterItemScrollOffset = 0)
 
+    Scaffold(
+        positionIndicator = { PositionIndicator(scalingLazyListState = listState) },
+        modifier = modifier.fillMaxSize().background(Color.Black)
+    ) {
     ScalingLazyColumn(
         state = listState,
-        autoCentering = AutoCenteringParams(itemIndex = 0),
-        contentPadding = PaddingValues(start = 10.dp, top = 24.dp, end = 10.dp, bottom = 26.dp),
+        autoCentering = null,
+        contentPadding = PaddingValues(start = 10.dp, top = 40.dp, end = 10.dp, bottom = 36.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp),
-        modifier = modifier.fillMaxSize().background(Color.Black)
+        modifier = Modifier.fillMaxSize().background(Color.Black)
     ) {
         // En-tête : Titre
         item {
@@ -233,6 +239,7 @@ fun SupportDetailScreen(
                 modifier = Modifier.fillMaxWidth()
             )
         }
+    }
     }
 }
 

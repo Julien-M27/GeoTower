@@ -156,6 +156,7 @@
     <string name="onboarding_theme_desc">Wähle den Stil, der zu dir passt.</string>
     <string name="onboarding_offline_desc">Lade die gesamte Datenbank herunter, um die Liste ohne Netzwerk zu nutzen. Warnung: große Datei.</string>
     <string name="onboarding_offline_desc_local_build">Ihre Wahl der Datenherkunft erstellt die Datenbank auf diesem Gerät: Hier gibt es nichts herunterzuladen.</string>
+    <string name="onboarding_download_all_country_hint">Enthält die mobile Datenbank %1$s. Das andere Land können Sie unten separat herunterladen.</string>
     <string name="onboarding_database_enb_cut_by_level">Die eNB-/gNB-Datenbank wird nicht angeboten: Die maximale Autonomie schaltet sie ab, da sie auf dem Gerät nicht erstellt werden kann.</string>
     <string name="settings_database_hidden_by_local_build">Die Downloads für Mobilfunk und Rundfunk sind hier ausgeblendet: Ihre Wahl der Datenherkunft erstellt diese Datenbanken auf dem Gerät. Bereits installierte Datenbanken bleiben auf dem Gerät: Wählen Sie eine andere Datenherkunft, um ihre Karte samt Löschen-Schaltfläche zurückzuholen.</string>
     <string name="settings_database_hidden_by_max_autonomy">Maximale Autonomie: Die eNB-/gNB-Datenbank wird hier entfernt (sie lässt sich auf dem Gerät nicht erstellen), ebenso alle Downloads, die durch die lokale Erstellung ersetzt werden. Bereits installierte Datenbanken bleiben auf dem Gerät: Wählen Sie eine andere Datenherkunft, um ihre Karte samt Löschen-Schaltfläche zurückzuholen.</string>
@@ -3732,4 +3733,6 @@
     <string name="car_settings_engine_canvas">Canvas</string>
     <string name="car_settings_engine_hint">Tippen zum Wechseln</string>
     <string name="appstrings_release_v2191_car_maplibre_realtime">Android Auto: neue MapLibre-Kartenengine (mit Wechsel zwischen MapLibre und Canvas) sowie Echtzeit-Kartenaktualisierung (1 s)</string>
+    <string name="appstrings_release_v2192_coverage_and_native_perf">Native Leistungsoptimierungen (theoretische Abdeckung, 3D-Karte und Ausfallanalyse) sowie Gelände-Caching für schnellere und zuverlässigere Berechnungen</string>
+    <string name="appstrings_release_v2192_car_and_onboarding">Verbesserte Kartendarstellung unter Android Auto und Hinweis auf das aktive Land beim Datenbank-Download beim ersten Start</string>
 </resources>

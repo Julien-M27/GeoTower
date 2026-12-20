@@ -90,7 +90,8 @@ fun resolveActiveOperatorKeys(
     showOnlyZbSites: Boolean = AppConfig.showOnlyZbSites.value,
     timeSliderActive: Boolean = AppConfig.timeSliderActive.value,
     timeSliderThreshold: Int? = AppConfig.timeSliderThreshold.value,
-    applyFilters: Boolean = true
+    applyFilters: Boolean = true,
+    outageDataLoaded: Boolean = true
 ): Set<String>? {
     if (!applyFilters) return null
 
@@ -138,6 +139,7 @@ fun resolveActiveOperatorKeys(
             }
             val matchesStatus = when {
                 isProjectSite -> showProjectSites
+                !outageDataLoaded -> showSitesInService || showSitesOutOfService
                 isOperatorDeclaredHs(antenna, operatorKey, hsOperatorMap) -> showSitesOutOfService
                 else -> showSitesInService
             }
@@ -250,7 +252,7 @@ fun passesSiteDisplayFilters(
     return frequencyFilter.matchesAntenna(antenna)
 }
 
-private fun normalizedAnfrId(value: String): String {
+internal fun normalizedAnfrId(value: String): String {
     val trimmed = value.trim()
     return trimmed.toLongOrNull()?.toString() ?: trimmed
 }

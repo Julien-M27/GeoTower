@@ -18,6 +18,7 @@ data class ResolvedSite(
  */
 class CoverageEngine(
     private val loader: TerrainFieldLoader,
+    private val cache: TerrainFieldCache? = null,
     private val nowMillis: () -> Long
 ) {
     suspend fun compute(
@@ -28,15 +29,33 @@ class CoverageEngine(
         if (site.antennas.isEmpty()) {
             return SiteCoverage(site.idAnfr, site.latitude, site.longitude, site.operator, emptyList(), request, nowMillis())
         }
-        val field = loader.load(
+        val cacheKey = TerrainFieldCache.Key(
             siteLat = site.latitude,
             siteLon = site.longitude,
             maxRadiusM = request.maxRadiusM,
             angularStepDeg = request.angularStepDeg,
             sampleStepM = request.sampleStepM,
-            includeObstacles = request.includeObstacles,
-            onProgress = onProgress
+            includeObstacles = request.includeObstacles
         )
+        val cached = cache?.get(cacheKey)
+        val field = if (cached != null) {
+            onProgress(1, 1)
+            cached
+        } else {
+            loader.load(
+                siteLat = site.latitude,
+                siteLon = site.longitude,
+                maxRadiusM = request.maxRadiusM,
+                angularStepDeg = request.angularStepDeg,
+                sampleStepM = request.sampleStepM,
+                includeObstacles = request.includeObstacles,
+                onProgress = onProgress
+            ).also { loaded ->
+                if (loaded.failedChunks == 0 && loaded.validPointFraction > 0.0) {
+                    cache?.put(cacheKey, loaded)
+                }
+            }
+        }
         val sectors = site.antennas.map { ant ->
             ViewshedSolver.solveSector(field, ant, request.viewshed)
         }

@@ -80,7 +80,9 @@ private data class Map3dAntennaUpdate(
     val imagesToAdd: Map<String, Bitmap>,
     val newSitesMap: Map<String, LocalisationEntity>,
     val zoomedOutRaysCol: FeatureCollection,
-    val zoomedOutDotsCol: FeatureCollection
+    val zoomedOutDotsCol: FeatureCollection,
+    val zoomedOutRaysJson: String? = null,
+    val zoomedOutDotsJson: String? = null
 )
 
 private const val FH_LINKS_SOURCE_ID = "geotower-fh-links-source"
@@ -2157,7 +2159,7 @@ fun Map3DView(
         if (!isStyleLoaded) return@LaunchedEffect
         val currentMapZoom = map.cameraPosition.zoom
 
-        val (collection, imagesToAdd, newSitesMap, zoomedOutRaysCol, zoomedOutDotsCol) = withContext(Dispatchers.Default) {
+        val antennaUpdate = withContext(Dispatchers.Default) {
             val selectedOperators = AppConfig.selectedOperatorKeys.value
             val showSitesInService = AppConfig.showSitesInService.value
             val showSitesOutOfService = AppConfig.showSitesOutOfService.value
@@ -2204,8 +2206,18 @@ fun Map3DView(
                 val degPerDp = 360.0 / (512.0 * Math.pow(2.0, currentMapZoom))
                 val rayLenDeg = (16.0 * degPerDp).coerceIn(0.0004, 0.35)
 
-                val rayFeatures = ArrayList<Feature>(sampledSites.size * 3)
-                val dotFeatures = ArrayList<Feature>(sampledSites.size)
+                val useRustGeoJson = fr.geotower.data.RustNativeEngine.isAvailable()
+                val rayFeatures = if (useRustGeoJson) null else ArrayList<Feature>(sampledSites.size * 3)
+                val dotFeatures = if (useRustGeoJson) null else ArrayList<Feature>(sampledSites.size)
+                val rayStartLons = if (useRustGeoJson) ArrayList<Double>(sampledSites.size * 3) else null
+                val rayStartLats = if (useRustGeoJson) ArrayList<Double>(sampledSites.size * 3) else null
+                val rayEndLons = if (useRustGeoJson) ArrayList<Double>(sampledSites.size * 3) else null
+                val rayEndLats = if (useRustGeoJson) ArrayList<Double>(sampledSites.size * 3) else null
+                val rayColors = if (useRustGeoJson) ArrayList<Int>(sampledSites.size * 3) else null
+                val dotLons = if (useRustGeoJson) ArrayList<Double>(sampledSites.size) else null
+                val dotLats = if (useRustGeoJson) ArrayList<Double>(sampledSites.size) else null
+                val dotColors = if (useRustGeoJson) ArrayList<Int>(sampledSites.size) else null
+                val dotIds = if (useRustGeoJson) ArrayList<String>(sampledSites.size) else null
                 val siteLookup = HashMap<String, LocalisationEntity>(sampledSites.size)
 
                 sampledSites.forEach { siteAntennas ->
@@ -2246,32 +2258,67 @@ fun Map3DView(
                         // Note: ray.dy est en coordonnées écran (Y vers le bas), donc -ray.dy pour la latitude (nord vers le haut)
                         val endLat = (safeLat - ray.dy * rayLenDeg).coerceIn(-89.999, 89.999)
                         if (!endLat.isFinite() || !endLon.isFinite()) continue
-                        val lineFeat = Feature.fromGeometry(
-                            LineString.fromLngLats(
-                                listOf(
-                                    Point.fromLngLat(safeLon, safeLat),
-                                    Point.fromLngLat(endLon, endLat)
+                        if (useRustGeoJson) {
+                            rayStartLons!!.add(safeLon)
+                            rayStartLats!!.add(safeLat)
+                            rayEndLons!!.add(endLon)
+                            rayEndLats!!.add(endLat)
+                            rayColors!!.add(ray.colorInt)
+                        } else {
+                            val lineFeat = Feature.fromGeometry(
+                                LineString.fromLngLats(
+                                    listOf(
+                                        Point.fromLngLat(safeLon, safeLat),
+                                        Point.fromLngLat(endLon, endLat)
+                                    )
                                 )
                             )
-                        )
-                        lineFeat.addStringProperty("color", String.format(java.util.Locale.US, "#%06X", 0xFFFFFF and ray.colorInt))
-                        rayFeatures.add(lineFeat)
+                            lineFeat.addStringProperty("color", String.format(java.util.Locale.US, "#%06X", 0xFFFFFF and ray.colorInt))
+                            rayFeatures!!.add(lineFeat)
+                        }
                     }
-                    val dotFeat = Feature.fromGeometry(Point.fromLngLat(safeLon, safeLat))
                     val dotColor = if (isHs) android.graphics.Color.parseColor("#E53935") else built.dotColorInt
-                    dotFeat.addStringProperty("color", String.format(java.util.Locale.US, "#%06X", 0xFFFFFF and dotColor))
-                    dotFeat.addStringProperty("idAnfr", mainAntenna.idAnfr)
-                    dotFeat.addBooleanProperty("isCluster", false)
-                    dotFeatures.add(dotFeat)
+                    if (useRustGeoJson) {
+                        dotLons!!.add(safeLon)
+                        dotLats!!.add(safeLat)
+                        dotColors!!.add(dotColor)
+                        dotIds!!.add(mainAntenna.idAnfr)
+                    } else {
+                        val dotFeat = Feature.fromGeometry(Point.fromLngLat(safeLon, safeLat))
+                        dotFeat.addStringProperty("color", String.format(java.util.Locale.US, "#%06X", 0xFFFFFF and dotColor))
+                        dotFeat.addStringProperty("idAnfr", mainAntenna.idAnfr)
+                        dotFeat.addBooleanProperty("isCluster", false)
+                        dotFeatures!!.add(dotFeat)
+                    }
                     siteLookup[mainAntenna.idAnfr] = mainAntenna
                 }
+
+                val raysJson = if (useRustGeoJson) {
+                    fr.geotower.data.RustNativeEngine.buildAzimuthRaysGeoJson(
+                        rayStartLons!!.toDoubleArray(),
+                        rayStartLats!!.toDoubleArray(),
+                        rayEndLons!!.toDoubleArray(),
+                        rayEndLats!!.toDoubleArray(),
+                        rayColors!!.toIntArray(),
+                    )
+                } else null
+                val dotsJson = if (useRustGeoJson) {
+                    fr.geotower.data.RustNativeEngine.buildSiteDotsGeoJson(
+                        dotLons!!.toDoubleArray(),
+                        dotLats!!.toDoubleArray(),
+                        dotColors!!.toIntArray(),
+                        dotIds!!.toTypedArray(),
+                    )
+                } else null
 
                 return@withContext Map3dAntennaUpdate(
                     FeatureCollection.fromFeatures(emptyList()),
                     emptyMap(),
                     siteLookup,
-                    FeatureCollection.fromFeatures(rayFeatures),
-                    FeatureCollection.fromFeatures(dotFeatures)
+                    if (raysJson != null) FeatureCollection.fromFeatures(emptyList()) else FeatureCollection.fromFeatures(rayFeatures ?: emptyList()),
+                    if (dotsJson != null) FeatureCollection.fromFeatures(emptyList()) else FeatureCollection.fromFeatures(dotFeatures ?: emptyList()),
+                    zoomedOutRaysJson = raysJson,
+                    zoomedOutDotsJson = dotsJson
                 )
             }
 
@@ -2540,12 +2587,27 @@ fun Map3DView(
         }
 
         // Ajout des images manquantes au style MapLibre (après vérification que le style est toujours actif)
+        val collection = antennaUpdate.collection
+        val imagesToAdd = antennaUpdate.imagesToAdd
+        val newSitesMap = antennaUpdate.newSitesMap
+        val zoomedOutRaysCol = antennaUpdate.zoomedOutRaysCol
+        val zoomedOutDotsCol = antennaUpdate.zoomedOutDotsCol
         if (!safeAddStyleImages(map, style, imagesToAdd)) return@LaunchedEffect
 
         sitesMap = newSitesMap
         style.getSourceAs<GeoJsonSource>(ANTENNAS_SOURCE_ID)?.setGeoJson(collection)
-        style.getSourceAs<GeoJsonSource>(ZOOMED_OUT_AZIMUTH_RAYS_SOURCE_ID)?.setGeoJson(zoomedOutRaysCol)
-        style.getSourceAs<GeoJsonSource>(ZOOMED_OUT_AZIMUTH_DOTS_SOURCE_ID)?.setGeoJson(zoomedOutDotsCol)
+        val raysSource = style.getSourceAs<GeoJsonSource>(ZOOMED_OUT_AZIMUTH_RAYS_SOURCE_ID)
+        if (antennaUpdate.zoomedOutRaysJson != null) {
+            raysSource?.setGeoJson(antennaUpdate.zoomedOutRaysJson)
+        } else {
+            raysSource?.setGeoJson(zoomedOutRaysCol)
+        }
+        val dotsSource = style.getSourceAs<GeoJsonSource>(ZOOMED_OUT_AZIMUTH_DOTS_SOURCE_ID)
+        if (antennaUpdate.zoomedOutDotsJson != null) {
+            dotsSource?.setGeoJson(antennaUpdate.zoomedOutDotsJson)
+        } else {
+            dotsSource?.setGeoJson(zoomedOutDotsCol)
+        }
     }
 
     // Marqueurs radio annexes (FM, DAB+, TV, PMR…)

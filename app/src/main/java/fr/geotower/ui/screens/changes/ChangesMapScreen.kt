@@ -1028,7 +1028,7 @@ fun ChangesMapScreen(
 
             // Bottom sheet au clic sur un marker
             selectedPoint?.let { pt ->
-                ChangeDetailBottomSheet(
+                ChangeDetailSheet(
                     point = pt,
                     onDismiss = {
                         selectedPoint = null

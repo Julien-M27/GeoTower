@@ -378,18 +378,24 @@ fun MapScreen(
 
                     // Bascule directe 1 clic : OSM (fond tuiles gratuit sans clé) / RADAR (mode tactique noir Garmin)
                     Box(
+                        contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(if (isOsmMapEnabled) Color(0xFF007AFF) else Color(0xFF333333))
+                            .size(width = 48.dp, height = 32.dp)
                             .clickable { isOsmMapEnabled = !isOsmMapEnabled }
-                            .padding(horizontal = 4.dp, vertical = 1.dp)
                     ) {
-                        Text(
-                            text = if (isOsmMapEnabled) "OSM" else "RADAR",
-                            fontSize = 8.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
-                        )
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(if (isOsmMapEnabled) Color(0xFF007AFF) else Color(0xFF333333))
+                                .padding(horizontal = 5.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = if (isOsmMapEnabled) "OSM" else "RADAR",
+                                fontSize = 8.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                        }
                     }
 
                     Spacer(Modifier.width(4.dp))
@@ -419,13 +425,11 @@ fun MapScreen(
                             .fillMaxWidth(0.86f)
                             .padding(bottom = 3.dp)
                     ) {
-                        // Flèche précédent ◀
+                        // Flèche précédent ◀ (zone tactile élargie)
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
-                                .size(24.dp)
-                                .clip(CircleShape)
-                                .background(if (towers.size > 1) Color(0xFF2C2C2E).copy(alpha = 0.95f) else Color(0x661E1E20))
+                                .size(width = 38.dp, height = 48.dp)
                                 .clickable(enabled = towers.size > 1) {
                                     if (towers.isNotEmpty()) {
                                         val prev = if (currentIndex > 0) currentIndex - 1 else towers.lastIndex
@@ -433,11 +437,19 @@ fun MapScreen(
                                     }
                                 }
                         ) {
-                            Text(
-                                text = "◀",
-                                fontSize = 10.sp,
-                                color = if (towers.size > 1) Color.White else Color(0xFF555555)
-                            )
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(26.dp)
+                                    .clip(CircleShape)
+                                    .background(if (towers.size > 1) Color(0xFF2C2C2E).copy(alpha = 0.95f) else Color(0x661E1E20))
+                            ) {
+                                Text(
+                                    text = "◀",
+                                    fontSize = 10.sp,
+                                    color = if (towers.size > 1) Color.White else Color(0xFF555555)
+                                )
+                            }
                         }
 
                         Spacer(Modifier.width(4.dp))
@@ -487,13 +499,11 @@ fun MapScreen(
 
                         Spacer(Modifier.width(4.dp))
 
-                        // Flèche suivant ▶
+                        // Flèche suivant ▶ (zone tactile élargie)
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
-                                .size(24.dp)
-                                .clip(CircleShape)
-                                .background(if (towers.size > 1) Color(0xFF2C2C2E).copy(alpha = 0.95f) else Color(0x661E1E20))
+                                .size(width = 38.dp, height = 48.dp)
                                 .clickable(enabled = towers.size > 1) {
                                     if (towers.isNotEmpty()) {
                                         val next = if (currentIndex < towers.lastIndex) currentIndex + 1 else 0
@@ -501,43 +511,57 @@ fun MapScreen(
                                     }
                                 }
                         ) {
-                            Text(
-                                text = "▶",
-                                fontSize = 10.sp,
-                                color = if (towers.size > 1) Color.White else Color(0xFF555555)
-                            )
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(26.dp)
+                                    .clip(CircleShape)
+                                    .background(if (towers.size > 1) Color(0xFF2C2C2E).copy(alpha = 0.95f) else Color(0x661E1E20))
+                            ) {
+                                Text(
+                                    text = "▶",
+                                    fontSize = 10.sp,
+                                    color = if (towers.size > 1) Color.White else Color(0xFF555555)
+                                )
+                            }
                         }
                     }
                 }
 
-                // Rangée 2 : Boutons de zoom réhaussés et centrés (étroits, non mangés par les bords circulaires)
+                // Rangée 2 : Boutons de zoom réhaussés et centrés (zones tactiles 48dp autour des cercles)
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center,
                     modifier = Modifier
-                        .fillMaxWidth(0.52f)
-                        .padding(bottom = 14.dp)
+                        .fillMaxWidth(0.76f)
+                        .padding(bottom = 8.dp)
                 ) {
                     // Zoom Moins (−)
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(22.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xFF2C2C2E).copy(alpha = 0.95f))
+                            .size(48.dp)
                             .clickable(enabled = zoomIndex < zoomScales.lastIndex) {
                                 if (zoomIndex < zoomScales.lastIndex) zoomIndex++
                             }
                     ) {
-                        Text(
-                            text = "−",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (zoomIndex < zoomScales.lastIndex) Color.White else Color(0xFF666666)
-                        )
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(26.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFF2C2C2E).copy(alpha = 0.95f))
+                        ) {
+                            Text(
+                                text = "−",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (zoomIndex < zoomScales.lastIndex) Color.White else Color(0xFF666666)
+                            )
+                        }
                     }
 
-                    Spacer(Modifier.width(10.dp))
+                    Spacer(Modifier.width(4.dp))
 
                     Text(
                         text = formatDistance(maxRange.toInt(), distanceUnit),
@@ -546,25 +570,31 @@ fun MapScreen(
                         color = Color(0xFF30D158)
                     )
 
-                    Spacer(Modifier.width(10.dp))
+                    Spacer(Modifier.width(4.dp))
 
                     // Zoom Plus (+)
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(22.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xFF2C2C2E).copy(alpha = 0.95f))
+                            .size(48.dp)
                             .clickable(enabled = zoomIndex > 0) {
                                 if (zoomIndex > 0) zoomIndex--
                             }
                     ) {
-                        Text(
-                            text = "+",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (zoomIndex > 0) Color.White else Color(0xFF666666)
-                        )
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(26.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFF2C2C2E).copy(alpha = 0.95f))
+                        ) {
+                            Text(
+                                text = "+",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (zoomIndex > 0) Color.White else Color(0xFF666666)
+                            )
+                        }
                     }
                 }
             }

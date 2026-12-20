@@ -63,7 +63,7 @@ data class EnbVersionResponseDto(
     @SerializedName("operators") val operators: List<EnbVersionOperatorDto>? = null
 )
 
-interface AnfrService {
+interface AnfrApi {
     @GET("/api/v2/download/version_fr_enb")
     suspend fun getEnbVersion(): Response<EnbVersionResponseDto>
 

@@ -32,6 +32,8 @@ import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.material.CompactChip
 import androidx.wear.compose.material.MaterialTheme
+import androidx.wear.compose.material.PositionIndicator
+import androidx.wear.compose.material.Scaffold
 import androidx.wear.compose.material.Text
 import fr.geotower.wear.BuildConfig
 
@@ -51,12 +53,16 @@ fun AboutScreen(
         }
     }
 
+    Scaffold(
+        positionIndicator = { PositionIndicator(scalingLazyListState = listState) },
+        modifier = modifier.fillMaxSize().background(Color.Black)
+    ) {
     ScalingLazyColumn(
         state = listState,
         autoCentering = AutoCenteringParams(itemIndex = 1),
         contentPadding = PaddingValues(start = 12.dp, top = 20.dp, end = 12.dp, bottom = 26.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = modifier.fillMaxSize().background(Color.Black)
+        modifier = Modifier.fillMaxSize().background(Color.Black)
     ) {
         // En-tête : Logo & Titre
         item {
@@ -161,5 +167,6 @@ fun AboutScreen(
                 modifier = Modifier.fillMaxWidth(0.7f)
             )
         }
+    }
     }
 }

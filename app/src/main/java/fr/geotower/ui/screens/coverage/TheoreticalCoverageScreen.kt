@@ -225,7 +225,7 @@ fun TheoreticalCoverageScreen(
                     idAnfr = idAnfr,
                     request = request,
                     maxPointsPerRequest = RemoteFeatureFlags.limitOrDefault(RemoteFeatureFlags.Limits.COVERAGE_MAX_POINTS_PER_REQUEST, 300),
-                    maxConcurrentRequests = RemoteFeatureFlags.limitOrDefault(RemoteFeatureFlags.Limits.COVERAGE_MAX_CONCURRENT_REQUESTS, 1)
+                    maxConcurrentRequests = RemoteFeatureFlags.limitOrDefault(RemoteFeatureFlags.Limits.COVERAGE_MAX_CONCURRENT_REQUESTS, 4)
                 ) { done, total -> progress = done to total }
                 coverage = result
                 overlay.setCoverage(result)
@@ -597,7 +597,7 @@ private fun estimateRequests(quality: Int): Int {
     return ceil(rays.toDouble() * samples / 300.0).toInt()
 }
 
-/** [radius m, pas angulaire deg, sampling m]. Plus la qualité monte, plus il y a de requêtes (séquentielles). */
+/** [radius m, pas angulaire deg, sampling m]. Plus la qualité monte, plus il y a de requêtes. */
 private fun qualityParams(quality: Int): Triple<Double, Double, Double> = when (quality) {
     0 -> Triple(3000.0, 8.0, 80.0)   // aperçu
     1 -> Triple(4000.0, 6.0, 70.0)   // équilibré (défaut)

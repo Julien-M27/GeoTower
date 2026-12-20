@@ -1754,6 +1754,21 @@ fun StepDatabaseDesign(useOneUi: Boolean, cardShape: Shape, cardBorder: BorderSt
                 )
             }
 
+            Spacer(modifier = Modifier.height(sizing.spacing(8.dp)))
+            val activeCountry by remember {
+                fr.geotower.data.db.DatabaseCountryStore.getActive(context)
+                fr.geotower.data.db.DatabaseCountryStore.activeCountryState
+            }
+            Text(
+                text = stringResource(
+                    R.string.onboarding_download_all_country_hint,
+                    "${activeCountry.flagEmoji} ${activeCountry.displayName}"
+                ),
+                textAlign = TextAlign.Center,
+                style = sizing.textStyle(MaterialTheme.typography.bodySmall),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
             Spacer(modifier = Modifier.height(sizing.spacing(16.dp)))
 
             // 🚀 APPEL DES COMPOSANTS PARTAGÉS (FRANCE & CANADA)

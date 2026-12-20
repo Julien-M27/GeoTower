@@ -56,7 +56,7 @@ object DatabaseBulkUpdate {
     )
 
     private data class TargetCheckResult(
-        val targetAction: TargetAction? = null,
+        val targetActions: List<TargetAction> = emptyList(),
         val isComplete: Boolean = true,
         val hasMissingDatabase: Boolean = false,
         val hasDatabaseUpdate: Boolean = false
@@ -135,13 +135,16 @@ object DatabaseBulkUpdate {
     private fun List<TargetCheckResult>.toAvailableUpdatesResult(
         totalChecks: Int,
         isComplete: Boolean
-    ): AvailableUpdatesResult = AvailableUpdatesResult(
-        targets = mapNotNull { it.targetAction?.target },
-        isComplete = isComplete && size == totalChecks && all { it.isComplete },
-        hasMissingDatabases = any { it.hasMissingDatabase },
-        hasDatabaseUpdates = any { it.hasDatabaseUpdate },
-        targetActions = mapNotNull { it.targetAction }
-    )
+    ): AvailableUpdatesResult {
+        val actions = flatMap { it.targetActions }
+        return AvailableUpdatesResult(
+            targets = actions.map { it.target }.distinct(),
+            isComplete = isComplete && size == totalChecks && all { it.isComplete },
+            hasMissingDatabases = any { it.hasMissingDatabase },
+            hasDatabaseUpdates = any { it.hasDatabaseUpdate },
+            targetActions = actions
+        )
+    }
 
     private suspend fun checkMobile(context: Context, workManager: WorkManager): TargetCheckResult {
         val frInstalled = GeoTowerDatabaseValidator.getInstalledDatabaseVersion(
@@ -189,13 +192,14 @@ object DatabaseBulkUpdate {
                 return TargetCheckResult(hasMissingDatabase = true)
             }
             return TargetCheckResult(
-                targetAction = TargetAction(Target.MOBILE, Action.DOWNLOAD, active),
+                targetActions = listOf(TargetAction(Target.MOBILE, Action.DOWNLOAD, active)),
                 hasMissingDatabase = true,
                 hasDatabaseUpdate = false
             )
         }
 
         var allComplete = true
+        val actions = mutableListOf<TargetAction>()
         for (country in installedCountries) {
             if ((country == fr.geotower.data.db.DatabaseCountry.FR &&
                     (LocalDbProvenance.readMobile(context, country).locallyBuilt ||
@@ -214,14 +218,15 @@ object DatabaseBulkUpdate {
                 continue
             }
             if (DatabaseDownloader.isRemoteDatabaseUpdateAvailable(context, remote, local, country)) {
-                return TargetCheckResult(
-                    targetAction = TargetAction(Target.MOBILE, Action.UPDATE, country),
-                    hasMissingDatabase = false,
-                    hasDatabaseUpdate = true
-                )
+                actions += TargetAction(Target.MOBILE, Action.UPDATE, country)
             }
         }
-        return TargetCheckResult(isComplete = allComplete, hasMissingDatabase = false)
+        return TargetCheckResult(
+            targetActions = actions,
+            isComplete = allComplete,
+            hasMissingDatabase = false,
+            hasDatabaseUpdate = actions.isNotEmpty()
+        )
     }
 
     private suspend fun checkRadio(context: Context, workManager: WorkManager): TargetCheckResult {
@@ -247,9 +252,11 @@ object DatabaseBulkUpdate {
         }
 
         return TargetCheckResult(
-            targetAction = TargetAction(
-                Target.RADIO,
-                if (isMissing) Action.DOWNLOAD else Action.UPDATE
+            targetActions = listOf(
+                TargetAction(
+                    Target.RADIO,
+                    if (isMissing) Action.DOWNLOAD else Action.UPDATE
+                )
             ),
             hasMissingDatabase = isMissing,
             hasDatabaseUpdate = !isMissing
@@ -277,9 +284,11 @@ object DatabaseBulkUpdate {
         }
 
         return TargetCheckResult(
-            targetAction = TargetAction(
-                Target.ENB,
-                if (isMissing) Action.DOWNLOAD else Action.UPDATE
+            targetActions = listOf(
+                TargetAction(
+                    Target.ENB,
+                    if (isMissing) Action.DOWNLOAD else Action.UPDATE
+                )
             ),
             hasMissingDatabase = isMissing,
             hasDatabaseUpdate = !isMissing

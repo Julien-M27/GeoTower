@@ -156,6 +156,7 @@
     <string name="onboarding_theme_desc">Elige el estilo que más te convenga.</string>
     <string name="onboarding_offline_desc">Descarga toda la base para usar la lista sin red. Aviso: archivo grande.</string>
     <string name="onboarding_offline_desc_local_build">Tu elección de origen de los datos genera la base en este dispositivo: no hay nada que descargar aquí.</string>
+    <string name="onboarding_download_all_country_hint">Incluye la base móvil %1$s. Puedes descargar el otro país por separado abajo.</string>
     <string name="onboarding_database_enb_cut_by_level">La base eNB / gNB no se ofrece: la autonomía máxima la corta, ya que no se puede generar en el dispositivo.</string>
     <string name="settings_database_hidden_by_local_build">Las descargas móvil y radio se ocultan aquí: tu elección de origen de los datos genera esas bases en el dispositivo. Las bases ya instaladas permanecen en el dispositivo: elija otro nivel de procedencia para recuperar su tarjeta, y su botón Eliminar.</string>
     <string name="settings_database_hidden_by_max_autonomy">Autonomía máxima: la base eNB / gNB se retira de aquí (no se puede generar en el dispositivo), junto con las descargas que sustituya la generación local. Las bases ya instaladas permanecen en el dispositivo: elija otro nivel de procedencia para recuperar su tarjeta, y su botón Eliminar.</string>
@@ -3732,4 +3733,6 @@
     <string name="car_settings_engine_canvas">Canvas</string>
     <string name="car_settings_engine_hint">Toca para cambiar de motor</string>
     <string name="appstrings_release_v2191_car_maplibre_realtime">Android Auto: nuevo motor de mapas MapLibre (con cambio entre MapLibre y Canvas) y opción de actualización en tiempo real (1 s)</string>
+    <string name="appstrings_release_v2192_coverage_and_native_perf">Optimizaciones nativas (cobertura teórica, mapa 3D y lectura de incidencias) y caché del relieve para cálculos de cobertura más rápidos y fiables</string>
+    <string name="appstrings_release_v2192_car_and_onboarding">Mejoras de visualización del mapa en Android Auto e indicación del país activo durante la descarga de la base en el primer inicio</string>
 </resources>

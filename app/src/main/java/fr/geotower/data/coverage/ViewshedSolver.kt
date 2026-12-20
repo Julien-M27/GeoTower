@@ -1,5 +1,6 @@
 package fr.geotower.data.coverage
 
+import fr.geotower.data.RustNativeEngine
 import kotlin.math.atan2
 
 /**
@@ -15,6 +16,7 @@ object ViewshedSolver {
         ant: AntennaSpec,
         params: ViewshedParams
     ): SectorViewshed {
+        RustNativeEngine.solveViewshedSector(field, ant, params)?.let { return it }
         val hTx = field.siteGroundM + ant.txHeightM
         val freq = params.frequencyMHz ?: ant.frequencyMHz
         val rays = ArrayList<SectorRay>()

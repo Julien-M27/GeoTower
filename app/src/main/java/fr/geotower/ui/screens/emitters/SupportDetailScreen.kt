@@ -141,6 +141,7 @@ import fr.geotower.utils.AppLogger
 import fr.geotower.utils.FrequencyFilterSelection
 import fr.geotower.utils.activeOperatorKeysForSiteStatusFilter
 import fr.geotower.utils.combineOperatorKeyFilters
+import fr.geotower.utils.normalizedAnfrId
 import fr.geotower.utils.resolveActiveOperatorKeys
 import fr.geotower.utils.OperatorColors
 import fr.geotower.utils.PageScrollPrefs
@@ -226,6 +227,7 @@ fun SupportDetailScreen(
     var caRecordIdsByAnfr by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var radioSupportMarkers by remember { mutableStateOf<List<RadioMapMarker>>(emptyList()) }
     var hsDataMap by remember { mutableStateOf<Map<String, fr.geotower.data.models.SiteHsEntity>>(emptyMap()) } // 🚨 NOUVEAU
+    var isOutageDataLoaded by remember(siteId) { mutableStateOf(false) }
     var communityPhotos by remember { mutableStateOf<List<CommunityPhoto>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     var isRefreshing by remember { mutableStateOf(false) }
@@ -427,10 +429,9 @@ fun SupportDetailScreen(
                 val allHs = repository.getSitesHs(forceRefresh = forceOutageRefresh)
                 val tempOutageMap = mutableMapOf<String, fr.geotower.data.models.SiteHsEntity>()
                 loadedAntennas.forEach { ant ->
+                    val antId = normalizedAnfrId(ant.idAnfr)
                     val hsData = allHs.firstOrNull { hs ->
-                        val hsId = hs.idAnfr.toLongOrNull()
-                        val antId = ant.idAnfr.toLongOrNull()
-                        hsId != null && hsId == antId
+                        antId.isNotBlank() && normalizedAnfrId(hs.idAnfr) == antId
                     }
                     if (hsData != null) {
                         tempOutageMap[ant.idAnfr] = hsData
@@ -441,6 +442,7 @@ fun SupportDetailScreen(
                 fr.geotower.utils.zbPotentialOutagesForSite(loadedAntennas, tempOutageMap.values.toList())
                     .forEach { potential -> tempOutageMap.putIfAbsent(potential.idAnfr, potential) }
                 hsDataMap = tempOutageMap
+                isOutageDataLoaded = true
             } catch (e: Exception) {
                 AppLogger.w(TAG_SUPPORT_DETAIL, "Outage data request failed", e)
             }
@@ -617,6 +619,7 @@ fun SupportDetailScreen(
     val activeOperatorKeys = remember(
         antennas,
         hsDataMap,
+        isOutageDataLoaded,
         applyMapFilters,
         AppConfig.selectedOperatorKeys.value,
         AppConfig.showSitesInService.value,
@@ -633,7 +636,8 @@ fun SupportDetailScreen(
             sitesHs = hsDataMap.values,
             applyFilters = applyMapFilters,
             timeSliderActive = AppConfig.timeSliderActive.value,
-            timeSliderThreshold = AppConfig.timeSliderThreshold.value
+            timeSliderThreshold = AppConfig.timeSliderThreshold.value,
+            outageDataLoaded = isOutageDataLoaded
         )
     }
     val priorityOperatorKey = effectiveHighlightedOperatorKey ?: (if (applyMapFilters) activeOperatorKeys?.singleOrNull() else null)
@@ -1537,7 +1541,7 @@ fun SupportDetailScreen(
         }
 
         if (showNavigationSheet && navigationTarget != null && canUseSupportNavigation) {
-            fr.geotower.ui.components.NavigationBottomSheet(
+            fr.geotower.ui.components.NavigationSheet(
                 latitude = navigationTarget.first,
                 longitude = navigationTarget.second,
                 onDismiss = { showNavigationSheet = false },

@@ -1180,18 +1180,18 @@ fun CommunityPhotosSectionShared(
     // 🚨 NOUVEAU : On choisit la bonne image générique en fonction du mot-clé !
     val placeholderRes = if (AppConfig.siteShowSchemes.value) {
         when {
-            isRteTubularPylon -> R.drawable.pylone_electrique
-            supportNature != null && (supportNature.contains("chateau", true) || supportNature.contains("château", true)) -> R.drawable.chateau_deau
-            supportNature != null && supportNature.contains("autostable", true) -> R.drawable.pylone_autostable
-            supportNature != null && supportNature.contains("tubulaire", true) -> R.drawable.pylone_tubulaire
-            supportNature != null && (supportNature.contains("haubane", true) || supportNature.contains("haubané", true)) -> R.drawable.pylone_haubane
-            supportNature != null && (supportNature.contains("immeuble", true) || supportNature.contains("bâtiment", true) || supportNature.contains("toit", true)) -> R.drawable.immeuble
-            supportNature != null && (supportNature.contains("religieux", true) || supportNature.contains("eglise", true) || supportNature.contains("église", true) || supportNature.contains("clocher", true) || supportNature.contains("chapelle", true)) -> R.drawable.monument_religieux
-            supportNature != null && supportNature.contains("phare", true) -> R.drawable.phare
-            supportNature != null && (supportNature.contains("semaphore", true) || supportNature.contains("sémaphore", true)) -> R.drawable.semaphore
-            supportNature != null && supportNature.contains("silo", true) -> R.drawable.silo
-            supportNature != null && (supportNature.contains("terrasse", true) || supportNature.contains("toit-terrasse", true)) -> R.drawable.immeuble
-            supportNature != null && supportNature.contains("pylône", true) -> R.drawable.pylone_autostable
+            isRteTubularPylon -> R.drawable.ic_support_power_pylon
+            supportNature != null && (supportNature.contains("chateau", true) || supportNature.contains("château", true)) -> R.drawable.ic_support_water_tower
+            supportNature != null && supportNature.contains("autostable", true) -> R.drawable.ic_support_lattice_tower
+            supportNature != null && supportNature.contains("tubulaire", true) -> R.drawable.ic_support_tubular_mast
+            supportNature != null && (supportNature.contains("haubane", true) || supportNature.contains("haubané", true)) -> R.drawable.ic_support_guyed_mast
+            supportNature != null && (supportNature.contains("immeuble", true) || supportNature.contains("bâtiment", true) || supportNature.contains("toit", true)) -> R.drawable.ic_support_building
+            supportNature != null && (supportNature.contains("religieux", true) || supportNature.contains("eglise", true) || supportNature.contains("église", true) || supportNature.contains("clocher", true) || supportNature.contains("chapelle", true)) -> R.drawable.ic_support_religious_monument
+            supportNature != null && supportNature.contains("phare", true) -> R.drawable.ic_support_lighthouse
+            supportNature != null && (supportNature.contains("semaphore", true) || supportNature.contains("sémaphore", true)) -> R.drawable.ic_support_semaphore
+            supportNature != null && supportNature.contains("silo", true) -> R.drawable.ic_support_silo
+            supportNature != null && (supportNature.contains("terrasse", true) || supportNature.contains("toit-terrasse", true)) -> R.drawable.ic_support_building
+            supportNature != null && supportNature.contains("pylône", true) -> R.drawable.ic_support_lattice_tower
             else -> null // Si aucun mot-clé ne correspond
         }
     } else null
@@ -1360,7 +1360,7 @@ fun CommunityPhotosSectionShared(
                                         model = photo.url,
                                         contentDescription = stringResource(R.string.appstrings_site_photo_desc),
                                         contentScale = ContentScale.Crop,
-                                        fallback = painterResource(id = placeholderRes ?: R.drawable.chateau_deau),
+                                        fallback = painterResource(id = placeholderRes ?: R.drawable.ic_support_water_tower),
                                         modifier = Modifier.fillMaxSize()
                                     )
                                 }
@@ -1452,7 +1452,7 @@ fun CommunityPhotosSectionShared(
                                         model = photo.url,
                                         contentDescription = stringResource(R.string.appstrings_site_photo_desc),
                                         contentScale = ContentScale.Crop,
-                                        fallback = painterResource(id = placeholderRes ?: R.drawable.chateau_deau),
+                                        fallback = painterResource(id = placeholderRes ?: R.drawable.ic_support_water_tower),
                                         modifier = Modifier.fillMaxSize()
                                     )
                                 }

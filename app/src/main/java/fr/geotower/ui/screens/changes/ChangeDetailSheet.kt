@@ -46,7 +46,7 @@ import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ChangeDetailBottomSheet(
+fun ChangeDetailSheet(
     point: ChangeMapPoint,
     onDismiss: () -> Unit,
     onOpenSupportDetail: ((String) -> Unit)? = null
@@ -523,9 +523,9 @@ private fun ChangeItemCard(change: GroupedChangeItem) {
 
     val iconRes = when {
         isActivation -> R.drawable.ic_change_activation
-        isDeactivation || change.code == "SYSTEM_REMOVED" -> R.drawable.ic_change_extinction
-        change.code == "SITE_ADDED" || change.code == "SYSTEM_ADDED" -> R.drawable.ic_change_ajout
-        change.code == "SITE_REMOVED" -> R.drawable.ic_change_suppression
+        isDeactivation || change.code == "SYSTEM_REMOVED" -> R.drawable.ic_change_deactivation
+        change.code == "SITE_ADDED" || change.code == "SYSTEM_ADDED" -> R.drawable.ic_change_add
+        change.code == "SITE_REMOVED" -> R.drawable.ic_change_remove
         else -> null
     }
 

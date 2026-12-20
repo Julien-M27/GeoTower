@@ -158,11 +158,22 @@ internal fun formatCarOperatorName(raw: String): String {
     }
 }
 
-internal fun buildContinueOnPhoneAction(carContext: CarContext, site: CarSiteListItem): Action {
-    return Action.Builder()
-        .setTitle(carContext.getString(R.string.car_continue_on_phone))
+internal fun buildContinueOnPhoneAction(
+    carContext: CarContext,
+    site: CarSiteListItem,
+    iconOnly: Boolean = false
+): Action {
+    val builder = Action.Builder()
+        .setIcon(
+            androidx.car.app.model.CarIcon.Builder(
+                androidx.core.graphics.drawable.IconCompat.createWithResource(carContext, R.drawable.ic_car_phone)
+            ).build()
+        )
         .setOnClickListener { openSiteOnPhoneFromCar(carContext, site) }
-        .build()
+    if (!iconOnly) {
+        builder.setTitle(carContext.getString(R.string.car_continue_on_phone))
+    }
+    return builder.build()
 }
 
 internal fun openSiteOnPhoneFromCar(carContext: CarContext, site: CarSiteListItem) {

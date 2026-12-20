@@ -156,6 +156,7 @@
     <string name="onboarding_theme_desc">Choose the style that suits you.</string>
     <string name="onboarding_offline_desc">Download the entire database to use the list offline. Warning: large file.</string>
     <string name="onboarding_offline_desc_local_build">Your data source choice builds the database on this device: nothing to download here.</string>
+    <string name="onboarding_download_all_country_hint">Includes the %1$s mobile database. You can download the other country individually below.</string>
     <string name="onboarding_database_enb_cut_by_level">The eNB / gNB database is not offered: maximum autonomy cuts it off, as it can\'t be built on the device.</string>
     <string name="settings_database_hidden_by_local_build">Mobile and radio downloads are hidden here: your data source choice builds these databases on the device. Databases already installed stay on the device: pick another data-origin level to get their card, and its Delete button, back.</string>
     <string name="settings_database_hidden_by_max_autonomy">Maximum autonomy: the eNB / gNB database is removed from here (it can\'t be built on the device), along with any download replaced by local building. Databases already installed stay on the device: pick another data-origin level to get their card, and its Delete button, back.</string>
@@ -3732,4 +3733,6 @@
     <string name="car_settings_engine_canvas">Canvas</string>
     <string name="car_settings_engine_hint">Tap to switch map engine</string>
     <string name="appstrings_release_v2191_car_maplibre_realtime">Android Auto: new MapLibre map engine (with MapLibre / Canvas switcher) and real-time (1 s) map refresh option</string>
+    <string name="appstrings_release_v2192_coverage_and_native_perf">Native performance optimizations (theoretical coverage, 3D map, and outage parsing) and terrain field caching for faster, more reliable coverage calculations</string>
+    <string name="appstrings_release_v2192_car_and_onboarding">Android Auto map rendering refinements and active country hint during first-launch database download</string>
 </resources>

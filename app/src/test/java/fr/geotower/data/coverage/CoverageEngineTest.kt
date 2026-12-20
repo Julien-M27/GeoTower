@@ -201,6 +201,30 @@ class CoverageEngineTest {
         assertTrue(cov.isEmpty)
     }
 
+    @Test
+    fun engineReusesCachedTerrainFieldWhenFrequencyOrTiltChanges() = runBlocking {
+        var elevationCalls = 0
+        val loader = TerrainFieldLoader(
+            getElevations = { pts ->
+                elevationCalls++
+                List(pts.size) { 0.0 }
+            },
+            fetchBuildings = { _, _, _, _ -> emptyList() }
+        )
+        val cache = TerrainFieldCache(maxEntries = 4)
+        val engine = CoverageEngine(loader, cache = cache) { 456L }
+        val site = ResolvedSite("X", 45.0, 5.0, "Orange", listOf(sector(0.0)))
+
+        val req700 = CoverageRequest(1000.0, 30.0, 100.0, includeObstacles = false, viewshed = params(1000.0, tilt = 0.0).copy(frequencyMHz = 700))
+        val req3500 = CoverageRequest(1000.0, 30.0, 100.0, includeObstacles = false, viewshed = params(1000.0, tilt = 4.0).copy(frequencyMHz = 3500))
+
+        engine.compute(site, req700)
+        assertEquals(1, elevationCalls)
+
+        engine.compute(site, req3500)
+        assertEquals("Le changement de fréquence/tilt doit réutiliser le TerrainField en cache", 1, elevationCalls)
+    }
+
     // ------------------------------------------------------- SiteEmitterResolver
 
     @Test

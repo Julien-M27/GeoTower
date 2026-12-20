@@ -11,9 +11,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -21,7 +23,9 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import java.util.Locale
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.wear.compose.foundation.rememberSwipeToDismissBoxState
 import androidx.wear.compose.material.Scaffold
+import androidx.wear.compose.material.SwipeToDismissBox
 import androidx.wear.compose.material.TimeText
 import fr.geotower.wear.data.location.WatchGpsEngine
 import fr.geotower.wear.data.model.GpsFixStatus
@@ -66,7 +70,7 @@ fun WearApp(
         val errorMessage by repository.errorMessage.collectAsStateWithLifecycle()
 
         // Page d'accueil par défaut (Menu principal en liste comme sur Garmin)
-        var currentScreen by remember { mutableStateOf(WearScreen.HOME) }
+        var currentScreen by rememberSaveable { mutableStateOf(WearScreen.HOME) }
         var inspectedTower by remember { mutableStateOf<WearTower?>(null) }
         var inspectedOperatorSite by remember { mutableStateOf<WearOperatorSite?>(null) }
         var lastLoadedCoords by remember { mutableStateOf<Pair<Double, Double>?>(null) }
@@ -144,14 +148,18 @@ fun WearApp(
             filteredTowers.find { it.id == selectedTowerId } ?: filteredTowers.firstOrNull()
         }
 
-        // Gestion du bouton retour physique et geste swipe Wear OS (parcours Garmin)
-        BackHandler(enabled = currentScreen != WearScreen.HOME) {
+        val navigateBack: () -> Unit = {
             when (currentScreen) {
                 WearScreen.OPERATOR_DETAIL -> currentScreen = WearScreen.SUPPORT_DETAIL
                 WearScreen.SUPPORT_DETAIL -> currentScreen = WearScreen.LIST
                 WearScreen.ABOUT -> currentScreen = WearScreen.SETTINGS
                 else -> currentScreen = WearScreen.HOME
             }
+        }
+
+        // Gestion du bouton retour physique et geste swipe Wear OS (parcours Garmin)
+        BackHandler(enabled = currentScreen != WearScreen.HOME) {
+            navigateBack()
         }
 
         CompositionLocalProvider(
@@ -162,7 +170,7 @@ fun WearApp(
             timeText = { TimeText() },
             modifier = modifier.fillMaxSize().background(Color.Black)
         ) {
-            Box(modifier = Modifier.fillMaxSize()) {
+            val renderScreen: @Composable () -> Unit = {
                 when (currentScreen) {
                     WearScreen.HOME -> {
                         HomeScreen(
@@ -369,6 +377,25 @@ fun WearApp(
                             )
                         } else {
                             currentScreen = WearScreen.SUPPORT_DETAIL
+                        }
+                    }
+                }
+            }
+
+            if (currentScreen == WearScreen.HOME) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    renderScreen()
+                }
+            } else {
+                key(currentScreen) {
+                    val swipeState = rememberSwipeToDismissBoxState()
+                    SwipeToDismissBox(
+                        state = swipeState,
+                        hasBackground = false,
+                        onDismissed = navigateBack
+                    ) { isBackground ->
+                        if (!isBackground) {
+                            renderScreen()
                         }
                     }
                 }

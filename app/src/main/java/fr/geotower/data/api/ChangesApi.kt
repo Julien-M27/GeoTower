@@ -8,7 +8,7 @@ import retrofit2.http.Headers
 import retrofit2.http.Path
 import retrofit2.http.Query
 
-interface ChangesApiService {
+interface ChangesApi {
 
     @Headers("Cache-Control: no-cache")
     @GET("api/v2/changes/weeks")

@@ -247,7 +247,7 @@ fun RadarCompassScreen(
                     .fillMaxWidth(0.76f)
                     .padding(bottom = 27.dp)
             ) {
-                // Barre de commandes : [◀ Site] [− Zoom] [Échelle] [+ Zoom] [Site ▶]
+                // Barre de commandes : [◀ Site] [− Zoom] [Échelle] [+ Zoom] [Site ▶] (zones tactiles élargies)
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -257,9 +257,8 @@ fun RadarCompassScreen(
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(24.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xFF2C2C2E).copy(alpha = 0.95f))
+                            .weight(1f)
+                            .height(44.dp)
                             .clickable(enabled = towers.size > 1) {
                                 if (towers.isNotEmpty()) {
                                     val prev = if (currentIndex > 0) currentIndex - 1 else towers.lastIndex
@@ -267,30 +266,45 @@ fun RadarCompassScreen(
                                 }
                             }
                     ) {
-                        Text(
-                            text = "◀",
-                            fontSize = 9.5.sp,
-                            color = if (towers.size > 1) Color.White else Color(0xFF555555)
-                        )
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(24.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFF2C2C2E).copy(alpha = 0.95f))
+                        ) {
+                            Text(
+                                text = "◀",
+                                fontSize = 9.5.sp,
+                                color = if (towers.size > 1) Color.White else Color(0xFF555555)
+                            )
+                        }
                     }
 
                     // Zoom Moins −
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(24.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xFF2C2C2E).copy(alpha = 0.95f))
+                            .weight(1f)
+                            .height(44.dp)
                             .clickable(enabled = zoomIndex < zoomScales.lastIndex) {
                                 if (zoomIndex < zoomScales.lastIndex) zoomIndex++
                             }
                     ) {
-                        Text(
-                            text = "−",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (zoomIndex < zoomScales.lastIndex) Color.White else Color(0xFF555555)
-                        )
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(24.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFF2C2C2E).copy(alpha = 0.95f))
+                        ) {
+                            Text(
+                                text = "−",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (zoomIndex < zoomScales.lastIndex) Color.White else Color(0xFF555555)
+                            )
+                        }
                     }
 
                     // Échelle de portée active (ex: 1 km ou 0.6 mi)
@@ -305,28 +319,34 @@ fun RadarCompassScreen(
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(24.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xFF2C2C2E).copy(alpha = 0.95f))
+                            .weight(1f)
+                            .height(44.dp)
                             .clickable(enabled = zoomIndex > 0) {
                                 if (zoomIndex > 0) zoomIndex--
                             }
                     ) {
-                        Text(
-                            text = "+",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (zoomIndex > 0) Color.White else Color(0xFF555555)
-                        )
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(24.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFF2C2C2E).copy(alpha = 0.95f))
+                        ) {
+                            Text(
+                                text = "+",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (zoomIndex > 0) Color.White else Color(0xFF555555)
+                            )
+                        }
                     }
 
                     // Site suivant ▶
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(24.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xFF2C2C2E).copy(alpha = 0.95f))
+                            .weight(1f)
+                            .height(44.dp)
                             .clickable(enabled = towers.size > 1) {
                                 if (towers.isNotEmpty()) {
                                     val next = if (currentIndex < towers.lastIndex) currentIndex + 1 else 0
@@ -334,11 +354,19 @@ fun RadarCompassScreen(
                                 }
                             }
                     ) {
-                        Text(
-                            text = "▶",
-                            fontSize = 9.5.sp,
-                            color = if (towers.size > 1) Color.White else Color(0xFF555555)
-                        )
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(24.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFF2C2C2E).copy(alpha = 0.95f))
+                        ) {
+                            Text(
+                                text = "▶",
+                                fontSize = 9.5.sp,
+                                color = if (towers.size > 1) Color.White else Color(0xFF555555)
+                            )
+                        }
                     }
                 }
 

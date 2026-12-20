@@ -12,7 +12,8 @@ import kotlinx.coroutines.withContext
 object CoverageEngineFactory {
     fun create(
         maxPointsPerRequest: Int = 300,
-        maxConcurrentRequests: Int = 6,
+        maxConcurrentRequests: Int = 4,
+        minRequestIntervalMs: Long = 220L,
         nowMillis: () -> Long = { System.currentTimeMillis() }
     ): CoverageEngine {
         val loader = TerrainFieldLoader(
@@ -25,8 +26,9 @@ object CoverageEngineFactory {
                 }
             },
             maxPointsPerRequest = maxPointsPerRequest,
-            maxConcurrentRequests = maxConcurrentRequests
+            maxConcurrentRequests = maxConcurrentRequests,
+            minRequestIntervalMs = minRequestIntervalMs
         )
-        return CoverageEngine(loader, nowMillis)
+        return CoverageEngine(loader, cache = TerrainFieldCache.shared, nowMillis = nowMillis)
     }
 }

@@ -601,7 +601,7 @@ fun HomeStatusBanners(
         }
 
         if (showCarControlSheet && isCarActive) {
-            CarControlBottomSheet(
+            CarControlSheet(
                 navController = navController,
                 liveContext = carLiveContext,
                 onDismiss = { showCarControlSheet = false }

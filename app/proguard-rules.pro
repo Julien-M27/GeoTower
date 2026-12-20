@@ -96,3 +96,4 @@
 # Rust JNI bridge (libgeotower_builder.so)
 -keep class fr.geotower.data.build.RustDbBuilder* { *; }
 -keep class * implements fr.geotower.data.build.RustDbBuilder$ProgressCallback { *; }
+-keep class fr.geotower.data.RustNativeEngine { *; }

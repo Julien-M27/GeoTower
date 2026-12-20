@@ -773,7 +773,7 @@ object RemoteFeatureFlags {
             Limits.COVERAGE_MIN_ANGULAR_STEP_DEG to 2,
             Limits.COVERAGE_SAMPLE_STEP_M to 20,
             Limits.COVERAGE_MAX_POINTS_PER_REQUEST to 300,
-            Limits.COVERAGE_MAX_CONCURRENT_REQUESTS to 1,
+            Limits.COVERAGE_MAX_CONCURRENT_REQUESTS to 4,
             Limits.COVERAGE_DEFAULT_TILT_DEG to 5,
             Limits.COVERAGE_DEFAULT_VBEAM_DEG to 10
         ),

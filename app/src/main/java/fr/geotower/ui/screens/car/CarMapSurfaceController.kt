@@ -87,6 +87,8 @@ internal class CarMapSurfaceController(
     private var transientPresentedBitmap: Bitmap? = null
     private var lastPresentedCamera: WidgetMapCamera? = null
     private var lastPresentedAccentColor: Int? = null
+    private var cachedTargetMarkerKey: String? = null
+    private var cachedTargetMarkerBitmap: Bitmap? = null
     private var zoomInRect: android.graphics.RectF? = null
     private var zoomOutRect: android.graphics.RectF? = null
     private var mapLibreRenderer: CarMapLibreRenderer? = null
@@ -592,6 +594,16 @@ internal class CarMapSurfaceController(
         return AntennaMapWidgetRenderer.fitZoomForPoints(allPoints, width, height, area, maxZoom = CAR_SURFACE_CENTERED_ZOOM)
     }
 
+    private fun effectiveStableArea(area: Rect?, width: Int, height: Int): Rect? {
+        if (width <= 0 || height <= 0) return area
+        val scale = maxOf(surfaceDpi / 160f, height / 480f).coerceIn(1.5f, 3.0f)
+        val controlsReserve = (76f * scale).roundToInt()
+        val base = area?.takeUnless { it.isEmpty } ?: Rect(0, 0, width, height)
+        val maxRight = (width - controlsReserve).coerceAtLeast((base.left + 80).coerceAtMost(width))
+        val adjustedRight = minOf(base.right, maxRight)
+        return Rect(base.left, base.top, adjustedRight, base.bottom)
+    }
+
     private fun zoomBy(delta: Int) {
         val width: Int
         val height: Int
@@ -599,7 +611,7 @@ internal class CarMapSurfaceController(
         synchronized(surfaceLock) {
             width = surfaceWidth
             height = surfaceHeight
-            area = stableArea
+            area = effectiveStableArea(stableArea, width, height)
         }
         val minZoom = resolveMinZoom(width, height, area)
         val currentManual = manualCamera
@@ -675,7 +687,7 @@ internal class CarMapSurfaceController(
         synchronized(surfaceLock) {
             width = surfaceWidth
             height = surfaceHeight
-            area = stableArea
+            area = effectiveStableArea(stableArea, width, height)
         }
         if (width <= 0 || height <= 0) return null
         val target = focusedSite ?: sites.firstOrNull()
@@ -872,6 +884,23 @@ internal class CarMapSurfaceController(
             target.longitude
         } else null
         val density = carContext.resources.displayMetrics.density.coerceAtLeast(1f)
+        val targetMarkerBmp = if (target != null && targetLat != null && targetLon != null && target.antennas.isNotEmpty()) {
+            val satContrast = resolveCarIgnStyle(carContext) == 2
+            val markerKey = "${target.idAnfr}:$satContrast:${AppConfig.defaultOperator.value}"
+            if (cachedTargetMarkerKey != markerKey || cachedTargetMarkerBitmap?.isRecycled == true) {
+                cachedTargetMarkerKey = markerKey
+                cachedTargetMarkerBitmap = fr.geotower.utils.MapUtils.createAdaptiveMarker(
+                    context = carContext,
+                    siteAntennas = target.antennas,
+                    showAzimuths = false,
+                    defaultOp = AppConfig.defaultOperator.value,
+                    satelliteContrast = satContrast
+                ).bitmap
+            }
+            cachedTargetMarkerBitmap
+        } else {
+            null
+        }
         AntennaMapWidgetRenderer.drawUserOverlayOnSurface(
             canvas = canvas,
             camera = camera,
@@ -882,7 +911,8 @@ internal class CarMapSurfaceController(
             targetLat = targetLat,
             targetLon = targetLon,
             density = density,
-            accentColor = accentColor
+            accentColor = accentColor,
+            targetMarkerBitmap = targetMarkerBmp
         )
     }
 

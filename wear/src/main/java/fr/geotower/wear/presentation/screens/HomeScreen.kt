@@ -43,6 +43,8 @@ import androidx.wear.compose.material.Chip
 import androidx.wear.compose.material.ChipDefaults
 import androidx.wear.compose.material.Icon
 import androidx.wear.compose.material.MaterialTheme
+import androidx.wear.compose.material.PositionIndicator
+import androidx.wear.compose.material.Scaffold
 import androidx.wear.compose.material.Text
 import fr.geotower.wear.data.model.DataSourceMode
 import fr.geotower.wear.data.model.GpsFixStatus
@@ -75,12 +77,16 @@ fun HomeScreen(
         }
     }
 
+    Scaffold(
+        positionIndicator = { PositionIndicator(scalingLazyListState = listState) },
+        modifier = modifier.fillMaxSize().background(Color.Black)
+    ) {
     ScalingLazyColumn(
         state = listState,
         autoCentering = AutoCenteringParams(itemIndex = 1),
         contentPadding = PaddingValues(start = 10.dp, top = 20.dp, end = 10.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = modifier.fillMaxSize().background(Color.Black)
+        modifier = Modifier.fillMaxSize().background(Color.Black)
     ) {
         // En-tête : Vrai Logo de l'application + Nom GeoTower + Statut rapide
         item {
@@ -162,6 +168,7 @@ fun HomeScreen(
                 onClick = { onNavigate(WearScreen.SETTINGS) }
             )
         }
+    }
     }
 }
 

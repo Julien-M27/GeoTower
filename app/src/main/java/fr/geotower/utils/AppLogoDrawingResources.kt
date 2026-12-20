@@ -68,11 +68,11 @@ object AppLogoDrawingResources {
                 else -> R.drawable.logo_georadio_color_on_dark
             }
             FAMILY_FUN -> when (style) {
-                STYLE_COLOR_ON_LIGHT -> R.drawable.logo_fun_color_on_light
-                STYLE_MONO_LIGHT -> R.drawable.logo_fun_mono_light
-                STYLE_MONO_DARK -> R.drawable.logo_fun_mono_dark
-                STYLE_MONO_MUTED -> R.drawable.logo_fun_mono_muted
-                else -> R.drawable.logo_fun_color_on_dark
+                STYLE_COLOR_ON_LIGHT -> R.drawable.logo_funny_color_on_light
+                STYLE_MONO_LIGHT -> R.drawable.logo_funny_mono_light
+                STYLE_MONO_DARK -> R.drawable.logo_funny_mono_dark
+                STYLE_MONO_MUTED -> R.drawable.logo_funny_mono_muted
+                else -> R.drawable.logo_funny_color_on_dark
             }
             else -> when (style) {
                 STYLE_COLOR_ON_LIGHT -> R.drawable.logo_geotower_color_on_light
@@ -120,13 +120,13 @@ object AppLogoDrawingResources {
             R.drawable.logo_georadio_structure_on_dark,
             R.drawable.logo_georadio_accent
         )
-        R.drawable.logo_fun_color_on_light -> DynamicLogoLayers(
-            R.drawable.logo_fun_structure_on_light,
-            R.drawable.logo_fun_accent
+        R.drawable.logo_funny_color_on_light -> DynamicLogoLayers(
+            R.drawable.logo_funny_structure_on_light,
+            R.drawable.logo_funny_accent
         )
-        R.drawable.logo_fun_color_on_dark -> DynamicLogoLayers(
-            R.drawable.logo_fun_structure_on_dark,
-            R.drawable.logo_fun_accent
+        R.drawable.logo_funny_color_on_dark -> DynamicLogoLayers(
+            R.drawable.logo_funny_structure_on_dark,
+            R.drawable.logo_funny_accent
         )
         else -> null
     }

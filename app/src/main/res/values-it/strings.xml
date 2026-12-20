@@ -156,6 +156,7 @@
     <string name="onboarding_theme_desc">Scegli lo stile più adatto a te.</string>
     <string name="onboarding_offline_desc">Scarica l\'intero database per usare l\'elenco senza rete. Attenzione: file grande.</string>
     <string name="onboarding_offline_desc_local_build">La tua scelta di origine dei dati genera il database su questo dispositivo: qui non c\'è nulla da scaricare.</string>
+    <string name="onboarding_download_all_country_hint">Include il database mobile %1$s. Puoi scaricare l\'altro Paese separatamente qui sotto.</string>
     <string name="onboarding_database_enb_cut_by_level">Il database eNB / gNB non viene proposto: l\'autonomia massima lo interrompe, non essendo generabile sul dispositivo.</string>
     <string name="settings_database_hidden_by_local_build">Qui i download mobile e radio sono nascosti: la tua scelta di origine dei dati genera quei database sul dispositivo. I database già installati restano sul dispositivo: scegli un altro livello di provenienza per ritrovare la loro scheda, e il suo pulsante Elimina.</string>
     <string name="settings_database_hidden_by_max_autonomy">Autonomia massima: il database eNB / gNB viene tolto da qui (non è generabile sul dispositivo), insieme agli eventuali download sostituiti dalla generazione locale. I database già installati restano sul dispositivo: scegli un altro livello di provenienza per ritrovare la loro scheda, e il suo pulsante Elimina.</string>
@@ -3732,4 +3733,6 @@
     <string name="car_settings_engine_canvas">Canvas</string>
     <string name="car_settings_engine_hint">Tocca per cambiare motore</string>
     <string name="appstrings_release_v2191_car_maplibre_realtime">Android Auto: nuovo motore mappa MapLibre (con selettore MapLibre / Canvas) e opzione di aggiornamento in tempo reale (1 s)</string>
+    <string name="appstrings_release_v2192_coverage_and_native_perf">Ottimizzazioni native (copertura teorica, mappa 3D e lettura dei guasti) e cache del terreno per calcoli di copertura più rapidi e affidabili</string>
+    <string name="appstrings_release_v2192_car_and_onboarding">Miglioramenti alla visualizzazione della mappa su Android Auto e indicazione del paese attivo durante il download del database al primo avvio</string>
 </resources>

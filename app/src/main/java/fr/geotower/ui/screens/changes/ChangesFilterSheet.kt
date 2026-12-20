@@ -301,12 +301,12 @@ fun ChangesFilterSheet(
                         ChangeActionType.values().forEach { action ->
                             val checked = filter.actions.contains(action)
                             val (iconRes, iconTint) = when (action) {
-                                ChangeActionType.SYSTEM_ADDED -> Pair(fr.geotower.R.drawable.ic_change_ajout, Color.Black)
+                                ChangeActionType.SYSTEM_ADDED -> Pair(fr.geotower.R.drawable.ic_change_add, Color.Black)
                                 ChangeActionType.ACTIVATION -> Pair(fr.geotower.R.drawable.ic_change_activation, Color.Black)
-                                ChangeActionType.DEACTIVATION -> Pair(fr.geotower.R.drawable.ic_change_extinction, Color.Black)
-                                ChangeActionType.SYSTEM_REMOVED -> Pair(fr.geotower.R.drawable.ic_change_extinction, Color.Black)
-                                ChangeActionType.SITE_ADDED -> Pair(fr.geotower.R.drawable.ic_change_ajout, Color.Black)
-                                ChangeActionType.SITE_REMOVED -> Pair(fr.geotower.R.drawable.ic_change_suppression, Color.Black)
+                                ChangeActionType.DEACTIVATION -> Pair(fr.geotower.R.drawable.ic_change_deactivation, Color.Black)
+                                ChangeActionType.SYSTEM_REMOVED -> Pair(fr.geotower.R.drawable.ic_change_deactivation, Color.Black)
+                                ChangeActionType.SITE_ADDED -> Pair(fr.geotower.R.drawable.ic_change_add, Color.Black)
+                                ChangeActionType.SITE_REMOVED -> Pair(fr.geotower.R.drawable.ic_change_remove, Color.Black)
                                 else -> Pair(null, null)
                             }
                             FilterCheckboxRow(

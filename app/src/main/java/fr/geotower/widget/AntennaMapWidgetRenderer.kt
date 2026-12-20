@@ -965,11 +965,10 @@ object AntennaMapWidgetRenderer {
         }
 
         val beamLengthPx = when {
-            logicalZoom >= 18 -> 60f * density
-            logicalZoom >= 17 -> 50f * density
-            logicalZoom >= 16 -> 40f * density
-            logicalZoom >= 15 -> 30f * density
-            else -> 25f * density
+            logicalZoom >= 18 -> 62f * density
+            logicalZoom >= 17 -> 54f * density
+            logicalZoom >= 16 -> 48f * density
+            else -> 44f * density
         }
         val pointRadius = 3.5f * density
         val fhRadius = pointRadius * 0.7f
@@ -1274,22 +1273,35 @@ object AntennaMapWidgetRenderer {
         targetLat: Double?,
         targetLon: Double?,
         density: Float,
-        accentColor: Int?
+        accentColor: Int?,
+        targetMarkerBitmap: Bitmap? = null
     ) {
         val spec = surfaceRenderSpec(width, height)
         val viewport = widgetViewport(WidgetMapData(userLat, userLon, emptyList()), spec, MAX_ZOOM, camera)
         val userX = viewport.projectX(userLon)
         val userY = viewport.projectY(userLat)
         if (targetLat != null && targetLon != null) {
+            val targetX = viewport.projectX(targetLon)
+            val targetY = viewport.projectY(targetLat)
             drawUserPathLine(
                 canvas = canvas,
                 userX = userX,
                 userY = userY,
-                targetX = viewport.projectX(targetLon),
-                targetY = viewport.projectY(targetLat),
+                targetX = targetX,
+                targetY = targetY,
                 density = density,
                 accentColor = accentColor
             )
+            if (targetMarkerBitmap != null && !targetMarkerBitmap.isRecycled) {
+                val iconSize = 72f * (spec.width.toFloat() / spec.logicalWidth)
+                val dst = RectF(
+                    targetX - iconSize / 2f,
+                    targetY - iconSize / 2f,
+                    targetX + iconSize / 2f,
+                    targetY + iconSize / 2f
+                )
+                canvas.drawBitmap(targetMarkerBitmap, null, dst, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+            }
         }
         drawUserMarker(
             canvas = canvas,

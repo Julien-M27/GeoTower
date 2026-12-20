@@ -141,7 +141,7 @@ object ChangesMarkerPainter {
                 drawVector(
                     context = context,
                     canvas = canvas,
-                    drawableId = fr.geotower.R.drawable.ic_change_ajout,
+                    drawableId = fr.geotower.R.drawable.ic_change_add,
                     centerX = center,
                     centerY = center,
                     size = iconBoxSize * 1.15f,
@@ -153,7 +153,7 @@ object ChangesMarkerPainter {
                 drawVector(
                     context = context,
                     canvas = canvas,
-                    drawableId = fr.geotower.R.drawable.ic_change_extinction,
+                    drawableId = fr.geotower.R.drawable.ic_change_deactivation,
                     centerX = center,
                     centerY = center,
                     size = iconBoxSize * 1.15f,
@@ -165,7 +165,7 @@ object ChangesMarkerPainter {
                 drawVector(
                     context = context,
                     canvas = canvas,
-                    drawableId = fr.geotower.R.drawable.ic_change_suppression,
+                    drawableId = fr.geotower.R.drawable.ic_change_remove,
                     centerX = center,
                     centerY = center,
                     size = iconBoxSize * 1.25f,

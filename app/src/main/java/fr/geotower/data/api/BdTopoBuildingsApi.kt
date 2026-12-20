@@ -4,6 +4,7 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import fr.geotower.data.RustNativeEngine
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
 
@@ -96,6 +97,7 @@ internal object BdTopoBuildingsApi {
 }
 
 internal fun parseBuildings(json: String): List<BdTopoBuilding> {
+    RustNativeEngine.parseBdTopoBuildings(json)?.let { return it }
     val root = JsonParser.parseString(json).asObjectOrNull() ?: return emptyList()
     val features = root.get("features")?.takeIf { it.isJsonArray }?.asJsonArray ?: return emptyList()
 

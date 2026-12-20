@@ -420,7 +420,7 @@ private fun FavoritePhotoThumbnail(
                 model = photo.url,
                 contentDescription = stringResource(R.string.appstrings_site_photo_desc),
                 contentScale = ContentScale.Crop,
-                fallback = painterResource(id = R.drawable.chateau_deau),
+                fallback = painterResource(id = R.drawable.ic_support_water_tower),
                 modifier = Modifier.fillMaxSize()
             )
         } else {

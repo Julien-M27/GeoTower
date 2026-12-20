@@ -37,6 +37,8 @@ import androidx.wear.compose.material.CircularProgressIndicator
 import androidx.wear.compose.material.CompactChip
 import androidx.wear.compose.material.Icon
 import androidx.wear.compose.material.MaterialTheme
+import androidx.wear.compose.material.PositionIndicator
+import androidx.wear.compose.material.Scaffold
 import androidx.wear.compose.material.Text
 import fr.geotower.wear.data.model.DistanceUnit
 import fr.geotower.wear.data.model.WearTower
@@ -57,12 +59,16 @@ fun TowerListScreen(
 ) {
     val listState = rememberScalingLazyListState()
 
+    Scaffold(
+        positionIndicator = { PositionIndicator(scalingLazyListState = listState) },
+        modifier = modifier.fillMaxSize().background(Color.Black)
+    ) {
     ScalingLazyColumn(
         state = listState,
         autoCentering = AutoCenteringParams(itemIndex = if (towers.isNotEmpty()) 1 else 0),
         contentPadding = PaddingValues(start = 8.dp, top = 20.dp, end = 8.dp, bottom = 26.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = modifier.fillMaxSize().background(Color.Black)
+        modifier = Modifier.fillMaxSize().background(Color.Black)
     ) {
         item {
             Column(
@@ -276,5 +282,6 @@ fun TowerListScreen(
                 modifier = Modifier.fillMaxWidth()
             )
         }
+    }
     }
 }

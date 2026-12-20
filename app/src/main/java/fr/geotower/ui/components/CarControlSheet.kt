@@ -102,7 +102,7 @@ internal fun formatCarLiveSubtitle(context: Context, liveContext: CarLiveContext
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-internal fun CarControlBottomSheet(
+internal fun CarControlSheet(
     navController: NavController,
     liveContext: CarLiveContext,
     onDismiss: () -> Unit

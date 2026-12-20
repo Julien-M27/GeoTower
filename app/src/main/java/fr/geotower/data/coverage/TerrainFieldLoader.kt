@@ -6,9 +6,12 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.cos
 import kotlin.math.max
 
@@ -24,7 +27,8 @@ class TerrainFieldLoader(
     private val getElevations: suspend (List<DoubleArray>) -> List<Double>,
     private val fetchBuildings: suspend (minLat: Double, minLon: Double, maxLat: Double, maxLon: Double) -> List<BuildingObstacle>,
     private val maxPointsPerRequest: Int = 300,
-    private val maxConcurrentRequests: Int = 6
+    private val maxConcurrentRequests: Int = 4,
+    private val minRequestIntervalMs: Long = 0L
 ) {
     suspend fun load(
         siteLat: Double,
@@ -66,22 +70,26 @@ class TerrainFieldLoader(
             }
         }
 
-        // 3) Altitudes terrain en batch (GET chunké, concurrence bornée, retry sur échec réseau).
-        val fetch = fetchElevationsChunked(allPoints, onProgress)
+        // 3 & 4) Altitudes terrain en batch + obstacles bâtis en parallèle (services IGN distincts).
+        val (fetch, index) = coroutineScope {
+            val buildingsDeferred = if (includeObstacles) {
+                async {
+                    val latDelta = maxRadiusM / 111_320.0
+                    val lonDelta = maxRadiusM / (111_320.0 * cos(Math.toRadians(siteLat)).coerceAtLeast(1e-6))
+                    val buildings = runCatching {
+                        fetchBuildings(siteLat - latDelta, siteLon - lonDelta, siteLat + latDelta, siteLon + lonDelta)
+                    }.getOrDefault(emptyList())
+                    if (buildings.isEmpty()) null else BuildingIndex(buildings)
+                }
+            } else {
+                null
+            }
+            val fetchResult = fetchElevationsChunked(allPoints, onProgress)
+            val buildingIndex = buildingsDeferred?.await()
+            fetchResult to buildingIndex
+        }
         val z = fetch.z
         val validFraction = if (z.isEmpty()) 0.0 else z.count { !it.isNaN() }.toDouble() / z.size
-
-        // 4) Obstacles bâtis : UNE passe WFS sur la bbox du disque, puis index spatial.
-        val index: BuildingIndex? = if (includeObstacles) {
-            val latDelta = maxRadiusM / 111_320.0
-            val lonDelta = maxRadiusM / (111_320.0 * cos(Math.toRadians(siteLat)).coerceAtLeast(1e-6))
-            val buildings = runCatching {
-                fetchBuildings(siteLat - latDelta, siteLon - lonDelta, siteLat + latDelta, siteLon + lonDelta)
-            }.getOrDefault(emptyList())
-            if (buildings.isEmpty()) null else BuildingIndex(buildings)
-        } else {
-            null
-        }
 
         // 5) Assemblage des rayons : sol terrain (+ toit si bâtiment couvre le point).
         val siteGround = z.getOrElse(0) { Double.NaN }
@@ -141,13 +149,27 @@ class TerrainFieldLoader(
         val failed = AtomicInteger(0)
         val sampleError = java.util.concurrent.atomic.AtomicReference<String?>(null)
         val sem = Semaphore(maxConcurrentRequests.coerceAtLeast(1))
+        val paceMutex = Mutex()
+        val nextSlotMs = AtomicLong(0L)
+        val awaitSlot: suspend () -> Unit = {
+            if (minRequestIntervalMs > 0L) {
+                paceMutex.withLock {
+                    val now = System.currentTimeMillis()
+                    val waitMs = nextSlotMs.get() - now
+                    if (waitMs > 0L) {
+                        delay(waitMs)
+                    }
+                    nextSlotMs.set(System.currentTimeMillis() + minRequestIntervalMs)
+                }
+            }
+        }
         onProgress(0, total)
         chunks.map { idxList ->
             async {
                 sem.withPermit {
                     currentCoroutineContext().ensureActive()
                     val sub = idxList.map { points[it] }
-                    val (zs, error) = fetchChunkWithRetry(sub)
+                    val (zs, error) = fetchChunkWithRetry(sub, awaitSlot)
                     if (zs != null) {
                         for (k in idxList.indices) {
                             result[idxList[k]] = zs.getOrElse(k) { Double.NaN }
@@ -164,11 +186,15 @@ class TerrainFieldLoader(
     }
 
     /** Une requête d'altitudes, avec quelques tentatives + backoff. Renvoie (résultat?, dernier message d'erreur?). */
-    private suspend fun fetchChunkWithRetry(sub: List<DoubleArray>): Pair<List<Double>?, String?> {
+    private suspend fun fetchChunkWithRetry(
+        sub: List<DoubleArray>,
+        awaitSlot: suspend () -> Unit
+    ): Pair<List<Double>?, String?> {
         var attempt = 0
         var lastError: String? = null
         while (attempt < MAX_ATTEMPTS) {
             currentCoroutineContext().ensureActive()
+            awaitSlot()
             val outcome = runCatching { getElevations(sub) }
             outcome.getOrNull()?.let { return it to null }
             lastError = outcome.exceptionOrNull()?.let { "${it::class.simpleName}: ${it.message}" }

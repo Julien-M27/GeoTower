@@ -175,21 +175,21 @@ object RetrofitClient {
             .build()
     }
 
-    val apiService: AnfrService by lazy {
+    val apiService: AnfrApi by lazy {
         Retrofit.Builder()
             .baseUrl(BASE_URL)
             .client(currentClient)
             .addConverterFactory(GsonConverterFactory.create(gson))
             .build()
-            .create(AnfrService::class.java)
+            .create(AnfrApi::class.java)
     }
 
-    val changesApi: ChangesApiService by lazy {
+    val changesApi: ChangesApi by lazy {
         Retrofit.Builder()
             .baseUrl(BASE_URL)
             .client(currentClient)
             .addConverterFactory(GsonConverterFactory.create(gson))
             .build()
-            .create(ChangesApiService::class.java)
+            .create(ChangesApi::class.java)
     }
 }

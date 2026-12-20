@@ -138,7 +138,7 @@ GeoTower/
 
 | Fichier | Rôle |
 | --- | --- |
-| `AnfrService.kt` | Contrat Retrofit des endpoints ANFR et DTO associés. |
+| `AnfrApi.kt` | Contrat Retrofit des endpoints ANFR et DTO associés. |
 | `ApiEndpoints.kt` | Sélection et persistance du serveur API principal ou miroir. |
 | `RetrofitClient.kt` | Construction des clients Retrofit/OkHttp partagés, configuration réseau et blocage des endpoints communautaires en mode économie maximale. |
 | `AppUpdateChecker.kt` | Interroge les informations de version disponibles et décide si une mise à jour est proposée. |
@@ -479,7 +479,7 @@ Ces fichiers sont des composables ou utilitaires d'interface partagés par plusi
 | `GeoTowerScrollbar.kt` / `GeoTowerDateScrollbar.kt` / `GeoTowerScrollEdgeButtons.kt` | Navigation rapide dans de longues listes. |
 | `GeoTowerSwitch.kt` / `DialogActionButtons.kt` / `SafeClick.kt` | Contrôles et interactions sûres partagés. |
 | `ResponsiveDualPaneLayout.kt` | Mise en page adaptative téléphone/tablette/voiture. |
-| `SimpleModeDrawer.kt` / `NavigationBottomSheet.kt` | Navigation latérale ou par panneau inférieur. |
+| `SimpleModeDrawer.kt` / `NavigationSheet.kt` | Navigation latérale ou par panneau inférieur. |
 | `SecureScreenEffect.kt` | Application des protections d'écran sensible. |
 | `SharedLoaders.kt` | Chargeurs Compose et utilitaires d'état communs. |
 | `SharedSettingsComponents.kt` / `UnitSettingsSheet.kt` | Contrôles réutilisables des réglages et unités. |
@@ -501,7 +501,7 @@ Ces fichiers sont des composables ou utilitaires d'interface partagés par plusi
 | `SiteNetworkIdsBlock.kt` / `SitePanelHeightsBlock.kt` | Réseaux/identifiants et hauteurs de panneaux. |
 | `SiteFrequenciesBlock.kt` | Détails et regroupement des fréquences. |
 | `SiteStatusCard.kt` | Statut de service d'un site et de ses technologies. |
-| `SiteExternalLinks.kt` / `SiteExternalLinksBlock.kt` | Construction et affichage des liens externes. |
+| `SiteExternalLinksConfig.kt` / `SiteExternalLinksBlock.kt` | Construction et affichage des liens externes. |
 | `SiteSharePagination.kt` | Pagination des fiches lors de la génération d'un partage. |
 | `SharedMiniMapCard.kt` | Mini-carte réutilisable dans les fiches et exports. |
 | `SpeedtestCard.kt` | Carte d'affichage des mesures de débit. |
@@ -510,7 +510,7 @@ Ces fichiers sont des composables ou utilitaires d'interface partagés par plusi
 | `PhotoAsyncImage.kt` / `CommunityPhotosViewer.kt` | Chargement, galerie, favoris, EXIF, export et partage des photos communautaires. |
 | `PhotoReportDialog.kt` | Dialogue de signalement d'une photo. |
 | `PdfReportNotifier.kt` / `PdfDownloadNotice.kt` | Feedback de génération/téléchargement de rapports PDF. |
-| `GeoTowerReportPdf.kt` | Génération du rapport PDF détaillé. |
+| `PdfReportGenerator.kt` | Génération du rapport PDF détaillé. |
 | `ShareImageGenerator.kt` / `MapShareGenerator.kt` | Génération d'images partageables génériques ou cartographiques. |
 | `ElevationProfileShareGenerator.kt` | Génération d'une image de partage du profil altimétrique. |
 | `TheoreticalCoverageShareGenerator.kt` | Génération d'une image de partage de la couverture théorique. |

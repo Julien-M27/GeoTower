@@ -488,4 +488,44 @@ class SiteSupportFilterEffectsTest {
 
         assertNull(resultInactive)
     }
+
+    @Test
+    fun outageFilterDoesNotMuteActiveOperatorsBeforeOutagesLoad() {
+        val antennas = listOf(
+            antenna("1001", "Orange"),
+            antenna("1002", "Free", hasActive = 0, statut = "En projet")
+        )
+
+        val whileLoading = resolveActiveOperatorKeys(
+            context = null,
+            antennas = antennas,
+            sitesHs = emptyList(),
+            selectedOperatorKeys = OperatorColors.defaultVisibleKeys,
+            frequencyFilter = fullyEnabledFilter(),
+            showSitesInService = false,
+            showSitesOutOfService = true,
+            showProjectSites = false,
+            hideUndergroundSites = false,
+            showOnlyZbSites = false,
+            outageDataLoaded = false
+        )
+
+        assertEquals(setOf(OperatorColors.ORANGE_KEY), whileLoading)
+
+        val afterLoadedEmpty = resolveActiveOperatorKeys(
+            context = null,
+            antennas = antennas,
+            sitesHs = emptyList(),
+            selectedOperatorKeys = OperatorColors.defaultVisibleKeys,
+            frequencyFilter = fullyEnabledFilter(),
+            showSitesInService = false,
+            showSitesOutOfService = true,
+            showProjectSites = false,
+            hideUndergroundSites = false,
+            showOnlyZbSites = false,
+            outageDataLoaded = true
+        )
+
+        assertEquals(emptySet<String>(), afterLoadedEmpty)
+    }
 }

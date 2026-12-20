@@ -14,8 +14,9 @@ import androidx.core.view.WindowCompat
  * Keeps the navigation bar readable inside Material 3 modal sheets.
  *
  * Android 7-7.1 cannot draw dark navigation-bar icons. A light sheet therefore needs a dark
- * navigation-bar surface on those versions; newer versions can keep the sheet surface and switch
- * to dark icons instead.
+ * navigation-bar surface on those versions. On Android 8-14, the sheet surface color is applied
+ * alongside dark/light icons; on Android 15+ (edge-to-edge enforced), `navigationBarColor` is
+ * deprecated and ignored, so only `isAppearanceLightNavigationBars` is updated.
  */
 @Composable
 fun ModalSheetSystemBars() {
@@ -23,6 +24,7 @@ fun ModalSheetSystemBars() {
     val surfaceColor = MaterialTheme.colorScheme.surface
     val isLightSurface = surfaceColor.luminance() > 0.5f
     val canUseDarkIcons = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+    val shouldStyleBarColor = Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM
     val navigationBarColor = if (canUseDarkIcons || !isLightSurface) {
         surfaceColor
     } else {
@@ -30,19 +32,26 @@ fun ModalSheetSystemBars() {
     }
     val useDarkIcons = canUseDarkIcons && isLightSurface
 
-    DisposableEffect(view, navigationBarColor, useDarkIcons) {
+    DisposableEffect(view, navigationBarColor, useDarkIcons, shouldStyleBarColor) {
         val window = (view.parent as? DialogWindowProvider)?.window
         if (window == null) {
             onDispose { }
         } else {
             val controller = WindowCompat.getInsetsController(window, window.decorView)
-            val previousColor = window.navigationBarColor
             val previousUseDarkIcons = controller.isAppearanceLightNavigationBars
-            window.navigationBarColor = navigationBarColor.toArgb()
+            @Suppress("DEPRECATION")
+            val previousColor = if (shouldStyleBarColor) window.navigationBarColor else 0
+            if (shouldStyleBarColor) {
+                @Suppress("DEPRECATION")
+                window.navigationBarColor = navigationBarColor.toArgb()
+            }
             controller.isAppearanceLightNavigationBars = useDarkIcons
 
             onDispose {
-                window.navigationBarColor = previousColor
+                if (shouldStyleBarColor) {
+                    @Suppress("DEPRECATION")
+                    window.navigationBarColor = previousColor
+                }
                 controller.isAppearanceLightNavigationBars = previousUseDarkIcons
             }
         }

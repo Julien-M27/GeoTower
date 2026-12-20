@@ -156,6 +156,7 @@
     <string name="onboarding_theme_desc">Escolha o estilo que mais lhe convém.</string>
     <string name="onboarding_offline_desc">Transfira toda a base para usar a lista sem rede. Aviso: ficheiro grande.</string>
     <string name="onboarding_offline_desc_local_build">A sua escolha de origem dos dados gera a base neste aparelho: não há nada para transferir aqui.</string>
+    <string name="onboarding_download_all_country_hint">Inclui a base móvel %1$s. Pode transferir o outro país em separado abaixo.</string>
     <string name="onboarding_database_enb_cut_by_level">A base eNB / gNB não é proposta: a autonomia máxima corta-a, pois não pode ser gerada no aparelho.</string>
     <string name="settings_database_hidden_by_local_build">As transferências móvel e rádio estão ocultas aqui: a sua escolha de origem dos dados gera essas bases no aparelho. As bases já instaladas permanecem no aparelho: escolha outro nível de proveniência para recuperar o seu cartão, e o respetivo botão Eliminar.</string>
     <string name="settings_database_hidden_by_max_autonomy">Autonomia máxima: a base eNB / gNB é retirada daqui (não pode ser gerada no aparelho), tal como as transferências substituídas pela geração local. As bases já instaladas permanecem no aparelho: escolha outro nível de proveniência para recuperar o seu cartão, e o respetivo botão Eliminar.</string>
@@ -3732,4 +3733,6 @@
     <string name="car_settings_engine_canvas">Canvas</string>
     <string name="car_settings_engine_hint">Toque para alternar</string>
     <string name="appstrings_release_v2191_car_maplibre_realtime">Android Auto: novo motor de mapa MapLibre (com alternância entre MapLibre e Canvas) e opção de atualização em tempo real (1 s)</string>
+    <string name="appstrings_release_v2192_coverage_and_native_perf">Otimizações nativas (cobertura teórica, mapa 3D e leitura de avarias) e cache de relevo para cálculos de cobertura mais rápidos e fiáveis</string>
+    <string name="appstrings_release_v2192_car_and_onboarding">Melhorias na apresentação do mapa no Android Auto e indicação do país ativo durante a transferência da base de dados no primeiro arranque</string>
 </resources>
