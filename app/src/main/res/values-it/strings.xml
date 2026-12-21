@@ -3756,4 +3756,5 @@
     <string name="appstrings_release_v2194_map_marker_rotation_fix">Mappa 2D/3D: corretto l\'allineamento dei marker delle antenne e del badge durante la rotazione della mappa</string>
     <string name="appstrings_release_v2195_adaptive_nav_rail">Barra di navigazione laterale adattiva su schermi grandi (sinistra o destra) e regolazione della trasparenza per gli elementi flottanti</string>
     <string name="appstrings_release_v2195_onboarding_profile_and_changes">Importazione profilo al primo avvio e gestione migliorata della modalità offline e dei filtri sulla mappa delle modifiche</string>
+    <string name="appstrings_release_v2196_fixes_backup_changes_ui">Correzioni al backup dei profili, al filtro per frequenza delle modifiche, alla spaziatura bussola AR / speedtest e alla barra di navigazione</string>
 </resources>

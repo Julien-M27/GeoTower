@@ -278,9 +278,14 @@ fun SpeedtestsScreen(
             }
         },
         floatingActionButton = {
+            val fabBottom = fr.geotower.ui.components.geoTowerBottomContentPadding(
+                defaultBottomPadding = 0.dp,
+                bottomBarExtraPadding = sizing.spacing(8.dp)
+            )
             if (isSelectionMode) {
                 androidx.compose.material3.ExtendedFloatingActionButton(
                     onClick = { showDeleteSelectedConfirm = true },
+                    modifier = Modifier.padding(bottom = fabBottom),
                     containerColor = MaterialTheme.colorScheme.errorContainer,
                     contentColor = MaterialTheme.colorScheme.onErrorContainer,
                     icon = {
@@ -295,7 +300,8 @@ fun SpeedtestsScreen(
                 )
             } else {
                 FloatingActionButton(
-                    onClick = launchImagePicker
+                    onClick = launchImagePicker,
+                    modifier = Modifier.padding(bottom = fabBottom)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Add,

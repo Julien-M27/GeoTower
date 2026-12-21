@@ -107,8 +107,13 @@ object ChangesFilterHelper {
         }
     }
 
+    private val TECH_GEN_REGEX = Regex("(?i)(?<!\\d)[2-5]\\s*G(?![a-z])")
+    private val FREQ_NUMBER_REGEX = Regex("\\d{3,5}")
+
     fun extractFreq(system: String): Int? {
-        val digits = system.filter { it.isDigit() }.toIntOrNull() ?: return null
+        val withoutGen = system.replace(TECH_GEN_REGEX, " ")
+        val digits = FREQ_NUMBER_REGEX.find(withoutGen)?.value?.toIntOrNull()
+            ?: return null
         return when {
             digits in 680..799 -> 700
             digits in 800..899 -> 800
@@ -153,10 +158,13 @@ object ChangesFilterHelper {
 
     fun matchesSystem(system: String, filter: ChangesFilterState): Boolean {
         if (filter.isDefault) return true
+        val allTechsSelected = filter.techs.size == ChangesFilterState.ALL_TECHS.size
+        val allFreqsSelected = filter.freqs.size == ChangesFilterState.ALL_FREQS.size
+        if (allTechsSelected && allFreqsSelected) return true
         val tech = extractTech(system)
         val freq = extractFreq(system)
-        val techOk = tech.isEmpty() || filter.techs.contains(tech)
-        val freqOk = freq == null || filter.freqs.contains(freq)
+        val techOk = allTechsSelected || tech.isEmpty() || filter.techs.contains(tech)
+        val freqOk = allFreqsSelected || freq == null || filter.freqs.contains(freq)
         return techOk && freqOk
     }
 

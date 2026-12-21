@@ -89,6 +89,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import fr.geotower.R
+import fr.geotower.ui.components.geoTowerBottomContentPadding
 import fr.geotower.utils.AppConfig
 import fr.geotower.utils.OperatorColors
 import fr.geotower.utils.PowerProfile
@@ -479,7 +480,11 @@ fun CompassArViewfinder(
                 val hGapPx = with(density) { 6.dp.toPx() }
                 val vGapPx = with(density) { 8.dp.toPx() }
                 val minTopPx = with(density) { 104.dp.toPx() }
-                val maxTopPx = (heightPx - with(density) { 150.dp.toPx() }).coerceAtLeast(minTopPx)
+                val bottomOverlayPadding = geoTowerBottomContentPadding(
+                    defaultBottomPadding = 14.dp,
+                    bottomBarExtraPadding = 14.dp
+                )
+                val maxTopPx = (heightPx - with(density) { (136.dp + bottomOverlayPadding).toPx() }).coerceAtLeast(minTopPx)
 
                 val placedMarkers = resolveArMarkerLayouts(
                     visibleMarkers = visibleMarkers,
@@ -560,7 +565,12 @@ fun CompassArViewfinder(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                        .padding(
+                            start = 16.dp,
+                            end = 16.dp,
+                            top = 14.dp,
+                            bottom = bottomOverlayPadding
+                        ),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {

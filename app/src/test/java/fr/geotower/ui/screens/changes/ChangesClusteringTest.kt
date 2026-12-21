@@ -107,4 +107,49 @@ class ChangesClusteringTest {
         assertEquals("SFR", grouped[1].op)
         assertFalse(grouped[1].matchesFilter)
     }
+
+    @Test
+    fun `extractFreq ignores generation digit in system labels`() {
+        assertEquals(700, ChangesFilterHelper.extractFreq("4G 700"))
+        assertEquals(800, ChangesFilterHelper.extractFreq("4G 800"))
+        assertEquals(900, ChangesFilterHelper.extractFreq("2G 900"))
+        assertEquals(900, ChangesFilterHelper.extractFreq("3G 900"))
+        assertEquals(1800, ChangesFilterHelper.extractFreq("4G1800"))
+        assertEquals(2100, ChangesFilterHelper.extractFreq("NR 2100"))
+        assertEquals(2600, ChangesFilterHelper.extractFreq("LTE 2600"))
+        assertEquals(3500, ChangesFilterHelper.extractFreq("5G 3500"))
+        assertEquals(null, ChangesFilterHelper.extractFreq("4G"))
+    }
+
+    @Test
+    fun `operator-only filter keeps all frequencies of same operator grouped and active`() {
+        val changes = listOf(
+            ChangeDetailItem(stationId = "S1", code = "STATUS_CHANGED", op = "ORANGE", system = "4G 800", wasStatus = "En service", nowStatus = "Hors service"),
+            ChangeDetailItem(stationId = "S1", code = "STATUS_CHANGED", op = "ORANGE", system = "LTE 1800", wasStatus = "En service", nowStatus = "Hors service"),
+            ChangeDetailItem(stationId = "S1", code = "STATUS_CHANGED", op = "Orange", system = "5G 3500", wasStatus = "En service", nowStatus = "Hors service"),
+            ChangeDetailItem(stationId = "S1", code = "STATUS_CHANGED", op = "ORANGE", system = "LTE 1500", wasStatus = "En service", nowStatus = "Hors service")
+        )
+        val filter = ChangesFilterState(operators = setOf("ORANGE"))
+
+        val grouped = groupChanges(changes, filter)
+        assertEquals(1, grouped.size)
+        assertTrue(grouped[0].matchesFilter)
+        assertEquals(4, grouped[0].systems.size)
+    }
+
+    @Test
+    fun `explicit frequency filter still separates matching and non-matching systems`() {
+        val changes = listOf(
+            ChangeDetailItem(stationId = "S1", code = "STATUS_CHANGED", op = "ORANGE", system = "4G 800", wasStatus = "En service", nowStatus = "Hors service"),
+            ChangeDetailItem(stationId = "S1", code = "STATUS_CHANGED", op = "ORANGE", system = "5G 3500", wasStatus = "En service", nowStatus = "Hors service")
+        )
+        val filter = ChangesFilterState(operators = setOf("ORANGE"), freqs = setOf(3500))
+
+        val grouped = groupChanges(changes, filter)
+        assertEquals(2, grouped.size)
+        assertTrue(grouped[0].matchesFilter)
+        assertEquals(listOf("5G 3500"), grouped[0].systems)
+        assertFalse(grouped[1].matchesFilter)
+        assertEquals(listOf("4G 800"), grouped[1].systems)
+    }
 }

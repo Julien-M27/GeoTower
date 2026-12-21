@@ -283,8 +283,8 @@ private fun OneUiFloatingBottomNavBar(
                         onCommitTab = { tab ->
                             if (tab != activeTab) {
                                 pendingTab = tab
-                                onNavigate(tab.route)
                             }
+                            onNavigate(tab.route)
                             dragPreviewTab = null
                             onDragPreviewChange(null)
                         },
@@ -527,8 +527,8 @@ private fun StandardBottomNavBar(
                     onCommitTab = { tab ->
                         if (tab != activeTab) {
                             pendingTab = tab
-                            onNavigate(tab.route)
                         }
+                        onNavigate(tab.route)
                         dragPreviewTab = null
                         onDragPreviewChange(null)
                     },

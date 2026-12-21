@@ -3758,4 +3758,5 @@
     <string name="appstrings_release_v2194_map_marker_rotation_fix">Carte 2D/3D : correction de l\'alignement des marqueurs d\'antennes et du macaron lors de la rotation de la carte</string>
     <string name="appstrings_release_v2195_adaptive_nav_rail">Barre de navigation latérale adaptative sur grand écran (gauche ou droite) et réglage de transparence étendu aux éléments flottants</string>
     <string name="appstrings_release_v2195_onboarding_profile_and_changes">Import de profil au premier démarrage et gestion améliorée du mode hors ligne et des filtres sur la carte des changements</string>
+    <string name="appstrings_release_v2196_fixes_backup_changes_ui">Correctifs sur la sauvegarde des profils, le filtrage par fréquence des changements, l\'espacement boussole AR / speedtests et la barre de navigation</string>
 </resources>

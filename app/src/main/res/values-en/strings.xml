@@ -3756,4 +3756,5 @@
     <string name="appstrings_release_v2194_map_marker_rotation_fix">2D/3D map: fixed antenna marker and badge alignment when rotating the map</string>
     <string name="appstrings_release_v2195_adaptive_nav_rail">Adaptive side navigation rail on large screens (left or right) and floating element transparency across navigation bar and controls</string>
     <string name="appstrings_release_v2195_onboarding_profile_and_changes">Profile import step during first launch and improved offline handling and filters on the changes map</string>
+    <string name="appstrings_release_v2196_fixes_backup_changes_ui">Fixes for profile backup/import, frequency filtering on the changes map, AR compass and speedtest spacing, and navigation bar taps</string>
 </resources>

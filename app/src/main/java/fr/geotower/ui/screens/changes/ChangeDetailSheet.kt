@@ -370,7 +370,11 @@ fun groupChanges(
     val map = linkedMapOf<String, MutableList<ChangeDetailItem>>()
     changes.forEach { item ->
         val cat = detectChangeCategory(item)
-        val opKey = item.op?.trim()?.uppercase() ?: (item.ops?.sorted()?.joinToString(",") ?: "")
+        val opKey = item.op?.trim()?.takeIf { it.isNotBlank() }?.let {
+            OperatorColors.keyFor(it) ?: it.uppercase()
+        } ?: item.ops.orEmpty().mapNotNull { raw ->
+            raw.trim().takeIf { it.isNotBlank() }?.let { OperatorColors.keyFor(it) ?: it.uppercase() }
+        }.distinct().sorted().joinToString(",")
         val itemMatches = ChangesFilterHelper.matchesChange(item, filterState)
         val key = "$cat|$opKey|$itemMatches"
         map.getOrPut(key) { mutableListOf() }.add(item)
@@ -446,8 +450,7 @@ fun sortSystemsByConfig(systems: List<String>): List<String> {
     }
 
     fun extractFreqNum(sys: String): Int {
-        val digits = sys.filter { it.isDigit() }
-        return digits.toIntOrNull() ?: 0
+        return ChangesFilterHelper.extractFreq(sys) ?: 0
     }
 
     return systems.sortedWith(
@@ -459,7 +462,7 @@ fun sortSystemsByConfig(systems: List<String>): List<String> {
             },
             { sys ->
                 val tech = extractTech(sys)
-                val freqDigits = sys.filter { it.isDigit() }
+                val freqDigits = ChangesFilterHelper.extractFreq(sys)?.toString().orEmpty()
                 val orderList = when (tech) {
                     "5G" -> freqOrder5G
                     "4G" -> freqOrder4G

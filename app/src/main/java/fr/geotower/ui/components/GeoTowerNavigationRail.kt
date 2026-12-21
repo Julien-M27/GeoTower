@@ -213,8 +213,8 @@ private fun OneUiFloatingNavRail(
                         onCommitTab = { tab ->
                             if (tab != activeTab) {
                                 pendingTab = tab
-                                onNavigate(tab.route)
                             }
+                            onNavigate(tab.route)
                             dragPreviewTab = null
                             onDragPreviewChange(null)
                         },
@@ -369,8 +369,8 @@ private fun StandardNavRail(
                             onCommitTab = { tab ->
                                 if (tab != activeTab) {
                                     pendingTab = tab
-                                    onNavigate(tab.route)
                                 }
+                                onNavigate(tab.route)
                                 dragPreviewTab = null
                                 onDragPreviewChange(null)
                             },

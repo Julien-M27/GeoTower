@@ -3756,4 +3756,5 @@
     <string name="appstrings_release_v2194_map_marker_rotation_fix">2D/3D-Karte: Korrektur der Ausrichtung von Antennenmarkern und Emblem beim Drehen der Karte</string>
     <string name="appstrings_release_v2195_adaptive_nav_rail">Adaptive seitliche Navigationsleiste auf großen Bildschirmen (links oder rechts) und Transparenzeinstellung für schwebende Elemente</string>
     <string name="appstrings_release_v2195_onboarding_profile_and_changes">Profilimport beim ersten Start sowie verbesserte Offline-Behandlung und Filter auf der Änderungskarte</string>
+    <string name="appstrings_release_v2196_fixes_backup_changes_ui">Korrekturen bei Profilsicherung/-import, Frequenzfilterung der Änderungskarte, AR-Kompass-/Speedtest-Abständen und der Navigationsleiste</string>
 </resources>

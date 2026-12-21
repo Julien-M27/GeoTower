@@ -86,7 +86,10 @@ object AppBackupManager {
             BackupSectionSize(BackupSection.TRIPS, TripPlanStore.read(context).size),
             BackupSectionSize(BackupSection.PHOTO_FAVORITES, CommunityDataPreferences.favoritePhotoEntries(prefs).size),
             BackupSectionSize(BackupSection.COUNTERS, prefs.getInt(KEY_LIFETIME_UPLOADS, 0)),
-            BackupSectionSize(BackupSection.SETTINGS_PROFILES, PreferenceProfileManager.profiles(context).size),
+            BackupSectionSize(
+                BackupSection.SETTINGS_PROFILES,
+                PreferenceProfileManager.profiles(context).count { !it.isDefault }
+            ),
             BackupSectionSize(BackupSection.HIDDEN_SITES, HiddenSitesStore.records(context).size),
             BackupSectionSize(
                 BackupSection.SPEEDTESTS,
@@ -171,13 +174,17 @@ object AppBackupManager {
             )
         }
         if (BackupSection.SETTINGS_PROFILES in sections) {
-            val profileIds = PreferenceProfileManager.profiles(context).map { it.id }.toSet()
+            val profileIds = PreferenceProfileManager.profiles(context)
+                .filterNot { it.isDefault }
+                .map { it.id }
+                .toSet()
+            val includeActiveProfile = !PreferenceProfileManager.activeProfile(context).isDefault
             val exported = runCatching {
                 JSONObject(
                     PreferenceProfileManager.exportProfilesJson(
                         context = context,
                         profileIds = profileIds,
-                        includeActiveProfile = true
+                        includeActiveProfile = includeActiveProfile
                     )
                 )
             }.getOrNull()
@@ -340,8 +347,10 @@ object AppBackupManager {
                 val parsed = runCatching {
                     PreferenceProfileManager.parseImport(context, json.toString())
                 }.getOrNull()
-                val profileIncoming = parsed?.profiles?.size ?: 0
-                val profileNew = profileIncoming - (parsed?.conflicts?.size ?: 0)
+                val incomingProfiles = parsed?.profiles?.filterNot { it.isDefault }.orEmpty()
+                val conflictCount = parsed?.conflicts?.count { !it.importedProfile.isDefault } ?: 0
+                val profileIncoming = incomingProfiles.size
+                val profileNew = (profileIncoming - conflictCount).coerceAtLeast(0)
                 val extraMissing = countMissingExtraPreferences(context, json.optJSONObject("extraPreferences"))
                 BackupSectionPreview(
                     section = section,
@@ -496,10 +505,14 @@ object AppBackupManager {
         val parsed = runCatching {
             PreferenceProfileManager.parseImport(context, json.toString())
         }.getOrNull() ?: return BackupSectionOutcome(BackupSection.SETTINGS_PROFILES, 0)
+        val filteredPreview = parsed.copy(
+            profiles = parsed.profiles.filterNot { it.isDefault },
+            conflicts = parsed.conflicts.filterNot { it.importedProfile.isDefault }
+        )
 
         val result = PreferenceProfileManager.importProfiles(
             context = context,
-            preview = parsed,
+            preview = filteredPreview,
             resolution = PreferenceProfileImportResolution.SkipExisting
         )
 
