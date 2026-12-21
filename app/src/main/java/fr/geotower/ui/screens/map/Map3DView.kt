@@ -885,14 +885,7 @@ private fun createPylonAntennaMarkerBitmap(
     // 5. Macaron officiel GeoTower au sommet (recouvre la jonction des traits et du mât)
     val circleLeft = cx - rCircle
     val circleTop = cy - rCircle
-    if (!isFlat2D && cameraBearing != 0f) {
-        canvas.save()
-        canvas.rotate(-cameraBearing, cx, cy)
-        canvas.drawBitmap(circleBitmap, circleLeft, circleTop, null)
-        canvas.restore()
-    } else {
-        canvas.drawBitmap(circleBitmap, circleLeft, circleTop, null)
-    }
+    canvas.drawBitmap(circleBitmap, circleLeft, circleTop, null)
 
     return bitmap
 }
@@ -1299,7 +1292,9 @@ fun Map3DView(
                 PropertyFactory.iconAllowOverlap(true),
                 PropertyFactory.iconIgnorePlacement(true),
                 PropertyFactory.iconPitchAlignment(if (isFlat2D) Property.ICON_PITCH_ALIGNMENT_MAP else Property.ICON_PITCH_ALIGNMENT_VIEWPORT),
-                PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_VIEWPORT),
+                PropertyFactory.iconRotationAlignment(
+                    if (isFlat2D) Property.ICON_ROTATION_ALIGNMENT_MAP else Property.ICON_ROTATION_ALIGNMENT_VIEWPORT
+                ),
                 // Échelle 1:1 en 2D (ou 0.5x–1.0x en mini-carte), proportionnée aux immeubles en 3D
                 PropertyFactory.iconSize(iconSizeExpr)
             )
@@ -1522,7 +1517,9 @@ fun Map3DView(
             (style?.getLayer(ANTENNAS_LAYER_ID) as? SymbolLayer)?.setProperties(
                 PropertyFactory.iconAnchor(if (isFlat2D) Property.ICON_ANCHOR_CENTER else Property.ICON_ANCHOR_BOTTOM),
                 PropertyFactory.iconPitchAlignment(if (isFlat2D) Property.ICON_PITCH_ALIGNMENT_MAP else Property.ICON_PITCH_ALIGNMENT_VIEWPORT),
-                PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_VIEWPORT),
+                PropertyFactory.iconRotationAlignment(
+                    if (isFlat2D) Property.ICON_ROTATION_ALIGNMENT_MAP else Property.ICON_ROTATION_ALIGNMENT_VIEWPORT
+                ),
                 PropertyFactory.iconSize(
                     if (isFlat2D) {
                         Expression.literal(1.0f)

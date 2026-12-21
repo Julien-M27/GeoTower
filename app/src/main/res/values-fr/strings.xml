@@ -3738,4 +3738,5 @@
     <string name="appstrings_release_v2192_coverage_and_native_perf">Optimisations natives (couverture théorique, carte 3D et lecture des pannes) et mise en cache du relief pour des calculs de couverture plus rapides et fiables</string>
     <string name="appstrings_release_v2192_car_and_onboarding">Améliorations d\'affichage de la carte sur Android Auto et indication du pays actif lors du téléchargement de la base au premier démarrage</string>
     <string name="appstrings_release_v2193_map3d_native_location_marker">Carte 3D : repère de position natif MapLibre pour éliminer tout décalage lors des déplacements, zooms et rotations</string>
+    <string name="appstrings_release_v2194_map_marker_rotation_fix">Carte 2D/3D : correction de l\'alignement des marqueurs d\'antennes et du macaron lors de la rotation de la carte</string>
 </resources>
