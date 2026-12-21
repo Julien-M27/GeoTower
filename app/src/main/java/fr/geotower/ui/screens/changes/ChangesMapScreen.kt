@@ -39,6 +39,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
@@ -115,6 +116,11 @@ fun ChangesMapScreen(
     var allPoints by remember { mutableStateOf<List<ChangeMapPoint>>(emptyList()) }
     var selectedPoint by remember { mutableStateOf<ChangeMapPoint?>(null) }
     var coLocatedPointChoices by remember { mutableStateOf<List<ChangeMapPoint>>(emptyList()) }
+    var sheetHeightPx by remember { mutableIntStateOf(0) }
+    var mapContainerHeightPx by remember { mutableIntStateOf(0) }
+    val density = LocalDensity.current
+    val statusBarTopPx = WindowInsets.statusBars.getTop(density)
+    val minVisibleTopPx = statusBarTopPx + with(density) { 104.dp.roundToPx() }
 
     // Mémorisation de la caméra et du support sélectionné pour restaurer la vue au retour de la fiche
     var savedLat by rememberSaveable { mutableDoubleStateOf(Double.NaN) }
@@ -218,10 +224,14 @@ fun ChangesMapScreen(
                 }
             } catch (e: Exception) {
                 AppLogger.w("ChangesMap", "Erreur chargement semaines", e)
-                errorMessage = context.getString(
-                    R.string.changes_map_connection_error,
-                    e.localizedMessage ?: context.getString(R.string.changes_map_server_unreachable)
-                )
+                errorMessage = if (!isNetworkAvailable(context)) {
+                    context.getString(R.string.changes_map_offline_error)
+                } else {
+                    context.getString(
+                        R.string.changes_map_connection_error,
+                        e.localizedMessage ?: context.getString(R.string.changes_map_server_unreachable)
+                    )
+                }
             } finally {
                 isLoading = false
             }
@@ -244,7 +254,11 @@ fun ChangesMapScreen(
             }
         } catch (e: Exception) {
             AppLogger.w("ChangesMap", "Erreur chargement points", e)
-            errorMessage = context.getString(R.string.changes_map_download_points_error, e.localizedMessage ?: "")
+            errorMessage = if (!isNetworkAvailable(context)) {
+                context.getString(R.string.changes_map_offline_error)
+            } else {
+                context.getString(R.string.changes_map_download_points_error, e.localizedMessage ?: "")
+            }
         } finally {
             isLoading = false
         }
@@ -258,11 +272,11 @@ fun ChangesMapScreen(
     val clusterZoomBucket = (effectiveZoom * 2).toInt()
 
     // Mise à jour des marqueurs et du clustering sur la carte
-    LaunchedEffect(filteredPoints, clusterZoomBucket, mapViewRef) {
+    LaunchedEffect(filteredPoints, clusterZoomBucket, filterState, mapViewRef) {
         val map = mapViewRef ?: return@LaunchedEffect
 
         withContext(Dispatchers.Default) {
-            val clusteredItems = clusterChangePoints(filteredPoints, effectiveZoom)
+            val clusteredItems = clusterChangePoints(filteredPoints, effectiveZoom, filterState)
             val density = context.resources.displayMetrics.density
             val defaultOp = AppConfig.defaultOperator.value
             val isSatellite = ignStyle == 2
@@ -307,10 +321,13 @@ fun ChangesMapScreen(
                         }
                     } else {
                         val pt = item.points.first()
+                        val matchingType = pt.primaryChangeType(
+                            ChangesFilterHelper.matchingChanges(pt, filterState)
+                        )
                         icon = ChangesMarkerPainter.createMarker(
                             context = context,
                             operators = item.operators,
-                            changeType = pt.primaryChangeType(),
+                            changeType = matchingType,
                             satelliteContrast = isSatellite
                         )
                         setOnMarkerClickListener { _, _ ->
@@ -318,11 +335,11 @@ fun ChangesMapScreen(
                                 coLocatedPointChoices = item.points
                                 map.controller.animateTo(GeoPoint(item.latitude, item.longitude))
                             } else {
+                                sheetHeightPx = 0
                                 selectedPoint = pt
                                 savedLat = pt.latitude
                                 savedLon = pt.longitude
                                 savedSelectedSupportId = pt.supportId ?: pt.changes.firstOrNull()?.stationId
-                                map.controller.animateTo(GeoPoint(pt.latitude, pt.longitude))
                             }
                             true
                         }
@@ -338,6 +355,34 @@ fun ChangesMapScreen(
         }
     }
 
+    // Centre le point sélectionné dans la zone de carte visible au-dessus de la fiche
+    LaunchedEffect(selectedPoint, sheetHeightPx, mapViewRef, mapLibreMapRef, useMapLibre) {
+        val pt = selectedPoint ?: return@LaunchedEffect
+        if (sheetHeightPx <= 0) return@LaunchedEffect
+        if (useMapLibre) {
+            mapLibreMapRef?.let { map ->
+                centerMapLibreAboveSheet(
+                    map = map,
+                    lat = pt.latitude,
+                    lon = pt.longitude,
+                    sheetHeightPx = sheetHeightPx,
+                    mapHeightPx = mapContainerHeightPx,
+                    minScreenY = minVisibleTopPx
+                )
+            }
+        } else {
+            mapViewRef?.let { map ->
+                centerOsmAboveSheet(
+                    map = map,
+                    lat = pt.latitude,
+                    lon = pt.longitude,
+                    sheetHeightPx = sheetHeightPx,
+                    minScreenY = minVisibleTopPx
+                )
+            }
+        }
+    }
+
     val mapControlButtonDiameter = sizing.component(52.dp)
 
     Scaffold(
@@ -345,7 +390,10 @@ fun ChangesMapScreen(
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { innerPadding ->
         Box(
-            modifier = Modifier.fillMaxSize().padding(innerPadding)
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .onSizeChanged { mapContainerHeightPx = it.height }
         ) {
             if (useMapLibre) {
                 val changesStyleUri = fr.geotower.utils.MapEngineConfig.resolveMapLibreStyleUri(
@@ -359,6 +407,7 @@ fun ChangesMapScreen(
                     initialOsmZoom = effectiveZoom,
                     styleUri = changesStyleUri,
                     filteredPoints = filteredPoints,
+                    filterState = filterState,
                     clusterZoomBucket = clusterZoomBucket,
                     effectiveZoom = effectiveZoom,
                     isSatellite = ignStyle == 2 || changesStyleUri.contains("dark"),
@@ -371,6 +420,7 @@ fun ChangesMapScreen(
                         savedZoom = osmZoom
                     },
                     onPointSelected = { pt ->
+                        sheetHeightPx = 0
                         selectedPoint = pt
                         savedLat = pt.latitude
                         savedLon = pt.longitude
@@ -983,8 +1033,18 @@ fun ChangesMapScreen(
             if (errorMessage != null && !isLoading) {
                 Surface(
                     modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(16.dp),
+                        .align(Alignment.Center)
+                        .statusBarsPadding()
+                        .padding(
+                            start = sizing.spacing(16.dp),
+                            end = sizing.spacing(16.dp),
+                            top = sizing.spacing(16.dp),
+                            bottom = fr.geotower.ui.components.geoTowerBottomContentPadding(
+                                defaultBottomPadding = sizing.spacing(16.dp),
+                                bottomBarExtraPadding = sizing.spacing(12.dp)
+                            )
+                        )
+                        .widthIn(max = 420.dp),
                     shape = RoundedCornerShape(14.dp),
                     color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.95f),
                     shadowElevation = 4.dp
@@ -996,7 +1056,8 @@ fun ChangesMapScreen(
                         Text(
                             text = errorMessage!!,
                             color = MaterialTheme.colorScheme.onErrorContainer,
-                            style = sizing.textStyle(MaterialTheme.typography.bodySmall)
+                            style = sizing.textStyle(MaterialTheme.typography.bodySmall),
+                            textAlign = TextAlign.Center
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Button(onClick = { loadWeeks() }) {
@@ -1013,10 +1074,11 @@ fun ChangesMapScreen(
                     supportIdOf = { pt ->
                         pt.supportId ?: pt.changes.firstOrNull()?.stationId.orEmpty()
                     },
-                    operatorKeysOf = { pt -> pt.operators() },
+                    operatorKeysOf = { pt -> ChangesFilterHelper.matchingOperators(pt, filterState) },
                     detailOf = { pt -> pt.address?.trim()?.takeIf { it.isNotEmpty() } },
                     onSelect = { pt ->
                         coLocatedPointChoices = emptyList()
+                        sheetHeightPx = 0
                         selectedPoint = pt
                         savedLat = pt.latitude
                         savedLon = pt.longitude
@@ -1030,8 +1092,15 @@ fun ChangesMapScreen(
             selectedPoint?.let { pt ->
                 ChangeDetailSheet(
                     point = pt,
+                    filterState = filterState,
+                    onSheetHeightChanged = { measuredHeight ->
+                        if (measuredHeight > 0 && measuredHeight != sheetHeightPx) {
+                            sheetHeightPx = measuredHeight
+                        }
+                    },
                     onDismiss = {
                         selectedPoint = null
+                        sheetHeightPx = 0
                         savedSelectedSupportId = null
                     },
                     onOpenSupportDetail = { supId ->
@@ -1361,22 +1430,79 @@ internal data class ChangeClusterItem(
 private fun ChangeMapPoint.physicalSiteKey(): String =
     "${Math.round(latitude * 10000.0)}_${Math.round(longitude * 10000.0)}"
 
-private class MutableCluster(firstPoint: ChangeMapPoint) {
+private fun centerOsmAboveSheet(
+    map: MapView,
+    lat: Double,
+    lon: Double,
+    sheetHeightPx: Int,
+    minScreenY: Int
+) {
+    val targetGeo = GeoPoint(lat, lon)
+    val height = map.height
+    if (height <= 0 || sheetHeightPx <= 0) {
+        map.controller.animateTo(targetGeo)
+        return
+    }
+    val effectiveSheetHeightPx = sheetHeightPx.coerceIn(0, (height * 0.75f).toInt())
+    val rawDesiredY = (height - effectiveSheetHeightPx) / 2
+    val desiredY = rawDesiredY.coerceAtLeast(minScreenY.coerceAtMost(height / 2))
+    val offsetPx = (height / 2 - desiredY).coerceAtLeast(0)
+    if (offsetPx <= 0) {
+        map.controller.animateTo(targetGeo)
+        return
+    }
+    val pj = map.projection
+    val targetScreen = android.graphics.Point()
+    pj.toPixels(targetGeo, targetScreen)
+    val shiftedCenter = pj.fromPixels(targetScreen.x, targetScreen.y + offsetPx)
+    map.controller.animateTo(shiftedCenter)
+}
+
+private fun centerMapLibreAboveSheet(
+    map: org.maplibre.android.maps.MapLibreMap,
+    lat: Double,
+    lon: Double,
+    sheetHeightPx: Int,
+    mapHeightPx: Int,
+    minScreenY: Int
+) {
+    val targetLatLng = org.maplibre.android.geometry.LatLng(lat, lon)
+    val height = if (mapHeightPx > 0) mapHeightPx else 0
+    if (height <= 0 || sheetHeightPx <= 0) {
+        map.animateCamera(org.maplibre.android.camera.CameraUpdateFactory.newLatLng(targetLatLng))
+        return
+    }
+    val effectiveSheetHeightPx = sheetHeightPx.coerceIn(0, (height * 0.75f).toInt())
+    val rawDesiredY = (height - effectiveSheetHeightPx) / 2
+    val desiredY = rawDesiredY.coerceAtLeast(minScreenY.coerceAtMost(height / 2))
+    val offsetPx = (height / 2 - desiredY).coerceAtLeast(0)
+    if (offsetPx <= 0) {
+        map.animateCamera(org.maplibre.android.camera.CameraUpdateFactory.newLatLng(targetLatLng))
+        return
+    }
+    val targetScreen = map.projection.toScreenLocation(targetLatLng)
+    val shiftedTarget = map.projection.fromScreenLocation(
+        android.graphics.PointF(targetScreen.x, targetScreen.y + offsetPx.toFloat())
+    )
+    map.animateCamera(org.maplibre.android.camera.CameraUpdateFactory.newLatLng(shiftedTarget))
+}
+
+private class MutableCluster(firstPoint: ChangeMapPoint, firstOperators: List<String>) {
     var count: Int = 1
     var sumLat: Double = firstPoint.latitude
     var sumLon: Double = firstPoint.longitude
     val points: ArrayList<ChangeMapPoint> = ArrayList<ChangeMapPoint>().apply { add(firstPoint) }
-    val operators: LinkedHashSet<String> = LinkedHashSet<String>().apply { addAll(firstPoint.operators()) }
+    val operators: LinkedHashSet<String> = LinkedHashSet<String>().apply { addAll(firstOperators) }
 
     val lat: Double get() = sumLat / count
     val lon: Double get() = sumLon / count
 
-    fun add(pt: ChangeMapPoint) {
+    fun add(pt: ChangeMapPoint, ptOperators: List<String>) {
         count++
         sumLat += pt.latitude
         sumLon += pt.longitude
         points.add(pt)
-        operators.addAll(pt.operators())
+        operators.addAll(ptOperators)
     }
 
     fun toClusterItem(): ChangeClusterItem = ChangeClusterItem(
@@ -1387,7 +1513,11 @@ private class MutableCluster(firstPoint: ChangeMapPoint) {
     )
 }
 
-internal fun clusterChangePoints(points: List<ChangeMapPoint>, zoom: Double): List<ChangeClusterItem> {
+internal fun clusterChangePoints(
+    points: List<ChangeMapPoint>,
+    zoom: Double,
+    filter: ChangesFilterState = ChangesFilterState()
+): List<ChangeClusterItem> {
     if (zoom >= 16.5 || points.size <= 1) {
         return points
             .groupBy { it.physicalSiteKey() }
@@ -1401,7 +1531,7 @@ internal fun clusterChangePoints(points: List<ChangeMapPoint>, zoom: Double): Li
                     latitude = first.latitude,
                     longitude = first.longitude,
                     points = distinctGroup,
-                    operators = distinctGroup.flatMap { it.operators() }.distinct()
+                    operators = distinctGroup.flatMap { ChangesFilterHelper.matchingOperators(it, filter) }.distinct()
                 )
             }
     }
@@ -1417,6 +1547,7 @@ internal fun clusterChangePoints(points: List<ChangeMapPoint>, zoom: Double): Li
     val grid = LinkedHashMap<Pair<Long, Long>, MutableList<MutableCluster>>()
 
     for (pt in points) {
+        val ptOps = ChangesFilterHelper.matchingOperators(pt, filter)
         val cellX = (pt.longitude / radiusLon).toLong()
         val cellY = (pt.latitude / radiusLat).toLong()
 
@@ -1439,9 +1570,9 @@ internal fun clusterChangePoints(points: List<ChangeMapPoint>, zoom: Double): Li
         }
 
         if (bestCluster != null) {
-            bestCluster.add(pt)
+            bestCluster.add(pt, ptOps)
         } else {
-            val newCluster = MutableCluster(pt)
+            val newCluster = MutableCluster(pt, ptOps)
             val list = grid.getOrPut(Pair(cellX, cellY)) { ArrayList(2) }
             list.add(newCluster)
         }
@@ -1491,6 +1622,7 @@ private fun ChangesMapLibreView(
     initialOsmZoom: Double,
     styleUri: String,
     filteredPoints: List<ChangeMapPoint>,
+    filterState: ChangesFilterState,
     clusterZoomBucket: Int,
     effectiveZoom: Double,
     isSatellite: Boolean,
@@ -1525,6 +1657,7 @@ private fun ChangesMapLibreView(
     var compassAzimuth by remember { mutableFloatStateOf(0f) }
 
     val currentFilteredPoints by rememberUpdatedState(filteredPoints)
+    val currentFilterState by rememberUpdatedState(filterState)
     val currentEffectiveZoom by rememberUpdatedState(effectiveZoom)
     val currentOnCameraChanged by rememberUpdatedState(onCameraChanged)
     val currentOnPointSelected by rememberUpdatedState(onPointSelected)
@@ -1671,7 +1804,7 @@ private fun ChangesMapLibreView(
         }
     }
 
-    LaunchedEffect(filteredPoints, clusterZoomBucket, isSatellite, isStyleLoaded, styleGeneration, mapLibreMapInstance) {
+    LaunchedEffect(filteredPoints, filterState, clusterZoomBucket, isSatellite, isStyleLoaded, styleGeneration, mapLibreMapInstance) {
         val map = mapLibreMapInstance ?: return@LaunchedEffect
         val style = map.style ?: return@LaunchedEffect
         if (!isStyleLoaded) return@LaunchedEffect
@@ -1679,9 +1812,10 @@ private fun ChangesMapLibreView(
         val defaultOp = AppConfig.defaultOperator.value
         val clusterStrength = AppConfig.mapClusterStrength.intValue
         val zoomForCluster = currentEffectiveZoom
+        val activeFilter = currentFilterState
 
         val (collection, imagesToAdd, lookup) = withContext(Dispatchers.Default) {
-            val clusteredItems = clusterChangePoints(currentFilteredPoints, zoomForCluster)
+            val clusteredItems = clusterChangePoints(currentFilteredPoints, zoomForCluster, activeFilter)
             val features = ArrayList<org.maplibre.geojson.Feature>(clusteredItems.size)
             val images = HashMap<String, android.graphics.Bitmap>()
             val mapLookup = HashMap<String, ChangeClusterItem>(clusteredItems.size)
@@ -1699,7 +1833,9 @@ private fun ChangesMapLibreView(
                 } else {
                     val pt = item.points.first()
                     val ops = item.operators
-                    val type = pt.primaryChangeType()
+                    val type = pt.primaryChangeType(
+                        ChangesFilterHelper.matchingChanges(pt, activeFilter)
+                    )
                     "chg_pt_${ops.joinToString("_")}_${type.name}_${isSatellite}"
                 }
 
@@ -1715,10 +1851,13 @@ private fun ChangesMapLibreView(
                         )
                     } else {
                         val pt = item.points.first()
+                        val type = pt.primaryChangeType(
+                            ChangesFilterHelper.matchingChanges(pt, activeFilter)
+                        )
                         ChangesMarkerPainter.createMarker(
                             context = context,
                             operators = item.operators,
-                            changeType = pt.primaryChangeType(),
+                            changeType = type,
                             satelliteContrast = isSatellite
                         )
                     }
@@ -1814,11 +1953,6 @@ private fun ChangesMapLibreView(
                         } else {
                             val pt = item.points.first()
                             currentOnPointSelected(pt)
-                            map.animateCamera(
-                                org.maplibre.android.camera.CameraUpdateFactory.newLatLng(
-                                    org.maplibre.android.geometry.LatLng(pt.latitude, pt.longitude)
-                                )
-                            )
                         }
                         true
                     }

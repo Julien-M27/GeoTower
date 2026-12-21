@@ -208,8 +208,10 @@ fun TripsScreen(
             )
         },
         floatingActionButton = {
-            val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-            val fabBottom = (if (AppConfig.isBottomNavRootTab("trips")) sizing.component(84.dp) else 0.dp) + navBarBottom
+            val fabBottom = fr.geotower.ui.components.geoTowerBottomContentPadding(
+                defaultBottomPadding = 0.dp,
+                bottomBarExtraPadding = sizing.spacing(8.dp)
+            )
             FloatingActionButton(
                 onClick = { safeClick("add_trip") { showAddTripOptions = true } },
                 modifier = Modifier.padding(bottom = fabBottom)
@@ -259,11 +261,12 @@ fun TripsScreen(
                     contentPadding = PaddingValues(
                         start = sizing.spacing(12.dp),
                         end = sizing.spacing(12.dp),
-                        // De quoi passer sous le bouton flottant, sinon la dernière carte se
-                        // retrouve dessous et son menu devient inatteignable. Pas d'encart système
-                        // à ajouter ici : la route du NavHost pade déjà avec l'innerPadding racine.
-                        bottom = sizing.spacing(96.dp) + (if (AppConfig.isBottomNavRootTab("trips")) sizing.component(84.dp) else 0.dp) +
-                            WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                        // De quoi passer sous le bouton flottant (et la barre de navigation), sinon la
+                        // dernière carte se retrouve dessous et son menu devient inatteignable.
+                        bottom = fr.geotower.ui.components.geoTowerBottomContentPadding(
+                            defaultBottomPadding = sizing.spacing(96.dp),
+                            bottomBarExtraPadding = sizing.spacing(96.dp)
+                        )
                     ),
                     verticalArrangement = Arrangement.spacedBy(sizing.spacing(10.dp))
                 ) {

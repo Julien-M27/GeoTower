@@ -193,6 +193,7 @@ fun GeoTowerNavigationBreadcrumbBar(
 ) {
     val backStack by navController.currentBackStack.collectAsState()
     val labels = rememberGeoTowerBreadcrumbLabels()
+    val rootTabKeys = setOf("emitters", "map", "trips", "stats", "more")
     val stackItems = backStack
         .mapNotNull { entry ->
             entry.toGeoTowerBreadcrumbItem(labels) {
@@ -206,6 +207,14 @@ fun GeoTowerNavigationBreadcrumbBar(
         }
         .filter { item ->
             if (AppConfig.isBottomNavActive() && item.key == "home") false else true
+        }
+        .let { items ->
+            if (AppConfig.isBottomNavActive()) {
+                val lastRootTabIndex = items.indexOfLast { it.resolvedKey in rootTabKeys }
+                if (lastRootTabIndex > 0) items.subList(lastRootTabIndex, items.size) else items
+            } else {
+                items
+            }
         }
         .toMutableList()
 
@@ -355,7 +364,8 @@ private fun NavBackStackEntry.toGeoTowerBreadcrumbItem(
 ): GeoTowerBreadcrumbItem? {
     val route = destination.route ?: return null
     if (route.substringBefore('?') == "map") {
-        val isStatsMap = !arguments?.getString("statsFilterId").isNullOrBlank()
+        val isStatsMap = !arguments?.getString("statsFilterId").isNullOrBlank() ||
+            !arguments?.getString("adminArea").isNullOrBlank()
         return if (isStatsMap) {
             GeoTowerBreadcrumbItem(labels.statsMap, Icons.Default.BarChart, onClick, "map_stats")
         } else {

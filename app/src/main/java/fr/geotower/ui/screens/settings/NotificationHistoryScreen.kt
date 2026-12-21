@@ -328,9 +328,10 @@ fun NotificationHistoryScreen(
                     start = sizing.spacing(16.dp),
                     top = sizing.spacing(16.dp),
                     end = sizing.spacing(16.dp),
-                    bottom = sizing.spacing(16.dp) +
-                        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() +
-                        if (isSelectionMode) sizing.spacing(76.dp) else 0.dp
+                    bottom = fr.geotower.ui.components.geoTowerBottomContentPadding(
+                        defaultBottomPadding = sizing.spacing(16.dp),
+                        bottomBarExtraPadding = sizing.spacing(16.dp)
+                    ) + if (isSelectionMode) sizing.spacing(76.dp) else 0.dp
                 ),
                 verticalArrangement = Arrangement.spacedBy(sizing.spacing(12.dp))
             ) {
@@ -506,8 +507,10 @@ fun NotificationHistoryScreen(
                         .padding(
                             start = sizing.spacing(16.dp),
                             end = sizing.spacing(16.dp),
-                            bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() +
-                                sizing.spacing(16.dp)
+                            bottom = fr.geotower.ui.components.geoTowerBottomContentPadding(
+                                defaultBottomPadding = sizing.spacing(16.dp),
+                                bottomBarExtraPadding = sizing.spacing(16.dp)
+                            )
                         ),
                     contentAlignment = Alignment.Center
                 ) {

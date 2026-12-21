@@ -27,10 +27,19 @@ data class ChangelogMilestone(
 object AppChangelogRepository {
     val milestones: List<ChangelogMilestone> = listOf(
         ChangelogMilestone(
-            versionName = "2.1.94",
+            versionName = "2.1.95",
             releaseDate = "2026-12-21",
             isCurrent = true,
             badge = MilestoneBadge.CURRENT,
+            summary = "Barre de navigation latérale adaptative, transparence des éléments flottants, import de profil au premier démarrage et mode hors ligne sur la carte des changements",
+            itemResIds = listOf(
+                R.string.appstrings_release_v2195_adaptive_nav_rail,
+                R.string.appstrings_release_v2195_onboarding_profile_and_changes
+            )
+        ),
+        ChangelogMilestone(
+            versionName = "2.1.94",
+            releaseDate = "2026-12-21",
             summary = "Carte 2D/3D : correction de l'alignement des marqueurs d'antennes et du macaron lors de la rotation",
             itemResIds = listOf(R.string.appstrings_release_v2194_map_marker_rotation_fix)
         ),

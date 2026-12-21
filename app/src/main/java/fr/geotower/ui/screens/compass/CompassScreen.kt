@@ -44,6 +44,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CameraAlt
@@ -104,11 +105,14 @@ import fr.geotower.ui.components.GeoTowerBackTopBar
 import fr.geotower.ui.components.LiveDatabaseUsageWarningDialog
 import fr.geotower.ui.components.LocationUnavailableBanner
 import fr.geotower.ui.components.PageScrollEdgeButtons
+import fr.geotower.ui.components.geoTowerBottomContentPadding
 import fr.geotower.ui.components.pageScrollbar
 import fr.geotower.utils.PageScrollPrefs
 import fr.geotower.ui.navigation.ROOT_FALLBACK_ROUTE
 import fr.geotower.ui.navigation.rememberSafeBackNavigation
 import fr.geotower.ui.screens.settings.CompassSettingsSheet
+import fr.geotower.ui.adaptive.GeoTowerTabletopLayout
+import fr.geotower.ui.adaptive.LocalGeoTowerAdaptiveInfo
 import fr.geotower.ui.theme.LocalGeoTowerUiStyle
 import fr.geotower.ui.screens.map.MapViewModel
 import fr.geotower.utils.AppConfig
@@ -592,24 +596,7 @@ fun CompassScreen(
                 backgroundColor = compassBg,
                 contentColor = oncompassBg,
                 backEnabled = !safeBackNavigation.isLocked,
-                actionsWidth = 144.dp,
                 actions = {
-                    IconButton(onClick = { showCalibrationDialog = true }) {
-                        Icon(
-                            imageVector = Icons.Default.ScreenRotation,
-                            contentDescription = stringResource(R.string.compass_calibrate_action),
-                            tint = if (isCompassLowAccuracy) Color(0xFFED6C02) else oncompassBg
-                        )
-                    }
-                    IconButton(onClick = { isArMode = !isArMode }) {
-                        Icon(
-                            imageVector = if (isArMode) Icons.Default.Explore else Icons.Default.CameraAlt,
-                            contentDescription = stringResource(
-                                if (isArMode) R.string.compass_classic_mode else R.string.compass_ar_mode
-                            ),
-                            tint = if (isArMode) dynamicPrimaryColor else oncompassBg
-                        )
-                    }
                     fr.geotower.ui.components.PageCustomizationHint(
                         page = fr.geotower.utils.PageScrollPrefs.COMPASS,
                         onOpenSettings = { showCompassSettingsSheet = true }
@@ -706,6 +693,76 @@ fun CompassScreen(
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
             )
         }
+        val adaptiveInfo = LocalGeoTowerAdaptiveInfo.current
+        if (adaptiveInfo.isTabletopPosture) {
+            GeoTowerTabletopLayout(
+                adaptiveInfo = adaptiveInfo,
+                topContent = {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(sizing.spacing(16.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CompassRadarBlock(
+                            dialSize = dialSize,
+                            animatedAngle = animatedAngle,
+                            radarSites = radarSites,
+                            dynamicPrimaryColor = dynamicPrimaryColor,
+                            isDark = isDark,
+                            oncompassBg = oncompassBg,
+                            compassTextGray = compassTextGray,
+                            compassBg = compassBg,
+                            displayAzimuth = displayAzimuth,
+                            showInnerLogo = false,
+                            compactCenter = true,
+                            onSiteClick = { site ->
+                                prefs.edit()
+                                    .putFloat("clicked_lat", site.latitude.toFloat())
+                                    .putFloat("clicked_lon", site.longitude.toFloat())
+                                    .apply()
+                                navController.navigate("support_detail/${android.net.Uri.encode(site.siteKey)}")
+                            },
+                            onClusterClick = { sites -> selectedClusterSites = sites }
+                        )
+                    }
+                },
+                bottomContent = {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(contentScrollState)
+                            .padding(
+                                start = sizing.spacing(24.dp),
+                                end = sizing.spacing(24.dp),
+                                top = sizing.spacing(12.dp),
+                                bottom = sizing.spacing(16.dp) + fr.geotower.ui.components.geoTowerBottomContentPadding()
+                            ),
+                        contentAlignment = Alignment.TopCenter
+                    ) {
+                        if (isLocationReady) {
+                            CompassInfoPanel(
+                                modifier = Modifier.fillMaxWidth(),
+                                compassOrder = compassOrder,
+                                showLocation = showLocation,
+                                showGps = showGps,
+                                showAccuracy = showAccuracy,
+                                city = city,
+                                country = country,
+                                latitude = latitude,
+                                longitude = longitude,
+                                accuracy = accuracy,
+                                oncompassBg = oncompassBg,
+                                oncompassBgVariant = oncompassBgVariant,
+                                compassTextGray = compassTextGray,
+                                alignStart = false,
+                                compact = true
+                            )
+                        }
+                    }
+                }
+            )
+        } else
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -956,9 +1013,49 @@ fun CompassScreen(
                 modifier = Modifier.align(Alignment.TopCenter)
             )
 
+            // Pile verticale des boutons d'action (mode AR, calibration), alignée sous le bouton paramètres.
+            androidx.compose.material3.Surface(
+                modifier = Modifier.align(Alignment.TopEnd),
+                shape = RoundedCornerShape(sizing.component(24.dp)),
+                color = if (isArMode) {
+                    MaterialTheme.colorScheme.surface.copy(alpha = AppConfig.floatingUiAlpha)
+                } else {
+                    Color.Transparent
+                },
+                shadowElevation = 0.dp
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    IconButton(onClick = { isArMode = !isArMode }) {
+                        Icon(
+                            imageVector = if (isArMode) Icons.Default.Explore else Icons.Default.CameraAlt,
+                            contentDescription = stringResource(
+                                if (isArMode) R.string.compass_classic_mode else R.string.compass_ar_mode
+                            ),
+                            tint = if (isArMode) dynamicPrimaryColor else oncompassBg
+                        )
+                    }
+                    IconButton(onClick = { showCalibrationDialog = true }) {
+                        Icon(
+                            imageVector = Icons.Default.ScreenRotation,
+                            contentDescription = stringResource(R.string.compass_calibrate_action),
+                            tint = if (isCompassLowAccuracy) Color(0xFFED6C02) else oncompassBg
+                        )
+                    }
+                }
+            }
+
             // En paysage la colonne ne défile pas : pas de pastille dans ce cas.
             if (!isLandscape) {
-                PageScrollEdgeButtons(PageScrollPrefs.COMPASS, contentScrollState)
+                PageScrollEdgeButtons(
+                    page = PageScrollPrefs.COMPASS,
+                    scrollState = contentScrollState,
+                    bottomPadding = geoTowerBottomContentPadding(
+                        defaultBottomPadding = 24.dp,
+                        bottomBarExtraPadding = 16.dp
+                    )
+                )
             }
         }
         }

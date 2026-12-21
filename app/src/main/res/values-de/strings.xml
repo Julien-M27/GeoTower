@@ -108,6 +108,14 @@
     <string name="live_database_warning_desc">GeoTower verwendet derzeit die Online-Datenbank, weil die lokale Datenbank fehlt oder ungültig ist. Dieser Bildschirm kann Netzwerkanfragen ausführen. Bitte behalten Sie Ihren mobilen Datenverbrauch im Blick.</string>
     <string name="onboarding_start_configuration">Einrichtung starten</string>
     <string name="onboarding_quick_configuration">Schnelleinrichtung</string>
+    <string name="onboarding_import_profile_title">Profil importieren</string>
+    <string name="onboarding_import_profile_desc">Sie haben bereits ein GeoTower-Einstellungsprofil? Importieren und aktivieren Sie es jetzt, um Ihre Einstellungen vor der Anpassung wiederherzustellen.</string>
+    <string name="onboarding_import_profile_active_label">Aktives Profil: %1$s</string>
+    <string name="onboarding_import_profile_skip_action">Anpassung überspringen</string>
+    <string name="onboarding_import_profile_note_title">Was wiederhergestellt wird</string>
+    <string name="onboarding_import_profile_note_desc">Ihr Standardanbieter, Darstellung, Karte, Einheiten und Einstellungen werden wiederhergestellt. Android-Berechtigungen und Datenbank folgen danach.</string>
+    <string name="onboarding_import_profile_applied_title">Profil angewendet</string>
+    <string name="onboarding_import_profile_applied_desc">Ihre Einstellungen wurden wiederhergestellt. Möchten Sie die Anpassungsschritte überspringen und direkt zu Berechtigungen und Datenbank wechseln?</string>
     <string name="onboarding_lets_go">Los geht\'s!</string>
     <string name="onboarding_welcome_desc">Willkommen bei GeoTower, der Anwendung zum Finden nahegelegener Mobilfunkmasten und Informationen dazu.</string>
     <string name="onboarding_welcome_nearby_title">In der Nähe finden</string>
@@ -3219,6 +3227,10 @@
     <string name="settings_nav_mode_standard_desc">Startet im Hauptmenü mit Zugriff auf alle Seiten</string>
     <string name="settings_nav_mode_bottom_bar">Untere Navigationsleiste</string>
     <string name="settings_nav_mode_bottom_bar_desc">5-Reiter-Leiste unten: In der Nähe, Karte, Routen, Statistiken, Mehr</string>
+    <string name="settings_nav_mode_side_bar">Seitliche Navigationsleiste</string>
+    <string name="settings_nav_mode_side_bar_desc">5-Reiter-Leiste an der Seite: In der Nähe, Karte, Routen, Statistiken, Mehr</string>
+    <string name="settings_nav_mode_bottom_bar_desc_dynamic">%1$d-Reiter-Leiste unten: %2$s</string>
+    <string name="settings_nav_mode_side_bar_desc_dynamic">%1$d-Reiter-Leiste an der Seite: %2$s</string>
     <string name="settings_page_more_title">Mehr-Menü</string>
     <string name="settings_page_more_desc">Elemente und Reihenfolge des Mehr-Menüs anpassen</string>
     <string name="settings_page_bottom_nav_title">Navigationsleiste</string>
@@ -3226,10 +3238,14 @@
     <string name="appstrings_bottom_nav_add_tab">Tab hinzufügen</string>
     <string name="appstrings_bottom_nav_max_reached">Maximal 4 Tabs erreicht</string>
     <string name="appstrings_more_long_press_reorder">Durch langes Drücken neu anordnen</string>
-    <string name="settings_bottom_nav_opacity_title">Transparenz und Unschärfe der Leiste</string>
-    <string name="settings_bottom_nav_opacity_desc">Passt die Deckkraft und Transparenz der unteren Leiste an</string>
+    <string name="settings_bottom_nav_opacity_title">Transparenz schwebender Elemente</string>
+    <string name="settings_bottom_nav_opacity_desc">Passt Deckkraft, Rahmen und Schatten der Navigationsleiste und schwebenden Schaltflächen an (Karten, Kompass, Scrollen)</string>
     <string name="settings_bottom_nav_opacity_transparent">Transparent (0%)</string>
     <string name="settings_bottom_nav_opacity_opaque">Deckend (100%)</string>
+    <string name="settings_nav_rail_side_title">Position der Seitenleiste</string>
+    <string name="settings_nav_rail_side_desc">Wähle die Seite der vertikalen Navigationsleiste auf großen Bildschirmen</string>
+    <string name="settings_nav_rail_side_left">Links</string>
+    <string name="settings_nav_rail_side_right">Rechts</string>
 
     <!-- Changelog History & App Evolution -->
     <string name="appstrings_changelogs_history_title">Entwicklung der App</string>
@@ -3527,6 +3543,7 @@
     <string name="changes_map_weeks_error">Wochen konnten nicht abgerufen werden (Fehler %1$d)</string>
     <string name="changes_map_server_unreachable">Server nicht erreichbar</string>
     <string name="changes_map_connection_error">Serververbindungsfehler: %1$s</string>
+    <string name="changes_map_offline_error">Du bist offline. Es konnte keine Verbindung zum Server hergestellt werden, um die Änderungen zu laden.</string>
     <string name="changes_map_load_week_error">Karte dieser Woche konnte nicht geladen werden (Code %1$d)</string>
     <string name="changes_map_download_points_error">Fehler beim Herunterladen der Punkte: %1$s</string>
     <string name="changes_map_week_of">Woche vom %1$s</string>
@@ -3737,4 +3754,6 @@
     <string name="appstrings_release_v2192_car_and_onboarding">Verbesserte Kartendarstellung unter Android Auto und Hinweis auf das aktive Land beim Datenbank-Download beim ersten Start</string>
     <string name="appstrings_release_v2193_map3d_native_location_marker">3D-Karte: nativer MapLibre-Positionsmarker gegen Versatz beim Verschieben, Zoomen und Drehen</string>
     <string name="appstrings_release_v2194_map_marker_rotation_fix">2D/3D-Karte: Korrektur der Ausrichtung von Antennenmarkern und Emblem beim Drehen der Karte</string>
+    <string name="appstrings_release_v2195_adaptive_nav_rail">Adaptive seitliche Navigationsleiste auf großen Bildschirmen (links oder rechts) und Transparenzeinstellung für schwebende Elemente</string>
+    <string name="appstrings_release_v2195_onboarding_profile_and_changes">Profilimport beim ersten Start sowie verbesserte Offline-Behandlung und Filter auf der Änderungskarte</string>
 </resources>

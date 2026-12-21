@@ -39,6 +39,7 @@ data class DownloadManifestDatabase(
     val countryCode: String,
     val version: String?,
     val sourceDate: String? = null,
+    val generatedAt: String? = null,
     val dateAnfr: String? = null,
     val quarterlyVersion: String? = null,
     val zipVersion: String? = null,
@@ -144,6 +145,7 @@ object DownloadManifestVerifier {
             countryCode = stringOrBlank("country_code").uppercase(Locale.ROOT),
             version = stringOrBlank("version").takeIf { it.isNotBlank() },
             sourceDate = stringOrBlank("source_date").takeIf { it.isNotBlank() },
+            generatedAt = stringOrBlank("generated_at").takeIf { it.isNotBlank() },
             dateAnfr = stringOrBlank("date_anfr").takeIf { it.isNotBlank() }
                 ?: stringOrBlank("date_ised").takeIf { it.isNotBlank() }
                 ?: stringOrBlank("source_date").takeIf { it.isNotBlank() },

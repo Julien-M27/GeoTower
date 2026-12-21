@@ -323,7 +323,7 @@ fun NearEmittersScreen(
     var refreshTrigger by remember { mutableIntStateOf(0) }
     var sites by remember { mutableStateOf<List<UiSite>>(emptyList()) }
     var hasMoreNearbySites by remember { mutableStateOf(false) }
-    var remoteSearchQuery by remember { mutableStateOf("") }
+    var remoteSearchQuery by rememberSaveable { mutableStateOf("") }
     var remoteSearchSites by remember { mutableStateOf<List<UiSite>>(emptyList()) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var maxItemsToShow by rememberSaveable { mutableIntStateOf(100) }
@@ -1209,7 +1209,8 @@ fun NearEmittersScreen(
                                         val scrollButtonsBottomPadding = when {
                                             isBottomNavActive && uiStyle.useOneUi -> {
                                                 val oneUiBottomInset = if (rawBottomNavPadding > 24.dp) {
-                                                    (rawBottomNavPadding * 0.4f).coerceAtMost(16.dp)
+                                                    // Navigation système par barre (3 boutons / Android 7) : aligner sur GeoTowerBottomNavBar.
+                                                    rawBottomNavPadding
                                                 } else {
                                                     (rawBottomNavPadding * 0.15f).coerceAtMost(4.dp)
                                                 }

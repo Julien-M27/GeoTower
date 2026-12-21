@@ -214,6 +214,8 @@ import fr.geotower.ui.components.pageScrollbar
 import fr.geotower.ui.components.rememberSafeClick
 import fr.geotower.ui.components.settingsPopupFadingEdge
 import fr.geotower.ui.theme.LocalGeoTowerUiStyle
+import fr.geotower.ui.adaptive.LocalGeoTowerAdaptiveInfo
+import fr.geotower.ui.adaptive.adaptiveReadableWidth
 import fr.geotower.services.LiveTrackingController
 import fr.geotower.utils.AppDistribution
 import fr.geotower.utils.OperatorLogos
@@ -1640,9 +1642,13 @@ fun SettingsScreen(
                                 start = if (isExpanded) sizing.spacing(48.dp) else sizing.spacing(24.dp),
                                 end = if (isExpanded) sizing.spacing(48.dp) else sizing.spacing(24.dp),
                                 bottom = fr.geotower.ui.components.geoTowerBottomContentPadding()
-                            )
+                            ),
+                        contentAlignment = Alignment.TopCenter
                     ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.fillMaxWidth().adaptiveReadableWidth()
+                        ) {
                             SettingsSearchBar(
                                 query = settingsSearchQuery,
                                 onQueryChange = { settingsSearchQuery = it },
@@ -1690,9 +1696,17 @@ fun SettingsScreen(
 
                             if (settingsSearchQuery.isBlank() && !isSectionOpen) {
                                 val isBottomNav = AppConfig.isBottomNavActive()
+                                val useSideNavLabel = LocalGeoTowerAdaptiveInfo.current.supportsSplitPane
                                 PreferenceActionCard(
                                     title = stringResource(R.string.settings_nav_mode_title),
-                                    desc = if (isBottomNav) stringResource(R.string.settings_nav_mode_bottom_bar) else stringResource(R.string.settings_nav_mode_standard),
+                                    desc = if (isBottomNav) {
+                                        stringResource(
+                                            if (useSideNavLabel) R.string.settings_nav_mode_side_bar
+                                            else R.string.settings_nav_mode_bottom_bar
+                                        )
+                                    } else {
+                                        stringResource(R.string.settings_nav_mode_standard)
+                                    },
                                     onClick = { showNavModeSheet = true },
                                     icon = Icons.Default.UnfoldMore,
                                     shape = cardShape,
@@ -2114,6 +2128,14 @@ fun SettingsScreen(
                         modifier = Modifier.padding(bottom = sizing.spacing(16.dp))
                     )
 
+                    val targetSectionRoute = if (!useSectionsHome || openedSection != null) {
+                        SettingsSectionIds.deepLinkName(openedSection ?: activeSectionIndex)
+                            ?.let { "settings?section=$it" }
+                            ?: "settings"
+                    } else {
+                        "settings"
+                    }
+
                     NavigationModeOption(
                         title = stringResource(R.string.settings_nav_mode_standard),
                         desc = stringResource(R.string.settings_nav_mode_standard_desc),
@@ -2125,15 +2147,39 @@ fun SettingsScreen(
                             navController.navigate("home") {
                                 popUpTo(navController.graph.id) { inclusive = true }
                             }
-                            navController.navigate("settings")
+                            navController.navigate(targetSectionRoute)
                         }
                     )
 
                     Spacer(modifier = Modifier.height(sizing.spacing(12.dp)))
 
+                    val useSideNavLabel = LocalGeoTowerAdaptiveInfo.current.supportsSplitPane
+                    val actualNavTabs = remember(bottomNavTabs) {
+                        val configured = bottomNavTabs.mapNotNull { fr.geotower.ui.components.BottomNavTab.fromId(it) }
+                        if (configured.isEmpty()) {
+                            listOf(
+                                fr.geotower.ui.components.BottomNavTab.NEARBY,
+                                fr.geotower.ui.components.BottomNavTab.MAP,
+                                fr.geotower.ui.components.BottomNavTab.TRIPS,
+                                fr.geotower.ui.components.BottomNavTab.STATS,
+                                fr.geotower.ui.components.BottomNavTab.MORE
+                            )
+                        } else {
+                            configured + fr.geotower.ui.components.BottomNavTab.MORE
+                        }
+                    }
+                    val actualNavTabLabels = actualNavTabs.map { stringResource(it.labelRes) }.joinToString(", ")
                     NavigationModeOption(
-                        title = stringResource(R.string.settings_nav_mode_bottom_bar),
-                        desc = stringResource(R.string.settings_nav_mode_bottom_bar_desc),
+                        title = stringResource(
+                            if (useSideNavLabel) R.string.settings_nav_mode_side_bar
+                            else R.string.settings_nav_mode_bottom_bar
+                        ),
+                        desc = stringResource(
+                            if (useSideNavLabel) R.string.settings_nav_mode_side_bar_desc_dynamic
+                            else R.string.settings_nav_mode_bottom_bar_desc_dynamic,
+                            actualNavTabs.size,
+                            actualNavTabLabels
+                        ),
                         isSelected = isBottomNav,
                         useOneUi = useOneUi,
                         onClick = {
@@ -2142,7 +2188,7 @@ fun SettingsScreen(
                             navController.navigate("more") {
                                 popUpTo(navController.graph.id) { inclusive = true }
                             }
-                            navController.navigate("settings")
+                            navController.navigate(targetSectionRoute)
                         }
                     )
                 }
@@ -3302,9 +3348,13 @@ fun SectionApparence(
                     style = sizing.textStyle(MaterialTheme.typography.titleMedium),
                     fontWeight = FontWeight.Bold
                 )
+                val useSideNavLabel = LocalGeoTowerAdaptiveInfo.current.supportsSplitPane
                 Text(
                     if (AppConfig.isBottomNavActive()) {
-                        stringResource(R.string.settings_nav_mode_bottom_bar)
+                        stringResource(
+                            if (useSideNavLabel) R.string.settings_nav_mode_side_bar
+                            else R.string.settings_nav_mode_bottom_bar
+                        )
                     } else {
                         stringResource(R.string.settings_nav_mode_standard)
                     },

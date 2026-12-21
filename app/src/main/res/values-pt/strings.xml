@@ -108,6 +108,14 @@
     <string name="live_database_warning_desc">O GeoTower está a usar a base de dados online porque a base local está ausente ou inválida. Este ecrã pode fazer pedidos de rede. Tenha atenção ao consumo de dados móveis.</string>
     <string name="onboarding_start_configuration">Começar configuração</string>
     <string name="onboarding_quick_configuration">Configuração rápida</string>
+    <string name="onboarding_import_profile_title">Importar um perfil</string>
+    <string name="onboarding_import_profile_desc">Já tem um perfil de preferências GeoTower? Importe e aplique-o agora para restaurar as suas definições antes de personalizar a aplicação.</string>
+    <string name="onboarding_import_profile_active_label">Perfil ativo: %1$s</string>
+    <string name="onboarding_import_profile_skip_action">Saltar a personalização</string>
+    <string name="onboarding_import_profile_note_title">O que é restaurado</string>
+    <string name="onboarding_import_profile_note_desc">O seu operador predefinido, aparência, mapa, unidades e preferências são restaurados. As permissões Android e a base de dados serão pedidas a seguir.</string>
+    <string name="onboarding_import_profile_applied_title">Perfil aplicado</string>
+    <string name="onboarding_import_profile_applied_desc">As suas preferências foram restauradas. Pretende saltar os passos de personalização e ir diretamente para as permissões e a base de dados?</string>
     <string name="onboarding_lets_go">Vamos lá!</string>
     <string name="onboarding_welcome_desc">Bem-vindo ao GeoTower, a aplicação para localizar antenas retransmissoras perto de si e obter informações sobre elas.</string>
     <string name="onboarding_welcome_nearby_title">Encontrar por perto</string>
@@ -3219,6 +3227,10 @@
     <string name="settings_nav_mode_standard_desc">Inicia no menu principal com acesso a todas as páginas</string>
     <string name="settings_nav_mode_bottom_bar">Barra de navegação inferior</string>
     <string name="settings_nav_mode_bottom_bar_desc">Barra de 5 abas inferior: Por perto, Mapa, Viagens, Estatísticas, Mais</string>
+    <string name="settings_nav_mode_side_bar">Barra de navegação lateral</string>
+    <string name="settings_nav_mode_side_bar_desc">Barra de 5 abas lateral: Por perto, Mapa, Viagens, Estatísticas, Mais</string>
+    <string name="settings_nav_mode_bottom_bar_desc_dynamic">Barra de %1$d abas inferior: %2$s</string>
+    <string name="settings_nav_mode_side_bar_desc_dynamic">Barra de %1$d abas lateral: %2$s</string>
     <string name="settings_page_more_title">Menu Mais</string>
     <string name="settings_page_more_desc">Personalizar itens e ordem do menu Mais</string>
     <string name="settings_page_bottom_nav_title">Barra de navegação</string>
@@ -3226,10 +3238,14 @@
     <string name="appstrings_bottom_nav_add_tab">Adicionar uma aba</string>
     <string name="appstrings_bottom_nav_max_reached">Máximo de 4 abas atingido</string>
     <string name="appstrings_more_long_press_reorder">Reordenar mantendo pressionado</string>
-    <string name="settings_bottom_nav_opacity_title">Transparência e desfoque da barra</string>
-    <string name="settings_bottom_nav_opacity_desc">Ajusta o nível de opacidade e transparência da barra inferior</string>
+    <string name="settings_bottom_nav_opacity_title">Transparência dos elementos flutuantes</string>
+    <string name="settings_bottom_nav_opacity_desc">Ajusta a opacidade, os contornos e as sombras da barra de navegação e dos botões flutuantes (mapas, bússola, deslocamento)</string>
     <string name="settings_bottom_nav_opacity_transparent">Transparente (0%)</string>
     <string name="settings_bottom_nav_opacity_opaque">Opaco (100%)</string>
+    <string name="settings_nav_rail_side_title">Posição da barra lateral</string>
+    <string name="settings_nav_rail_side_desc">Escolha em que lado mostrar a barra de navegação vertical em ecrãs grandes</string>
+    <string name="settings_nav_rail_side_left">Esquerda</string>
+    <string name="settings_nav_rail_side_right">Direita</string>
 
     <!-- Changelog History & App Evolution -->
     <string name="appstrings_changelogs_history_title">Evolução da aplicação</string>
@@ -3527,6 +3543,7 @@
     <string name="changes_map_weeks_error">Não foi possível obter as semanas (erro %1$d)</string>
     <string name="changes_map_server_unreachable">servidor inacessível</string>
     <string name="changes_map_connection_error">Erro de ligação ao servidor: %1$s</string>
+    <string name="changes_map_offline_error">Está sem ligação. Não foi possível ligar ao servidor para carregar as alterações.</string>
     <string name="changes_map_load_week_error">Não foi possível carregar o mapa desta semana (código %1$d)</string>
     <string name="changes_map_download_points_error">Erro ao transferir os pontos: %1$s</string>
     <string name="changes_map_week_of">Semana de %1$s</string>
@@ -3737,4 +3754,6 @@
     <string name="appstrings_release_v2192_car_and_onboarding">Melhorias na apresentação do mapa no Android Auto e indicação do país ativo durante a transferência da base de dados no primeiro arranque</string>
     <string name="appstrings_release_v2193_map3d_native_location_marker">Mapa 3D: marcador de posição nativo MapLibre para eliminar desalinhamentos ao mover, fazer zoom ou rodar</string>
     <string name="appstrings_release_v2194_map_marker_rotation_fix">Mapa 2D/3D: correção do alinhamento dos marcadores de antenas e do emblema ao rodar o mapa</string>
+    <string name="appstrings_release_v2195_adaptive_nav_rail">Barra de navegação lateral adaptativa em ecrãs grandes (esquerda ou direita) e ajuste de transparência para elementos flutuantes</string>
+    <string name="appstrings_release_v2195_onboarding_profile_and_changes">Importação de perfil no primeiro arranque e melhor gestão do modo offline e dos filtros no mapa de alterações</string>
 </resources>

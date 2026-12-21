@@ -41,6 +41,7 @@ import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudDownload
+import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Menu
@@ -71,6 +72,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -108,6 +110,7 @@ import fr.geotower.utils.AppLogoDrawingResources
 import fr.geotower.utils.AppLocale
 import fr.geotower.utils.AppUiMode
 import fr.geotower.utils.OperatorLogos
+import fr.geotower.utils.PreferenceProfileManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -128,6 +131,7 @@ import androidx.compose.runtime.collectAsState
  */
 internal enum class OnboardingStep {
     Welcome,
+    ImportProfile,
     DisplayMode,
     Location,
     Notifications,
@@ -155,6 +159,7 @@ internal fun buildOnboardingSteps(
         add(OnboardingStep.Notifications)
         add(OnboardingStep.Database)
     } else {
+        add(OnboardingStep.ImportProfile)
         if (simpleModeEnabled) {
             add(OnboardingStep.DisplayMode)
         }
@@ -198,15 +203,24 @@ fun FirstStartScreen(
 ) {
     val safeClick = rememberSafeClick()
 
-    var isQuickSetup by remember { mutableStateOf(false) }
+    var isQuickSetup by rememberSaveable { mutableStateOf(false) }
     val steps = rememberOnboardingSteps(isQuickSetup)
     val totalSteps = steps.size
 
     // 1. La mémoire : Quelle est la page maximale atteinte ?
-    var maxUnlockedStep by remember { mutableIntStateOf(0) }
+    var maxUnlockedStep by rememberSaveable { mutableIntStateOf(0) }
+    var initialRestoredPage by rememberSaveable { mutableIntStateOf(0) }
+    var showSkipAfterProfileDialog by rememberSaveable { mutableStateOf(false) }
 
     // 2. Le Pager : Il s'adapte au nombre de pages débloquées.
-    val pagerState = rememberPagerState(pageCount = { (maxUnlockedStep + 1).coerceAtMost(totalSteps) })
+    val pagerState = rememberPagerState(
+        initialPage = initialRestoredPage.coerceIn(0, maxUnlockedStep.coerceAtMost(totalSteps - 1).coerceAtLeast(0)),
+        pageCount = { (maxUnlockedStep + 1).coerceAtMost(totalSteps) }
+    )
+
+    LaunchedEffect(pagerState.currentPage) {
+        initialRestoredPage = pagerState.currentPage
+    }
 
     // 3. Un CoroutineScope pour animer le Pager lors du clic sur le bouton
     val coroutineScope = rememberCoroutineScope()
@@ -421,6 +435,14 @@ fun FirstStartScreen(
                                 onOpenLanguageSheet = { showLanguageSheet = true },
                                 onSafeClick = safeClick
                             )
+                            OnboardingStep.ImportProfile -> StepImportProfileDesign(
+                                useOneUi = useOneUi,
+                                cardShape = cardShape,
+                                cardBorder = cardBorder,
+                                bubbleColor = bubbleColor,
+                                onOpenPreferenceProfilesSheet = { showPreferenceProfilesSheet = true },
+                                onSafeClick = safeClick
+                            )
                             OnboardingStep.DisplayMode -> StepDisplayModeDesign(useOneUi = useOneUi)
                             OnboardingStep.Location -> StepLocationPermissionDesign()
                             OnboardingStep.Notifications -> StepNotificationsPermissionDesign()
@@ -567,6 +589,29 @@ fun FirstStartScreen(
                 ) {
                     Text(
                         text = stringResource(R.string.onboarding_quick_configuration),
+                        fontSize = sizing.text(16.sp),
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            } else if (currentStepKind == OnboardingStep.ImportProfile) {
+                Spacer(modifier = Modifier.height(sizing.spacing(10.dp)))
+                OutlinedButton(
+                    onClick = {
+                        safeClick("onboarding_skip_customization") {
+                            isQuickSetup = true
+                            maxUnlockedStep = 1
+                            pendingStep = 1
+                            coroutineScope.launch { pagerState.animateScrollToPage(1) }
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = sizing.component(52.dp)),
+                    shape = RoundedCornerShape(28.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
+                ) {
+                    Text(
+                        text = stringResource(R.string.onboarding_import_profile_skip_action),
                         fontSize = sizing.text(16.sp),
                         fontWeight = FontWeight.Medium
                     )
@@ -809,7 +854,134 @@ fun FirstStartScreen(
         PreferenceProfilesSheet(
             onDismiss = { showPreferenceProfilesSheet = false },
             sheetState = sheetState,
-            useOneUi = useOneUi
+            useOneUi = useOneUi,
+            onProfileApplied = {
+                if (steps.getOrNull(currentStep) == OnboardingStep.ImportProfile) {
+                    showSkipAfterProfileDialog = true
+                }
+            }
+        )
+    }
+    if (showSkipAfterProfileDialog) {
+        AlertDialog(
+            onDismissRequest = { showSkipAfterProfileDialog = false },
+            title = {
+                Text(
+                    text = stringResource(R.string.onboarding_import_profile_applied_title),
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(stringResource(R.string.onboarding_import_profile_applied_desc))
+            },
+            shape = cardShape,
+            containerColor = MaterialTheme.colorScheme.surface,
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showSkipAfterProfileDialog = false
+                        isQuickSetup = true
+                        maxUnlockedStep = 1
+                        pendingStep = 1
+                        coroutineScope.launch { pagerState.animateScrollToPage(1) }
+                    }
+                ) {
+                    Text(stringResource(R.string.onboarding_import_profile_skip_action), fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showSkipAfterProfileDialog = false
+                    }
+                ) {
+                    Text(stringResource(R.string.common_continue), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        )
+    }
+}
+
+// ==========================================
+// --- ÉTAPE IMPORT PROFIL DE PRÉFÉRENCES ---
+// ==========================================
+@Composable
+fun StepImportProfileDesign(
+    useOneUi: Boolean,
+    cardShape: Shape,
+    cardBorder: BorderStroke?,
+    bubbleColor: Color,
+    onOpenPreferenceProfilesSheet: () -> Unit,
+    onSafeClick: SafeClick
+) {
+    val sizing = LocalGeoTowerUiStyle.current.sizing
+    val context = LocalContext.current
+    val activeProfile = remember { PreferenceProfileManager.activeProfile(context) }
+
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+        Spacer(modifier = Modifier.height(sizing.spacing(16.dp)))
+        Icon(
+            imageVector = Icons.Default.FileUpload,
+            contentDescription = null,
+            modifier = Modifier.size(sizing.component(80.dp)),
+            tint = MaterialTheme.colorScheme.primary
+        )
+        Spacer(modifier = Modifier.height(sizing.spacing(24.dp)))
+
+        Text(
+            text = stringResource(R.string.onboarding_import_profile_title),
+            style = sizing.textStyle(MaterialTheme.typography.headlineMedium),
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center
+        )
+        Spacer(modifier = Modifier.height(sizing.spacing(8.dp)))
+        Text(
+            text = stringResource(R.string.onboarding_import_profile_desc),
+            textAlign = TextAlign.Center,
+            style = sizing.textStyle(MaterialTheme.typography.bodyLarge),
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        Spacer(modifier = Modifier.height(sizing.spacing(28.dp)))
+
+        Surface(
+            onClick = { onSafeClick("onboarding_import_profile_open_sheet") { onOpenPreferenceProfilesSheet() } },
+            color = if (useOneUi) bubbleColor else Color.Transparent,
+            border = cardBorder,
+            shape = cardShape,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(sizing.spacing(16.dp)),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.preference_profiles_title),
+                        style = sizing.textStyle(MaterialTheme.typography.titleMedium),
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = stringResource(R.string.onboarding_import_profile_active_label, activeProfile.name),
+                        style = sizing.textStyle(MaterialTheme.typography.bodySmall),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(sizing.spacing(24.dp)))
+
+        PermissionDetailItem(
+            icon = Icons.Default.Check,
+            title = stringResource(R.string.onboarding_import_profile_note_title),
+            description = stringResource(R.string.onboarding_import_profile_note_desc)
         )
     }
 }

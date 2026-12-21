@@ -66,4 +66,45 @@ class ChangesClusteringTest {
         assertEquals(1, items.size)
         assertTrue(items.single().isSpatialCluster())
     }
+
+    @Test
+    fun `active operator filter hides non-matching operators on multi-operator site`() {
+        val multiOpPoint = ChangeMapPoint(
+            supportId = "2001",
+            latitude = 48.8566,
+            longitude = 2.3522,
+            department = "75",
+            address = "2 Rue Test",
+            changes = listOf(
+                ChangeDetailItem(stationId = "STA_O", code = "SYSTEM_ADDED", op = "ORANGE", system = "NR 3500"),
+                ChangeDetailItem(stationId = "STA_S", code = "SYSTEM_ADDED", op = "SFR", system = "LTE 1800")
+            )
+        )
+        val filter = ChangesFilterState(operators = setOf("ORANGE"))
+
+        assertTrue(ChangesFilterHelper.matches(multiOpPoint, filter))
+        assertEquals(listOf("ORANGE"), ChangesFilterHelper.matchingOperators(multiOpPoint, filter))
+
+        val clustered = clusterChangePoints(listOf(multiOpPoint), zoom = 14.0, filter = filter)
+        assertEquals(1, clustered.size)
+        assertEquals(listOf("ORANGE"), clustered.single().operators)
+        // Le point complet est conservé pour permettre l'affichage grisé dans la fiche
+        assertEquals(2, clustered.single().points.single().changes.size)
+    }
+
+    @Test
+    fun `groupChanges keeps non-matching changes after matching ones`() {
+        val changes = listOf(
+            ChangeDetailItem(stationId = "STA_S", code = "SYSTEM_ADDED", op = "SFR", system = "LTE 1800"),
+            ChangeDetailItem(stationId = "STA_O", code = "SYSTEM_ADDED", op = "ORANGE", system = "NR 3500")
+        )
+        val filter = ChangesFilterState(operators = setOf("ORANGE"))
+
+        val grouped = groupChanges(changes, filter)
+        assertEquals(2, grouped.size)
+        assertEquals("ORANGE", grouped[0].op)
+        assertTrue(grouped[0].matchesFilter)
+        assertEquals("SFR", grouped[1].op)
+        assertFalse(grouped[1].matchesFilter)
+    }
 }

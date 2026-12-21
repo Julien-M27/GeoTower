@@ -369,6 +369,80 @@ class PreferenceProfileManagerTest {
             PreferenceProfileManager.isProfileQrSupported(oversizedProfile, baseProfile)
         )
     }
+
+    @Test
+    fun realAppFactoryDefaultsProduceZeroDiffs() {
+        val baseDefaults = PreferenceProfileManager.factoryDefaultValues()
+        val realDefaults = mapOf(
+            "display_style" to PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, AppConfig.DISPLAY_STYLE_AUTO),
+            AppConfig.PREF_SHOW_AZIMUTH_CONES to PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, AppConfig.DEFAULT_SHOW_AZIMUTH_CONES),
+            AppConfig.PREF_SHOW_RADIO_SITES to PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, false),
+            AppConfig.PREF_MAP_LOCATION_ZOOM to PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, AppConfig.DEFAULT_MAP_LOCATION_ZOOM),
+            AppConfig.PREF_MAP_CLUSTER_STRENGTH to PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, AppConfig.DEFAULT_MAP_CLUSTER_STRENGTH),
+            AppLogoDrawingResources.PREF_KEY to PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, AppLogoDrawingResources.AUTO),
+            "enable_live_notifications" to PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, false),
+            AppConfig.PREF_HOME_HELP_POSITION to PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, AppConfig.DEFAULT_HOME_HELP_POSITION),
+            "home_logo_choice" to PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, "app"),
+            AppConfig.PREF_SELECTED_OPERATORS to PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING_SET, OperatorColors.defaultVisibleKeys),
+            AppConfig.PREF_MOBILE_TECHNOLOGY_ONLY to PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, MobileTechnologyOnly.NONE.preferenceValue),
+            "pages_order" to PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, HomePrefs.DEFAULT_PAGES_ORDER),
+            "nearby_order" to PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, "search,sites"),
+            "compass_order" to PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, "location,gps,accuracy"),
+            "show_compass_page" to PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, false),
+            "show_fh_map_page" to PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, false),
+            "show_fh_links" to PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, false),
+            AppConfig.PREF_LOGO_MATERIAL_WAVES to PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true),
+            "coverage_default_quality" to PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, 1),
+            "coverage_default_obstacles" to PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true),
+            "coverage_default_tilt" to PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, 5),
+            "scrollbar_page_home" to PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, false),
+            "scroll_top_page_nearby" to PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true),
+            "scroll_bottom_page_nearby" to PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true),
+            "page_site_status_simple" to PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, false),
+            "page_site_operator_simple" to PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true),
+            ScreenPageTarget.GLOBAL.prefKey to PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, TechFrequencyOrder.DESCENDING.id),
+            ScreenPageTarget.SITE_DETAIL.prefKey to PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, "global")
+        )
+
+        val diff = PreferenceProfileManager.diffValues(baseDefaults, realDefaults)
+        assertTrue("Expected zero diffs for real app defaults, but got: $diff", diff.isEmpty())
+    }
+
+    @Test
+    fun modifyingAndRevertingToDefaultProducesZeroDiffs() {
+        val baseDefaults = PreferenceProfileManager.factoryDefaultValues()
+        val modified = baseDefaults.toMutableMap().apply {
+            put("theme_mode", PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, 2))
+            put(AppConfig.PREF_MAP_LOCATION_ZOOM, PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, 12))
+            put("show_compass_page", PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true))
+        }
+        assertEquals(3, PreferenceProfileManager.diffValues(baseDefaults, modified).size)
+
+        val reverted = modified.toMutableMap().apply {
+            put("theme_mode", PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, 0))
+            put(AppConfig.PREF_MAP_LOCATION_ZOOM, PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, AppConfig.DEFAULT_MAP_LOCATION_ZOOM))
+            put("show_compass_page", PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, false))
+        }
+        assertTrue(
+            "Reverting modified settings back to defaults must produce zero diffs",
+            PreferenceProfileManager.diffValues(baseDefaults, reverted).isEmpty()
+        )
+    }
+
+    @Test
+    fun excludedInternalKeysAndHiddenSitesDoNotTriggerProfileDiff() {
+        val baseDefaults = PreferenceProfileManager.factoryDefaultValues()
+        val valuesWithInternalKeys = mapOf(
+            "hidden_sites_v1" to PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, "[{\"physicalSiteKey\":\"123\"}]"),
+            AppConfig.PREF_PREVIOUS_NAV_MODE to PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, 1),
+            "page_customization_visits_nearby" to PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, 5),
+            "page_customization_hint_shown_nearby" to PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
+        )
+        assertTrue(
+            "Internal keys and hidden_sites_v1 must not trigger profile diffs",
+            PreferenceProfileManager.diffValues(baseDefaults, valuesWithInternalKeys).isEmpty()
+        )
+    }
 }
 
 

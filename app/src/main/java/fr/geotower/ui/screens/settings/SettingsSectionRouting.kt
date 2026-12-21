@@ -20,10 +20,25 @@ internal object SettingsSectionIds {
      * Maps public/deep-link section names to their current visual section.
      * Keep the legacy names stable: notifications and old shortcuts already use them.
      */
+    fun deepLinkName(sectionId: Int): String? = when (sectionId) {
+        APPEARANCE -> "appearance"
+        MAPPING -> "mapping"
+        GENERAL -> "general"
+        PAGES -> "pages"
+        TRACKING -> "tracking"
+        SYSTEM -> "system"
+        DATA -> "data"
+        else -> null
+    }
+
     fun forDeepLink(section: String?): Int? = when (section) {
-        "offline_maps" -> MAPPING
-        "database", "db_mobile", "db_mobile_fr", "db_mobile_ca", "db_radio", "db_enb", "db_outages", "db_local_build", "app_update", "db_app_update" -> DATA
-        "background_disclosure", "garmin", "garmin_companion" -> SYSTEM
+        "appearance" -> APPEARANCE
+        "mapping", "offline_maps" -> MAPPING
+        "general" -> GENERAL
+        "pages" -> PAGES
+        "tracking" -> TRACKING
+        "data", "database", "db_mobile", "db_mobile_fr", "db_mobile_ca", "db_radio", "db_enb", "db_outages", "db_local_build", "app_update", "db_app_update" -> DATA
+        "system", "background_disclosure", "garmin", "garmin_companion" -> SYSTEM
         else -> null
     }
 }

@@ -41,6 +41,7 @@ import androidx.navigation.NavController
 import fr.geotower.R
 import fr.geotower.data.AnfrRepository
 import fr.geotower.data.RadioRepository
+import fr.geotower.ui.adaptive.LocalGeoTowerAdaptiveInfo
 import fr.geotower.ui.components.GeoTowerBreadcrumbItem
 import fr.geotower.ui.components.GeoTowerSplitNavigationBreadcrumbBar
 import fr.geotower.ui.screens.coverage.TheoreticalCoverageScreen
@@ -89,14 +90,20 @@ fun SupportSiteWrapperScreen(
     // réécrit `clicked_lat`/`clicked_lon`. Le refaire ici doublait la requête la plus lourde de
     // l'ouverture d'une fiche et ajoutait un second écran de chargement.
     var selectedSiteId by rememberSaveable { mutableStateOf<String?>(null) }
-    var selectedSidePane by remember { mutableStateOf<SiteDetailSidePane?>(null) }
+    var selectedSidePane by rememberSaveable { mutableStateOf<SiteDetailSidePane?>(null) }
     val splitDisplay = splitDisplayEnabled()
+    val adaptiveInfo = LocalGeoTowerAdaptiveInfo.current
+    val preferredLeftFraction = if (adaptiveInfo.isBookPosture || adaptiveInfo.isSeparatingFold) {
+        adaptiveInfo.preferredLeftPaneFraction(0.5f)
+    } else {
+        0.5f
+    }
 
     val canOpenSiteSplit = splitDisplay && !isSplitScreen
     val isSplitActive = canOpenSiteSplit && selectedSiteId != null
     val isSiteToolSplitActive = isSplitActive && selectedSidePane != null
     val leftWidthFraction by animateFloatAsState(
-        targetValue = if (isSplitActive) 0.5f else 1f,
+        targetValue = if (isSplitActive) preferredLeftFraction else 1f,
         animationSpec = tween(durationMillis = 400, easing = FastOutSlowInEasing),
         label = "split_screen_anim"
     )
@@ -254,13 +261,19 @@ fun NearEmittersSupportWrapperScreen(
     radioRepository: RadioRepository
 ) {
     val splitDisplay = splitDisplayEnabled()
+    val adaptiveInfo = LocalGeoTowerAdaptiveInfo.current
+    val preferredLeftFraction = if (adaptiveInfo.isBookPosture || adaptiveInfo.isSeparatingFold) {
+        adaptiveInfo.preferredLeftPaneFraction(0.5f)
+    } else {
+        0.5f
+    }
     var selectedSupportId by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedSupportOperatorKey by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedSiteId by rememberSaveable { mutableStateOf<String?>(null) }
-    var selectedSidePane by remember { mutableStateOf<SiteDetailSidePane?>(null) }
+    var selectedSidePane by rememberSaveable { mutableStateOf<SiteDetailSidePane?>(null) }
     val isSplitActive = splitDisplay && selectedSupportId != null
     val leftWidthFraction by animateFloatAsState(
-        targetValue = if (isSplitActive) 0.5f else 1f,
+        targetValue = if (isSplitActive) preferredLeftFraction else 1f,
         animationSpec = tween(durationMillis = 400, easing = FastOutSlowInEasing),
         label = "near_support_split_anim"
     )
@@ -441,10 +454,16 @@ fun SiteDetailToolWrapperScreen(
     applyMapFilters: Boolean = false
 ) {
     val splitDisplay = splitDisplayEnabled()
-    var selectedSidePane by remember(antennaId) { mutableStateOf<SiteDetailSidePane?>(null) }
+    val adaptiveInfo = LocalGeoTowerAdaptiveInfo.current
+    val preferredLeftFraction = if (adaptiveInfo.isBookPosture || adaptiveInfo.isSeparatingFold) {
+        adaptiveInfo.preferredLeftPaneFraction(0.5f)
+    } else {
+        0.5f
+    }
+    var selectedSidePane by rememberSaveable(antennaId) { mutableStateOf<SiteDetailSidePane?>(null) }
     val isSplitActive = splitDisplay && selectedSidePane != null
     val siteWidthFraction by animateFloatAsState(
-        targetValue = if (isSplitActive) 0.5f else 1f,
+        targetValue = if (isSplitActive) preferredLeftFraction else 1f,
         animationSpec = tween(durationMillis = 400, easing = FastOutSlowInEasing),
         label = "site_tool_split_anim"
     )

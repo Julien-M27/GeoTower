@@ -30,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,7 +70,7 @@ fun PhotoReportDialog(
     val dialogShape = RoundedCornerShape(sizing.component(18.dp))
 
     var selectedReason by remember { mutableStateOf(SignalQuestPhotoReportReasons.ordered.first()) }
-    var description by remember { mutableStateOf("") }
+    var description by rememberSaveable { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
 
     val txtSent = stringResource(R.string.appstrings_photo_report_sent)

@@ -2,6 +2,7 @@ package fr.geotower.utils
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -119,6 +120,12 @@ object AppConfig {
     const val DEFAULT_BOTTOM_NAV_OPACITY = 100
     val bottomNavOpacity = mutableIntStateOf(DEFAULT_BOTTOM_NAV_OPACITY)
 
+    // Côté de la barre verticale sur grand écran (foldable déplié, tablette, bureau)
+    const val PREF_NAV_RAIL_SIDE = "nav_rail_side"
+    const val NAV_RAIL_SIDE_LEFT = 0
+    const val NAV_RAIL_SIDE_RIGHT = 1
+    val navRailSide = mutableIntStateOf(NAV_RAIL_SIDE_LEFT)
+
     /**
      * Progression d'opacité normalisée entre 0f et 1f pour les éléments flottants de l'UI.
      * N'est active que si le mode barre de navigation inférieure est activé. Sinon, 1f (opaque).
@@ -230,12 +237,14 @@ object AppConfig {
 
     // --- Apparence ---
     const val PREF_LOGO_MATERIAL_WAVES = "logo_material_waves"
+    fun defaultThemeMode(sdkInt: Int = Build.VERSION.SDK_INT): Int =
+        if (sdkInt == 0 || sdkInt >= Build.VERSION_CODES.Q) 0 else 1
     var themeMode = mutableIntStateOf(0)
     var isOledMode = mutableStateOf(true)
     var isBlurEnabled = mutableStateOf(true)
     var colorPalette = mutableStateOf(DEFAULT_COLOR_PALETTE)
     var appLogoDrawingChoice = mutableStateOf(AppLogoDrawingResources.AUTO)
-    var isLogoMaterialWavesEnabled = mutableStateOf(false)
+    var isLogoMaterialWavesEnabled = mutableStateOf(true)
 
     // Style d'affichage des fiches : plein écran, ou fractionné (le contexte reste à gauche, le
     // détail s'ouvre à droite). Tant que l'utilisateur n'a rien choisi dans les réglages, on reste
@@ -395,7 +404,7 @@ object AppConfig {
     var showTechno4G = mutableStateOf(true)
     var showTechno5G = mutableStateOf(true)
     var showTechnoFH = mutableStateOf(true)
-    var showFhLinks = mutableStateOf(true)
+    var showFhLinks = mutableStateOf(false)
     var mobileTechnologyOnly = mutableStateOf(MobileTechnologyOnly.NONE)
 
     // --- FILTRES : FRÉQUENCES ---
@@ -669,7 +678,7 @@ object AppConfig {
         showTechno4G.value = MapDisplayPrefs.showTechno4G.read(prefs)
         showTechno5G.value = MapDisplayPrefs.showTechno5G.read(prefs)
         showTechnoFH.value = MapDisplayPrefs.showTechnoFh.read(prefs)
-        showFhLinks.value = prefs.getBoolean("show_fh_links", true)
+        showFhLinks.value = prefs.getBoolean("show_fh_links", false)
         mobileTechnologyOnly.value = MobileTechnologyOnly.fromPreferenceValue(
             MapDisplayPrefs.mobileTechnologyOnly.read(prefs)
         )
@@ -1016,6 +1025,12 @@ object AppConfig {
         prefs.edit().putInt(PREF_BOTTOM_NAV_OPACITY, clamped).apply()
     }
 
+    fun setNavRailSide(prefs: SharedPreferences, side: Int) {
+        val normalized = if (side == NAV_RAIL_SIDE_RIGHT) NAV_RAIL_SIDE_RIGHT else NAV_RAIL_SIDE_LEFT
+        navRailSide.intValue = normalized
+        prefs.edit().putInt(PREF_NAV_RAIL_SIDE, normalized).apply()
+    }
+
     fun normalizeMoreOrder(order: List<String>): List<String> {
         val currentTabs = bottomNavTabs.value
         val allowedElements = allAvailableMoreElements.filter { it == "logo" || it !in currentTabs }
@@ -1213,7 +1228,7 @@ object AppConfig {
         appLogoDrawingChoice.value = AppLogoDrawingResources.normalize(
             prefs.getString(AppLogoDrawingResources.PREF_KEY, AppLogoDrawingResources.AUTO)
         )
-        isLogoMaterialWavesEnabled.value = prefs.getBoolean(PREF_LOGO_MATERIAL_WAVES, false)
+        isLogoMaterialWavesEnabled.value = prefs.getBoolean(PREF_LOGO_MATERIAL_WAVES, true)
         //Statut
         shareSiteStatus.value = prefs.getBoolean("share_site_status", true)
         shareSiteSpeedtest.value = prefs.getBoolean("share_site_speedtest", true) // 🚨 NEW
@@ -1243,6 +1258,11 @@ object AppConfig {
         val savedNavTabs = prefs.getString(PREF_BOTTOM_NAV_TABS, DEFAULT_BOTTOM_NAV_TABS) ?: DEFAULT_BOTTOM_NAV_TABS
         bottomNavTabs.value = normalizeBottomNavTabs(savedNavTabs.split(",").filter { it.isNotBlank() })
         bottomNavOpacity.intValue = prefs.getInt(PREF_BOTTOM_NAV_OPACITY, DEFAULT_BOTTOM_NAV_OPACITY).coerceIn(0, 100)
+        navRailSide.intValue = if (prefs.getInt(PREF_NAV_RAIL_SIDE, NAV_RAIL_SIDE_LEFT) == NAV_RAIL_SIDE_RIGHT) {
+            NAV_RAIL_SIDE_RIGHT
+        } else {
+            NAV_RAIL_SIDE_LEFT
+        }
 
         // Menu « Plus » pour le mode barre inférieure
         val rawSavedMoreOrder = prefs.getString(PREF_MORE_ORDER, null)

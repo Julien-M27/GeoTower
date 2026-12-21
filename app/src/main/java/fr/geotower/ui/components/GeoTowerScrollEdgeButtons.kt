@@ -11,6 +11,9 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -44,6 +47,17 @@ import kotlin.math.abs
 /** Marge basse par défaut de la pastille, au-dessus du bord inférieur du conteneur. */
 private val DefaultBottomPadding = 24.dp
 
+@Composable
+private fun defaultScrollEdgeBottomPadding(): Dp {
+    val bottomBarPadding = LocalGeoTowerBottomBarPadding.current
+    val systemNavBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    return if (bottomBarPadding > 0.dp) {
+        maxOf(bottomBarPadding, systemNavBarPadding) + 16.dp
+    } else {
+        DefaultBottomPadding
+    }
+}
+
 /**
  * Pastille flottante « haut de page / bas de page », pilotée par les réglages de la page
  * ([PageScrollPrefs.Aid.TOP] et [PageScrollPrefs.Aid.BOTTOM], réglables indépendamment).
@@ -66,7 +80,7 @@ fun BoxScope.PageScrollEdgeButtons(
     scrollState: ScrollState,
     modifier: Modifier = Modifier,
     alignment: Alignment = Alignment.BottomCenter,
-    bottomPadding: Dp = DefaultBottomPadding
+    bottomPadding: Dp = defaultScrollEdgeBottomPadding()
 ) {
     val showTop = PageScrollPrefs.isEnabled(PageScrollPrefs.Aid.TOP, page)
     val showBottom = PageScrollPrefs.isEnabled(PageScrollPrefs.Aid.BOTTOM, page)
@@ -100,7 +114,7 @@ fun BoxScope.PageScrollEdgeButtons(
     listState: LazyListState,
     modifier: Modifier = Modifier,
     alignment: Alignment = Alignment.BottomCenter,
-    bottomPadding: Dp = DefaultBottomPadding
+    bottomPadding: Dp = defaultScrollEdgeBottomPadding()
 ) {
     val showTop = PageScrollPrefs.isEnabled(PageScrollPrefs.Aid.TOP, page)
     val showBottom = PageScrollPrefs.isEnabled(PageScrollPrefs.Aid.BOTTOM, page)

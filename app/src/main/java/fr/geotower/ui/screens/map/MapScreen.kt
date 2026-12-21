@@ -1,4 +1,4 @@
-package fr.geotower.ui.screens.map
+﻿package fr.geotower.ui.screens.map
 
 import android.Manifest
 import android.content.Context
@@ -2269,7 +2269,7 @@ fun MapScreen(
     var plannerApproachLoading by remember { mutableStateOf(false) }
     // La note se saisit en mémoire et n'est écrite qu'en fermant la feuille : `savePlan` réécrit le
     // fichier de TOUS les trajets, et le faire à chaque frappe se sentirait au clavier.
-    var tripArrivalNote by remember { mutableStateOf("") }
+    var tripArrivalNote by rememberSaveable { mutableStateOf("") }
     // Étapes déjà annoncées pendant ce suivi : repasser devant un pylône ne doit pas relancer la
     // proposition en boucle, et une étape décochée à la main peut au contraire la mériter à nouveau.
     val tripAnnouncedSteps = remember { mutableSetOf<Int>() }
@@ -7252,7 +7252,9 @@ fun MapScreen(
         // la toolbox se dépliant à gauche (< 640dp), la boussole reste proprement sous le filtre.
         val useCompactCompassPlacement = containerMaxHeight < 420.dp
         val showCompassInMapHeader = showCompass && AppConfig.hasCompass.value &&
-            (isStatsFilterMode || (isLandscapeLayout && !isPlannerMode))
+            (isStatsFilterMode || isAdminAreaStatsMode || (isLandscapeLayout && !isPlannerMode))
+        val navRailEndPadding = fr.geotower.ui.components.LocalGeoTowerNavRailEndPadding.current
+        val placeToolboxLeftOfLocation = navRailEndPadding > 0.dp
         val compassEndPadding by animateDpAsState(
             targetValue = if (isLandscapeLayout && !useCompactCompassPlacement) {
                 (maxWidth * 0.12f).coerceIn(sizing.spacing(144.dp), sizing.spacing(320.dp))
@@ -8156,7 +8158,7 @@ fun MapScreen(
                         // sert la tournée, et son en-tête doit le dire.
                         Text(
                             text = when {
-                                isStatsFilterMode -> stringResource(R.string.appstrings_stats_title)
+                                isStatsFilterMode || isAdminAreaStatsMode -> stringResource(R.string.nav_stats_map)
                                 isPlannerMode -> txtTripMapTitle
                                 else -> txtMapTitle
                             },
@@ -8534,43 +8536,8 @@ fun MapScreen(
             }
         }
 
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                // Même raison que la colonne d'infos : la barre du planificateur tient toute la
-                // largeur du bas, ces boutons passeraient dessous.
-                .padding(bottom = mapBottomControlsBasePadding + plannerLift, end = sizing.spacing(16.dp))
-                .then(if (applyNavBarsPadding) Modifier.navigationBarsPadding() else Modifier)
-                // Sert d'ancre au repère de position pendant le suivi : il se pose à la hauteur de
-                // ces boutons plutôt qu'à une fraction d'écran choisie au hasard.
-                .onGloballyPositioned {
-                    navAnchorYPx = (it.positionInRoot().y + it.size.height / 2f).toInt()
-                },
-            horizontalAlignment = Alignment.End,
-            verticalArrangement = Arrangement.spacedBy(sizing.spacing(if (containerMaxHeight < 440.dp) 12.dp else 16.dp))
-        ) {
-            if (showCompactCompass && !isComparatorSelectionMode) {
-                Box(
-                    modifier = Modifier
-                        .size(mapControlButtonDiameter)
-                        .then(recordCompassBounds)
-                ) {
-                    if (!hideCompassForToolbox) {
-                        MapCompassButton(
-                            azimuth = azimuth,
-                            mapOrientation = { mapOrientationState.floatValue },
-                            followActive = if (tripMode == TRIP_MODE_FOLLOW) !navNorthUp else followOrientation,
-                            onToggleFollow = if (PowerProfile.isEco) null else toggleFollowOrientation,
-                            modifier = Modifier.fillMaxSize()
-                        ) {
-                            safeClick { resetMapOrientation() }
-                        }
-                    }
-                }
-            }
-
-            if (showToolbox && !isPlannerMode && !isComparatorSelectionMode && !isSharedPhotoSelectionMode && !isStatsFilterMode && !isAdminAreaStatsMode) {
-                val toolboxContent: @Composable () -> Unit = {
+        val canShowToolbox = showToolbox && !isPlannerMode && !isComparatorSelectionMode && !isSharedPhotoSelectionMode && !isStatsFilterMode && !isAdminAreaStatsMode
+        val toolboxContent: @Composable () -> Unit = {
                     val toolboxOverlapsTopLeft = toolboxExpandsLeft &&
                         shareBoundsInRoot != null &&
                         toolboxBoundsInRoot != null &&
@@ -8665,7 +8632,44 @@ fun MapScreen(
                     }
                 }
 
-                if (toolboxExpandsLeft && isSearchActive && !(isToolboxExpanded && containerMaxWidth < 560.dp)) {
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                // Même raison que la colonne d'infos : la barre du planificateur tient toute la
+                // largeur du bas, ces boutons passeraient dessous.
+                .padding(bottom = mapBottomControlsBasePadding + plannerLift, end = sizing.spacing(16.dp))
+                .then(if (applyNavBarsPadding) Modifier.navigationBarsPadding() else Modifier)
+                // Sert d'ancre au repère de position pendant le suivi : il se pose à la hauteur de
+                // ces boutons plutôt qu'à une fraction d'écran choisie au hasard.
+                .onGloballyPositioned {
+                    navAnchorYPx = (it.positionInRoot().y + it.size.height / 2f).toInt()
+                },
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(sizing.spacing(if (containerMaxHeight < 440.dp) 12.dp else 16.dp))
+        ) {
+            if (showCompactCompass && !isComparatorSelectionMode) {
+                Box(
+                    modifier = Modifier
+                        .size(mapControlButtonDiameter)
+                        .then(recordCompassBounds)
+                ) {
+                    if (!hideCompassForToolbox) {
+                        MapCompassButton(
+                            azimuth = azimuth,
+                            mapOrientation = { mapOrientationState.floatValue },
+                            followActive = if (tripMode == TRIP_MODE_FOLLOW) !navNorthUp else followOrientation,
+                            onToggleFollow = if (PowerProfile.isEco) null else toggleFollowOrientation,
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            safeClick { resetMapOrientation() }
+                        }
+                    }
+                }
+            }
+
+
+                if (canShowToolbox && !placeToolboxLeftOfLocation) {
+                    if (toolboxExpandsLeft && isSearchActive && !(isToolboxExpanded && containerMaxWidth < 560.dp)) {
                     // Paysage court : la barre vit en bas, mais la liste s'ouvre SOUS elle comme
                     // partout ailleurs. Les deux tiennent dans une colonne à elles, sans
                     // espacement propre et avec l'écart porté par la liste : une fois celle-ci
@@ -8723,10 +8727,10 @@ fun MapScreen(
                             )
                         }
                     }
-                } else {
+                } else if (!placeToolboxLeftOfLocation) {
                     toolboxContent()
                 }
-            }
+                }
 
             if (showZoomBtns) {
                 val zoomControlShape = RoundedCornerShape(mapControlButtonDiameter / 2f)
@@ -8797,7 +8801,8 @@ fun MapScreen(
                 }
             }
 
-            if (showLocationBtn && canUseMapLocation) {
+            val showLocateControl = showLocationBtn && canUseMapLocation
+            if (showLocateControl) {
                     val isLocTracking = isTrackingActive || (tripMode == TRIP_MODE_FOLLOW && navCameraLocked)
                     Surface(
                         onClick = {
@@ -8938,6 +8943,20 @@ fun MapScreen(
                             )
                         }
                     }
+            }
+        }
+
+        if (canShowToolbox && placeToolboxLeftOfLocation) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(
+                        bottom = mapBottomControlsBasePadding + plannerLift,
+                        end = sizing.spacing(16.dp) + mapControlButtonDiameter + sizing.spacing(12.dp)
+                    )
+                    .then(if (applyNavBarsPadding) Modifier.navigationBarsPadding() else Modifier)
+            ) {
+                toolboxContent()
             }
         }
 

@@ -15,12 +15,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import fr.geotower.ui.adaptive.LocalGeoTowerAdaptiveInfo
 
 private const val LARGE_SCREEN_MIN_DIMENSION_DP = 600
 
@@ -31,13 +33,15 @@ fun ResponsiveDualPaneLayout(
     content: @Composable (isExpanded: Boolean, isSidebarVisible: Boolean, onToggleSidebar: () -> Unit) -> Unit
 ) {
     val configuration = LocalConfiguration.current
-    var isSidebarVisible by remember { mutableStateOf(true) }
+    val adaptiveInfo = LocalGeoTowerAdaptiveInfo.current
+    var isSidebarVisible by rememberSaveable { mutableStateOf(true) }
 
     // La barre latérale fera 30%, MAIS jamais moins de 225dp
     val fullSidebarWidth = androidx.compose.ui.unit.max(225.dp, (configuration.screenWidthDp * 0.3f).dp)
 
     // ✅ CORRECTION : On utilise la configuration pour savoir si on est sur tablette (plus besoin de BoxWithConstraints)
-    val isExpanded = minOf(configuration.screenWidthDp, configuration.screenHeightDp) >= LARGE_SCREEN_MIN_DIMENSION_DP
+    val isExpanded = adaptiveInfo.supportsSplitPane ||
+        minOf(configuration.screenWidthDp, configuration.screenHeightDp) >= LARGE_SCREEN_MIN_DIMENSION_DP
 
     Box(modifier = modifier.fillMaxSize()) {
         if (isExpanded) {

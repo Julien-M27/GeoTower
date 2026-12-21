@@ -22,7 +22,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -48,12 +50,17 @@ import java.util.Locale
 @Composable
 fun ChangeDetailSheet(
     point: ChangeMapPoint,
+    filterState: ChangesFilterState = ChangesFilterState(),
+    onSheetHeightChanged: ((Int) -> Unit)? = null,
     onDismiss: () -> Unit,
     onOpenSupportDetail: ((String) -> Unit)? = null
 ) {
     val context = LocalContext.current
+    val density = LocalDensity.current
     val sizing = LocalGeoTowerUiStyle.current.sizing
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val dragHandleExtraPx = with(density) { 48.dp.roundToPx() }
+    val navBarBottomPx = WindowInsets.navigationBars.getBottom(density)
 
     val repository = remember { AnfrRepository(RetrofitClient.apiService, context.applicationContext) }
     var resolvedAddress by remember(point) { mutableStateOf(point.address) }
@@ -106,6 +113,9 @@ fun ChangeDetailSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .onSizeChanged { size ->
+                    onSheetHeightChanged?.invoke(size.height + dragHandleExtraPx + navBarBottomPx)
+                }
                 .padding(horizontal = sizing.spacing(20.dp))
                 .padding(bottom = sizing.spacing(28.dp))
                 .verticalScroll(rememberScrollState())
@@ -174,9 +184,31 @@ fun ChangeDetailSheet(
                         val spec = OperatorColors.specForKey(key)
                         val color = spec?.let { Color(it.colorArgb) } ?: Color(ChangesMarkerPainter.fallbackColorFor(op))
                         val label = spec?.label ?: op
+                        val isOpMatching = filterState.isDefault || (
+                            filterState.operators.contains(key) &&
+                                point.changes.any { chg ->
+                                    ChangesFilterHelper.changeIncludesOperator(chg, key) &&
+                                        ChangesFilterHelper.matchesChange(chg, filterState)
+                                }
+                            )
+                        val pillBg = if (isOpMatching) {
+                            color.copy(alpha = 0.15f)
+                        } else {
+                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)
+                        }
+                        val dotColor = if (isOpMatching) {
+                            color
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                        }
+                        val textColor = if (isOpMatching) {
+                            MaterialTheme.colorScheme.onSurface
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+                        }
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = color.copy(alpha = 0.15f),
+                            color = pillBg,
                             border = null
                         ) {
                             Row(
@@ -187,14 +219,14 @@ fun ChangeDetailSheet(
                                     modifier = Modifier
                                         .size(sizing.component(8.dp))
                                         .clip(CircleShape)
-                                        .background(color)
+                                        .background(dotColor)
                                 )
                                 Spacer(modifier = Modifier.width(sizing.spacing(6.dp)))
                                 Text(
                                     text = label,
                                     style = sizing.textStyle(MaterialTheme.typography.labelSmall),
                                     fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    color = textColor
                                 )
                             }
                         }
@@ -204,7 +236,7 @@ fun ChangeDetailSheet(
             }
 
             // Liste de chaque changement (regroupés intelligemment par transition/opérateur pour éviter les doublons)
-            val groupedChanges = groupChanges(point.changes)
+            val groupedChanges = groupChanges(point.changes, filterState)
             val headerText = if (groupedChanges.size == point.changes.size) {
                 if (groupedChanges.size > 1) {
                     stringResource(R.string.changes_detail_recorded_plural, groupedChanges.size)
@@ -235,7 +267,7 @@ fun ChangeDetailSheet(
 
             Column(verticalArrangement = Arrangement.spacedBy(sizing.spacing(10.dp))) {
                 groupedChanges.forEach { change ->
-                    ChangeItemCard(change = change)
+                    ChangeItemCard(change = change, filterState = filterState)
                 }
             }
 
@@ -294,7 +326,8 @@ data class GroupedChangeItem(
     val movedMeters: Double?,
     val rawCount: Int,
     val distinctNowStatuses: List<String> = emptyList(),
-    val distinctWasStatuses: List<String> = emptyList()
+    val distinctWasStatuses: List<String> = emptyList(),
+    val matchesFilter: Boolean = true
 )
 
 private fun isActivationStatus(status: String?): Boolean {
@@ -330,18 +363,23 @@ private fun detectChangeCategory(item: ChangeDetailItem): String {
 /**
  * Regroupe les évolutions qui partagent la même catégorie d'action et le même opérateur sur le site.
  */
-fun groupChanges(changes: List<ChangeDetailItem>): List<GroupedChangeItem> {
+fun groupChanges(
+    changes: List<ChangeDetailItem>,
+    filterState: ChangesFilterState = ChangesFilterState()
+): List<GroupedChangeItem> {
     val map = linkedMapOf<String, MutableList<ChangeDetailItem>>()
     changes.forEach { item ->
         val cat = detectChangeCategory(item)
         val opKey = item.op?.trim()?.uppercase() ?: (item.ops?.sorted()?.joinToString(",") ?: "")
-        val key = "$cat|$opKey"
+        val itemMatches = ChangesFilterHelper.matchesChange(item, filterState)
+        val key = "$cat|$opKey|$itemMatches"
         map.getOrPut(key) { mutableListOf() }.add(item)
     }
 
     return map.values.map { list ->
         val first = list.first()
         val cat = detectChangeCategory(first)
+        val itemMatches = ChangesFilterHelper.matchesChange(first, filterState)
         val distinctSystems = mutableListOf<String>()
         val distinctNowStatuses = mutableListOf<String>()
         val distinctWasStatuses = mutableListOf<String>()
@@ -369,9 +407,10 @@ fun groupChanges(changes: List<ChangeDetailItem>): List<GroupedChangeItem> {
             movedMeters = first.movedMeters,
             rawCount = list.size,
             distinctNowStatuses = distinctNowStatuses,
-            distinctWasStatuses = distinctWasStatuses
+            distinctWasStatuses = distinctWasStatuses,
+            matchesFilter = itemMatches
         )
-    }
+    }.sortedByDescending { it.matchesFilter }
 }
 
 /**
@@ -441,8 +480,12 @@ fun sortSystemsByConfig(systems: List<String>): List<String> {
 }
 
 @Composable
-private fun ChangeItemCard(change: GroupedChangeItem) {
+private fun ChangeItemCard(
+    change: GroupedChangeItem,
+    filterState: ChangesFilterState
+) {
     val sizing = LocalGeoTowerUiStyle.current.sizing
+    val isDimmed = !change.matchesFilter
     val opName = formatOpName(change.op)
     val opsNames = change.ops?.map { formatOpName(it) }?.joinToString(", ")
 
@@ -514,7 +557,9 @@ private fun ChangeItemCard(change: GroupedChangeItem) {
     }
 
     // Couleurs alignées avec celles de statut de la fiche site (FrequencyStatusPalette / SiteStatusCard)
-    val titleColor = when {
+    val titleColor = if (isDimmed) {
+        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.58f)
+    } else when {
         isActivation -> FrequencyStatusPalette.InService // Vert (En service)
         isDeactivation || change.code == "SITE_REMOVED" || change.code == "SYSTEM_REMOVED" || change.code == "OPERATOR_REMOVED" -> Color(0xFFE53935) // Rouge (Suppression / Extinction / HS)
         change.code == "SITE_ADDED" || change.code == "SYSTEM_ADDED" || change.code == "OPERATOR_ADDED" -> FrequencyStatusPalette.Approved // Orange (Projet approuvé / Ajout)
@@ -531,7 +576,7 @@ private fun ChangeItemCard(change: GroupedChangeItem) {
 
     Surface(
         shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDimmed) 0.25f else 0.5f),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(sizing.spacing(12.dp))) {
@@ -544,13 +589,23 @@ private fun ChangeItemCard(change: GroupedChangeItem) {
                         modifier = Modifier
                             .size(sizing.component(34.dp))
                             .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                            .background(
+                                if (isDimmed) {
+                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceVariant
+                                }
+                            ),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             painter = painterResource(iconRes),
                             contentDescription = null,
-                            tint = Color.Black,
+                            tint = if (isDimmed) {
+                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                            } else {
+                                Color.Black
+                            },
                             modifier = Modifier.size(sizing.component(20.dp))
                         )
                     }
@@ -567,7 +622,7 @@ private fun ChangeItemCard(change: GroupedChangeItem) {
                     Text(
                         text = subtitle,
                         style = sizing.textStyle(MaterialTheme.typography.bodySmall),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (isDimmed) 0.50f else 1f)
                     )
                 }
             }
@@ -584,7 +639,7 @@ private fun ChangeItemCard(change: GroupedChangeItem) {
                     },
                     style = sizing.textStyle(MaterialTheme.typography.labelSmall),
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (isDimmed) 0.50f else 1f)
                 )
                 Spacer(modifier = Modifier.height(sizing.spacing(4.dp)))
                 FlowRow(
@@ -593,7 +648,8 @@ private fun ChangeItemCard(change: GroupedChangeItem) {
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     change.systems.forEach { sys ->
-                        FrequencyBadge(sys = sys, op = change.op)
+                        val sysDimmed = isDimmed || (!filterState.isDefault && !ChangesFilterHelper.matchesSystem(sys, filterState))
+                        FrequencyBadge(sys = sys, op = change.op, isDimmed = sysDimmed)
                     }
                 }
             }
@@ -602,22 +658,38 @@ private fun ChangeItemCard(change: GroupedChangeItem) {
 }
 
 @Composable
-private fun FrequencyBadge(sys: String, op: String?) {
+private fun FrequencyBadge(sys: String, op: String?, isDimmed: Boolean = false) {
     val sizing = LocalGeoTowerUiStyle.current.sizing
     val key = OperatorColors.keyFor(op ?: "") ?: op ?: ""
     val spec = OperatorColors.specForKey(key)
     val color = spec?.let { Color(it.colorArgb) } ?: MaterialTheme.colorScheme.primary
 
+    val bgColor = if (isDimmed) {
+        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)
+    } else {
+        color.copy(alpha = 0.12f)
+    }
+    val borderColor = if (isDimmed) {
+        MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
+    } else {
+        color.copy(alpha = 0.35f)
+    }
+    val textColor = if (isDimmed) {
+        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+    } else {
+        color
+    }
+
     Surface(
         shape = RoundedCornerShape(6.dp),
-        color = color.copy(alpha = 0.12f),
-        border = BorderStroke(1.dp, color.copy(alpha = 0.35f))
+        color = bgColor,
+        border = BorderStroke(1.dp, borderColor)
     ) {
         Text(
             text = sys,
             style = sizing.textStyle(MaterialTheme.typography.labelSmall),
             fontWeight = FontWeight.Bold,
-            color = color,
+            color = textColor,
             modifier = Modifier.padding(horizontal = sizing.spacing(8.dp), vertical = sizing.spacing(3.dp))
         )
     }

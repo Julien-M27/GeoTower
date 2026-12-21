@@ -380,7 +380,9 @@ fun HomeStatusBanners(
     val isCaMissing = caDbState == GeoTowerDatabaseValidator.LocalDatabaseState.MISSING
     val isFrInvalid = frDbState == GeoTowerDatabaseValidator.LocalDatabaseState.INVALID
     val isCaInvalid = caDbState == GeoTowerDatabaseValidator.LocalDatabaseState.INVALID
-    val effectiveDbMissing = isDbChecked && isFrMissing && isCaMissing
+    val isActiveFrMissing = !isCanadaActive && isFrMissing
+    val isActiveCaMissing = isCanadaActive && isCaMissing
+    val effectiveDbMissing = isDbChecked && (isActiveFrMissing || isActiveCaMissing)
     val effectiveDbInvalid = isDbChecked && (isFrInvalid || isCaInvalid)
     val effectiveUpdateAvailable = isUpdateAvailable || isFrUpdateAvailable || isCaUpdateAvailable
     val isDbUnavailable = effectiveDbMissing || effectiveDbInvalid
@@ -417,12 +419,14 @@ fun HomeStatusBanners(
             (currentWork?.tags?.none { it.startsWith("database_download_country_") } == true && isCanadaActive)
         )
     val isRebuildBanner = isRebuildOffer && effectiveUpdateAvailable && !effectiveDbMissing && !effectiveDbInvalid
+    val frBannerNeeded = isFrInvalid || isFrUpdateAvailable || isActiveFrMissing
+    val caBannerNeeded = isCaInvalid || isCaUpdateAvailable || isActiveCaMissing
     val databaseBannerTargetSection = when {
         isGeneratingDb -> "db_local_build"
         isDownloading -> if (isCurrentMobileCaDownload) "db_mobile_ca" else (currentWorkTarget?.let(::databaseSettingsSection) ?: "database")
         isRebuildBanner || (!isCanadaActive && AppConfig.dbForcedLocal()) -> "db_local_build"
-        (isCaInvalid || isCaUpdateAvailable) && !isFrInvalid && !isFrUpdateAvailable -> "db_mobile_ca"
-        (isFrInvalid || isFrUpdateAvailable) && !isCaInvalid && !isCaUpdateAvailable -> "db_mobile"
+        caBannerNeeded && !frBannerNeeded -> "db_mobile_ca"
+        frBannerNeeded && !caBannerNeeded -> "db_mobile"
         availableDatabaseUpdates.size == 1 ->
             databaseSettingsSection(availableDatabaseUpdates.first().target)
         else -> "database"
@@ -436,7 +440,13 @@ fun HomeStatusBanners(
     )
     val displayedDatabaseNames = buildList {
         if (effectiveDbMissing && !isGeneratingDb) {
-            add(mobileBaseName)
+            if (isFrMissing && isCaMissing) {
+                add(mobileBaseName)
+            } else if (isActiveCaMissing) {
+                add("$mobileBaseName (Canada)")
+            } else if (isActiveFrMissing) {
+                add("$mobileBaseName (France)")
+            }
         }
         if (isFrInvalid || isFrUpdateAvailable) {
             add("$mobileBaseName (France)")
@@ -466,8 +476,8 @@ fun HomeStatusBanners(
 
     val onDownloadClick: () -> Unit = {
         val updatesToProcess = availableDatabaseUpdates
-        val frNeedsDownload = isFrInvalid || isFrUpdateAvailable
-        val caNeedsDownload = isCaInvalid || isCaUpdateAvailable
+        val frNeedsDownload = isFrInvalid || isFrUpdateAvailable || isActiveFrMissing
+        val caNeedsDownload = isCaInvalid || isCaUpdateAvailable || isActiveCaMissing
         isUpdateAvailable = false
         isFrUpdateAvailable = false
         isCaUpdateAvailable = false

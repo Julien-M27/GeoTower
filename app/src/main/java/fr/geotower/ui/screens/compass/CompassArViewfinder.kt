@@ -938,6 +938,8 @@ private class ArCameraController(
     private var cameraDevice: CameraDevice? = null
     private var captureSession: CameraCaptureSession? = null
     private var previewSize: Size? = null
+    private var sensorOrientation: Int = 90
+    private var lensFacing: Int = CameraCharacteristics.LENS_FACING_BACK
     private var isOpening = false
 
     fun startIfReady(textureView: TextureView) {
@@ -965,6 +967,8 @@ private class ArCameraController(
             onCameraUnavailable()
             return
         }
+        sensorOrientation = characteristics.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 90
+        lensFacing = characteristics.get(CameraCharacteristics.LENS_FACING) ?: CameraCharacteristics.LENS_FACING_BACK
         computeAndReportFov(characteristics, viewWidth, viewHeight)
         previewSize = chooseBestPreviewSize(characteristics, viewWidth, viewHeight)
         configureTransform(textureView, viewWidth, viewHeight)
@@ -1037,24 +1041,46 @@ private class ArCameraController(
         if (viewWidth == 0 || viewHeight == 0) return
 
         val rotation = arDisplayRotation(context)
+        val displayRotationDegrees = when (rotation) {
+            Surface.ROTATION_0 -> 0
+            Surface.ROTATION_90 -> 90
+            Surface.ROTATION_180 -> 180
+            Surface.ROTATION_270 -> 270
+            else -> 0
+        }
+        val relativeRotation = if (lensFacing == CameraCharacteristics.LENS_FACING_FRONT) {
+            (sensorOrientation + displayRotationDegrees) % 360
+        } else {
+            (sensorOrientation - displayRotationDegrees + 360) % 360
+        }
+        val swapDimensions = relativeRotation == 90 || relativeRotation == 270
+        val bufferW = (if (swapDimensions) size.height else size.width).toFloat()
+        val bufferH = (if (swapDimensions) size.width else size.height).toFloat()
+
         val matrix = Matrix()
         val viewRect = android.graphics.RectF(0f, 0f, viewWidth.toFloat(), viewHeight.toFloat())
-        val bufferRect = android.graphics.RectF(0f, 0f, size.height.toFloat(), size.width.toFloat())
+        val bufferRect = android.graphics.RectF(0f, 0f, bufferW, bufferH)
         val centerX = viewRect.centerX()
         val centerY = viewRect.centerY()
 
+        val viewAspect = viewWidth.toFloat() / viewHeight.toFloat()
+        val bufferAspect = bufferW / bufferH
         if (rotation == Surface.ROTATION_90 || rotation == Surface.ROTATION_270) {
             bufferRect.offset(centerX - bufferRect.centerX(), centerY - bufferRect.centerY())
             matrix.setRectToRect(viewRect, bufferRect, Matrix.ScaleToFit.FILL)
             val scale = maxOf(
-                viewHeight.toFloat() / size.height,
-                viewWidth.toFloat() / size.width
+                viewHeight.toFloat() / bufferH,
+                viewWidth.toFloat() / bufferW
             )
             matrix.postScale(scale, scale, centerX, centerY)
-            matrix.postRotate((90 * (rotation - 2)).toFloat(), centerX, centerY)
+            val sensorDelta = if (lensFacing == CameraCharacteristics.LENS_FACING_FRONT) {
+                (90 - sensorOrientation + 360) % 360
+            } else {
+                (sensorOrientation - 90 + 360) % 360
+            }
+            val extraRotate = (90 * (rotation - 2) + sensorDelta) % 360
+            matrix.postRotate(extraRotate.toFloat(), centerX, centerY)
         } else {
-            val bufferAspect = size.height.toFloat() / size.width.toFloat()
-            val viewAspect = viewWidth.toFloat() / viewHeight.toFloat()
             val scaleX: Float
             val scaleY: Float
             if (viewAspect > bufferAspect) {
@@ -1065,8 +1091,15 @@ private class ArCameraController(
                 scaleY = 1f
             }
             matrix.setScale(scaleX, scaleY, centerX, centerY)
-            if (rotation == Surface.ROTATION_180) {
-                matrix.postRotate(180f, centerX, centerY)
+            val sensorDelta = if (lensFacing == CameraCharacteristics.LENS_FACING_FRONT) {
+                (90 - sensorOrientation + 360) % 360
+            } else {
+                (sensorOrientation - 90 + 360) % 360
+            }
+            val baseRotate = if (rotation == Surface.ROTATION_180) 180 else 0
+            val totalRotate = (baseRotate + sensorDelta) % 360
+            if (totalRotate != 0) {
+                matrix.postRotate(totalRotate.toFloat(), centerX, centerY)
             }
         }
         textureView.setTransform(matrix)
@@ -1143,7 +1176,7 @@ private class ArCameraController(
 @Suppress("DEPRECATION")
 private fun arDisplayRotation(context: Context): Int {
     return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-        context.display.rotation
+        runCatching { context.display?.rotation }.getOrNull() ?: Surface.ROTATION_0
     } else {
         (context.getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay.rotation
     }

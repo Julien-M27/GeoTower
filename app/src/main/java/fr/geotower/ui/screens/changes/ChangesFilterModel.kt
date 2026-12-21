@@ -151,6 +151,79 @@ object ChangesFilterHelper {
         }
     }
 
+    fun matchesSystem(system: String, filter: ChangesFilterState): Boolean {
+        if (filter.isDefault) return true
+        val tech = extractTech(system)
+        val freq = extractFreq(system)
+        val techOk = tech.isEmpty() || filter.techs.contains(tech)
+        val freqOk = freq == null || filter.freqs.contains(freq)
+        return techOk && freqOk
+    }
+
+    fun operatorKeysFor(chg: ChangeDetailItem): List<String> {
+        val keys = mutableListOf<String>()
+        chg.op?.trim()?.takeIf { it.isNotBlank() }?.let { raw ->
+            val key = OperatorColors.keyFor(raw) ?: raw
+            if (!keys.contains(key)) keys.add(key)
+        }
+        chg.ops?.forEach { raw ->
+            val trimmed = raw.trim()
+            if (trimmed.isNotBlank()) {
+                val key = OperatorColors.keyFor(trimmed) ?: trimmed
+                if (!keys.contains(key)) keys.add(key)
+            }
+        }
+        return keys
+    }
+
+    fun changeIncludesOperator(chg: ChangeDetailItem, opKey: String): Boolean {
+        return operatorKeysFor(chg).contains(opKey)
+    }
+
+    fun matchesChange(chg: ChangeDetailItem, filter: ChangesFilterState): Boolean {
+        if (filter.isDefault) return true
+
+        val action = classifyChange(chg)
+        if (!filter.actions.contains(action)) return false
+
+        // Opérateur(s) du changement
+        val opKeys = operatorKeysFor(chg)
+        if (opKeys.isNotEmpty() && opKeys.none { filter.operators.contains(it) }) return false
+
+        // Systèmes
+        val allSys = mutableListOf<String>()
+        chg.system?.takeIf { it.isNotBlank() }?.let { allSys.add(it) }
+        chg.systems?.forEach { s -> if (s.isNotBlank()) allSys.add(s) }
+
+        if (allSys.isNotEmpty()) {
+            if (allSys.none { matchesSystem(it, filter) }) return false
+        } else {
+            // Pas de système attaché (ex: MOVED ou SITE_REMOVED global)
+            // Si l'utilisateur a désélectionné toutes les technos ou fréquences, on filtre
+            if (filter.techs.isEmpty() || filter.freqs.isEmpty()) return false
+        }
+
+        return true
+    }
+
+    fun matchingChanges(point: ChangeMapPoint, filter: ChangesFilterState): List<ChangeDetailItem> {
+        if (filter.isDefault) return point.changes
+        return point.changes.filter { matchesChange(it, filter) }
+    }
+
+    fun matchingOperators(point: ChangeMapPoint, filter: ChangesFilterState): List<String> {
+        if (filter.isDefault) return point.operators()
+        val ops = mutableListOf<String>()
+        matchingChanges(point, filter).forEach { item ->
+            operatorKeysFor(item).forEach { key ->
+                if (filter.operators.contains(key) && !ops.contains(key)) {
+                    ops.add(key)
+                }
+            }
+        }
+        return ops
+    }
+
     fun matches(point: ChangeMapPoint, filter: ChangesFilterState): Boolean {
         if (filter.isDefault) return true
 
@@ -175,40 +248,6 @@ object ChangesFilterHelper {
         if (!hasMatchingOp) return false
 
         // 3. Évolutions spécifiques
-        val validChanges = point.changes.filter { chg ->
-            val action = classifyChange(chg)
-            if (!filter.actions.contains(action)) return@filter false
-
-            // Opérateur du changement
-            val op = chg.op ?: chg.ops?.firstOrNull()
-            if (!op.isNullOrBlank()) {
-                val key = OperatorColors.keyFor(op) ?: op
-                if (!filter.operators.contains(key)) return@filter false
-            }
-
-            // Systèmes
-            val allSys = mutableListOf<String>()
-            chg.system?.takeIf { it.isNotBlank() }?.let { allSys.add(it) }
-            chg.systems?.forEach { s -> if (s.isNotBlank()) allSys.add(s) }
-
-            if (allSys.isNotEmpty()) {
-                val sysMatches = allSys.any { sys ->
-                    val tech = extractTech(sys)
-                    val freq = extractFreq(sys)
-                    val techOk = tech.isEmpty() || filter.techs.contains(tech)
-                    val freqOk = freq == null || filter.freqs.contains(freq)
-                    techOk && freqOk
-                }
-                if (!sysMatches) return@filter false
-            } else {
-                // Pas de système attaché (ex: MOVED ou SITE_REMOVED global)
-                // Si l'utilisateur a désélectionné toutes les technos ou fréquences, on filtre
-                if (filter.techs.isEmpty() || filter.freqs.isEmpty()) return@filter false
-            }
-
-            true
-        }
-
-        return validChanges.isNotEmpty()
+        return matchingChanges(point, filter).isNotEmpty()
     }
 }

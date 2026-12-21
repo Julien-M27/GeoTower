@@ -110,7 +110,8 @@ fun PreferenceProfilesSheet(
     onDismiss: () -> Unit,
     sheetState: SheetState,
     useOneUi: Boolean,
-    initialProfileData: String? = null
+    initialProfileData: String? = null,
+    onProfileApplied: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val sizing = LocalGeoTowerUiStyle.current.sizing
@@ -435,6 +436,7 @@ fun PreferenceProfilesSheet(
                 PreferenceProfileManager.applyProfile(context, profile.id)
                 profileToApply = null
                 refreshProfiles()
+                onProfileApplied?.invoke()
                 recreateHostActivity(context)
             }
         )
@@ -468,6 +470,7 @@ fun PreferenceProfilesSheet(
                 PreferenceProfileManager.applyProfile(context, profile.id)
                 profileToShowDetails = null
                 refreshProfiles()
+                onProfileApplied?.invoke()
                 recreateHostActivity(context)
             }
         )
@@ -506,6 +509,7 @@ fun PreferenceProfilesSheet(
                     Toast.LENGTH_SHORT
                 ).show()
                 if (result.activeProfileChanged) {
+                    onProfileApplied?.invoke()
                     recreateHostActivity(context)
                 }
             }
@@ -781,7 +785,7 @@ private fun CreatePreferenceProfileDialog(
     onDismiss: () -> Unit,
     onCreate: (String, Int, String, Uri?) -> Unit
 ) {
-    var name by remember { mutableStateOf("") }
+    var name by rememberSaveable { mutableStateOf("") }
     var selectedColor by remember { mutableStateOf(profileColors.first()) }
     var selectedIcon by remember { mutableStateOf(profileIcons.first()) }
     var selectedImageUri by remember { mutableStateOf<Uri?>(null) }

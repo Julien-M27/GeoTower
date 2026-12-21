@@ -32,11 +32,49 @@ object LocalizedDateLabels {
             return rawName
         }
 
-        val match = Regex("^(\\d{4})(\\d{2})\\d{2}.*").find(rawName)
-        if (match != null) {
-            val year = match.groupValues[1]
-            val monthName = monthName(context, match.groupValues[2])
-            if (monthName.isNotEmpty()) return "$monthName $year"
+        return formatMonthlyVersionLabel(
+            rawName = rawName,
+            locale = context.currentLocale(),
+            formattedDateProvider = { yyyymmdd -> formatVersionDate(context, yyyymmdd) }
+        )
+    }
+
+    internal fun formatMonthlyVersionLabel(
+        rawName: String,
+        locale: Locale,
+        formattedDateProvider: (String) -> String = { yyyymmdd ->
+            formatVersionDate(rawValue = yyyymmdd, languagePreference = locale.language)
+        }
+    ): String {
+        val cleanName = rawName.trim()
+        val ymdMatch = Regex("""^(\d{4})(\d{2})(\d{2}).*""").find(cleanName)
+            ?: Regex("""^(\d{4})-(\d{2})-(\d{2})(?:\D.*)?$""").find(cleanName)
+        val dmyMatch = if (ymdMatch == null) {
+            Regex("""^(\d{2})/(\d{2})/(\d{4})(?:\D.*)?$""").find(cleanName)
+        } else {
+            null
+        }
+        if (ymdMatch != null || dmyMatch != null) {
+            val year = ymdMatch?.groupValues?.get(1) ?: dmyMatch!!.groupValues[3]
+            val month = ymdMatch?.groupValues?.get(2) ?: dmyMatch!!.groupValues[2]
+            val day = ymdMatch?.groupValues?.get(3) ?: dmyMatch!!.groupValues[1]
+            val monthInt = month.toIntOrNull()?.takeIf { it in 1..12 }
+            val monthLabel = monthInt?.let {
+                DateFormatSymbols.getInstance(locale)
+                    .months
+                    .getOrNull(it - 1)
+                    .orEmpty()
+                    .localizedTitlecase(locale)
+            }.orEmpty()
+            if (monthLabel.isNotEmpty()) {
+                val compactDate = "$year$month$day"
+                val formattedDate = formattedDateProvider(compactDate)
+                return if (formattedDate.isNotBlank() && formattedDate != compactDate) {
+                    "$monthLabel $year\n$formattedDate"
+                } else {
+                    "$monthLabel $year"
+                }
+            }
         }
         return rawName
     }

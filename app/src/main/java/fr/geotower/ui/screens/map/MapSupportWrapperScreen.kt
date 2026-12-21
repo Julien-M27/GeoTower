@@ -18,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -32,6 +33,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavController
 import fr.geotower.data.AnfrRepository
 import fr.geotower.data.RadioRepository
+import fr.geotower.ui.adaptive.LocalGeoTowerAdaptiveInfo
+import fr.geotower.ui.components.NavRailVisibilityState
 import fr.geotower.ui.components.LocalPaneWidthFraction
 import fr.geotower.ui.screens.emitters.AnimatedSplitPane
 import fr.geotower.ui.screens.emitters.ElevationProfilePane
@@ -79,10 +82,16 @@ fun MapSupportWrapperScreen(
     onCloseSplitScreen: (() -> Unit)? = null
 ) {
     val splitDisplay = splitDisplayEnabled()
+    val adaptiveInfo = LocalGeoTowerAdaptiveInfo.current
+    val targetRightPaneFraction = if (adaptiveInfo.isBookPosture || adaptiveInfo.isSeparatingFold) {
+        (1f - adaptiveInfo.preferredLeftPaneFraction(0.5f)).coerceIn(0.35f, 0.65f)
+    } else {
+        0.5f
+    }
     var selectedSupportId by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedSupportOperatorKey by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedSiteId by rememberSaveable { mutableStateOf<String?>(null) }
-    var selectedSidePane by remember { mutableStateOf<SiteDetailSidePane?>(null) }
+    var selectedSidePane by rememberSaveable { mutableStateOf<SiteDetailSidePane?>(null) }
     var showFiltersPane by rememberSaveable { mutableStateOf(false) }
     var showPageSettingsPane by rememberSaveable { mutableStateOf(false) }
     var showFiltersDefaultsInSettingsPane by rememberSaveable { mutableStateOf(false) }
@@ -122,8 +131,14 @@ fun MapSupportWrapperScreen(
     }
 
     val isSplitActive = splitDisplay && (selectedSupportId != null || showFiltersPane || showPageSettingsPane)
+    DisposableEffect(isSplitActive) {
+        NavRailVisibilityState.hiddenForSplitPane.value = isSplitActive
+        onDispose {
+            NavRailVisibilityState.hiddenForSplitPane.value = false
+        }
+    }
     val rightPaneFraction by animateFloatAsState(
-        targetValue = if (isSplitActive) 0.5f else 0f,
+        targetValue = if (isSplitActive) targetRightPaneFraction else 0f,
         animationSpec = tween(durationMillis = 400, easing = FastOutSlowInEasing),
         label = "map_support_split_anim"
     )
@@ -201,7 +216,7 @@ fun MapSupportWrapperScreen(
                     }
                 },
                 splitRightFraction = rightPaneFraction,
-                targetSplitRightFraction = if (isSplitActive) 0.5f else 0f
+                targetSplitRightFraction = if (isSplitActive) targetRightPaneFraction else 0f
             )
         }
 
@@ -209,7 +224,7 @@ fun MapSupportWrapperScreen(
             visible = isSplitActive,
             modifier = Modifier
                 .align(Alignment.CenterEnd)
-                .fillMaxWidth(0.5f)
+                .fillMaxWidth(targetRightPaneFraction)
                 .fillMaxHeight()
         ) {
             val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()

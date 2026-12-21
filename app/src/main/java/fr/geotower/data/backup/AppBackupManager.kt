@@ -2,15 +2,18 @@ package fr.geotower.data.backup
 
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.net.Uri
 import android.os.Build
 import android.util.Base64
 import androidx.core.content.FileProvider
+import fr.geotower.data.build.LocalBuildSourceStore
 import fr.geotower.data.community.CommunityDataPreferences
 import fr.geotower.data.hidden.HiddenSiteRecord
 import fr.geotower.data.hidden.HiddenSitesStore
 import fr.geotower.data.community.PhotoReportHistoryStore
 import fr.geotower.data.notifications.NotificationHistoryStore
+import fr.geotower.data.outages.OutageLocalConfig
 import fr.geotower.data.share.ShareHistoryStore
 import fr.geotower.data.speedtest.SpeedtestDatabase
 import fr.geotower.data.speedtest.SpeedtestEntryEntity
@@ -18,6 +21,7 @@ import fr.geotower.data.speedtest.SpeedtestImageAnalyzer
 import fr.geotower.data.trip.TripPlanStore
 import fr.geotower.data.upload.ExternalPhotoUploadHistoryEntry
 import fr.geotower.data.upload.ExternalPhotoUploadHistoryStore
+import fr.geotower.utils.MapFilterDefaults
 import fr.geotower.utils.PreferenceProfileImportResolution
 import fr.geotower.utils.PreferenceProfileManager
 import fr.geotower.utils.PreferenceStores
@@ -169,9 +173,21 @@ object AppBackupManager {
         if (BackupSection.SETTINGS_PROFILES in sections) {
             val profileIds = PreferenceProfileManager.profiles(context).map { it.id }.toSet()
             val exported = runCatching {
-                JSONObject(PreferenceProfileManager.exportProfilesJson(context, profileIds))
+                JSONObject(
+                    PreferenceProfileManager.exportProfilesJson(
+                        context = context,
+                        profileIds = profileIds,
+                        includeActiveProfile = true
+                    )
+                )
             }.getOrNull()
-            if (exported != null) sectionsJson.put(BackupSection.SETTINGS_PROFILES, exported)
+            if (exported != null) {
+                val extra = exportExtraPreferences(context)
+                if (extra.length() > 0) {
+                    exported.put("extraPreferences", extra)
+                }
+                sectionsJson.put(BackupSection.SETTINGS_PROFILES, exported)
+            }
         }
         if (BackupSection.HIDDEN_SITES in sections) {
             sectionsJson.put(
@@ -324,10 +340,13 @@ object AppBackupManager {
                 val parsed = runCatching {
                     PreferenceProfileManager.parseImport(context, json.toString())
                 }.getOrNull()
+                val profileIncoming = parsed?.profiles?.size ?: 0
+                val profileNew = profileIncoming - (parsed?.conflicts?.size ?: 0)
+                val extraMissing = countMissingExtraPreferences(context, json.optJSONObject("extraPreferences"))
                 BackupSectionPreview(
                     section = section,
-                    incomingCount = parsed?.profiles?.size ?: 0,
-                    newCount = (parsed?.profiles?.size ?: 0) - (parsed?.conflicts?.size ?: 0)
+                    incomingCount = profileIncoming + extraMissing,
+                    newCount = profileNew + extraMissing
                 )
             }
             BackupSection.HIDDEN_SITES -> {
@@ -483,7 +502,153 @@ object AppBackupManager {
             preview = parsed,
             resolution = PreferenceProfileImportResolution.SkipExisting
         )
-        return BackupSectionOutcome(BackupSection.SETTINGS_PROFILES, result.addedCount)
+
+        var added = result.addedCount
+        val activeName = json.optString("activeProfileName").takeIf { it.isNotBlank() && it != "null" }
+        if (activeName != null && PreferenceProfileManager.activeProfileId(context) == PreferenceProfileManager.DEFAULT_PROFILE_ID) {
+            val targetProfile = PreferenceProfileManager.profiles(context)
+                .firstOrNull { !it.isDefault && it.name.equals(activeName, ignoreCase = true) }
+            if (targetProfile != null) {
+                PreferenceProfileManager.applyProfile(context, targetProfile.id)
+            }
+        }
+
+        added += importExtraPreferences(context, json.optJSONObject("extraPreferences"))
+        return BackupSectionOutcome(BackupSection.SETTINGS_PROFILES, added)
+    }
+
+    private fun exportExtraPreferences(context: Context): JSONObject {
+        val root = JSONObject()
+        val appPrefs = prefs(context)
+        val filterDefaults = JSONObject()
+        appPrefs.all.forEach { (key, value) ->
+            if (key.startsWith(MapFilterDefaults.PREFIX)) {
+                encodePrefValue(value)?.let { filterDefaults.put(key, it) }
+            }
+        }
+        if (filterDefaults.length() > 0) root.put("mapFilterDefaults", filterDefaults)
+
+        val outagePrefs = context.applicationContext.getSharedPreferences(OutageLocalConfig.PREFS_NAME, Context.MODE_PRIVATE)
+        val outageObj = JSONObject()
+        listOf(
+            OutageLocalConfig.KEY_FREQUENCY_HOURS,
+            OutageLocalConfig.KEY_BACKGROUND,
+            OutageLocalConfig.KEY_SOURCE_MODE
+        ).forEach { key ->
+            if (outagePrefs.contains(key)) {
+                encodePrefValue(outagePrefs.all[key])?.let { outageObj.put(key, it) }
+            }
+        }
+        if (outageObj.length() > 0) root.put("outageConfig", outageObj)
+
+        val localBuildPrefs = context.applicationContext.getSharedPreferences(LocalBuildSourceStore.PREFS_NAME, Context.MODE_PRIVATE)
+        val localBuildObj = JSONObject()
+        listOf(
+            LocalBuildSourceStore.PREF_WEEKLY_PRESET,
+            LocalBuildSourceStore.PREF_WEEKLY_CUSTOM_URL,
+            LocalBuildSourceStore.PREF_MONTHLY_PRESET,
+            LocalBuildSourceStore.PREF_MONTHLY_CUSTOM_URL,
+            LocalBuildSourceStore.PREF_QUARTERLY_PRESET,
+            LocalBuildSourceStore.PREF_QUARTERLY_CUSTOM_URL
+        ).forEach { key ->
+            if (localBuildPrefs.contains(key)) {
+                encodePrefValue(localBuildPrefs.all[key])?.let { localBuildObj.put(key, it) }
+            }
+        }
+        if (localBuildObj.length() > 0) root.put("localBuildSources", localBuildObj)
+
+        val garminPrefs = context.applicationContext.getSharedPreferences("geotower_prefs", Context.MODE_PRIVATE)
+        val garminObj = JSONObject()
+        listOf(
+            "garmin_background_service_enabled",
+            "garmin_preferred_watch_id"
+        ).forEach { key ->
+            if (garminPrefs.contains(key)) {
+                encodePrefValue(garminPrefs.all[key])?.let { garminObj.put(key, it) }
+            }
+        }
+        if (garminObj.length() > 0) root.put("garminConfig", garminObj)
+
+        return root
+    }
+
+    private fun countMissingExtraPreferences(context: Context, extra: JSONObject?): Int {
+        if (extra == null) return 0
+        var count = 0
+        extra.optJSONObject("mapFilterDefaults")?.let { obj ->
+            val target = prefs(context)
+            obj.keys().forEach { key -> if (!target.contains(key)) count++ }
+        }
+        extra.optJSONObject("outageConfig")?.let { obj ->
+            val target = context.applicationContext.getSharedPreferences(OutageLocalConfig.PREFS_NAME, Context.MODE_PRIVATE)
+            obj.keys().forEach { key -> if (!target.contains(key)) count++ }
+        }
+        extra.optJSONObject("localBuildSources")?.let { obj ->
+            val target = context.applicationContext.getSharedPreferences(LocalBuildSourceStore.PREFS_NAME, Context.MODE_PRIVATE)
+            obj.keys().forEach { key -> if (!target.contains(key)) count++ }
+        }
+        extra.optJSONObject("garminConfig")?.let { obj ->
+            val target = context.applicationContext.getSharedPreferences("geotower_prefs", Context.MODE_PRIVATE)
+            obj.keys().forEach { key -> if (!target.contains(key)) count++ }
+        }
+        return count
+    }
+
+    private fun importExtraPreferences(context: Context, extra: JSONObject?): Int {
+        if (extra == null) return 0
+        var added = 0
+        added += applyMissingPrefs(prefs(context), extra.optJSONObject("mapFilterDefaults"))
+        added += applyMissingPrefs(
+            context.applicationContext.getSharedPreferences(OutageLocalConfig.PREFS_NAME, Context.MODE_PRIVATE),
+            extra.optJSONObject("outageConfig")
+        )
+        added += applyMissingPrefs(
+            context.applicationContext.getSharedPreferences(LocalBuildSourceStore.PREFS_NAME, Context.MODE_PRIVATE),
+            extra.optJSONObject("localBuildSources")
+        )
+        added += applyMissingPrefs(
+            context.applicationContext.getSharedPreferences("geotower_prefs", Context.MODE_PRIVATE),
+            extra.optJSONObject("garminConfig")
+        )
+        return added
+    }
+
+    private fun applyMissingPrefs(target: SharedPreferences, obj: JSONObject?): Int {
+        if (obj == null || obj.length() == 0) return 0
+        val editor = target.edit()
+        var added = 0
+        obj.keys().forEach { key ->
+            if (target.contains(key)) return@forEach
+            val entry = obj.optJSONObject(key) ?: return@forEach
+            val type = entry.optString("type")
+            when (type) {
+                "boolean" -> { editor.putBoolean(key, entry.optBoolean("value")); added++ }
+                "int" -> { editor.putInt(key, entry.optInt("value")); added++ }
+                "long" -> { editor.putLong(key, entry.optLong("value")); added++ }
+                "float" -> { editor.putFloat(key, entry.optDouble("value").toFloat()); added++ }
+                "string" -> { editor.putString(key, entry.optString("value")); added++ }
+                "string_set" -> {
+                    val arr = entry.optJSONArray("value") ?: JSONArray()
+                    val set = buildSet {
+                        for (i in 0 until arr.length()) add(arr.optString(i))
+                    }
+                    editor.putStringSet(key, set)
+                    added++
+                }
+            }
+        }
+        if (added > 0) editor.apply()
+        return added
+    }
+
+    private fun encodePrefValue(value: Any?): JSONObject? = when (value) {
+        is Boolean -> JSONObject().put("type", "boolean").put("value", value)
+        is Int -> JSONObject().put("type", "int").put("value", value)
+        is Long -> JSONObject().put("type", "long").put("value", value)
+        is Float -> JSONObject().put("type", "float").put("value", value.toDouble())
+        is String -> JSONObject().put("type", "string").put("value", value)
+        is Set<*> -> JSONObject().put("type", "string_set").put("value", JSONArray(value.mapNotNull { it as? String }.sorted()))
+        else -> null
     }
 
     // --- Utilitaires ---------------------------------------------------------------------------

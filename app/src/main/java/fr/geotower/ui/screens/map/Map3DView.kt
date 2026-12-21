@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.getValue
@@ -71,6 +72,7 @@ import org.maplibre.geojson.Polygon
 import kotlin.math.roundToInt
 
 private const val ANTENNAS_SOURCE_ID = "geotower-antennas-source"
+private const val ANTENNAS_AZIMUTHS_LAYER_ID = "geotower-antennas-azimuths-layer"
 private const val ANTENNAS_LAYER_ID = "geotower-antennas-layer"
 private const val CLUSTERS_LAYER_ID = "geotower-clusters-layer"
 private const val RADIO_MARKERS_SOURCE_ID = "geotower-radio-markers-source"
@@ -82,7 +84,8 @@ private data class Map3dAntennaUpdate(
     val zoomedOutRaysCol: FeatureCollection,
     val zoomedOutDotsCol: FeatureCollection,
     val zoomedOutRaysJson: String? = null,
-    val zoomedOutDotsJson: String? = null
+    val zoomedOutDotsJson: String? = null,
+    val circleRadiusPx: Float = 0f
 )
 
 private const val FH_LINKS_SOURCE_ID = "geotower-fh-links-source"
@@ -147,6 +150,7 @@ private data class TripRenderData(
 
 private val croppedMarkerCache = android.util.LruCache<String, Bitmap>(300)
 private val pylonMarkerCache = android.util.LruCache<String, Bitmap>(500)
+private val pylonCircleRadiusCache = android.util.LruCache<String, Float>(500)
 
 /**
  * Trie les clés d'opérateurs pour un azimut en priorisant l'opérateur par défaut de l'utilisateur.
@@ -717,15 +721,37 @@ private fun drawSupportStructure(
     }
 }
 
+private fun pylonHeadOffsetDp(heightM: Float, rCirclePx: Float, density: Float): Float {
+    val safeDensity = density.coerceAtLeast(1f)
+    val clampedHeightM = heightM.coerceIn(8f, 75f)
+    val pylonHeightDp = (10f + clampedHeightM * 0.55f).coerceIn(14f, 48f)
+    return rCirclePx / safeDensity + pylonHeightDp + 3f
+}
+
+private fun azimuthOffsetExpression(bearingDeg: Float, rCirclePx: Float, density: Float): Expression {
+    if (rCirclePx <= 0f) return Expression.literal(arrayOf(0f, 0f))
+    val rad = Math.toRadians(bearingDeg.toDouble())
+    val sinB = Math.sin(rad).toFloat()
+    val cosB = Math.cos(rad).toFloat()
+    val h8 = pylonHeadOffsetDp(8f, rCirclePx, density)
+    val h69 = pylonHeadOffsetDp(69.09f, rCirclePx, density)
+    val h75 = pylonHeadOffsetDp(75f, rCirclePx, density)
+    return Expression.interpolate(
+        Expression.linear(),
+        Expression.get("heightM"),
+        Expression.stop(8f, arrayOf(h8 * sinB, -h8 * cosB)),
+        Expression.stop(69.09f, arrayOf(h69 * sinB, -h69 * cosB)),
+        Expression.stop(75f, arrayOf(h75 * sinB, -h75 * cosB))
+    )
+}
+
 /**
- * Dessine un pylône treillis réaliste à l'échelle portant le macaron GeoTower au sommet,
- * avec le style authentique GeoTower pour les azimuts (traits, pastilles opérateurs empilées, cônes)
- * rayonnant depuis la tête du pylône dans les airs.
- * La taille et la forme du pylône sont adaptées à la hauteur et à la nature réelle du support (ANFR).
- * La base du mât est située tout en bas du bitmap (ancrage au sol en 3D).
+ * Dessine uniquement la couche des azimuts (cônes, traits mobiles/FH et pastilles) centrée
+ * et orientée vers le Nord (0° = haut). Elle tourne en temps réel sur GPU sans régénérer
+ * de bitmaps.
  */
-private fun createPylonAntennaMarkerBitmap(
-    circleBitmap: Bitmap,
+private fun createAzimuthRaysBitmap(
+    rCircle: Float,
     density: Float,
     azimuths: Map<Float, Set<String>>,
     fhAzimuths: Map<Float, Set<String>>,
@@ -733,14 +759,15 @@ private fun createPylonAntennaMarkerBitmap(
     showLines: Boolean,
     showCones: Boolean,
     showFh: Boolean,
-    cameraBearing: Float,
-    supportHeightMeters: Double,
-    visualType: SupportVisualType = SupportVisualType.LATTICE,
     satelliteContrast: Boolean = false,
     isFlat2D: Boolean = false,
     inactiveOperatorKeys: Set<String> = emptySet()
-): Bitmap {
-    val rCircle = circleBitmap.width / 2f
+): Bitmap? {
+    val hasRays = (showLines && azimuths.isNotEmpty()) ||
+        (showFh && fhAzimuths.isNotEmpty()) ||
+        (showCones && azimuths.isNotEmpty())
+    if (!hasRays) return null
+
     val beamLength = if (isFlat2D) 42f * density else 22f * density
     val pointRadius = 3.4f * density
     val gapMobile = pointRadius * 2.1f
@@ -753,77 +780,38 @@ private fun createPylonAntennaMarkerBitmap(
         maxDotCount = maxOf(maxDotCount, fhAzimuths.values.maxOfOrNull { it.size } ?: 1)
     }
 
-    val hasRays = (showLines && azimuths.isNotEmpty()) || (showFh && fhAzimuths.isNotEmpty()) || (showCones && azimuths.isNotEmpty())
-    val rayExtension = if (hasRays) beamLength + (maxDotCount - 1) * gapMobile + pointRadius + 4f * density else 0f
+    val rayExtension = beamLength + (maxDotCount - 1) * gapMobile + pointRadius + 4f * density
+    val maxRadius = rCircle + rayExtension + 4f * density
+    val size = (maxRadius * 2f).toInt().coerceAtLeast(1)
+    val cx = size / 2f
+    val cy = size / 2f
 
-    // Hauteur du support ANFR bornée de façon réaliste (entre 8m et 75m)
-    val clampedHeightM = supportHeightMeters.coerceIn(8.0, 75.0).toFloat()
-    // Facteur d'échelle : 10m -> 15.5dp, 25m -> 23.8dp (~24dp), 40m -> 32dp, 60m -> 43dp
-    val pylonHeightDp = (10f + clampedHeightM * 0.55f).coerceIn(14f, 48f)
-    val pylonHeight = pylonHeightDp * density
-
-    val minSupportMargin = when (visualType) {
-        SupportVisualType.GUYED -> (8f * density + clampedHeightM * 0.18f * density).coerceAtLeast(14f * density) + 3f * density
-        SupportVisualType.WATER_TOWER -> 10f * density
-        else -> 8f * density
-    }
-    val maxRadius = if (isFlat2D) {
-        rCircle + rayExtension + 4f * density
-    } else {
-        maxOf(rCircle + rayExtension + 4f * density, minSupportMargin)
-    }
-
-    val cx = maxRadius
-    val cy = maxRadius
-
-    val pylonBottom = cy + rCircle + pylonHeight
-    val totalHeight = if (isFlat2D) (maxRadius * 2f).toInt() else (pylonBottom + 3f * density).toInt()
-    val totalWidth = (maxRadius * 2f).toInt()
-
-    val bitmap = Bitmap.createBitmap(totalWidth, totalHeight, Bitmap.Config.ARGB_8888)
+    val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
 
-    // 1. Structure du mât / support selon sa nature ANFR (uniquement en 3D)
-    if (!isFlat2D) {
-        val towerTop = cy + rCircle - 3f * density
-        val towerBottom = pylonBottom
-        drawSupportStructure(
-            canvas = canvas,
-            cx = cx,
-            towerTop = towerTop,
-            towerBottom = towerBottom,
-            pylonHeight = pylonHeight,
-            clampedHeightM = clampedHeightM,
-            visualType = visualType,
-            density = density
-        )
-    }
-
-    // 2. Cônes d'azimut en arrière-plan (si activés)
+    // 1. Cônes d'azimut en arrière-plan (si activés)
     if (showCones) {
         azimuths.forEach { (az, ops) ->
             val sortedOps = sortAzimuthOperatorKeys(ops, defaultOp).sortedBy { it in inactiveOperatorKeys }
             val mainOp = sortedOps.first()
             val opColor = if (mainOp in inactiveOperatorKeys) android.graphics.Color.rgb(196, 199, 204) else OperatorColors.colorInt(mainOp)
-            val visualAngle = az - cameraBearing
-            drawAzimuthCone(canvas, cx, cy, rCircle + beamLength, visualAngle, opColor, density)
+            drawAzimuthCone(canvas, cx, cy, rCircle + beamLength, az, opColor, density)
         }
     }
 
-    // 3. Traits et pastilles d'azimut mobiles (style officiel GeoTower)
+    // 2. Traits et pastilles d'azimut mobiles (style officiel GeoTower)
     if (showLines) {
         azimuths.forEach { (az, ops) ->
             val sortedOps = sortAzimuthOperatorKeys(ops, defaultOp).sortedBy { it in inactiveOperatorKeys }
             val mainOp = sortedOps.first()
             val opColor = if (mainOp in inactiveOperatorKeys) android.graphics.Color.rgb(196, 199, 204) else OperatorColors.colorInt(mainOp)
-            val visualAngle = az - cameraBearing
             drawAzimuthLine(
                 canvas = canvas,
                 cx = cx,
                 cy = cy,
                 startDist = rCircle - 1.5f * density,
                 endDist = rCircle + beamLength,
-                visualAngleDeg = visualAngle,
+                visualAngleDeg = az,
                 colorInt = opColor,
                 density = density,
                 isDashed = false,
@@ -835,7 +823,7 @@ private fun createPylonAntennaMarkerBitmap(
                 cx = cx,
                 cy = cy,
                 baseDist = rCircle + beamLength,
-                visualAngleDeg = visualAngle,
+                visualAngleDeg = az,
                 operatorKeys = sortedOps,
                 density = density,
                 isFh = false,
@@ -846,20 +834,19 @@ private fun createPylonAntennaMarkerBitmap(
         }
     }
 
-    // 4. Traits et pastilles d'azimut FH (faisceaux hertziens en pointillés)
+    // 3. Traits et pastilles d'azimut FH (faisceaux hertziens en pointillés)
     if (showFh) {
         fhAzimuths.forEach { (az, ops) ->
             val sortedOps = sortAzimuthOperatorKeys(ops, defaultOp).sortedBy { it in inactiveOperatorKeys }
             val mainOp = sortedOps.first()
             val opColor = if (mainOp in inactiveOperatorKeys) android.graphics.Color.rgb(196, 199, 204) else OperatorColors.colorInt(mainOp)
-            val visualAngle = az - cameraBearing
             drawAzimuthLine(
                 canvas = canvas,
                 cx = cx,
                 cy = cy,
                 startDist = rCircle - 1.5f * density,
                 endDist = rCircle + beamLength,
-                visualAngleDeg = visualAngle,
+                visualAngleDeg = az,
                 colorInt = opColor,
                 density = density,
                 isDashed = true,
@@ -871,7 +858,7 @@ private fun createPylonAntennaMarkerBitmap(
                 cx = cx,
                 cy = cy,
                 baseDist = rCircle + beamLength,
-                visualAngleDeg = visualAngle,
+                visualAngleDeg = az,
                 operatorKeys = sortedOps,
                 density = density,
                 isFh = true,
@@ -882,11 +869,54 @@ private fun createPylonAntennaMarkerBitmap(
         }
     }
 
-    // 5. Macaron officiel GeoTower au sommet (recouvre la jonction des traits et du mât)
-    val circleLeft = cx - rCircle
-    val circleTop = cy - rCircle
-    canvas.drawBitmap(circleBitmap, circleLeft, circleTop, null)
+    return bitmap
+}
 
+/**
+ * Dessine le corps du marqueur d'antenne (macaron seul en 2D, ou mât/pylône + macaron droit en 3D).
+ * Toujours aligné sur le viewport pour que le cercle central reste droit par rapport à l'utilisateur.
+ */
+private fun createPylonBodyBitmap(
+    circleBitmap: Bitmap,
+    density: Float,
+    supportHeightMeters: Double,
+    visualType: SupportVisualType = SupportVisualType.LATTICE,
+    isFlat2D: Boolean = false
+): Bitmap {
+    if (isFlat2D) return circleBitmap
+
+    val rCircle = circleBitmap.width / 2f
+    val clampedHeightM = supportHeightMeters.coerceIn(8.0, 75.0).toFloat()
+    val pylonHeightDp = (10f + clampedHeightM * 0.55f).coerceIn(14f, 48f)
+    val pylonHeight = pylonHeightDp * density
+
+    val minSupportMargin = when (visualType) {
+        SupportVisualType.GUYED -> (8f * density + clampedHeightM * 0.18f * density).coerceAtLeast(14f * density) + 3f * density
+        SupportVisualType.WATER_TOWER -> 10f * density
+        else -> 8f * density
+    }
+    val cx = maxOf(rCircle + 4f * density, minSupportMargin)
+    val cy = rCircle
+    val pylonBottom = cy + rCircle + pylonHeight
+    val totalWidth = (cx * 2f).toInt().coerceAtLeast(1)
+    val totalHeight = (pylonBottom + 3f * density).toInt().coerceAtLeast(1)
+
+    val bitmap = Bitmap.createBitmap(totalWidth, totalHeight, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+
+    val towerTop = cy + rCircle - 3f * density
+    drawSupportStructure(
+        canvas = canvas,
+        cx = cx,
+        towerTop = towerTop,
+        towerBottom = pylonBottom,
+        pylonHeight = pylonHeight,
+        clampedHeightM = clampedHeightM,
+        visualType = visualType,
+        density = density
+    )
+
+    canvas.drawBitmap(circleBitmap, cx - rCircle, cy - rCircle, null)
     return bitmap
 }
 
@@ -998,6 +1028,8 @@ fun Map3DView(
     }
 
     var mapLibreMapInstance by remember { mutableStateOf<MapLibreMap?>(null) }
+    val density = context.resources.displayMetrics.density
+    var currentCircleRadiusPx by remember { mutableFloatStateOf(0f) }
     var isStyleLoaded by remember { mutableStateOf(false) }
     var styleGeneration by remember { mutableIntStateOf(0) }
     var sitesMap by remember { mutableStateOf<Map<String, LocalisationEntity>>(emptyMap()) }
@@ -1283,7 +1315,41 @@ fun Map3DView(
             )
         }
 
-        // Pylônes d'antennes individuelles (ancrés au sol en 3D, centrés et taille 1:1 en 2D)
+        // Couche des azimuts (sous le macaron central) :
+        // - en 2D : alignée sur la carte (rotation GPU native)
+        // - en 3D : alignée sur le viewport et tournée en temps réel via iconRotate + iconOffset
+        val antennasAzimuthsLayer = SymbolLayer(ANTENNAS_AZIMUTHS_LAYER_ID, ANTENNAS_SOURCE_ID).apply {
+            setFilter(
+                Expression.all(
+                    Expression.eq(Expression.get("isCluster"), Expression.literal(false)),
+                    Expression.has("azIcon")
+                )
+            )
+            setProperties(
+                PropertyFactory.iconImage(Expression.get("azIcon")),
+                PropertyFactory.iconAnchor(Property.ICON_ANCHOR_CENTER),
+                PropertyFactory.iconAllowOverlap(true),
+                PropertyFactory.iconIgnorePlacement(true),
+                PropertyFactory.iconPitchAlignment(
+                    if (isFlat2D) Property.ICON_PITCH_ALIGNMENT_MAP else Property.ICON_PITCH_ALIGNMENT_VIEWPORT
+                ),
+                PropertyFactory.iconRotationAlignment(
+                    if (isFlat2D) Property.ICON_ROTATION_ALIGNMENT_MAP else Property.ICON_ROTATION_ALIGNMENT_VIEWPORT
+                ),
+                PropertyFactory.iconRotate(if (isFlat2D) 0f else -bearing),
+                PropertyFactory.iconOffset(
+                    if (isFlat2D) {
+                        Expression.literal(arrayOf(0f, 0f))
+                    } else {
+                        azimuthOffsetExpression(bearing, currentCircleRadiusPx, density)
+                    }
+                ),
+                PropertyFactory.iconSize(iconSizeExpr)
+            )
+        }
+        style.addLayer(antennasAzimuthsLayer)
+
+        // Pylônes / macarons centraux d'antennes individuelles (toujours droits face à l'utilisateur)
         val antennasLayer = SymbolLayer(ANTENNAS_LAYER_ID, ANTENNAS_SOURCE_ID).apply {
             setFilter(Expression.eq(Expression.get("isCluster"), Expression.literal(false)))
             setProperties(
@@ -1292,9 +1358,7 @@ fun Map3DView(
                 PropertyFactory.iconAllowOverlap(true),
                 PropertyFactory.iconIgnorePlacement(true),
                 PropertyFactory.iconPitchAlignment(if (isFlat2D) Property.ICON_PITCH_ALIGNMENT_MAP else Property.ICON_PITCH_ALIGNMENT_VIEWPORT),
-                PropertyFactory.iconRotationAlignment(
-                    if (isFlat2D) Property.ICON_ROTATION_ALIGNMENT_MAP else Property.ICON_ROTATION_ALIGNMENT_VIEWPORT
-                ),
+                PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_VIEWPORT),
                 // Échelle 1:1 en 2D (ou 0.5x–1.0x en mini-carte), proportionnée aux immeubles en 3D
                 PropertyFactory.iconSize(iconSizeExpr)
             )
@@ -1514,27 +1578,42 @@ fun Map3DView(
             if (style != null) {
                 ensure3DBuildingsLayer(style, isFlat2D, styleUri.contains("dark"))
             }
-            (style?.getLayer(ANTENNAS_LAYER_ID) as? SymbolLayer)?.setProperties(
-                PropertyFactory.iconAnchor(if (isFlat2D) Property.ICON_ANCHOR_CENTER else Property.ICON_ANCHOR_BOTTOM),
-                PropertyFactory.iconPitchAlignment(if (isFlat2D) Property.ICON_PITCH_ALIGNMENT_MAP else Property.ICON_PITCH_ALIGNMENT_VIEWPORT),
+            val currentBearing = map.cameraPosition.bearing.toFloat()
+            val iconSizeExpr = if (isFlat2D) {
+                Expression.literal(1.0f)
+            } else {
+                Expression.interpolate(
+                    Expression.linear(),
+                    Expression.zoom(),
+                    Expression.stop(10f, 0.40f),
+                    Expression.stop(13f, 0.55f),
+                    Expression.stop(15f, 0.72f),
+                    Expression.stop(17f, 0.88f),
+                    Expression.stop(18f, 1.0f)
+                )
+            }
+            (style?.getLayer(ANTENNAS_AZIMUTHS_LAYER_ID) as? SymbolLayer)?.setProperties(
+                PropertyFactory.iconPitchAlignment(
+                    if (isFlat2D) Property.ICON_PITCH_ALIGNMENT_MAP else Property.ICON_PITCH_ALIGNMENT_VIEWPORT
+                ),
                 PropertyFactory.iconRotationAlignment(
                     if (isFlat2D) Property.ICON_ROTATION_ALIGNMENT_MAP else Property.ICON_ROTATION_ALIGNMENT_VIEWPORT
                 ),
-                PropertyFactory.iconSize(
+                PropertyFactory.iconRotate(if (isFlat2D) 0f else -currentBearing),
+                PropertyFactory.iconOffset(
                     if (isFlat2D) {
-                        Expression.literal(1.0f)
+                        Expression.literal(arrayOf(0f, 0f))
                     } else {
-                        Expression.interpolate(
-                            Expression.linear(),
-                            Expression.zoom(),
-                            Expression.stop(10f, 0.40f),
-                            Expression.stop(13f, 0.55f),
-                            Expression.stop(15f, 0.72f),
-                            Expression.stop(17f, 0.88f),
-                            Expression.stop(18f, 1.0f)
-                        )
+                        azimuthOffsetExpression(currentBearing, currentCircleRadiusPx, density)
                     }
-                )
+                ),
+                PropertyFactory.iconSize(iconSizeExpr)
+            )
+            (style?.getLayer(ANTENNAS_LAYER_ID) as? SymbolLayer)?.setProperties(
+                PropertyFactory.iconAnchor(if (isFlat2D) Property.ICON_ANCHOR_CENTER else Property.ICON_ANCHOR_BOTTOM),
+                PropertyFactory.iconPitchAlignment(if (isFlat2D) Property.ICON_PITCH_ALIGNMENT_MAP else Property.ICON_PITCH_ALIGNMENT_VIEWPORT),
+                PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_VIEWPORT),
+                PropertyFactory.iconSize(iconSizeExpr)
             )
             (style?.getLayer(CLUSTERS_LAYER_ID) as? SymbolLayer)?.setProperties(
                 PropertyFactory.iconSize(
@@ -1904,11 +1983,13 @@ fun Map3DView(
     }
 
     // Cadrage sur une emprise (ex: recherche de ville / département / région)
+    var lastHandledFrameBoundsTrigger by remember { mutableStateOf(0L) }
     LaunchedEffect(frameBoundsTrigger, isStyleLoaded, mapLibreMapInstance) {
-        if (frameBoundsTrigger <= 0L || !isStyleLoaded) return@LaunchedEffect
+        if (frameBoundsTrigger <= 0L || frameBoundsTrigger == lastHandledFrameBoundsTrigger || !isStyleLoaded) return@LaunchedEffect
         val map = mapLibreMapInstance ?: return@LaunchedEffect
         val bbox = frameBounds ?: return@LaunchedEffect
         if (bbox.size < 4) return@LaunchedEffect
+        lastHandledFrameBoundsTrigger = frameBoundsTrigger
         try {
             val bounds = LatLngBounds.Builder()
                 .include(LatLng(bbox[0], bbox[1]))
@@ -2139,8 +2220,6 @@ fun Map3DView(
         stepsSource.setGeoJson(renderData.stepsCollection)
     }
 
-    // Pas de rotation de la caméra arrondi à 5° (inutile en 2D où les icônes tournent sur GPU)
-    val effectiveBearingStep = if (isFlat2D) 0 else (bearing / 5f).roundToInt() * 5
     val zoomClusterStep = if (isFlat2D) (zoom * 2.0).roundToInt() else 0
 
     // Mise à jour des antennes et clusters dans la couche GeoJSON MapLibre
@@ -2149,7 +2228,6 @@ fun Map3DView(
         sitesHs,
         clusterStrength,
         satelliteMarkerContrast,
-        effectiveBearingStep,
         zoomClusterStep,
         AppConfig.showAzimuths.value,
         AppConfig.keepAzimuthsWhenZoomedOut.value,
@@ -2358,6 +2436,7 @@ fun Map3DView(
             val features = mutableListOf<Feature>()
             val images = mutableMapOf<String, Bitmap>()
             val siteLookup = mutableMapOf<String, LocalisationEntity>()
+            var computedCircleRadiusPx = 0f
             val density = context.resources.displayMetrics.density
 
             // 1. Clusters (vue macro)
@@ -2533,29 +2612,79 @@ fun Map3DView(
                 val coneSig = if (showAzimuthCones) "1" else "0"
 
                 val inactSig = if (inactiveOperatorKeys.isEmpty()) "" else "_inact[${inactiveOperatorKeys.sorted().joinToString(",")}]"
-                val iconKey = "${if (isFlat2D) "flat2d" else "pylon"}_ant_${visualType.name}_${isHs}_${satelliteMarkerContrast}_${clusterStrength}_${defaultOp}_${opsOnSite.joinToString("_")}_h${heightBucket}_b${effectiveBearingStep}_az[$azSig]_fh[$fhSig]_c$coneSig$inactSig"
-                if (!images.containsKey(iconKey)) {
-                    val cached = pylonMarkerCache.get(iconKey)
-                    if (cached != null) {
-                        images[iconKey] = cached
+                val hasRays = (showAzimuthLines && mobileAzimuths.isNotEmpty()) ||
+                    (showFh && fhAzimuths.isNotEmpty()) ||
+                    (showAzimuthCones && mobileAzimuths.isNotEmpty())
+                val bodyIconKey = if (isFlat2D) {
+                    "flat2d_body_${isHs}_${satelliteMarkerContrast}_${clusterStrength}_${defaultOp}_${opsOnSite.joinToString("_")}$inactSig"
+                } else {
+                    "pylon_body_${visualType.name}_${isHs}_${satelliteMarkerContrast}_${clusterStrength}_${defaultOp}_${opsOnSite.joinToString("_")}_h${heightBucket}$inactSig"
+                }
+                val azIconKey = if (hasRays) {
+                    "${if (isFlat2D) "flat2d" else "pylon"}_az_${satelliteMarkerContrast}_${clusterStrength}_${defaultOp}_az[$azSig]_fh[$fhSig]_c$coneSig$inactSig"
+                } else {
+                    null
+                }
+
+                var cachedCroppedCircle: Bitmap? = null
+                fun getOrCreateCroppedCircle(): Bitmap {
+                    cachedCroppedCircle?.let { return it }
+                    val baseIcon = MapUtils.createAdaptiveMarker(
+                        context,
+                        filteredSiteAntennas,
+                        false,
+                        defaultOp,
+                        inactiveOperatorKeys = inactiveOperatorKeys,
+                        satelliteContrast = satelliteMarkerContrast,
+                        clusterStrength = clusterStrength
+                    )
+                    val iconDrawable = if (isHs) {
+                        createHsMarkerIcon(context, baseIcon, clusterStrength)
                     } else {
-                        val baseIcon = MapUtils.createAdaptiveMarker(
-                            context,
-                            filteredSiteAntennas,
-                            false,
-                            defaultOp,
-                            inactiveOperatorKeys = inactiveOperatorKeys,
-                            satelliteContrast = satelliteMarkerContrast,
-                            clusterStrength = clusterStrength
-                        )
-                        val iconDrawable = if (isHs) {
-                            createHsMarkerIcon(context, baseIcon, clusterStrength)
-                        } else {
-                            baseIcon
+                        baseIcon
+                    }
+                    return cropToMarkerCircle(iconDrawable.bitmap, clusterStrength).also {
+                        cachedCroppedCircle = it
+                        computedCircleRadiusPx = it.width / 2f
+                    }
+                }
+
+                if (!images.containsKey(bodyIconKey)) {
+                    val cached = pylonMarkerCache.get(bodyIconKey)
+                    if (cached != null) {
+                        images[bodyIconKey] = cached
+                        if (computedCircleRadiusPx <= 0f) {
+                            pylonCircleRadiusCache.get(bodyIconKey)?.let { cachedRadius ->
+                                computedCircleRadiusPx = cachedRadius
+                            }
                         }
-                        val cropped = cropToMarkerCircle(iconDrawable.bitmap, clusterStrength)
-                        val finalBitmap = createPylonAntennaMarkerBitmap(
+                    } else {
+                        val cropped = getOrCreateCroppedCircle()
+                        val bodyBitmap = createPylonBodyBitmap(
                             circleBitmap = cropped,
+                            density = density,
+                            supportHeightMeters = heightBucket.toDouble(),
+                            visualType = visualType,
+                            isFlat2D = isFlat2D
+                        )
+                        pylonMarkerCache.put(bodyIconKey, bodyBitmap)
+                        pylonCircleRadiusCache.put(bodyIconKey, cropped.width / 2f)
+                        images[bodyIconKey] = bodyBitmap
+                    }
+                }
+
+                if (azIconKey != null && !images.containsKey(azIconKey)) {
+                    val cachedAz = pylonMarkerCache.get(azIconKey)
+                    if (cachedAz != null) {
+                        images[azIconKey] = cachedAz
+                    } else {
+                        val rCircle = if (computedCircleRadiusPx > 0f) {
+                            computedCircleRadiusPx
+                        } else {
+                            getOrCreateCroppedCircle().width / 2f
+                        }
+                        val azBitmap = createAzimuthRaysBitmap(
+                            rCircle = rCircle,
                             density = density,
                             azimuths = mobileAzimuths,
                             fhAzimuths = fhAzimuths,
@@ -2563,20 +2692,23 @@ fun Map3DView(
                             showLines = showAzimuthLines,
                             showCones = showAzimuthCones,
                             showFh = showFh,
-                            cameraBearing = if (isFlat2D) 0f else effectiveBearingStep.toFloat(),
-                            supportHeightMeters = siteHeight,
-                            visualType = visualType,
                             satelliteContrast = satelliteMarkerContrast,
                             isFlat2D = isFlat2D,
                             inactiveOperatorKeys = inactiveOperatorKeys
                         )
-                        pylonMarkerCache.put(iconKey, finalBitmap)
-                        images[iconKey] = finalBitmap
+                        if (azBitmap != null) {
+                            pylonMarkerCache.put(azIconKey, azBitmap)
+                            images[azIconKey] = azBitmap
+                        }
                     }
                 }
 
                 val feat = Feature.fromGeometry(Point.fromLngLat(mainAntenna.longitude, mainAntenna.latitude))
-                feat.addStringProperty("icon", iconKey)
+                feat.addStringProperty("icon", bodyIconKey)
+                if (azIconKey != null) {
+                    feat.addStringProperty("azIcon", azIconKey)
+                }
+                feat.addNumberProperty("heightM", heightBucket.toFloat())
                 feat.addStringProperty("idAnfr", mainAntenna.idAnfr)
                 feat.addBooleanProperty("isCluster", false)
                 features.add(feat)
@@ -2589,7 +2721,8 @@ fun Map3DView(
                 images,
                 siteLookup,
                 FeatureCollection.fromFeatures(emptyList()),
-                FeatureCollection.fromFeatures(emptyList())
+                FeatureCollection.fromFeatures(emptyList()),
+                circleRadiusPx = computedCircleRadiusPx
             )
         }
 
@@ -2599,6 +2732,18 @@ fun Map3DView(
         val newSitesMap = antennaUpdate.newSitesMap
         val zoomedOutRaysCol = antennaUpdate.zoomedOutRaysCol
         val zoomedOutDotsCol = antennaUpdate.zoomedOutDotsCol
+        if (antennaUpdate.circleRadiusPx > 0f && antennaUpdate.circleRadiusPx != currentCircleRadiusPx) {
+            currentCircleRadiusPx = antennaUpdate.circleRadiusPx
+            if (!isFlat2D) {
+                val currentBearing = map.cameraPosition.bearing.toFloat()
+                (style.getLayer(ANTENNAS_AZIMUTHS_LAYER_ID) as? SymbolLayer)?.setProperties(
+                    PropertyFactory.iconRotate(-currentBearing),
+                    PropertyFactory.iconOffset(
+                        azimuthOffsetExpression(currentBearing, currentCircleRadiusPx, density)
+                    )
+                )
+            }
+        }
         if (!safeAddStyleImages(map, style, imagesToAdd)) return@LaunchedEffect
 
         sitesMap = newSitesMap
@@ -2834,6 +2979,7 @@ fun Map3DView(
     val currentOnMeasureSegmentClick by rememberUpdatedState(onMeasureSegmentClick)
     val currentIsMeasuringMode by rememberUpdatedState(isMeasuringMode)
     val currentIsFlat2D by rememberUpdatedState(isFlat2D)
+    val latestCircleRadiusPx by rememberUpdatedState(currentCircleRadiusPx)
     val currentOnUserInteraction by rememberUpdatedState(onUserInteraction)
     val currentOnRotationGesture by rememberUpdatedState(onRotationGesture)
     val currentOnCameraChange by rememberUpdatedState(onCameraChange)
@@ -3132,6 +3278,14 @@ fun Map3DView(
                             val cam = map.cameraPosition
                             val target = cam.target
                             val currentBearing = cam.bearing.toFloat()
+                            if (!currentIsFlat2D) {
+                                (map.style?.getLayer(ANTENNAS_AZIMUTHS_LAYER_ID) as? SymbolLayer)?.setProperties(
+                                    PropertyFactory.iconRotate(-currentBearing),
+                                    PropertyFactory.iconOffset(
+                                        azimuthOffsetExpression(currentBearing, latestCircleRadiusPx, density)
+                                    )
+                                )
+                            }
                             val rawDiff = kotlin.math.abs(currentBearing - lastReportedMoveBearing) % 360f
                             val angularDiff = if (rawDiff > 180f) 360f - rawDiff else rawDiff
                             if (target != null && angularDiff >= 0.5f) {

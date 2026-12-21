@@ -65,6 +65,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -120,7 +121,7 @@ fun ChangelogHistoryScreen(navController: NavController) {
     val defaultExpandAll = remember { ChangelogPagePrefs.expandAllByDefault.read(prefs) }
 
     val allMilestones = remember { AppChangelogRepository.milestones }
-    var searchQuery by remember { mutableStateOf("") }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedFilter by remember { mutableStateOf(ChangelogCategoryFilter.ALL) }
     var areAllExpanded by remember { mutableStateOf(defaultExpandAll) }
     var showSettingsSheet by remember { mutableStateOf(false) }

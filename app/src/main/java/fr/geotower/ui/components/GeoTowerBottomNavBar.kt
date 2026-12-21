@@ -68,6 +68,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -138,6 +140,7 @@ enum class BottomNavTab(
 fun GeoTowerBottomNavBar(
     currentRoute: String?,
     onNavigate: (String) -> Unit,
+    onDragPreviewChange: (BottomNavTab?) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val uiStyle = LocalGeoTowerUiStyle.current
@@ -164,6 +167,7 @@ fun GeoTowerBottomNavBar(
             tabs = tabs,
             activeTab = activeTab,
             onNavigate = onNavigate,
+            onDragPreviewChange = onDragPreviewChange,
             modifier = modifier
         )
     } else {
@@ -171,6 +175,7 @@ fun GeoTowerBottomNavBar(
             tabs = tabs,
             activeTab = activeTab,
             onNavigate = onNavigate,
+            onDragPreviewChange = onDragPreviewChange,
             modifier = modifier
         )
     }
@@ -185,6 +190,7 @@ private fun OneUiFloatingBottomNavBar(
     tabs: List<BottomNavTab>,
     activeTab: BottomNavTab?,
     onNavigate: (String) -> Unit,
+    onDragPreviewChange: (BottomNavTab?) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val uiStyle = LocalGeoTowerUiStyle.current
@@ -228,8 +234,14 @@ private fun OneUiFloatingBottomNavBar(
     // En mode One UI, la capsule adapte sa largeur au nombre d'onglets au lieu de s'étirer
     val itemWidth = sizing.component(72.dp)
     val targetBarWidth = itemWidth * tabs.size + uniformMargin * 2
-    var hoveredTab by remember { mutableStateOf<BottomNavTab?>(null) }
-    val displayTab = hoveredTab ?: activeTab
+    var dragPreviewTab by remember { mutableStateOf<BottomNavTab?>(null) }
+    var pendingTab by remember { mutableStateOf<BottomNavTab?>(null) }
+    LaunchedEffect(activeTab) {
+        if (pendingTab != null && activeTab == pendingTab) {
+            pendingTab = null
+        }
+    }
+    val displayTab = dragPreviewTab ?: pendingTab ?: activeTab
     val animatedBarWidth by animateDpAsState(
         targetValue = targetBarWidth,
         animationSpec = if (PowerProfile.isEcoPlus) snap() else spring(
@@ -268,10 +280,20 @@ private fun OneUiFloatingBottomNavBar(
                     .bottomNavDraggable(
                         tabs = tabs,
                         activeTab = activeTab,
-                        onNavigate = onNavigate,
+                        onCommitTab = { tab ->
+                            if (tab != activeTab) {
+                                pendingTab = tab
+                                onNavigate(tab.route)
+                            }
+                            dragPreviewTab = null
+                            onDragPreviewChange(null)
+                        },
                         haptic = haptic,
                         isRtl = isRtl,
-                        onTabHovered = { hoveredTab = it }
+                        onDragPreview = { tab ->
+                            dragPreviewTab = tab
+                            onDragPreviewChange(tab)
+                        }
                     )
             ) {
                 val tabCount = tabs.size
@@ -404,6 +426,7 @@ private fun OneUiBottomNavItem(
     Box(
         modifier = modifier
             .clip(CircleShape)
+            .pointerHoverIcon(PointerIcon.Hand)
             .semantics {
                 role = Role.Tab
                 selected = isSelected
@@ -453,6 +476,7 @@ private fun StandardBottomNavBar(
     tabs: List<BottomNavTab>,
     activeTab: BottomNavTab?,
     onNavigate: (String) -> Unit,
+    onDragPreviewChange: (BottomNavTab?) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val sizing = LocalGeoTowerUiStyle.current.sizing
@@ -476,8 +500,14 @@ private fun StandardBottomNavBar(
         bottom = bottomInset
     )
 
-    var hoveredTab by remember { mutableStateOf<BottomNavTab?>(null) }
-    val displayTab = hoveredTab ?: activeTab
+    var dragPreviewTab by remember { mutableStateOf<BottomNavTab?>(null) }
+    var pendingTab by remember { mutableStateOf<BottomNavTab?>(null) }
+    LaunchedEffect(activeTab) {
+        if (pendingTab != null && activeTab == pendingTab) {
+            pendingTab = null
+        }
+    }
+    val displayTab = dragPreviewTab ?: pendingTab ?: activeTab
 
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -494,10 +524,20 @@ private fun StandardBottomNavBar(
                 .bottomNavDraggable(
                     tabs = tabs,
                     activeTab = activeTab,
-                    onNavigate = onNavigate,
+                    onCommitTab = { tab ->
+                        if (tab != activeTab) {
+                            pendingTab = tab
+                            onNavigate(tab.route)
+                        }
+                        dragPreviewTab = null
+                        onDragPreviewChange(null)
+                    },
                     haptic = haptic,
                     isRtl = isRtl,
-                    onTabHovered = { hoveredTab = it }
+                    onDragPreview = { tab ->
+                        dragPreviewTab = tab
+                        onDragPreviewChange(tab)
+                    }
                 )
         ) {
             val tabCount = tabs.size
@@ -570,6 +610,7 @@ private fun StandardBottomNavItem(
         modifier = modifier
             .fillMaxHeight()
             .clip(RoundedCornerShape(12.dp))
+            .pointerHoverIcon(PointerIcon.Hand)
             .semantics {
                 role = Role.Tab
                 selected = isSelected
@@ -623,32 +664,32 @@ private fun StandardBottomNavItem(
 private fun Modifier.bottomNavDraggable(
     tabs: List<BottomNavTab>,
     activeTab: BottomNavTab?,
-    onNavigate: (String) -> Unit,
+    onCommitTab: (BottomNavTab) -> Unit,
     haptic: HapticFeedback,
     isRtl: Boolean,
-    onTabHovered: (BottomNavTab?) -> Unit = {}
+    onDragPreview: (BottomNavTab?) -> Unit = {}
 ): Modifier {
     val currentTabs by rememberUpdatedState(tabs)
     val currentActiveTab by rememberUpdatedState(activeTab)
-    val currentOnNavigate by rememberUpdatedState(onNavigate)
+    val currentOnCommitTab by rememberUpdatedState(onCommitTab)
     val currentHaptic by rememberUpdatedState(haptic)
     val currentIsRtl by rememberUpdatedState(isRtl)
-    val currentOnTabHovered by rememberUpdatedState(onTabHovered)
+    val currentOnDragPreview by rememberUpdatedState(onDragPreview)
 
     return this.pointerInput(Unit) {
-        val tabCountProvider = { currentTabs.size }
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
-            val tabCount = tabCountProvider()
-            if (tabCount <= 1) return@awaitEachGesture
+            val tabCount = currentTabs.size
+            if (tabCount == 0) return@awaitEachGesture
 
             val tabWidthPx = size.width.toFloat() / tabCount
             val startX = down.position.x
             val rawStartIndex = kotlin.math.floor(startX / tabWidthPx).toInt().coerceIn(0, tabCount - 1)
             val startIndex = if (currentIsRtl) (tabCount - 1 - rawStartIndex) else rawStartIndex
-            val startTab = currentTabs.getOrNull(startIndex)
-            var lastDispatchedRoute = currentActiveTab?.route
+            var previewIndex = startIndex
+            var previewTab = currentTabs.getOrNull(startIndex)
             var hasDragged = false
+            var committed = false
 
             try {
                 while (true) {
@@ -656,28 +697,28 @@ private fun Modifier.bottomNavDraggable(
                     val pointer = event.changes.firstOrNull { it.id == down.id } ?: break
 
                     if (!pointer.pressed) {
-                        val currentX = pointer.position.x
-                        val diffX = currentX - startX
-                        val swipeThreshold = viewConfiguration.touchSlop * 1.5f
-
-                        if (!hasDragged) {
-                            // Tap simple sur un onglet
-                            if (startTab != null) {
-                                currentHaptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                currentOnNavigate(startTab.route)
+                        val targetTab = if (!hasDragged) {
+                            currentTabs.getOrNull(startIndex)
+                        } else {
+                            previewTab ?: run {
+                                val diffX = pointer.position.x - startX
+                                val swipeThreshold = viewConfiguration.touchSlop * 1.5f
+                                val forward = if (currentIsRtl) diffX < -swipeThreshold else diffX > swipeThreshold
+                                val backward = if (currentIsRtl) diffX > swipeThreshold else diffX < -swipeThreshold
+                                val currentIdx = currentTabs.indexOf(currentActiveTab).coerceAtLeast(0)
+                                when {
+                                    forward && currentIdx < tabCount - 1 -> currentTabs[currentIdx + 1]
+                                    backward && currentIdx > 0 -> currentTabs[currentIdx - 1]
+                                    else -> null
+                                }
                             }
-                        } else if (lastDispatchedRoute == currentActiveTab?.route) {
-                            // Balayage rapide (swipe / flick) n'ayant pas atteint le seuil d'un onglet complet
-                            val forward = if (currentIsRtl) diffX < -swipeThreshold else diffX > swipeThreshold
-                            val backward = if (currentIsRtl) diffX > swipeThreshold else diffX < -swipeThreshold
-                            val currentIdx = currentTabs.indexOf(currentActiveTab).coerceAtLeast(0)
-                            if (forward && currentIdx < tabCount - 1) {
+                        }
+                        if (targetTab != null) {
+                            if (!hasDragged) {
                                 currentHaptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                currentOnNavigate(currentTabs[currentIdx + 1].route)
-                            } else if (backward && currentIdx > 0) {
-                                currentHaptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                currentOnNavigate(currentTabs[currentIdx - 1].route)
                             }
+                            committed = true
+                            currentOnCommitTab(targetTab)
                         }
                         break
                     }
@@ -696,23 +737,24 @@ private fun Modifier.bottomNavDraggable(
 
                     if (hasDragged) {
                         pointer.consume()
-                        val currentTabCount = tabCountProvider()
-                        val currentWidthPx = size.width.toFloat() / currentTabCount
-                        val rawTargetIndex = kotlin.math.floor(currentX / currentWidthPx).toInt().coerceIn(0, currentTabCount - 1)
-                        val targetIndex = if (currentIsRtl) (currentTabCount - 1 - rawTargetIndex) else rawTargetIndex
-                        val targetTab = currentTabs.getOrNull(targetIndex)
-                        if (targetTab != null) {
-                            currentOnTabHovered(targetTab)
-                            if (targetTab.route != lastDispatchedRoute) {
-                                lastDispatchedRoute = targetTab.route
+                        val liveTabCount = currentTabs.size
+                        if (liveTabCount > 0) {
+                            val liveWidthPx = size.width.toFloat() / liveTabCount
+                            val rawTargetIndex = kotlin.math.floor(currentX / liveWidthPx).toInt().coerceIn(0, liveTabCount - 1)
+                            val targetIndex = if (currentIsRtl) (liveTabCount - 1 - rawTargetIndex) else rawTargetIndex
+                            if (targetIndex != previewIndex) {
+                                previewIndex = targetIndex
+                                previewTab = currentTabs.getOrNull(targetIndex)
                                 currentHaptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                currentOnNavigate(targetTab.route)
+                                currentOnDragPreview(previewTab)
                             }
                         }
                     }
                 }
             } finally {
-                currentOnTabHovered(null)
+                if (!committed) {
+                    currentOnDragPreview(null)
+                }
             }
         }
     }

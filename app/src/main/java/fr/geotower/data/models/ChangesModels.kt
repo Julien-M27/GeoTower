@@ -55,8 +55,9 @@ data class ChangeMapPoint(
     /**
      * Identifie le type d'événement prioritaire à représenter sur la carte.
      */
-    fun primaryChangeType(): ChangeType {
-        val hasActivation = changes.any { item ->
+    fun primaryChangeType(subset: List<ChangeDetailItem> = changes): ChangeType {
+        val source = if (subset.isNotEmpty()) subset else changes
+        val hasActivation = source.any { item ->
             item.code == "STATUS_CHANGED" && (
                 item.nowStatus?.contains("service", ignoreCase = true) == true ||
                 item.nowStatus?.contains("activ", ignoreCase = true) == true ||
@@ -65,7 +66,7 @@ data class ChangeMapPoint(
                 item.nowStatus?.contains("opǸrat", ignoreCase = true) == true
             )
         }
-        val hasExtinction = changes.any { item ->
+        val hasExtinction = source.any { item ->
             item.code == "STATUS_CHANGED" && (
                 item.nowStatus?.contains("arrêt", ignoreCase = true) == true ||
                 item.nowStatus?.contains("arret", ignoreCase = true) == true ||
@@ -75,7 +76,7 @@ data class ChangeMapPoint(
                 item.nowStatus?.contains("desactiv", ignoreCase = true) == true
             )
         }
-        val codes = changes.map { it.code }
+        val codes = source.map { it.code }
         return when {
             codes.contains("SITE_ADDED") -> ChangeType.SITE_ADDED
             codes.contains("SITE_REMOVED") -> ChangeType.SITE_REMOVED

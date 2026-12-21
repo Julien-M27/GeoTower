@@ -142,6 +142,14 @@
     <string name="live_database_warning_desc">GeoTower utilise actuellement la base de données en ligne car la base locale est absente ou invalide. Cet écran peut effectuer des requêtes réseau. Surveillez votre consommation de données mobiles.</string>
     <string name="onboarding_start_configuration">Commencer la configuration</string>
     <string name="onboarding_quick_configuration">Configuration rapide</string>
+    <string name="onboarding_import_profile_title">Importer un profil</string>
+    <string name="onboarding_import_profile_desc">Vous avez déjà un profil de préférences GeoTower ? Importez-le et appliquez-le maintenant pour retrouver vos réglages avant de personnaliser l\'application.</string>
+    <string name="onboarding_import_profile_active_label">Profil actif : %1$s</string>
+    <string name="onboarding_import_profile_skip_action">Passer la personnalisation</string>
+    <string name="onboarding_import_profile_note_title">Ce qui est restauré</string>
+    <string name="onboarding_import_profile_note_desc">Votre opérateur par défaut, l\'apparence, la carte, les unités et vos préférences sont restaurés. Les autorisations Android et la base de données resteront proposées ensuite.</string>
+    <string name="onboarding_import_profile_applied_title">Profil appliqué</string>
+    <string name="onboarding_import_profile_applied_desc">Vos préférences ont été restaurées. Voulez-vous passer les étapes de personnalisation et aller directement aux autorisations et à la base de données ?</string>
     <string name="onboarding_lets_go">C\'est parti !</string>
     <string name="onboarding_welcome_desc">Bienvenue sur GeoTower, l\'application pour localiser les antennes relais proches de vous et obtenir des informations à leur sujet.</string>
     <string name="onboarding_welcome_nearby_title">Trouver autour de vous</string>
@@ -3221,6 +3229,10 @@
     <string name="settings_nav_mode_standard_desc">Démarre sur le menu d\'accueil avec accès à toutes les pages</string>
     <string name="settings_nav_mode_bottom_bar">Barre de sélection en bas</string>
     <string name="settings_nav_mode_bottom_bar_desc">Barre à 5 choix en bas : À proximité, Carte, Trajets, Statistiques, Plus</string>
+    <string name="settings_nav_mode_side_bar">Barre de sélection sur le côté</string>
+    <string name="settings_nav_mode_side_bar_desc">Barre à 5 choix sur le côté : À proximité, Carte, Trajets, Statistiques, Plus</string>
+    <string name="settings_nav_mode_bottom_bar_desc_dynamic">Barre à %1$d choix en bas : %2$s</string>
+    <string name="settings_nav_mode_side_bar_desc_dynamic">Barre à %1$d choix sur le côté : %2$s</string>
     <string name="settings_page_more_title">Menu Plus</string>
     <string name="settings_page_more_desc">Personnalisation des éléments et de l\'ordre du menu Plus</string>
     <string name="settings_page_bottom_nav_title">Barre de navigation</string>
@@ -3228,10 +3240,14 @@
     <string name="appstrings_bottom_nav_add_tab">Ajouter un onglet</string>
     <string name="appstrings_bottom_nav_max_reached">Maximum de 4 onglets atteint</string>
     <string name="appstrings_more_long_press_reorder">Réorganiser par appui long</string>
-    <string name="settings_bottom_nav_opacity_title">Transparence et flou de la barre</string>
-    <string name="settings_bottom_nav_opacity_desc">Ajuste le niveau d\'opacité et de transparence de la barre inférieure</string>
+    <string name="settings_bottom_nav_opacity_title">Transparence des éléments flottants</string>
+    <string name="settings_bottom_nav_opacity_desc">Ajuste l\'opacité, les bordures et les ombres de la barre de navigation et des boutons flottants (cartes, boussole, défilement)</string>
     <string name="settings_bottom_nav_opacity_transparent">Transparent (0%)</string>
     <string name="settings_bottom_nav_opacity_opaque">Opaque (100%)</string>
+    <string name="settings_nav_rail_side_title">Côté de la barre latérale</string>
+    <string name="settings_nav_rail_side_desc">Choisir de quel côté afficher la barre de navigation verticale sur grand écran</string>
+    <string name="settings_nav_rail_side_left">Gauche</string>
+    <string name="settings_nav_rail_side_right">Droite</string>
 
     <!-- Changelog History & App Evolution -->
     <string name="appstrings_changelogs_history_title">Évolution de l\'application</string>
@@ -3529,6 +3545,7 @@
     <string name="changes_map_weeks_error">Impossible de récupérer les semaines (erreur %1$d)</string>
     <string name="changes_map_server_unreachable">serveur injoignable</string>
     <string name="changes_map_connection_error">Erreur de connexion au serveur : %1$s</string>
+    <string name="changes_map_offline_error">Vous êtes hors ligne. Impossible de se connecter au serveur pour charger les changements.</string>
     <string name="changes_map_load_week_error">Impossible de charger la carte de cette semaine (code %1$d)</string>
     <string name="changes_map_download_points_error">Erreur lors du téléchargement des points : %1$s</string>
     <string name="changes_map_week_of">Semaine du %1$s</string>
@@ -3739,4 +3756,6 @@
     <string name="appstrings_release_v2192_car_and_onboarding">Améliorations d\'affichage de la carte sur Android Auto et indication du pays actif lors du téléchargement de la base au premier démarrage</string>
     <string name="appstrings_release_v2193_map3d_native_location_marker">Carte 3D : repère de position natif MapLibre pour éliminer tout décalage lors des déplacements, zooms et rotations</string>
     <string name="appstrings_release_v2194_map_marker_rotation_fix">Carte 2D/3D : correction de l\'alignement des marqueurs d\'antennes et du macaron lors de la rotation de la carte</string>
+    <string name="appstrings_release_v2195_adaptive_nav_rail">Barre de navigation latérale adaptative sur grand écran (gauche ou droite) et réglage de transparence étendu aux éléments flottants</string>
+    <string name="appstrings_release_v2195_onboarding_profile_and_changes">Import de profil au premier démarrage et gestion améliorée du mode hors ligne et des filtres sur la carte des changements</string>
 </resources>

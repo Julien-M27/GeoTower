@@ -2,6 +2,7 @@ package fr.geotower.ui.screens.emitters
 
 // NOUVEAUX IMPORTS POUR LA CARTE
 import android.Manifest
+import android.content.ClipDescription
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.BackHandler
@@ -14,6 +15,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.draganddrop.dragAndDropTarget
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.rememberTransformableState
@@ -85,6 +87,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.draganddrop.DragAndDropEvent
+import androidx.compose.ui.draganddrop.DragAndDropTarget
+import androidx.compose.ui.draganddrop.mimeTypes
+import androidx.compose.ui.draganddrop.toAndroidDragEvent
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -116,6 +122,7 @@ import coil.compose.AsyncImage
 import fr.geotower.ui.components.GeoTowerBackTopBar
 import fr.geotower.ui.components.GeoTowerSwitch
 import fr.geotower.ui.components.rememberSafeClick
+import fr.geotower.ui.adaptive.adaptiveReadableWidth
 import fr.geotower.ui.theme.LocalGeoTowerUiStyle
 import fr.geotower.ui.components.oneUiActionButtonShape
 import fr.geotower.data.upload.SignalQuestUploadQueue
@@ -192,7 +199,7 @@ fun SignalQuestUploadScreen(
     val targetOperatorLabel = targetOperatorNames
         .joinToString(", ") { operatorDisplayLabel(it) }
         .ifBlank { operatorName }
-    var description by remember { mutableStateOf("") }
+    var description by rememberSaveable { mutableStateOf("") }
     var stripExifBeforeUpload by rememberSaveable { mutableStateOf(false) }
     var showConfirmDialog by remember { mutableStateOf(false) }
     var showImageSourceDialog by remember { mutableStateOf(false) }
@@ -406,8 +413,59 @@ fun SignalQuestUploadScreen(
     }
     val textColor = if (isDark) Color.White else MaterialTheme.colorScheme.onSurface
 
+    var isExternalDragHovering by remember { mutableStateOf(false) }
+    val imageDropTarget = remember {
+        object : DragAndDropTarget {
+            override fun onEntered(event: DragAndDropEvent) {
+                isExternalDragHovering = true
+            }
+
+            override fun onExited(event: DragAndDropEvent) {
+                isExternalDragHovering = false
+            }
+
+            override fun onEnded(event: DragAndDropEvent) {
+                isExternalDragHovering = false
+            }
+
+            override fun onDrop(event: DragAndDropEvent): Boolean {
+                isExternalDragHovering = false
+                val dragEvent = event.toAndroidDragEvent()
+                val clipData = dragEvent.clipData ?: return false
+                val droppedUris = buildList {
+                    for (i in 0 until clipData.itemCount) {
+                        clipData.getItemAt(i).uri?.let { add(it) }
+                    }
+                }
+                if (droppedUris.isEmpty()) return false
+                (context as? android.app.Activity)?.requestDragAndDropPermissions(dragEvent)
+                addSelectedUris(droppedUris)
+                return true
+            }
+        }
+    }
+
     Scaffold(
         containerColor = backgroundColor,
+        modifier = Modifier
+            .dragAndDropTarget(
+                shouldStartDragAndDrop = { event ->
+                    event.mimeTypes().any { it.startsWith("image/") } ||
+                        event.toAndroidDragEvent().clipDescription?.hasMimeType(ClipDescription.MIMETYPE_TEXT_URILIST) == true
+                },
+                target = imageDropTarget
+            )
+            .then(
+                if (isExternalDragHovering) {
+                    Modifier.border(
+                        width = 3.dp,
+                        color = activeColor,
+                        shape = RoundedCornerShape(sizing.component(16.dp))
+                    )
+                } else {
+                    Modifier
+                }
+            ),
         topBar = {
             GeoTowerBackTopBar(
                 title = stringResource(R.string.appstrings_upload_sq_title),
@@ -418,11 +476,17 @@ fun SignalQuestUploadScreen(
             )
         }
     ) { padding ->
-        Column(
+        Box(
             modifier = Modifier
                 .padding(padding)
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(rememberScrollState()),
+            contentAlignment = Alignment.TopCenter
+        ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .adaptiveReadableWidth()
                 .padding(sizing.spacing(20.dp)),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -912,6 +976,7 @@ fun SignalQuestUploadScreen(
 
             Spacer(modifier = Modifier.height(sizing.spacing(16.dp)))
             Text(stringResource(R.string.appstrings_upload_sq_limit), fontSize = sizing.text(12.sp), color = textColor.copy(alpha = 0.5f))
+        }
         }
 
         // --- 4bis. VISIONNEUSE PLEIN ECRAN ---

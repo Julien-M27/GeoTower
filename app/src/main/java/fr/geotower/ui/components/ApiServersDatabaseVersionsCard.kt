@@ -57,6 +57,7 @@ data class ApiServerDbVersionInfo(
     val radioDbVersion: String? = null,
     val radioSizeBytes: Long? = null,
     val enbDbVersion: String? = null,
+    val enbGeneratedAt: String? = null,
     val enbSizeBytes: Long? = null,
     val enbRowCount: Int? = null,
     val liveDbVersion: String? = null,
@@ -113,6 +114,7 @@ suspend fun fetchApiServerDbVersionInfo(
         radioDbVersion = radioDb?.version,
         radioSizeBytes = radioDb?.sizeBytes,
         enbDbVersion = enbDb?.version,
+        enbGeneratedAt = enbDb?.generatedAt,
         enbSizeBytes = enbDb?.sizeBytes,
         enbRowCount = enbDb?.rowCount ?: enbDb?.operators?.sumOf { it.rowCount }?.takeIf { it > 0 },
         liveDbVersion = liveStatus?.offlineDbVersion,
@@ -298,8 +300,16 @@ private fun ApiServersDatabaseVersionsTable(
                     ),
                     TableRowData(
                         label = stringResource(R.string.db_version_enb_france),
-                        primaryValue = formatVersion(primaryVersions.enbDbVersion, primaryVersions.unreachable, primaryVersions.isLoading),
-                        mirrorValue = formatVersion(mirrorVersions.enbDbVersion, mirrorVersions.unreachable, mirrorVersions.isLoading)
+                        primaryValue = if (!primaryVersions.enbGeneratedAt.isNullOrBlank()) {
+                            formatPublished(primaryVersions.enbGeneratedAt, primaryVersions.unreachable, primaryVersions.isLoading)
+                        } else {
+                            formatVersion(primaryVersions.enbDbVersion, primaryVersions.unreachable, primaryVersions.isLoading)
+                        },
+                        mirrorValue = if (!mirrorVersions.enbGeneratedAt.isNullOrBlank()) {
+                            formatPublished(mirrorVersions.enbGeneratedAt, mirrorVersions.unreachable, mirrorVersions.isLoading)
+                        } else {
+                            formatVersion(mirrorVersions.enbDbVersion, mirrorVersions.unreachable, mirrorVersions.isLoading)
+                        }
                     ),
                     TableRowData(
                         label = stringResource(R.string.db_version_live_france),
@@ -332,8 +342,16 @@ private fun ApiServersDatabaseVersionsTable(
                     ),
                     TableRowData(
                         label = stringResource(R.string.db_source_monthly_canada),
-                        primaryValue = formatMonthly(primaryVersions.caSourceZip ?: primaryVersions.caSourceDate, primaryVersions.unreachable, primaryVersions.isLoading),
-                        mirrorValue = formatMonthly(mirrorVersions.caSourceZip ?: mirrorVersions.caSourceDate, mirrorVersions.unreachable, mirrorVersions.isLoading)
+                        primaryValue = formatMonthly(
+                            primaryVersions.caSourceDate?.takeIf { it.isNotBlank() && it != "Inconnue" } ?: primaryVersions.caSourceZip,
+                            primaryVersions.unreachable,
+                            primaryVersions.isLoading
+                        ),
+                        mirrorValue = formatMonthly(
+                            mirrorVersions.caSourceDate?.takeIf { it.isNotBlank() && it != "Inconnue" } ?: mirrorVersions.caSourceZip,
+                            mirrorVersions.unreachable,
+                            mirrorVersions.isLoading
+                        )
                     ),
                     TableRowData(
                         label = stringResource(R.string.db_source_quarterly_france),

@@ -866,7 +866,8 @@ fun FhMapScreen(
             val bottomControlsPadding = when {
                 isBottomNavActive && uiStyle.useOneUi -> {
                     val oneUiBottomInset = if (rawBottomNavPadding > 24.dp) {
-                        (rawBottomNavPadding * 0.4f).coerceAtMost(16.dp)
+                        // Navigation système par barre (3 boutons / Android 7) : aligner sur GeoTowerBottomNavBar.
+                        rawBottomNavPadding
                     } else {
                         (rawBottomNavPadding * 0.15f).coerceAtMost(4.dp)
                     }
@@ -874,7 +875,8 @@ fun FhMapScreen(
                 }
                 isBottomNavActive -> {
                     val standardBottomInset = if (rawBottomNavPadding > 24.dp) {
-                        (rawBottomNavPadding * 0.4f).coerceAtMost(16.dp)
+                        // Navigation système par barre (3 boutons / Android 7) : aligner sur GeoTowerBottomNavBar.
+                        rawBottomNavPadding
                     } else {
                         (rawBottomNavPadding * 0.15f).coerceAtMost(3.dp)
                     }
@@ -1194,7 +1196,7 @@ fun FhMapScreen(
 
     if (showOperatorSheet) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        var searchQuery by remember { mutableStateOf("") }
+        var searchQuery by rememberSaveable { mutableStateOf("") }
         val hasNonMajor = remember(operatorBuckets) { operatorBuckets.any { !it.isMajorMobile } }
         val displayedBuckets = remember(operatorBuckets, searchQuery) {
             val q = searchQuery.trim()

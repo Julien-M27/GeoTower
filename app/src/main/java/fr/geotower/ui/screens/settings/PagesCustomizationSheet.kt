@@ -1858,11 +1858,69 @@ fun BottomNavSettingsSheet(
                 useOneUi = useOneUi
             )
 
+            Spacer(modifier = Modifier.height(sizing.spacing(12.dp)))
+            val currentSide by AppConfig.navRailSide
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = shape,
+                border = border,
+                color = if (useOneUi) bubbleColor else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(sizing.spacing(16.dp)),
+                    verticalArrangement = Arrangement.spacedBy(sizing.spacing(10.dp))
+                ) {
+                    Text(
+                        text = stringResource(R.string.settings_nav_rail_side_title),
+                        style = sizing.textStyle(MaterialTheme.typography.titleSmall),
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = stringResource(R.string.settings_nav_rail_side_desc),
+                        style = sizing.textStyle(MaterialTheme.typography.bodySmall),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(sizing.spacing(8.dp))
+                    ) {
+                        val isLeft = currentSide != AppConfig.NAV_RAIL_SIDE_RIGHT
+                        FilterChip(
+                            selected = isLeft,
+                            onClick = { AppConfig.setNavRailSide(prefs, AppConfig.NAV_RAIL_SIDE_LEFT) },
+                            label = {
+                                Text(
+                                    text = stringResource(R.string.settings_nav_rail_side_left),
+                                    modifier = Modifier.fillMaxWidth(),
+                                    textAlign = TextAlign.Center
+                                )
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                        FilterChip(
+                            selected = !isLeft,
+                            onClick = { AppConfig.setNavRailSide(prefs, AppConfig.NAV_RAIL_SIDE_RIGHT) },
+                            label = {
+                                Text(
+                                    text = stringResource(R.string.settings_nav_rail_side_right),
+                                    modifier = Modifier.fillMaxWidth(),
+                                    textAlign = TextAlign.Center
+                                )
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+
             Spacer(modifier = Modifier.height(sizing.spacing(24.dp)))
             TextButton(onClick = {
                 val defaultTabs = listOf("nearby", "map", "trips", "stats")
                 onTabsChange(defaultTabs)
                 AppConfig.setBottomNavOpacity(prefs, AppConfig.DEFAULT_BOTTOM_NAV_OPACITY)
+                AppConfig.setNavRailSide(prefs, AppConfig.NAV_RAIL_SIDE_LEFT)
             }) {
                 Icon(Icons.Default.Refresh, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.width(sizing.spacing(8.dp)))

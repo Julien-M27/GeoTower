@@ -13,18 +13,26 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
@@ -33,8 +41,12 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -76,6 +88,10 @@ import fr.geotower.data.workers.UpdateCheckScheduler
 import fr.geotower.utils.PowerProfile
 import fr.geotower.widget.AntennaWidgetWorker
 import android.content.Intent
+import android.view.KeyEvent
+import android.view.KeyboardShortcutGroup
+import android.view.KeyboardShortcutInfo
+import android.view.Menu
 import android.widget.Toast
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -156,6 +172,8 @@ import fr.geotower.ui.screens.map.MapSupportWrapperScreen
 import fr.geotower.ui.screens.map.MapViewModel
 import fr.geotower.ui.screens.map.MapViewModelFactory
 import fr.geotower.utils.SharedMapAntennaCacheHolder
+import fr.geotower.ui.adaptive.GeoTowerAdaptiveInfoProvider
+import fr.geotower.ui.adaptive.LocalGeoTowerAdaptiveInfo
 import fr.geotower.ui.theme.AppColorPalette
 import fr.geotower.ui.theme.GeoTowerUiStyleProvider
 import fr.geotower.ui.theme.LocalGeoTowerUiStyle
@@ -667,6 +685,45 @@ class MainActivity : ComponentActivity() {
         return true
     }
 
+    override fun onProvideKeyboardShortcuts(
+        data: MutableList<KeyboardShortcutGroup>?,
+        menu: Menu?,
+        deviceId: Int
+    ) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && data != null) {
+            val group = KeyboardShortcutGroup(
+                getString(R.string.app_name),
+                listOf(
+                    KeyboardShortcutInfo(getString(R.string.help_topic_title_home), KeyEvent.KEYCODE_H, KeyEvent.META_CTRL_ON),
+                    KeyboardShortcutInfo(getString(R.string.nav_map), KeyEvent.KEYCODE_M, KeyEvent.META_CTRL_ON),
+                    KeyboardShortcutInfo(getString(R.string.nav_near_antennas), KeyEvent.KEYCODE_E, KeyEvent.META_CTRL_ON),
+                    KeyboardShortcutInfo(getString(R.string.help_topic_title_stats), KeyEvent.KEYCODE_S, KeyEvent.META_CTRL_ON),
+                    KeyboardShortcutInfo(getString(R.string.nav_settings), KeyEvent.KEYCODE_COMMA, KeyEvent.META_CTRL_ON)
+                )
+            )
+            data.add(group)
+        }
+        super.onProvideKeyboardShortcuts(data, menu, deviceId)
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN && event.isCtrlPressed && !event.isAltPressed && !event.isShiftPressed) {
+            val route = when (event.keyCode) {
+                KeyEvent.KEYCODE_H -> "home"
+                KeyEvent.KEYCODE_M -> "map"
+                KeyEvent.KEYCODE_E -> "emitters"
+                KeyEvent.KEYCODE_S -> "stats"
+                KeyEvent.KEYCODE_COMMA -> "settings"
+                else -> null
+            }
+            if (route != null) {
+                navigateToSiteFlow.tryEmit(route)
+                return true
+            }
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
     override fun onDestroy() {
         super.onDestroy()
         voiceSpeaker?.shutdown()
@@ -858,12 +915,12 @@ class MainActivity : ComponentActivity() {
         // ========================================================
         if (!appPrefs.contains("theme_mode")) {
             // Premier lancement : Auto (0) pour Android 10+, Clair (1) pour les plus anciens
-            val defaultTheme = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) 0 else 1
+            val defaultTheme = AppConfig.defaultThemeMode()
             appPrefs.edit().putInt("theme_mode", defaultTheme).apply()
             AppConfig.themeMode.intValue = defaultTheme
         } else {
             // Lancement classique : On charge ce que l'utilisateur avait choisi
-            AppConfig.themeMode.intValue = appPrefs.getInt("theme_mode", 0)
+            AppConfig.themeMode.intValue = appPrefs.getInt("theme_mode", AppConfig.defaultThemeMode())
         }
         AppConfig.isOledMode.value = appPrefs.getBoolean("is_oled_mode", true)
         AppConfig.isBlurEnabled.value = appPrefs.getBoolean("is_blur_enabled", true)
@@ -987,6 +1044,7 @@ class MainActivity : ComponentActivity() {
             }
 
             GeoTowerLocaleProvider {
+            GeoTowerAdaptiveInfoProvider {
             MaterialTheme(
                 colorScheme = colorScheme,
                 motionScheme = MotionScheme.expressive()
@@ -1041,7 +1099,15 @@ class MainActivity : ComponentActivity() {
                     !navBackStackEntry?.arguments?.getString("tripId").isNullOrBlank() ||
                     !navBackStackEntry?.arguments?.getString("photoDraftId").isNullOrBlank()
                 )
-                val isRootTab = isBottomNavActive && (currentRoute in bottomNavTabs || currentRoute == "emitters" || isStatsSubRoute) && !isMapSubFlow
+                val bottomNavEligibleRoutes = remember {
+                    fr.geotower.ui.components.BottomNavTab.entries.map { it.route }.toSet()
+                }
+                val isNotificationHistoryRoute = currentRoute == "notification_history"
+                val isRootTab = isBottomNavActive && (
+                    currentRoute in bottomNavEligibleRoutes ||
+                        isStatsSubRoute ||
+                        isNotificationHistoryRoute
+                    ) && !isMapSubFlow
                 val isMapRoute = currentRoute == "map" || currentRoute?.startsWith("map") == true || currentRoute == "fh_map" || currentRoute == CHANGES_MAP_ROUTE
                 val isSwipeBetweenTabsEnabled = isBottomNavActive && currentRoute in bottomNavTabs && !isMapSubFlow && !isMapRoute
                 val bottomNavStartRoute = if (destinationApresSplash in bottomNavTabs) destinationApresSplash else "map"
@@ -1085,15 +1151,33 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                val adaptiveInfo = LocalGeoTowerAdaptiveInfo.current
+                val useNavigationRail = isRootTab && adaptiveInfo.supportsSplitPane
+                val activeRootNavRoute = when {
+                    isStatsFilterMapRoute || isStatsSubRoute -> if ("stats" in bottomNavTabs) "stats" else "more"
+                    isNotificationHistoryRoute -> "more"
+                    currentRoute in bottomNavTabs -> currentRoute
+                    currentRoute in bottomNavEligibleRoutes -> "more"
+                    else -> currentRoute
+                }
+
+                var navDragPreviewTab by remember { mutableStateOf<fr.geotower.ui.components.BottomNavTab?>(null) }
+                LaunchedEffect(isRootTab) {
+                    if (!isRootTab) navDragPreviewTab = null
+                }
+
                 Scaffold(
                     modifier = Modifier.fillMaxSize(),
                     containerColor = MaterialTheme.colorScheme.background,
-                    contentWindowInsets = WindowInsets.statusBars,
+                    contentWindowInsets = WindowInsets.safeDrawing.only(
+                        WindowInsetsSides.Top + WindowInsetsSides.Horizontal
+                    ),
                     bottomBar = {
-                        if (isRootTab) {
+                        if (isRootTab && !useNavigationRail) {
                             fr.geotower.ui.components.GeoTowerBottomNavBar(
-                                currentRoute = if (isStatsFilterMapRoute || isStatsSubRoute) "stats" else currentRoute,
-                                onNavigate = onNavigateTab
+                                currentRoute = activeRootNavRoute,
+                                onNavigate = onNavigateTab,
+                                onDragPreviewChange = { navDragPreviewTab = it }
                             )
                         }
                     }
@@ -1101,10 +1185,18 @@ class MainActivity : ComponentActivity() {
                     val uiStyle = LocalGeoTowerUiStyle.current
                     val rootBottomPadding = 0.dp
                     val layoutDirection = LocalLayoutDirection.current
+                    val isNavRailRight = AppConfig.navRailSide.intValue == AppConfig.NAV_RAIL_SIDE_RIGHT
+                    val isRailHiddenForSplitPane by fr.geotower.ui.components.NavRailVisibilityState.hiddenForSplitPane
+                    val isRailVisible = useNavigationRail && !isRailHiddenForSplitPane
+                    val railReservedPadding = if (isRailVisible && uiStyle.useOneUi) {
+                        uiStyle.sizing.component(68.dp) + uiStyle.sizing.spacing(24.dp)
+                    } else {
+                        0.dp
+                    }
                     val screenPadding = PaddingValues(
-                        start = innerPadding.calculateStartPadding(layoutDirection),
+                        start = innerPadding.calculateStartPadding(layoutDirection) + if (!isNavRailRight) railReservedPadding else 0.dp,
                         top = innerPadding.calculateTopPadding(),
-                        end = innerPadding.calculateEndPadding(layoutDirection),
+                        end = innerPadding.calculateEndPadding(layoutDirection) + if (isNavRailRight) railReservedPadding else 0.dp,
                         bottom = 0.dp
                     )
 
@@ -1114,9 +1206,21 @@ class MainActivity : ComponentActivity() {
                     val haptic = LocalHapticFeedback.current
                     val isRtl = layoutDirection == LayoutDirection.Rtl
 
+                    val isFloatingRailOverlay = isRailVisible && uiStyle.useOneUi
+                    Row(modifier = Modifier.fillMaxSize()) {
+                        if (isRailVisible && !isFloatingRailOverlay && !isNavRailRight) {
+                            fr.geotower.ui.components.GeoTowerNavigationRail(
+                                currentRoute = activeRootNavRoute,
+                                onNavigate = onNavigateTab,
+                                onDragPreviewChange = { navDragPreviewTab = it },
+                                isEndSide = false
+                            )
+                        }
                     Box(
                         modifier = Modifier
-                            .fillMaxSize()
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clipToBounds()
                             .rootTabSwipe(
                                 enabled = isSwipeBetweenTabsEnabled,
                                 isRtl = isRtl,
@@ -1129,41 +1233,60 @@ class MainActivity : ComponentActivity() {
                         val fadeSpec = if (PowerProfile.isEcoPlus) snap<Float>() else tween<Float>(durationMillis = 200)
 
                         CompositionLocalProvider(
-                            fr.geotower.ui.components.LocalGeoTowerBottomBarPadding provides innerPadding.calculateBottomPadding()
+                            fr.geotower.ui.components.LocalGeoTowerBottomBarPadding provides innerPadding.calculateBottomPadding(),
+                            fr.geotower.ui.components.LocalGeoTowerNavRailEndPadding provides (
+                                if (isFloatingRailOverlay && isNavRailRight) railReservedPadding else 0.dp
+                            )
                         ) {
                         NavHost(
                             navController = navController,
                             startDestination = startRoute,
                             enterTransition = {
-                                val dir = getTabSlideDirection(initialState, targetState, rootTabsList, isRtl)
-                                if (dir != null) {
-                                    slideInHorizontally(slideSpec) { width -> width * dir }
-                                } else {
+                                if (useNavigationRail) {
                                     fadeIn(fadeSpec)
+                                } else {
+                                    val dir = getTabSlideDirection(initialState, targetState, rootTabsList, isRtl)
+                                    if (dir != null) {
+                                        slideInHorizontally(slideSpec) { width -> width * dir }
+                                    } else {
+                                        fadeIn(fadeSpec)
+                                    }
                                 }
                             },
                             exitTransition = {
-                                val dir = getTabSlideDirection(initialState, targetState, rootTabsList, isRtl)
-                                if (dir != null) {
-                                    slideOutHorizontally(slideSpec) { width -> -width * dir }
-                                } else {
+                                if (useNavigationRail) {
                                     fadeOut(fadeSpec)
+                                } else {
+                                    val dir = getTabSlideDirection(initialState, targetState, rootTabsList, isRtl)
+                                    if (dir != null) {
+                                        slideOutHorizontally(slideSpec) { width -> -width * dir }
+                                    } else {
+                                        fadeOut(fadeSpec)
+                                    }
                                 }
                             },
                             popEnterTransition = {
-                                val dir = getTabSlideDirection(initialState, targetState, rootTabsList, isRtl)
-                                if (dir != null) {
-                                    slideInHorizontally(slideSpec) { width -> width * dir }
-                                } else {
+                                if (useNavigationRail) {
                                     fadeIn(fadeSpec)
+                                } else {
+                                    val dir = getTabSlideDirection(initialState, targetState, rootTabsList, isRtl)
+                                    if (dir != null) {
+                                        slideInHorizontally(slideSpec) { width -> width * dir }
+                                    } else {
+                                        fadeIn(fadeSpec)
+                                    }
                                 }
                             },
                             popExitTransition = {
-                                val dir = getTabSlideDirection(initialState, targetState, rootTabsList, isRtl)
-                                if (dir != null) {
-                                    slideOutHorizontally(slideSpec) { width -> -width * dir }
-                                } else {
+                                if (useNavigationRail) {
                                     fadeOut(fadeSpec)
+                                } else {
+                                    val dir = getTabSlideDirection(initialState, targetState, rootTabsList, isRtl)
+                                    if (dir != null) {
+                                        slideOutHorizontally(slideSpec) { width -> -width * dir }
+                                    } else {
+                                        fadeOut(fadeSpec)
+                                    }
                                 }
                             }
                         ) {
@@ -2484,9 +2607,99 @@ class MainActivity : ComponentActivity() {
                                 }
                             )
                         }
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = isRootTab && navDragPreviewTab != null,
+                            enter = fadeIn(tween(110)),
+                            exit = fadeOut(tween(160)),
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            val previewTab = navDragPreviewTab
+                            if (previewTab != null) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(MaterialTheme.colorScheme.background.copy(alpha = 0.94f)),
+                                    contentAlignment = androidx.compose.ui.Alignment.Center
+                                ) {
+                                    AnimatedContent(
+                                        targetState = previewTab,
+                                        transitionSpec = {
+                                            val fromIdx = fr.geotower.ui.components.BottomNavTab.entries.indexOf(initialState)
+                                            val toIdx = fr.geotower.ui.components.BottomNavTab.entries.indexOf(targetState)
+                                            val dir = if (toIdx >= fromIdx) 1 else -1
+                                            if (useNavigationRail) {
+                                                (fadeIn(tween(120)) +
+                                                    slideInVertically(tween(150)) { it / 5 * dir } +
+                                                    scaleIn(initialScale = 0.92f, animationSpec = tween(150))) togetherWith
+                                                    (fadeOut(tween(90)) +
+                                                        slideOutVertically(tween(120)) { -it / 5 * dir } +
+                                                        scaleOut(targetScale = 0.92f, animationSpec = tween(120)))
+                                            } else {
+                                                val hDir = if (isRtl) -dir else dir
+                                                (fadeIn(tween(120)) +
+                                                    slideInHorizontally(tween(150)) { it / 5 * hDir } +
+                                                    scaleIn(initialScale = 0.92f, animationSpec = tween(150))) togetherWith
+                                                    (fadeOut(tween(90)) +
+                                                        slideOutHorizontally(tween(120)) { -it / 5 * hDir } +
+                                                        scaleOut(targetScale = 0.92f, animationSpec = tween(120)))
+                                            }
+                                        },
+                                        label = "nav_drag_preview_content"
+                                    ) { tab ->
+                                        Column(
+                                            horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                                        ) {
+                                            Surface(
+                                                shape = androidx.compose.foundation.shape.CircleShape,
+                                                color = MaterialTheme.colorScheme.secondaryContainer,
+                                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                                tonalElevation = 4.dp,
+                                                modifier = Modifier.size(96.dp)
+                                            ) {
+                                                Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                                    Icon(
+                                                        imageVector = tab.icon,
+                                                        contentDescription = null,
+                                                        modifier = Modifier.size(44.dp)
+                                                    )
+                                                }
+                                            }
+                                            Text(
+                                                text = stringResource(tab.labelRes),
+                                                style = MaterialTheme.typography.titleLarge,
+                                                color = MaterialTheme.colorScheme.onBackground
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        if (isFloatingRailOverlay) {
+                            fr.geotower.ui.components.GeoTowerNavigationRail(
+                                currentRoute = activeRootNavRoute,
+                                onNavigate = onNavigateTab,
+                                onDragPreviewChange = { navDragPreviewTab = it },
+                                isEndSide = isNavRailRight,
+                                modifier = Modifier.align(
+                                    if (isNavRailRight) androidx.compose.ui.Alignment.CenterEnd
+                                    else androidx.compose.ui.Alignment.CenterStart
+                                )
+                            )
+                        }
+                    }
+                        if (isRailVisible && !isFloatingRailOverlay && isNavRailRight) {
+                            fr.geotower.ui.components.GeoTowerNavigationRail(
+                                currentRoute = activeRootNavRoute,
+                                onNavigate = onNavigateTab,
+                                onDragPreviewChange = { navDragPreviewTab = it },
+                                isEndSide = true
+                            )
+                        }
                     }
                 }
                 }
+            }
             }
             }
         }

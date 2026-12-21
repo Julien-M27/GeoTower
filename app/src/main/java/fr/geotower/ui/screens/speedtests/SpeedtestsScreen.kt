@@ -133,7 +133,7 @@ fun SpeedtestsScreen(
     var isImporting by remember { mutableStateOf(false) }
     var showStats by remember { mutableStateOf(false) }
     var showSearch by remember { mutableStateOf(false) }
-    var searchQuery by remember { mutableStateOf("") }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedOperator by remember { mutableStateOf<String?>(null) }
     var selectedTech by remember { mutableStateOf<String?>(null) }
 

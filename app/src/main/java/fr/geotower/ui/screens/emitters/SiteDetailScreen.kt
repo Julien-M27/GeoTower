@@ -1207,7 +1207,8 @@ fun SiteDetailScreen(
                 if (showBreadcrumb) {
                     @Suppress("RestrictedApi")
                     val cameFromStatsMap = navController.currentBackStack.value.any { entry ->
-                        !entry.arguments?.getString("statsFilterId").isNullOrBlank()
+                        !entry.arguments?.getString("statsFilterId").isNullOrBlank() ||
+                            !entry.arguments?.getString("adminArea").isNullOrBlank()
                     }
                     GeoTowerNavigationBreadcrumbBar(
                         navController = navController,

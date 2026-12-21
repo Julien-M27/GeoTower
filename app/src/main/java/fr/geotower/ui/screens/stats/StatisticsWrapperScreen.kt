@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import fr.geotower.data.AnfrRepository
 import fr.geotower.data.RadioRepository
+import fr.geotower.ui.adaptive.LocalGeoTowerAdaptiveInfo
 import fr.geotower.ui.screens.changes.CHANGES_MAP_ROUTE
 import fr.geotower.ui.screens.changes.ChangesMapScreen
 import fr.geotower.ui.screens.emitters.AnimatedSplitPane
@@ -61,6 +62,12 @@ fun StatisticsWrapperScreen(
     contentPadding: PaddingValues = PaddingValues(0.dp)
 ) {
     val splitDisplay = splitDisplayEnabled()
+    val adaptiveInfo = LocalGeoTowerAdaptiveInfo.current
+    val preferredLeftFraction = if (adaptiveInfo.isBookPosture || adaptiveInfo.isSeparatingFold) {
+        adaptiveInfo.preferredLeftPaneFraction(0.5f)
+    } else {
+        0.5f
+    }
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("GeoTowerPrefs", Context.MODE_PRIVATE) }
     var isChangesMapSplitOpen by rememberSaveable { mutableStateOf(false) }
@@ -74,7 +81,7 @@ fun StatisticsWrapperScreen(
     val isDeptSplitActive = splitDisplay && isDepartmentStatsOpen
     val isSplitActive = isChangesSplitActive || isStatsSplitActive || isDeptSplitActive
     val leftWidthFraction by animateFloatAsState(
-        targetValue = if (isSplitActive) 0.5f else 1f,
+        targetValue = if (isSplitActive) preferredLeftFraction else 1f,
         animationSpec = tween(durationMillis = 400, easing = FastOutSlowInEasing),
         label = "stats_split_anim"
     )
@@ -468,6 +475,12 @@ fun DepartmentStatsWrapperScreen(
     contentPadding: PaddingValues = PaddingValues(0.dp)
 ) {
     val splitDisplay = splitDisplayEnabled()
+    val adaptiveInfo = LocalGeoTowerAdaptiveInfo.current
+    val preferredLeftFraction = if (adaptiveInfo.isBookPosture || adaptiveInfo.isSeparatingFold) {
+        adaptiveInfo.preferredLeftPaneFraction(0.5f)
+    } else {
+        0.5f
+    }
     var selectedDeptCode by rememberSaveable { mutableStateOf<String?>(null) }
     var activeAdminArea by rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -475,7 +488,7 @@ fun DepartmentStatsWrapperScreen(
     val isMapSplitActive = splitDisplay && !activeAdminArea.isNullOrBlank()
     val isSplitActive = isDeptDetailSplitActive || isMapSplitActive
     val leftWidthFraction by animateFloatAsState(
-        targetValue = if (isSplitActive) 0.5f else 1f,
+        targetValue = if (isSplitActive) preferredLeftFraction else 1f,
         animationSpec = tween(durationMillis = 400, easing = FastOutSlowInEasing),
         label = "dept_stats_split_anim"
     )
@@ -581,11 +594,17 @@ fun DepartmentStatDetailWrapperScreen(
     contentPadding: PaddingValues = PaddingValues(0.dp)
 ) {
     val splitDisplay = splitDisplayEnabled()
+    val adaptiveInfo = LocalGeoTowerAdaptiveInfo.current
+    val preferredLeftFraction = if (adaptiveInfo.isBookPosture || adaptiveInfo.isSeparatingFold) {
+        adaptiveInfo.preferredLeftPaneFraction(0.5f)
+    } else {
+        0.5f
+    }
     var activeAdminArea by rememberSaveable { mutableStateOf<String?>(null) }
 
     val isMapSplitActive = splitDisplay && !activeAdminArea.isNullOrBlank()
     val leftWidthFraction by animateFloatAsState(
-        targetValue = if (isMapSplitActive) 0.5f else 1f,
+        targetValue = if (isMapSplitActive) preferredLeftFraction else 1f,
         animationSpec = tween(durationMillis = 400, easing = FastOutSlowInEasing),
         label = "dept_detail_split_anim"
     )

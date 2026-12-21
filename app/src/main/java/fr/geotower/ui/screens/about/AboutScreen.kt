@@ -108,6 +108,7 @@ import fr.geotower.ui.components.GeoTowerBackTopBar
 import fr.geotower.ui.components.SafeClick
 import fr.geotower.ui.components.rememberDatabaseRefreshState
 import fr.geotower.ui.theme.LocalGeoTowerUiStyle
+import fr.geotower.ui.adaptive.adaptiveReadableWidth
 import fr.geotower.utils.AboutPagePrefs
 import fr.geotower.utils.AppConfig
 import fr.geotower.utils.AppDistribution
@@ -565,10 +566,14 @@ fun AboutScreen(navController: NavController) {
                                 start = sizing.spacing(if (isExpanded) 48.dp else 24.dp),
                                 end = sizing.spacing(if (isExpanded) 48.dp else 24.dp),
                                 bottom = fr.geotower.ui.components.geoTowerBottomContentPadding()
-                            )
+                            ),
+                        contentAlignment = Alignment.TopCenter
                     ) {
                         if (isScrollingPage) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier.fillMaxWidth().adaptiveReadableWidth()
+                            ) {
                                 AllAboutContent(
                                     appTitle = appTitle,
                                     appVersion = appVersion,
@@ -1441,10 +1446,10 @@ fun SectionVersions(
                 add("${stringResource(R.string.appstrings_version_enb_db_label)} (France)" to enbDbVersion)
                 add("${stringResource(R.string.appstrings_version_weekly_label).replace("\n", " ")} (France)" to LocalizedDateLabels.formatWeeklyVersionWithWeekNumber(context, anfrDate))
                 add("${stringResource(R.string.appstrings_version_monthly_label).replace("\n", " ")} (France)" to LocalizedDateLabels.formatMonthlyVersion(context, rawMonthlyVersion))
-                val caSourceFormatted = if (caZipVersion != "-" && caZipVersion.isNotBlank()) {
+                val caSourceFormatted = if (caIsdeDate != "-" && caIsdeDate.isNotBlank()) {
+                    LocalizedDateLabels.formatMonthlyVersion(context, caIsdeDate)
+                } else if (caZipVersion != "-" && caZipVersion.isNotBlank()) {
                     caZipVersion
-                } else if (caIsdeDate != "-" && caIsdeDate.isNotBlank()) {
-                    LocalizedDateLabels.formatVersionDate(context, caIsdeDate, AppConfig.appLanguage.value)
                 } else {
                     "-"
                 }
@@ -1639,7 +1644,12 @@ private fun LiveDatabaseVersionsCard(
                         (if (isCanada) stringResource(R.string.db_source_monthly_canada) else stringResource(R.string.appstrings_version_monthly_label)) to
                             LocalizedDateLabels.formatMonthlyVersion(
                                 context,
-                                dataset.zipVersion?.takeIf { it.isNotBlank() } ?: "-"
+                                (if (isCanada) {
+                                    dataset.dateMajAnfr?.takeIf { it.isNotBlank() && it != "Inconnue" }
+                                        ?: dataset.zipVersion
+                                } else {
+                                    dataset.zipVersion
+                                })?.takeIf { it.isNotBlank() } ?: "-"
                             )
                     )
                     // Ligne absente, et non vide, quand le serveur ne publie pas la version
@@ -1988,14 +1998,20 @@ internal fun formatAboutDatabaseVersion(rawValue: String?, timeAtLabel: String):
     val raw = rawValue?.trim().orEmpty()
     if (raw.isBlank()) return "-"
 
-    val match = Regex("""(20\d{2})\D?(\d{2})\D?(\d{2})(?:\D?(\d{2})\D?(\d{2}))?""")
-        .find(raw)
-        ?: return raw
-    val date = "${match.groupValues[3]}/${match.groupValues[2]}/${match.groupValues[1]}"
-    val hour = match.groupValues.getOrNull(4).orEmpty()
-    val minute = match.groupValues.getOrNull(5).orEmpty()
-    return if (hour.isNotBlank() && minute.isNotBlank()) {
-        "$date\n$timeAtLabel $hour:$minute"
+    val dateMatch = Regex("""(20\d{2})\D?(\d{2})\D?(\d{2})""").find(raw) ?: return raw
+    val date = "${dateMatch.groupValues[3]}/${dateMatch.groupValues[2]}/${dateMatch.groupValues[1]}"
+    val suffix = raw.substring(dateMatch.range.last + 1)
+
+    // Ex. base eNB : « 20261221-8846ab » (date + digest hexadécimal de 6 caractères, pas une heure)
+    if (Regex("""^-[0-9a-fA-F]{6,}$""").matches(suffix)) {
+        return date
+    }
+
+    val timeMatch = Regex("""^(?:\D?(\d{2})\D?(\d{2}))(?:\d{2})?(?:\D|$)""").find(suffix)
+    val hour = timeMatch?.groupValues?.getOrNull(1)?.toIntOrNull()
+    val minute = timeMatch?.groupValues?.getOrNull(2)?.toIntOrNull()
+    return if (hour != null && minute != null && hour in 0..23 && minute in 0..59) {
+        "$date\n$timeAtLabel ${timeMatch.groupValues[1]}:${timeMatch.groupValues[2]}"
     } else {
         date
     }

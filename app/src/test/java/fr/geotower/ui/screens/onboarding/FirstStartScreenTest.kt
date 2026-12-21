@@ -49,6 +49,7 @@ class FirstStartScreenTest {
         assertEquals(
             listOf(
                 OnboardingStep.Welcome,
+                OnboardingStep.ImportProfile,
                 OnboardingStep.DisplayMode,
                 OnboardingStep.Location,
                 OnboardingStep.Notifications,

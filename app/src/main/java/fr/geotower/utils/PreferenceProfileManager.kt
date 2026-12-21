@@ -190,20 +190,43 @@ object PreferenceProfileManager {
         AppConfig.PREF_LOW_POWER_LEVEL,
         AppConfig.PREF_LOW_POWER_FOLLOW_SYSTEM,
         AppConfig.PREF_APP_NAV_MODE,
-        AppConfig.PREF_PREVIOUS_NAV_MODE,
         AppConfig.PREF_BOTTOM_NAV_OPACITY,
         AppConfig.PREF_BOTTOM_NAV_TABS,
+        AppConfig.PREF_NAV_RAIL_SIDE,
         AppConfig.PREF_SIMPLE_MODE,
         AppConfig.PREF_HOME_SPEEDTEST_POSITION,
         "home_corner_secondary",
         AppConfig.PREF_LOGO_MATERIAL_WAVES,
         "map_3d_style_id",
+        AppConfig.PREF_USE_MAPLIBRE_2D,
+        AppConfig.PREF_MAPLIBRE_USE_VECTOR,
+        AppConfig.PREF_SHOW_SPEEDTEST_MAP_MARKERS,
+        AppConfig.PREF_SHOW_SITE_PHOTO_MAP_MARKERS,
+        "show_fh_links",
+        "show_speedometer",
+        "measure_reconnect_on_delete",
+        "measure_follow_roads_mode",
+        "route_prefer_shortest",
+        "compass_azimuth_offset_deg",
+        "default_database_country",
+        ScreenPageTarget.GLOBAL.prefKey,
+        ScreenPageTarget.SITE_DETAIL.prefKey,
+        ScreenPageTarget.MAP.prefKey,
+        ScreenPageTarget.SEARCH_LIST.prefKey,
+        ScreenPageTarget.LIVE_MONITOR.prefKey,
+        "site_techno_order",
+        "site_freq_5g_order",
+        "site_freq_4g_order",
+        "site_freq_3g_order",
+        "site_freq_2g_order",
+        "coverage_default_quality",
+        "coverage_default_obstacles",
+        "coverage_default_tilt",
         "fh_map_excluded_operators",
         AppConfig.PREF_LOCAL_MODE_LEVEL,
         AppConfig.PREF_OUTAGE_SOURCE_MODE,
         "api_server_mode",
-        "network_log_retention_days",
-        "hidden_sites_v1"
+        "network_log_retention_days"
     )
 
     private val visiblePrefixes = setOf(
@@ -243,7 +266,9 @@ object PreferenceProfileManager {
         "map_download_",
         "remote_feature_",
         "sq_",
-        "pending_"
+        "pending_",
+        "page_customization_visits_",
+        "page_customization_hint_shown_"
     )
 
     private val excludedKeys = setOf(
@@ -560,8 +585,13 @@ object PreferenceProfileManager {
         return changes
     }
 
-    fun exportProfilesJson(context: Context, profileIds: Set<String>): String {
+    fun exportProfilesJson(
+        context: Context,
+        profileIds: Set<String>,
+        includeActiveProfile: Boolean = false
+    ): String {
         val selectedProfiles = ensureProfiles(context).filter { it.id in profileIds }
+        val active = if (includeActiveProfile) activeProfile(context) else null
         val root = JSONObject()
             .put("schemaVersion", EXPORT_SCHEMA_VERSION)
             .put("exportedAt", System.currentTimeMillis())
@@ -569,6 +599,10 @@ object PreferenceProfileManager {
             .put("profiles", JSONArray().also { array ->
                 selectedProfiles.forEach { array.put(profileToJson(it, includeImageData = true)) }
             })
+        if (active != null) {
+            root.put("activeProfileId", active.id)
+            root.put("activeProfileName", active.name)
+        }
         return root.toString(2)
     }
 
@@ -794,7 +828,48 @@ object PreferenceProfileManager {
         "link_cellmapper" to "lcm",
         "link_rncmobile" to "lrn",
         "link_enbanalytics" to "lea",
-        "show_anfr" to "san"
+        "show_anfr" to "san",
+        "nearby_order" to "no",
+        "compass_order" to "co",
+        "home_logo_choice" to "hlg",
+        AppConfig.PREF_APP_NAV_MODE to "anm",
+        AppConfig.PREF_BOTTOM_NAV_OPACITY to "bno",
+        AppConfig.PREF_BOTTOM_NAV_TABS to "bnt",
+        AppConfig.PREF_NAV_RAIL_SIDE to "nrs",
+        AppConfig.PREF_SIMPLE_MODE to "smp",
+        AppConfig.PREF_HOME_SPEEDTEST_POSITION to "hsp",
+        "home_corner_secondary" to "hcs",
+        AppConfig.PREF_LOGO_MATERIAL_WAVES to "lmw",
+        "map_3d_style_id" to "m3d",
+        AppConfig.PREF_USE_MAPLIBRE_2D to "ml2",
+        AppConfig.PREF_MAPLIBRE_USE_VECTOR to "mlv",
+        AppConfig.PREF_SHOW_SPEEDTEST_MAP_MARKERS to "ssm",
+        AppConfig.PREF_SHOW_SITE_PHOTO_MAP_MARKERS to "spm",
+        "show_fh_links" to "sfl",
+        "show_speedometer" to "ssp",
+        "measure_reconnect_on_delete" to "mrd",
+        "measure_follow_roads_mode" to "mfr",
+        "route_prefer_shortest" to "rps",
+        "compass_azimuth_offset_deg" to "cao",
+        "default_database_country" to "ddc",
+        ScreenPageTarget.GLOBAL.prefKey to "sog",
+        ScreenPageTarget.SITE_DETAIL.prefKey to "sod",
+        ScreenPageTarget.MAP.prefKey to "som",
+        ScreenPageTarget.SEARCH_LIST.prefKey to "sos",
+        ScreenPageTarget.LIVE_MONITOR.prefKey to "sol",
+        "site_techno_order" to "sto",
+        "site_freq_5g_order" to "sf5",
+        "site_freq_4g_order" to "sf4",
+        "site_freq_3g_order" to "sf3",
+        "site_freq_2g_order" to "sf2",
+        "coverage_default_quality" to "cdq",
+        "coverage_default_obstacles" to "cdo",
+        "coverage_default_tilt" to "cdt",
+        "fh_map_excluded_operators" to "fhe",
+        AppConfig.PREF_LOCAL_MODE_LEVEL to "lml",
+        AppConfig.PREF_OUTAGE_SOURCE_MODE to "osm",
+        "api_server_mode" to "asm",
+        "network_log_retention_days" to "nlr"
     )
     private val aliasToKey = keyToAlias.entries.associate { (k, v) -> v to k }
 
@@ -1203,7 +1278,7 @@ object PreferenceProfileManager {
         AppConfig.appLanguage.value = prefs.getString("app_language", AppLocale.LANGUAGE_SYSTEM)
             ?: AppLocale.LANGUAGE_SYSTEM
         AppLocale.applyApplicationLocale(context, AppConfig.appLanguage.value)
-        AppConfig.themeMode.intValue = prefs.getInt("theme_mode", 0)
+        AppConfig.themeMode.intValue = prefs.getInt("theme_mode", AppConfig.defaultThemeMode())
         AppConfig.isOledMode.value = prefs.getBoolean("is_oled_mode", true)
         AppConfig.isBlurEnabled.value = prefs.getBoolean("is_blur_enabled", true)
         AppConfig.uiMode.value = AppUiMode.fromStorageKey(
@@ -1334,43 +1409,63 @@ object PreferenceProfileManager {
 
     fun factoryDefaultValue(key: String): PreferenceProfileValue? {
         return when (key) {
-            "theme_mode" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, 0)
+            "theme_mode" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, AppConfig.defaultThemeMode())
             "is_oled_mode" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
             "is_blur_enabled" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
             AppConfig.PREF_UI_SCALE_PERCENT -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, 100)
             AppConfig.PREF_COLOR_PALETTE -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, AppConfig.DEFAULT_COLOR_PALETTE)
             AppConfig.PREF_UI_MODE -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, AppUiMode.Auto.storageKey)
-            AppLogoDrawingResources.PREF_KEY -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, 0)
+            AppLogoDrawingResources.PREF_KEY -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, AppLogoDrawingResources.AUTO)
             "map_provider" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, 1) // OpenStreetMap
             "ign_style" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, 0)
-            AppConfig.PREF_SMOOTH_MAP_LOCATION -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
-            AppConfig.PREF_MAP_LOCATION_ZOOM -> PreferenceProfileValue(PreferenceProfileValue.TYPE_FLOAT, 16f)
-            AppConfig.PREF_MAP_CLUSTER_STRENGTH -> PreferenceProfileValue(PreferenceProfileValue.TYPE_FLOAT, 1f)
-            AppConfig.PREF_MAP_ROTATION_ENABLED -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
-            AppConfig.PREF_MAP_FOLLOW_ORIENTATION -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, false)
-            AppConfig.PREF_KEEP_AZIMUTHS_WHEN_ZOOMED_OUT -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, false)
+            AppConfig.PREF_USE_MAPLIBRE_2D -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, false)
+            AppConfig.PREF_MAPLIBRE_USE_VECTOR -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, false)
+            AppConfig.PREF_SMOOTH_MAP_LOCATION -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, AppConfig.DEFAULT_SMOOTH_MAP_LOCATION)
+            AppConfig.PREF_MAP_LOCATION_ZOOM -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, AppConfig.DEFAULT_MAP_LOCATION_ZOOM)
+            AppConfig.PREF_MAP_CLUSTER_STRENGTH -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, AppConfig.DEFAULT_MAP_CLUSTER_STRENGTH)
+            AppConfig.PREF_MAP_ROTATION_ENABLED -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, AppConfig.DEFAULT_MAP_ROTATION_ENABLED)
+            AppConfig.PREF_MAP_FOLLOW_ORIENTATION -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, AppConfig.DEFAULT_MAP_FOLLOW_ORIENTATION)
+            AppConfig.PREF_KEEP_AZIMUTHS_WHEN_ZOOMED_OUT -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, AppConfig.DEFAULT_KEEP_AZIMUTHS_WHEN_ZOOMED_OUT)
             AppConfig.PREF_SHOW_SIGNALQUEST_COVERAGE_POINTS -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, false)
+            AppConfig.PREF_SIGNALQUEST_COVERAGE_OPERATOR_KEYS -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING_SET, AppConfig.defaultSignalQuestCoverageOperatorKeys)
+            AppConfig.PREF_SELECTED_OPERATORS -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING_SET, OperatorColors.defaultVisibleKeys)
+            AppConfig.PREF_SHOW_SPEEDTEST_MAP_MARKERS -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, false)
+            AppConfig.PREF_SHOW_SITE_PHOTO_MAP_MARKERS -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, false)
             AppConfig.PREF_SHOW_MAP_LOCATION_MARKER -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
-            AppConfig.PREF_SHOW_AZIMUTH_LINES -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
-            AppConfig.PREF_SHOW_AZIMUTH_CONES -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
-            AppConfig.PREF_SHOW_RADIO_SITES -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
+            AppConfig.PREF_SHOW_AZIMUTH_LINES -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, AppConfig.DEFAULT_SHOW_AZIMUTH_LINES)
+            AppConfig.PREF_SHOW_AZIMUTH_CONES -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, AppConfig.DEFAULT_SHOW_AZIMUTH_CONES)
+            AppConfig.PREF_SHOW_RADIO_SITES -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, false)
+            "show_fh_links" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, false)
+            "show_speedometer" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
+            "measure_reconnect_on_delete" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, false)
+            "measure_follow_roads_mode" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, 0)
+            "route_prefer_shortest" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, false)
+            "compass_azimuth_offset_deg" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_FLOAT, 0f)
+            "default_database_country" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, fr.geotower.data.db.DatabaseCountry.FR.code)
             "default_operator" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, "Aucun")
             "app_language" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, AppLocale.LANGUAGE_SYSTEM)
             "distance_unit" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, 0)
             "speed_unit" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, 0)
             "nav_mode" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, AppConfig.DEFAULT_NAV_MODE)
             AppConfig.PREF_SETTINGS_SECTIONS_MODE -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
-            "display_style" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, 0)
-            AppNotifications.PREF_ENABLED -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
+            "display_style" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, AppConfig.DISPLAY_STYLE_AUTO)
+            AppNotifications.PREF_ENABLED -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, AppNotifications.DEFAULT_ENABLED)
             "enable_update_notifications" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
-            "enable_live_notifications" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
+            "enable_live_notifications" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, false)
             "widget_sync_freq" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, WidgetPrefs.DEFAULT_SYNC_MINUTES)
-            "live_tracking_location_update_interval_seconds" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, 5)
+            "live_tracking_location_update_interval_seconds" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, LiveTrackingPrefs.DEFAULT_LOCATION_UPDATE_INTERVAL_SECONDS)
             AppConfig.PREF_LOW_POWER_LEVEL -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, 0)
-            AppConfig.PREF_LOW_POWER_FOLLOW_SYSTEM -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
-            "startup_page" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, "home")
+            AppConfig.PREF_LOW_POWER_FOLLOW_SYSTEM -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, AppConfig.DEFAULT_LOW_POWER_FOLLOW_SYSTEM)
+            "startup_page" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, HomePrefs.DEFAULT_STARTUP_PAGE)
+            "pages_order" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, HomePrefs.DEFAULT_PAGES_ORDER)
+            "nearby_order" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, "search,sites")
+            "compass_order" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, "location,gps,accuracy")
+            "external_links_order", "page_site_external_links_order" -> PreferenceProfileValue(
+                PreferenceProfileValue.TYPE_STRING,
+                "cartoradio,signalquest,cellularfr,cellmapper,rncmobile,enbanalytics,anfr"
+            )
             AppConfig.PREF_HOME_LONG_PRESS_REORDER -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
-            AppConfig.PREF_HOME_HELP_POSITION -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, 0)
+            AppConfig.PREF_HOME_HELP_POSITION -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, AppConfig.DEFAULT_HOME_HELP_POSITION)
             "page_site_status_voice" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
             "page_site_status_data" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
             "link_cartoradio" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
@@ -1380,7 +1475,9 @@ object PreferenceProfileManager {
             "link_rncmobile" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
             "link_enbanalytics" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
             "show_anfr" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
-            "home_logo_choice" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, 0)
+            "show_compass_page" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, false)
+            "show_fh_map_page" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, false)
+            "home_logo_choice" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, "app")
             "filter_default_show_sites_in_service", "show_sites_in_service" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
             "filter_default_show_sites_out_of_service", "show_sites_out_of_service" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
             "filter_default_show_project_sites", "show_project_sites" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
@@ -1389,33 +1486,108 @@ object PreferenceProfileManager {
             "filter_default_show_techno_2g", "show_techno_2g",
             "filter_default_show_techno_3g", "show_techno_3g",
             "filter_default_show_techno_4g", "show_techno_4g",
-            "filter_default_show_techno_5g", "show_techno_5g" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
+            "filter_default_show_techno_5g", "show_techno_5g",
+            "show_techno_fh" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
+            AppConfig.PREF_MOBILE_TECHNOLOGY_ONLY -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, MobileTechnologyOnly.NONE.preferenceValue)
             AppConfig.PREF_APP_NAV_MODE -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, AppConfig.APP_NAV_MODE_STANDARD)
-            AppConfig.PREF_PREVIOUS_NAV_MODE -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, AppConfig.APP_NAV_MODE_STANDARD)
             AppConfig.PREF_BOTTOM_NAV_OPACITY -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, AppConfig.DEFAULT_BOTTOM_NAV_OPACITY)
             AppConfig.PREF_BOTTOM_NAV_TABS -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, AppConfig.DEFAULT_BOTTOM_NAV_TABS)
+            AppConfig.PREF_NAV_RAIL_SIDE -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, AppConfig.NAV_RAIL_SIDE_LEFT)
+            AppConfig.PREF_MORE_ORDER -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, AppConfig.DEFAULT_MORE_ORDER)
+            SimpleDrawerPrefs.DRAWER_ORDER -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, SimpleDrawerPrefs.DEFAULT_DRAWER_ORDER)
             AppConfig.PREF_SIMPLE_MODE -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, false)
             AppConfig.PREF_HOME_SPEEDTEST_POSITION -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, AppConfig.DEFAULT_HOME_SPEEDTEST_POSITION)
             "home_corner_secondary" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, "speedtests")
-            AppConfig.PREF_LOGO_MATERIAL_WAVES -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, false)
+            AppConfig.PREF_LOGO_MATERIAL_WAVES -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
             "map_3d_style_id" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, -1)
             "fh_map_excluded_operators" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING_SET, emptySet<String>())
             AppConfig.PREF_LOCAL_MODE_LEVEL -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, AppConfig.LOCAL_MODE_SERVER)
             AppConfig.PREF_OUTAGE_SOURCE_MODE -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, fr.geotower.data.outages.OutageSourceMode.OPERATORS.key)
-            "api_server_mode" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, "auto")
+            "api_server_mode" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, fr.geotower.data.api.ApiServerMode.AUTO.name)
             "network_log_retention_days" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, 7)
-            "hidden_sites_v1" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, "")
+            ScreenPageTarget.GLOBAL.prefKey -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, TechFrequencyOrder.DESCENDING.id)
+            ScreenPageTarget.SITE_DETAIL.prefKey,
+            ScreenPageTarget.MAP.prefKey,
+            ScreenPageTarget.SEARCH_LIST.prefKey,
+            ScreenPageTarget.LIVE_MONITOR.prefKey -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, "global")
+            "site_techno_order" -> PreferenceProfileValue(
+                PreferenceProfileValue.TYPE_STRING,
+                TechFrequencyOrderHelper.technologiesOrder(TechFrequencyOrder.DESCENDING).joinToString(",")
+            )
+            "site_freq_5g_order" -> PreferenceProfileValue(
+                PreferenceProfileValue.TYPE_STRING,
+                TechFrequencyOrderHelper.frequenciesOrder5G(TechFrequencyOrder.DESCENDING).joinToString(",")
+            )
+            "site_freq_4g_order" -> PreferenceProfileValue(
+                PreferenceProfileValue.TYPE_STRING,
+                TechFrequencyOrderHelper.frequenciesOrder4G(TechFrequencyOrder.DESCENDING).joinToString(",")
+            )
+            "site_freq_3g_order" -> PreferenceProfileValue(
+                PreferenceProfileValue.TYPE_STRING,
+                TechFrequencyOrderHelper.frequenciesOrder3G(TechFrequencyOrder.DESCENDING).joinToString(",")
+            )
+            "site_freq_2g_order" -> PreferenceProfileValue(
+                PreferenceProfileValue.TYPE_STRING,
+                TechFrequencyOrderHelper.frequenciesOrder2G(TechFrequencyOrder.DESCENDING).joinToString(",")
+            )
+            "coverage_default_quality" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, 1)
+            "coverage_default_obstacles" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
+            "coverage_default_tilt" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, 5)
+            PageCustomizationPrefs.HINTS_ENABLED -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
+            PageCustomizationPrefs.FOOTER_ENABLED -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
+            StatsPreferences.PREF_DISPLAY_MODE -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, StatsDisplayMode.Both.storageKey)
+            StatsPreferences.PREF_STATS_ORDER -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, StatsPreferences.defaultStatsBlockOrder.joinToString(","))
+            DepartmentStatsPreferences.PREF_ORDER -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, DepartmentStatsPreferences.defaultBlockOrder.joinToString(","))
+            SitePagePrefs.ORDER -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, SitePagePrefs.DEFAULT_ORDER)
+            SupportPagePrefs.ORDER -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, SupportPagePrefs.DEFAULT_ORDER)
+            ThroughputPrefs.BLOCK_ORDER -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, ThroughputPrefs.defaultBlockOrder.joinToString(","))
+            ThroughputPrefs.DEFAULT_PRESET -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, ThroughputPrefs.DEFAULT_PRESET_VALUE)
+            ThroughputPrefs.includePlanned.key -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, false)
+            SharePrefs.SITE_ORDER -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, SharePrefs.DEFAULT_SITE_ORDER)
+            SharePrefs.SUPPORT_ORDER -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, SharePrefs.DEFAULT_SUPPORT_ORDER)
+            SharePrefs.mapSpeedometer.key,
+            SharePrefs.mapConfidential.key,
+            SharePrefs.siteConfidentialEnabled.key,
+            SharePrefs.supportConfidentialEnabled.key -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, false)
+            ChangelogPagePrefs.expandAllByDefault.key -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, false)
             else -> when {
+                key.startsWith("scrollbar_page_") -> {
+                    val page = key.removePrefix("scrollbar_page_")
+                    PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, PageScrollPrefs.defaultEnabled(PageScrollPrefs.Aid.BAR, page))
+                }
+                key.startsWith("scroll_top_page_") -> {
+                    val page = key.removePrefix("scroll_top_page_")
+                    PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, PageScrollPrefs.defaultEnabled(PageScrollPrefs.Aid.TOP, page))
+                }
+                key.startsWith("scroll_bottom_page_") -> {
+                    val page = key.removePrefix("scroll_bottom_page_")
+                    PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, PageScrollPrefs.defaultEnabled(PageScrollPrefs.Aid.BOTTOM, page))
+                }
+                key.startsWith("page_site_") && key.endsWith(SitePagePrefs.EMBEDDED_SUFFIX) -> {
+                    val blockId = key.removePrefix("page_site_").removeSuffix(SitePagePrefs.EMBEDDED_SUFFIX)
+                    PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, blockId !in SitePagePrefs.embeddedHiddenByDefault)
+                }
+                key.startsWith("page_stats_freq_") && key.endsWith("_order") -> {
+                    val tech = key.removePrefix("page_stats_freq_").removeSuffix("_order")
+                    PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, StatsPreferences.defaultFrequencyOrder(tech).joinToString(","))
+                }
+                key.startsWith("page_") && !key.endsWith("_order") && !key.endsWith("_mode") ->
+                    PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
+                key.startsWith("share_") && !key.endsWith("_order") ->
+                    PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
                 key.startsWith("site_show_") ->
                     PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
                 key.startsWith("f2g_") || key.startsWith("f3g_") || key.startsWith("f4g_") || key.startsWith("f5g_") ||
-                    key.startsWith("site_f2g_") || key.startsWith("site_f3g_") || key.startsWith("site_f4g_") || key.startsWith("site_f5g_") ->
+                    key.startsWith("site_f2g_") || key.startsWith("site_f3g_") || key.startsWith("site_f4g_") || key.startsWith("site_f5g_") ||
+                    key.startsWith("site_techno_") ->
                     PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
                 key.startsWith("more_show_") || key.startsWith("simple_drawer_show_") ||
                     key == AppConfig.PREF_MORE_LONG_PRESS_REORDER || key == AppConfig.PREF_SIMPLE_DRAWER_LONG_PRESS_REORDER ->
                     PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
                 key.startsWith("show_radio_") ->
                     PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, false)
+                key.startsWith("show_") ->
+                    PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
                 else -> null
             }
         }
@@ -1517,15 +1689,15 @@ object PreferenceProfileManager {
                 else -> "km/h"
             }
             "display_style" -> when (value) {
-                1 -> "Compact"
-                2 -> "Aéré"
-                else -> "Standard"
+                AppConfig.DISPLAY_STYLE_FULL_SCREEN -> "Plein écran"
+                AppConfig.DISPLAY_STYLE_SPLIT -> "Fractionné"
+                else -> "Automatique"
             }
             AppConfig.PREF_UI_SCALE_PERCENT -> "$value %"
             "widget_sync_freq" -> "$value min"
             "live_tracking_location_update_interval_seconds" -> "$value s"
             AppConfig.PREF_MAP_LOCATION_ZOOM -> "Zoom $value"
-            AppConfig.PREF_MAP_CLUSTER_STRENGTH -> "Niveau $value"
+            AppConfig.PREF_MAP_CLUSTER_STRENGTH -> "$value %"
             AppConfig.PREF_LOW_POWER_LEVEL -> when (value) {
                 1 -> "Économie modérée"
                 2 -> "Économie stricte"
