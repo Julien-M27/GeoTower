@@ -74,6 +74,9 @@ import fr.geotower.utils.LocationReadiness
 import fr.geotower.utils.PowerProfile
 import fr.geotower.utils.rememberLocationReadinessState
 
+/** Marge de gauche réservée sur les écrans bord à bord (cartes) lorsque la capsule verticale One UI est à gauche. */
+val LocalGeoTowerNavRailStartPadding = compositionLocalOf { 0.dp }
+
 /** Marge de droite réservée sur les écrans bord à bord (cartes) lorsque la capsule verticale One UI est à droite. */
 val LocalGeoTowerNavRailEndPadding = compositionLocalOf { 0.dp }
 

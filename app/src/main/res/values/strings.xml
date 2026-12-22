@@ -3772,4 +3772,5 @@
     <string name="appstrings_release_v2196_fixes_backup_changes_ui">Fixes for profile backup/import, frequency filtering on the changes map, AR compass and speedtest spacing, and navigation bar taps</string>
     <string name="appstrings_release_v2197_split_screen_and_nav_rail">Expanded split-screen and side navigation rail support across settings, about, and nearby emitters on large screens</string>
     <string name="appstrings_release_v2197_outage_dedup_and_clusters">Deduplicated outage site counts per site/operator and improved operator filtering for map clusters</string>
+    <string name="appstrings_release_v2198_rail_trip_compass_locale">Keep side navigation rail visible during trip follow, dynamic direction arrow on the 3D map, and seamless language switching without activity restart</string>
 </resources>

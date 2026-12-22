@@ -924,7 +924,11 @@ private fun createPylonBodyBitmap(
 /**
  * Crée un bitmap avec le repère de position personnalisé exact de GeoTower (LocationMarkerPainter).
  */
-internal fun createCustomLocationMarkerBitmap(density: Float, primaryColorInt: Int): Bitmap {
+internal fun createCustomLocationMarkerBitmap(
+    density: Float,
+    primaryColorInt: Int,
+    showDirection: Boolean = true
+): Bitmap {
     val radius = 18f * density
     val stemLength = 35f * density
     val tipDistance = radius + stemLength + 15f
@@ -935,7 +939,7 @@ internal fun createCustomLocationMarkerBitmap(density: Float, primaryColorInt: I
     val painter = LocationMarkerPainter(density, primaryColorInt)
     val cx = sizePx / 2f
     val cy = sizePx / 2f
-    painter.draw(canvas, cx, cy, rotationDegrees = 0f, showDirection = true)
+    painter.draw(canvas, cx, cy, rotationDegrees = 0f, showDirection = showDirection)
     return bitmap
 }
 
@@ -1506,7 +1510,12 @@ fun Map3DView(
             )
         } else {
             val density = context.resources.displayMetrics.density
-            val markerBitmap = createCustomLocationMarkerBitmap(density, primaryColorInt)
+            val showUserDirection = tripMode == TRIP_MODE_FOLLOW || AppConfig.hasCompass.value
+            val markerBitmap = createCustomLocationMarkerBitmap(
+                density = density,
+                primaryColorInt = primaryColorInt,
+                showDirection = showUserDirection
+            )
             style.addImage(USER_ARROW_ICON_ID, markerBitmap)
 
             val userArrowLayer = SymbolLayer(USER_ARROW_LAYER_ID, USER_LOCATION_SOURCE_ID).apply {
@@ -1813,6 +1822,23 @@ fun Map3DView(
     }
 
     // Position utilisateur (repère personnalisé au sol)
+    val hasCompass = AppConfig.hasCompass.value
+    val showUserDirection = tripMode == TRIP_MODE_FOLLOW || hasCompass
+    LaunchedEffect(showUserDirection, isStyleLoaded, styleGeneration, mapLibreMapInstance, primaryColorInt) {
+        val map = mapLibreMapInstance ?: return@LaunchedEffect
+        val style = map.style ?: return@LaunchedEffect
+        if (!isStyleLoaded || miniMapZoomScaling) return@LaunchedEffect
+        val density = context.resources.displayMetrics.density
+        style.addImage(
+            USER_ARROW_ICON_ID,
+            createCustomLocationMarkerBitmap(
+                density = density,
+                primaryColorInt = primaryColorInt,
+                showDirection = showUserDirection
+            )
+        )
+    }
+
     val currentUserHeading by rememberUpdatedState(userHeading)
     LaunchedEffect(userLatitude, userLongitude, userHeading, isStyleLoaded, styleGeneration, mapLibreMapInstance) {
         val map = mapLibreMapInstance ?: return@LaunchedEffect

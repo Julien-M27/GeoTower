@@ -3759,4 +3759,5 @@
     <string name="appstrings_release_v2196_fixes_backup_changes_ui">Correzioni al backup dei profili, al filtro per frequenza delle modifiche, alla spaziatura bussola AR / speedtest e alla barra di navigazione</string>
     <string name="appstrings_release_v2197_split_screen_and_nav_rail">Supporto esteso per schermo diviso e barra di navigazione laterale in impostazioni, info e ripetitori vicini su schermi grandi</string>
     <string name="appstrings_release_v2197_outage_dedup_and_clusters">Deduplicazione dei siti guasti per sito/operatore e miglioramento del filtro operatori sui cluster della mappa</string>
+    <string name="appstrings_release_v2198_rail_trip_compass_locale">Barra laterale visibile durante il monitoraggio del percorso, freccia di direzione dinamica sulla mappa 3D e cambio lingua fluido senza riavviare l\'attività</string>
 </resources>

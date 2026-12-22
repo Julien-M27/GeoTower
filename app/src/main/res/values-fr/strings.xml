@@ -3761,4 +3761,5 @@
     <string name="appstrings_release_v2196_fixes_backup_changes_ui">Correctifs sur la sauvegarde des profils, le filtrage par fréquence des changements, l\'espacement boussole AR / speedtests et la barre de navigation</string>
     <string name="appstrings_release_v2197_split_screen_and_nav_rail">Extension de l\'écran scindé et de la barre de navigation latérale aux réglages, à propos et émetteurs à proximité sur grand écran</string>
     <string name="appstrings_release_v2197_outage_dedup_and_clusters">Déduplication des compteurs de sites en panne par site/opérateur et amélioration du filtrage des opérateurs sur les clusters</string>
+    <string name="appstrings_release_v2198_rail_trip_compass_locale">Maintien du rail latéral pendant le suivi de trajet, flèche de direction dynamique sur la carte 3D et changement de langue fluide sans recréer l\'activité</string>
 </resources>

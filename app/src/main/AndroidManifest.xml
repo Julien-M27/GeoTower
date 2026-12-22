@@ -120,6 +120,7 @@
             android:exported="true"
             android:enabled="true"
             android:launchMode="singleTop"
+            android:configChanges="locale|layoutDirection"
             android:theme="@style/Theme.GeoRadio">
 
             <meta-data

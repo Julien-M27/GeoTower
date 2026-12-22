@@ -27,10 +27,16 @@ data class ChangelogMilestone(
 object AppChangelogRepository {
     val milestones: List<ChangelogMilestone> = listOf(
         ChangelogMilestone(
-            versionName = "2.1.97",
+            versionName = "2.1.98",
             releaseDate = "2026-12-22",
             isCurrent = true,
             badge = MilestoneBadge.CURRENT,
+            summary = "Maintien du rail latéral pendant le suivi de trajet, affichage dynamique de la flèche de direction sur la carte 3D et changement de langue sans redémarrage",
+            itemResIds = listOf(R.string.appstrings_release_v2198_rail_trip_compass_locale)
+        ),
+        ChangelogMilestone(
+            versionName = "2.1.97",
+            releaseDate = "2026-12-22",
             summary = "Extension de l'écran scindé et de la barre latérale sur grand écran, déduplication des sites en panne et amélioration du filtrage des clusters",
             itemResIds = listOf(
                 R.string.appstrings_release_v2197_split_screen_and_nav_rail,

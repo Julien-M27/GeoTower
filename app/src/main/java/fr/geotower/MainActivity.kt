@@ -1095,6 +1095,8 @@ class MainActivity : ComponentActivity() {
                     currentRoute == DEPARTMENT_STAT_DETAIL_ROUTE ||
                     currentRoute == "stats/frequencies/{tech}" ||
                     currentRoute == CHANGES_MAP_ROUTE
+                val isTripMapRoute = (currentRoute == "map" || currentRoute?.startsWith("map") == true) &&
+                    !navBackStackEntry?.arguments?.getString("tripId").isNullOrBlank()
                 val isMapSubFlow = (currentRoute == "map" || currentRoute?.startsWith("map") == true) && (
                     !navBackStackEntry?.arguments?.getString("tripId").isNullOrBlank() ||
                     !navBackStackEntry?.arguments?.getString("photoDraftId").isNullOrBlank()
@@ -1130,8 +1132,32 @@ class MainActivity : ComponentActivity() {
                         tabKeyboardController?.hide()
                         val activeStatsFilter = !navController.currentBackStackEntry?.arguments?.getString("statsFilterId").isNullOrBlank() ||
                             !navController.currentBackStackEntry?.arguments?.getString("adminArea").isNullOrBlank()
+                        val activeTripMap = !navController.currentBackStackEntry?.arguments?.getString("tripId").isNullOrBlank()
                         if (activeStatsFilter) {
                             navController.popBackStack()
+                        } else if (activeTripMap && targetRoute == "map") {
+                            val poppedToPlainMap = runCatching {
+                                navController.popBackStack("map", inclusive = false)
+                            }.getOrDefault(false) &&
+                                navController.currentBackStackEntry?.arguments?.getString("tripId").isNullOrBlank()
+                            if (!poppedToPlainMap) {
+                                try {
+                                    navController.navigate("map") {
+                                        popUpTo(resolvedPopUpRoute) {
+                                            saveState = true
+                                        }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                } catch (_: Exception) {
+                                    runCatching {
+                                        navController.navigate("map") {
+                                            launchSingleTop = true
+                                        }
+                                    }
+                                }
+                            }
+                            return@remember
                         }
                         val currentDest = navController.currentDestination?.route?.substringBefore('?')
                         if (currentDest != targetRoute) {
@@ -1160,10 +1186,11 @@ class MainActivity : ComponentActivity() {
                 }
 
                 val adaptiveInfo = LocalGeoTowerAdaptiveInfo.current
-                val isRailRoute = isBottomNavActive && !isNonRailRoute && !isMapSubFlow
+                val isRailRoute = isBottomNavActive && !isNonRailRoute && (!isMapSubFlow || isTripMapRoute)
                 val useNavigationRail = adaptiveInfo.supportsSplitPane && isRailRoute
                 val navBackStack by navController.currentBackStack.collectAsState()
                 val activeRootNavRoute = when {
+                    isTripMapRoute -> if ("trips" in bottomNavTabs) "trips" else "more"
                     isStatsFilterMapRoute || isStatsSubRoute -> if ("stats" in bottomNavTabs) "stats" else "more"
                     isNotificationHistoryRoute -> "more"
                     isDiagnosticRoute -> {
@@ -1219,10 +1246,22 @@ class MainActivity : ComponentActivity() {
                     } else {
                         0.dp
                     }
+                    // On conserve la marge du rail sur screenPadding même pendant la transition vers
+                    // un sous-flux carte (isMapSubFlow, ex. ouverture d'un trajet) qui n'utilise pas
+                    // screenPadding : sans cela, la liste des trajets se décale d'un coup dans la
+                    // zone de la barre de navigation pendant l'animation de sortie.
+                    val screenPaddingRailReserved = if (
+                        adaptiveInfo.supportsSplitPane && isBottomNavActive && !isNonRailRoute &&
+                        !isRailHiddenForSplitPane && uiStyle.useOneUi
+                    ) {
+                        uiStyle.sizing.component(68.dp) + uiStyle.sizing.spacing(24.dp)
+                    } else {
+                        0.dp
+                    }
                     val screenPadding = PaddingValues(
-                        start = innerPadding.calculateStartPadding(layoutDirection) + if (!isNavRailRight) railReservedPadding else 0.dp,
+                        start = innerPadding.calculateStartPadding(layoutDirection) + if (!isNavRailRight) screenPaddingRailReserved else 0.dp,
                         top = innerPadding.calculateTopPadding(),
-                        end = innerPadding.calculateEndPadding(layoutDirection) + if (isNavRailRight) railReservedPadding else 0.dp,
+                        end = innerPadding.calculateEndPadding(layoutDirection) + if (isNavRailRight) screenPaddingRailReserved else 0.dp,
                         bottom = 0.dp
                     )
 
@@ -1260,6 +1299,9 @@ class MainActivity : ComponentActivity() {
 
                         CompositionLocalProvider(
                             fr.geotower.ui.components.LocalGeoTowerBottomBarPadding provides innerPadding.calculateBottomPadding(),
+                            fr.geotower.ui.components.LocalGeoTowerNavRailStartPadding provides (
+                                if (isFloatingRailOverlay && !isNavRailRight) railReservedPadding else 0.dp
+                            ),
                             fr.geotower.ui.components.LocalGeoTowerNavRailEndPadding provides (
                                 if (isFloatingRailOverlay && isNavRailRight) railReservedPadding else 0.dp
                             )

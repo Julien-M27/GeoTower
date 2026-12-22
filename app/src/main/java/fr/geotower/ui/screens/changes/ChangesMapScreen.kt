@@ -383,7 +383,7 @@ fun ChangesMapScreen(
         }
     }
 
-    val mapControlButtonDiameter = sizing.component(52.dp)
+    val mapControlButtonDiameter = sizing.component(54.dp)
 
     Scaffold(
         containerColor = bgColor,
@@ -571,7 +571,7 @@ fun ChangesMapScreen(
             // Barre du haut flottante à 2 rangées :
             // Rangée 1 : [Retour] --- [Changements / Semaine du ...] --- [Actualiser]
             // Rangée 2 : [Filtres] --- [Nb de changements] --- [Calendrier / Semaines]
-            val elementHeight = sizing.component(44.dp)
+            val elementHeight = mapControlButtonDiameter
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -588,7 +588,7 @@ fun ChangesMapScreen(
                     SmallFloatingCircleButton(
                         icon = if (isSplitScreen) Icons.Default.Close else Icons.AutoMirrored.Filled.ArrowBack,
                         desc = if (isSplitScreen) "Fermer" else "Retour",
-                        size = 44.dp,
+                        size = 54.dp,
                         onClick = {
                             if (isSplitScreen && onCloseSplitScreen != null) {
                                 onCloseSplitScreen()
@@ -638,7 +638,7 @@ fun ChangesMapScreen(
                     SmallFloatingCircleButton(
                         icon = Icons.Default.Refresh,
                         desc = stringResource(R.string.common_refresh),
-                        size = 44.dp,
+                        size = 54.dp,
                         onClick = {
                             refreshTrigger++
                             loadWeeks()
@@ -655,7 +655,7 @@ fun ChangesMapScreen(
                     SmallFloatingCircleButton(
                         icon = Icons.Default.Public,
                         desc = stringResource(R.string.changes_map_open_site),
-                        size = 44.dp,
+                        size = 54.dp,
                         onClick = {
                             val url = RemoteFeatureFlags.changesMapWebUrlOrNull() ?: DEFAULT_CHANGES_MAP_WEB_URL
                             uriHandler.openUri(url)
@@ -726,7 +726,7 @@ fun ChangesMapScreen(
                         SmallFloatingCircleButton(
                             icon = Icons.Default.CalendarMonth,
                             desc = stringResource(R.string.changes_map_choose_week),
-                            size = 44.dp,
+                            size = 54.dp,
                             onClick = { showWeekMenu = true }
                         )
                         DropdownMenu(
@@ -766,7 +766,7 @@ fun ChangesMapScreen(
                 SmallFloatingCircleButton(
                     icon = Icons.Default.Tune,
                     desc = "Filtres",
-                    size = 44.dp,
+                    size = 54.dp,
                     isActive = !filterState.isDefault,
                     badgeCount = if (!filterState.isDefault) filterState.activeCount else null,
                     onClick = { showFilterSheet = true }
@@ -1371,7 +1371,7 @@ private fun SmallFloatingCircleButton(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     desc: String,
     modifier: Modifier = Modifier,
-    size: androidx.compose.ui.unit.Dp = 44.dp,
+    size: androidx.compose.ui.unit.Dp = 54.dp,
     isActive: Boolean = false,
     badgeCount: Int? = null,
     onClick: () -> Unit
@@ -1398,7 +1398,7 @@ private fun SmallFloatingCircleButton(
             Icon(
                 imageVector = icon,
                 contentDescription = desc,
-                modifier = Modifier.size(sizing.component(22.dp)),
+                modifier = Modifier.size(sizing.component(24.dp)),
                 tint = if (isActive) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
             )
             if (badgeCount != null && badgeCount > 0) {
@@ -1768,7 +1768,11 @@ private fun ChangesMapLibreView(
                 }
             )
             val density = context.resources.displayMetrics.density
-            val arrowBitmap = fr.geotower.ui.screens.map.createCustomLocationMarkerBitmap(density, primaryColorArgb)
+            val arrowBitmap = fr.geotower.ui.screens.map.createCustomLocationMarkerBitmap(
+                density = density,
+                primaryColorInt = primaryColorArgb,
+                showDirection = AppConfig.hasCompass.value
+            )
             style.addImage(CHANGES_USER_ARROW_ICON_ID, arrowBitmap)
             style.addSource(org.maplibre.android.style.sources.GeoJsonSource(CHANGES_USER_SOURCE_ID))
             style.addLayer(

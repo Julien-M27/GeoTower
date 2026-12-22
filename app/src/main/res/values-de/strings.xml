@@ -3759,4 +3759,5 @@
     <string name="appstrings_release_v2196_fixes_backup_changes_ui">Korrekturen bei Profilsicherung/-import, Frequenzfilterung der Änderungskarte, AR-Kompass-/Speedtest-Abständen und der Navigationsleiste</string>
     <string name="appstrings_release_v2197_split_screen_and_nav_rail">Erweiterte Unterstützung für geteilten Bildschirm und seitliche Navigationsleiste in Einstellungen, Info und Sendern in der Nähe auf großen Bildschirmen</string>
     <string name="appstrings_release_v2197_outage_dedup_and_clusters">Deduplizierung der ausgefallenen Standorte pro Standort/Betreiber und verbesserte Betreiberfilterung für Karten-Cluster</string>
+    <string name="appstrings_release_v2198_rail_trip_compass_locale">Seitliche Navigationsleiste bleibt bei der Routenverfolgung sichtbar, dynamischer Richtungspfeil auf der 3D-Karte und nahtloser Sprachwechsel ohne Neustart</string>
 </resources>

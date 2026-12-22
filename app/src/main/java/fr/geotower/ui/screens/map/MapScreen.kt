@@ -6138,8 +6138,6 @@ fun MapScreen(
 
                     if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O) {
                         setLayerType(View.LAYER_TYPE_SOFTWARE, null)
-                    } else {
-                        setLayerType(View.LAYER_TYPE_HARDWARE, null)
                     }
 
                     setMultiTouchControls(true)
@@ -6720,8 +6718,8 @@ fun MapScreen(
             TripFlowChevronsOverlay(
                 isMapLibreShown = isMapLibreShown,
                 mapViewRef = mapViewRef,
-                mapOrientation = mapOrientationState.floatValue,
-                mapViewportTick = mapViewportTick,
+                mapOrientation = { mapOrientationState.floatValue },
+                mapViewportTick = { mapViewportTick },
                 tripFlowArrows = tripFlowArrows
             )
         }
@@ -6733,10 +6731,10 @@ fun MapScreen(
         if (smoothLocationEnabled && !isMapLibreShown) {
             SmoothLocationMarkerOverlay(
                 markerPainter = locationMarkerPainter,
-                smoothFrameTick = smoothFrameTick,
+                smoothFrameTick = { smoothFrameTick },
                 onIncrementSmoothFrameTick = { smoothFrameTick++ },
-                mapOrientation = mapOrientationState.floatValue,
-                mapViewportTick = mapViewportTick,
+                mapOrientation = { mapOrientationState.floatValue },
+                mapViewportTick = { mapViewportTick },
                 tripMode = tripMode,
                 showLocationMarker = showLocationMarker,
                 mapViewRef = mapViewRef,
@@ -7264,6 +7262,7 @@ fun MapScreen(
         val showCompassInMapHeader = showCompass && AppConfig.hasCompass.value &&
             (isStatsFilterMode || isAdminAreaStatsMode || (isLandscapeLayout && !isPlannerMode))
         val navRailEndPadding = fr.geotower.ui.components.LocalGeoTowerNavRailEndPadding.current
+        val plannerNavRailEndPadding = if (isPlannerMode) navRailEndPadding else 0.dp
         val placeToolboxLeftOfLocation = navRailEndPadding > 0.dp
         val compassEndPadding by animateDpAsState(
             targetValue = if (isLandscapeLayout && !useCompactCompassPlacement) {
@@ -7417,11 +7416,12 @@ fun MapScreen(
         }
 
         /**
-         * Écran trajet : la boussole quitte ses trois emplacements habituels — bandeau en paysage,
-         * flottant en haut à droite, compact au-dessus de la boîte à outils — pour se ranger sous
-         * le bouton retour, dans le créneau que le bouton de partage y laisse libre.
+         * Écran trajet : en édition (`TRIP_MODE_EDIT`), la boussole se place sous le bouton de
+         * filtres ; dans les autres modes (consultation, suivi), le bouton de filtres est absent
+         * et la boussole prend sa place en haut à droite dans la barre d'en-tête.
          */
-        val showCompassUnderBackButton = isPlannerMode && showCompass && AppConfig.hasCompass.value
+        val showCompassInPlannerHeader = isPlannerMode && tripMode != TRIP_MODE_EDIT && showCompass && AppConfig.hasCompass.value
+        val showPlannerEditCompassUnderFilter = isPlannerMode && tripMode == TRIP_MODE_EDIT && !hideMapControlsForSuggestions
         val zoomControlsHeight = if (showZoomBtns) sizing.component(117.dp) else 0.dp
         val defaultOp by AppConfig.defaultOperator
         // Mêmes pilules en portrait et en paysage : la hauteur ne suit plus celle des boutons
@@ -7579,24 +7579,7 @@ fun MapScreen(
             label = "measureDrawerDropAnim"
         )
 
-        // La boussole de l'écran trajet, à la place que le partage occupe le reste du temps.
-        if (showCompassUnderBackButton) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(start = sizing.spacing(16.dp), top = compassTopPadding)
-            ) {
-                MapCompassButton(
-                    azimuth = azimuth,
-                    mapOrientation = { mapOrientationState.floatValue },
-                    followActive = if (tripMode == TRIP_MODE_FOLLOW) !navNorthUp else followOrientation,
-                    onToggleFollow = if (PowerProfile.isEco) null else toggleFollowOrientation,
-                    modifier = Modifier.size(mapControlButtonDiameter)
-                ) {
-                    safeClick { resetMapOrientation() }
-                }
-            }
-        }
+        // Emplacement sous le bouton retour désactivé : sur l'écran trajet, la boussole est en haut à droite.
 
         val isMi = fr.geotower.utils.AppConfig.distanceUnit.intValue == 1
         val speedText = if (isMi) "${(currentSpeedKmH / 1.60934).toInt()} mph" else "$currentSpeedKmH km/h"
@@ -7856,14 +7839,15 @@ fun MapScreen(
             }
         }
 
-        if (showCompass && AppConfig.hasCompass.value && !useCompactCompassPlacement &&
-            !showCompassInMapHeader && !hideMapChrome && !isComparatorSelectionMode
+        if (showCompass && AppConfig.hasCompass.value &&
+            ((!useCompactCompassPlacement && !showCompassInMapHeader && !hideMapChrome) || showPlannerEditCompassUnderFilter) &&
+            !isComparatorSelectionMode
         ) {
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(
-                        end = compassEndPadding,
+                        end = (if (showPlannerEditCompassUnderFilter) sizing.spacing(16.dp) else compassEndPadding) + plannerNavRailEndPadding,
                         top = if (isSharedPhotoSelectionMode) {
                             compassTopPadding + sharedPhotoBannerOffset
                         } else {
@@ -8179,11 +8163,13 @@ fun MapScreen(
                     }
 
                     Row(
-                        modifier = Modifier.align(Alignment.CenterEnd),
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .padding(end = plannerNavRailEndPadding),
                         horizontalArrangement = Arrangement.spacedBy(sizing.spacing(10.dp)),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        if (showCompassInMapHeader) {
+                        if (showCompassInMapHeader || showCompassInPlannerHeader) {
                             Box(
                                 modifier = Modifier
                                     .size(mapControlButtonDiameter)
@@ -8647,7 +8633,7 @@ fun MapScreen(
                 .align(Alignment.BottomEnd)
                 // Même raison que la colonne d'infos : la barre du planificateur tient toute la
                 // largeur du bas, ces boutons passeraient dessous.
-                .padding(bottom = mapBottomControlsBasePadding + plannerLift, end = sizing.spacing(16.dp))
+                .padding(bottom = mapBottomControlsBasePadding + plannerLift, end = sizing.spacing(16.dp) + plannerNavRailEndPadding)
                 .then(if (applyNavBarsPadding) Modifier.navigationBarsPadding() else Modifier)
                 // Sert d'ancre au repère de position pendant le suivi : il se pose à la hauteur de
                 // ces boutons plutôt qu'à une fraction d'écran choisie au hasard.
@@ -8962,7 +8948,7 @@ fun MapScreen(
                     .align(Alignment.BottomEnd)
                     .padding(
                         bottom = mapBottomControlsBasePadding + plannerLift,
-                        end = sizing.spacing(16.dp) + mapControlButtonDiameter + sizing.spacing(12.dp)
+                        end = sizing.spacing(16.dp) + plannerNavRailEndPadding + mapControlButtonDiameter + sizing.spacing(12.dp)
                     )
                     .then(if (applyNavBarsPadding) Modifier.navigationBarsPadding() else Modifier)
             ) {
@@ -11767,6 +11753,7 @@ private fun MapLegendControl(
     onExpandedChange: (Boolean) -> Unit = {}
 ) {
     val sizing = LocalGeoTowerUiSizing.current
+    val navRailStartPadding = fr.geotower.ui.components.LocalGeoTowerNavRailStartPadding.current
     val density = LocalDensity.current
     val safeClick = rememberSafeClick()
     var legendPillTopPx by remember { mutableFloatStateOf(0f) }
@@ -11786,7 +11773,7 @@ private fun MapLegendControl(
         ) {
             val legendMaxHeight = if (legendPillTopPx > 0f) {
                 val legendPopupRightPx = with(density) {
-                    (sizing.spacing(16.dp) + sizing.component(244.dp)).toPx()
+                    (sizing.spacing(16.dp) + navRailStartPadding + sizing.component(244.dp)).toPx()
                 }
                 var topObstacleBottomPx = shareButtonBottomPx
                 if (isMeasuringMode && !hideMapControlsForSuggestions) {
@@ -11823,11 +11810,13 @@ private fun MapLegendControl(
                 exit = fadeOut(animationSpec = tween(150)) +
                     shrinkVertically(animationSpec = tween(180), shrinkTowards = Alignment.Bottom)
             ) {
-                MapLegendPopup(
-                    activeCountry = activeMapCountry,
-                    showSignalQuestCoverageRuler = showSignalQuestCoverageRuler,
-                    maxHeight = legendMaxHeight
-                )
+                Box(modifier = Modifier.padding(start = navRailStartPadding)) {
+                    MapLegendPopup(
+                        activeCountry = activeMapCountry,
+                        showSignalQuestCoverageRuler = showSignalQuestCoverageRuler,
+                        maxHeight = legendMaxHeight
+                    )
+                }
             }
 
             Surface(
@@ -12824,10 +12813,10 @@ private fun androidx.compose.foundation.layout.BoxScope.MapScreenTripOverlay(
 @Composable
 private fun SmoothLocationMarkerOverlay(
     markerPainter: LocationMarkerPainter,
-    smoothFrameTick: Int,
+    smoothFrameTick: () -> Int,
     onIncrementSmoothFrameTick: () -> Unit,
-    mapOrientation: Float,
-    mapViewportTick: Int,
+    mapOrientation: () -> Float,
+    mapViewportTick: () -> Int,
     tripMode: String,
     showLocationMarker: Boolean,
     mapViewRef: org.osmdroid.views.MapView?,
@@ -12845,12 +12834,14 @@ private fun SmoothLocationMarkerOverlay(
     val drawPoint = remember { GeoPoint(0.0, 0.0) }
 
     ComposeCanvas(modifier = Modifier.fillMaxSize()) {
+        // Lus uniquement dans la phase de dessin : évite de recomposer tout MapScreen
+        // à chaque frame de rotation, de déplacement ou de suivi fluide.
         @Suppress("UNUSED_EXPRESSION")
-        smoothFrameTick
+        smoothFrameTick()
         @Suppress("UNUSED_EXPRESSION")
-        mapOrientation
+        mapOrientation()
         @Suppress("UNUSED_EXPRESSION")
-        mapViewportTick
+        mapViewportTick()
         val following = tripMode == TRIP_MODE_FOLLOW
         if (!showLocationMarker && !following) return@ComposeCanvas
         val map = mapViewRef ?: return@ComposeCanvas
@@ -12999,8 +12990,8 @@ private fun MapFollowOrientationEffect(
 private fun TripFlowChevronsOverlay(
     isMapLibreShown: Boolean,
     mapViewRef: org.osmdroid.views.MapView?,
-    mapOrientation: Float,
-    mapViewportTick: Int,
+    mapOrientation: () -> Float,
+    mapViewportTick: () -> Int,
     tripFlowArrows: List<TripArrow>
 ) {
     val flowTransition = rememberInfiniteTransition(label = "tripFlow")
@@ -13019,10 +13010,11 @@ private fun TripFlowChevronsOverlay(
     ComposeCanvas(modifier = Modifier.fillMaxSize()) {
         if (isMapLibreShown) return@ComposeCanvas
         val map = mapViewRef ?: return@ComposeCanvas
+        // Lus uniquement dans la phase de dessin pour ne pas recomposer tout MapScreen.
         @Suppress("UNUSED_EXPRESSION")
-        mapOrientation
+        mapOrientation()
         @Suppress("UNUSED_EXPRESSION")
-        mapViewportTick
+        mapViewportTick()
 
         val track = tripFlowArrows
         if (track.size < 2) return@ComposeCanvas

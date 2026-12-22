@@ -385,13 +385,13 @@ fun LanguageSheet(current: String, onSelect: (String) -> Unit, onDismiss: () -> 
         ) {
             Text(stringResource(R.string.settings_app_language), style = sizing.textStyle(MaterialTheme.typography.titleLarge), fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = sizing.spacing(24.dp)))
             Column(verticalArrangement = Arrangement.spacedBy(sizing.spacing(12.dp))) {
-                LanguageItem(stringResource(R.string.language_system), AppLocale.languageFlag(AppLocale.LANGUAGE_SYSTEM), tempLang == AppLocale.LANGUAGE_SYSTEM, useOneUi, bubbleColor, activeColor) { tempLang = AppLocale.LANGUAGE_SYSTEM }
-                LanguageItem(stringResource(R.string.language_french_name), AppLocale.languageFlag(AppLocale.LANGUAGE_FRENCH), tempLang == AppLocale.LANGUAGE_FRENCH, useOneUi, bubbleColor, activeColor) { tempLang = AppLocale.LANGUAGE_FRENCH }
-                LanguageItem(stringResource(R.string.language_english_name), AppLocale.languageFlag(AppLocale.LANGUAGE_ENGLISH), tempLang == AppLocale.LANGUAGE_ENGLISH, useOneUi, bubbleColor, activeColor) { tempLang = AppLocale.LANGUAGE_ENGLISH }
-                LanguageItem(stringResource(R.string.language_portuguese_name), AppLocale.languageFlag(AppLocale.LANGUAGE_PORTUGUESE), tempLang == AppLocale.LANGUAGE_PORTUGUESE, useOneUi, bubbleColor, activeColor) { tempLang = AppLocale.LANGUAGE_PORTUGUESE }
-                LanguageItem(stringResource(R.string.language_italian_name), AppLocale.languageFlag(AppLocale.LANGUAGE_ITALIAN), tempLang == AppLocale.LANGUAGE_ITALIAN, useOneUi, bubbleColor, activeColor) { tempLang = AppLocale.LANGUAGE_ITALIAN }
-                LanguageItem(stringResource(R.string.language_german_name), AppLocale.languageFlag(AppLocale.LANGUAGE_GERMAN), tempLang == AppLocale.LANGUAGE_GERMAN, useOneUi, bubbleColor, activeColor) { tempLang = AppLocale.LANGUAGE_GERMAN }
-                LanguageItem(stringResource(R.string.language_spanish_name), AppLocale.languageFlag(AppLocale.LANGUAGE_SPANISH), tempLang == AppLocale.LANGUAGE_SPANISH, useOneUi, bubbleColor, activeColor) { tempLang = AppLocale.LANGUAGE_SPANISH }
+                LanguageItem(AppLocale.getStringForDisplayLanguage(context, AppLocale.LANGUAGE_SYSTEM, R.string.language_system), AppLocale.languageFlag(AppLocale.LANGUAGE_SYSTEM), tempLang == AppLocale.LANGUAGE_SYSTEM, useOneUi, bubbleColor, activeColor) { tempLang = AppLocale.LANGUAGE_SYSTEM }
+                LanguageItem(AppLocale.LANGUAGE_FRENCH, AppLocale.languageFlag(AppLocale.LANGUAGE_FRENCH), tempLang == AppLocale.LANGUAGE_FRENCH, useOneUi, bubbleColor, activeColor) { tempLang = AppLocale.LANGUAGE_FRENCH }
+                LanguageItem(AppLocale.LANGUAGE_ENGLISH, AppLocale.languageFlag(AppLocale.LANGUAGE_ENGLISH), tempLang == AppLocale.LANGUAGE_ENGLISH, useOneUi, bubbleColor, activeColor) { tempLang = AppLocale.LANGUAGE_ENGLISH }
+                LanguageItem(AppLocale.LANGUAGE_PORTUGUESE, AppLocale.languageFlag(AppLocale.LANGUAGE_PORTUGUESE), tempLang == AppLocale.LANGUAGE_PORTUGUESE, useOneUi, bubbleColor, activeColor) { tempLang = AppLocale.LANGUAGE_PORTUGUESE }
+                LanguageItem(AppLocale.LANGUAGE_ITALIAN, AppLocale.languageFlag(AppLocale.LANGUAGE_ITALIAN), tempLang == AppLocale.LANGUAGE_ITALIAN, useOneUi, bubbleColor, activeColor) { tempLang = AppLocale.LANGUAGE_ITALIAN }
+                LanguageItem(AppLocale.LANGUAGE_GERMAN, AppLocale.languageFlag(AppLocale.LANGUAGE_GERMAN), tempLang == AppLocale.LANGUAGE_GERMAN, useOneUi, bubbleColor, activeColor) { tempLang = AppLocale.LANGUAGE_GERMAN }
+                LanguageItem(AppLocale.LANGUAGE_SPANISH, AppLocale.languageFlag(AppLocale.LANGUAGE_SPANISH), tempLang == AppLocale.LANGUAGE_SPANISH, useOneUi, bubbleColor, activeColor) { tempLang = AppLocale.LANGUAGE_SPANISH }
 
                 Button(
                     onClick = { onSelect(tempLang); onDismiss() },
@@ -399,7 +399,7 @@ fun LanguageSheet(current: String, onSelect: (String) -> Unit, onDismiss: () -> 
                     shape = RoundedCornerShape(sizing.component(28.dp)),
                     // ✅ MODIFICATION : On s'assure que le texte du bouton utilise "onPrimary" (généralement blanc) pour contraster avec la couleur vive
                     colors = ButtonDefaults.buttonColors(containerColor = activeColor, contentColor = MaterialTheme.colorScheme.onPrimary)
-                ) { Text(AppLocale.getString(context, tempLang, R.string.common_validate), style = sizing.textStyle(MaterialTheme.typography.labelLarge), fontWeight = FontWeight.Bold) }
+                ) { Text(AppLocale.getStringForDisplayLanguage(context, tempLang, R.string.common_validate), style = sizing.textStyle(MaterialTheme.typography.labelLarge), fontWeight = FontWeight.Bold) }
             }
         }
     }

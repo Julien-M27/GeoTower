@@ -18,6 +18,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import fr.geotower.R
 import java.util.Locale
 
@@ -192,9 +193,17 @@ object AppLocale {
         else -> "\uD83C\uDF10"
     }
 
-    fun localizedConfiguration(base: Configuration, language: String): Configuration {
-        val languageTag = languageTagForPreference(language) ?: return Configuration(base)
-        val locale = Locale.forLanguageTag(languageTag)
+    fun localizedConfiguration(
+        base: Configuration,
+        language: String,
+        context: Context? = null
+    ): Configuration {
+        val languageTag = languageTagForPreference(language)
+        val locale = if (languageTag != null) {
+            Locale.forLanguageTag(languageTag)
+        } else {
+            context?.let(::systemDefaultLocale) ?: Resources.getSystem().configuration.locales[0]
+        } ?: return Configuration(base)
         return Configuration(base).apply {
             setLocales(LocaleList(locale))
             setLayoutDirection(locale)
@@ -202,8 +211,9 @@ object AppLocale {
     }
 
     fun localizedContext(context: Context, language: String): Context {
-        if (languageTagForPreference(language) == null) return context
-        return context.createConfigurationContext(localizedConfiguration(context.resources.configuration, language))
+        return context.createConfigurationContext(
+            localizedConfiguration(context.resources.configuration, language, context)
+        )
     }
 
     fun getString(context: Context, language: String, @StringRes resId: Int, vararg formatArgs: Any): String {
@@ -262,12 +272,13 @@ fun GeoTowerLocaleProvider(
     val baseConfiguration = LocalConfiguration.current
     val activityResultRegistryOwner = LocalActivityResultRegistryOwner.current
     val onBackPressedDispatcherOwner = LocalOnBackPressedDispatcherOwner.current
-    val localizedConfiguration = remember(language, baseConfiguration) {
-        AppLocale.localizedConfiguration(baseConfiguration, language)
+    val localizedConfiguration = remember(language, baseConfiguration, baseContext) {
+        AppLocale.localizedConfiguration(baseConfiguration, language, baseContext)
     }
     val localizedContext = remember(baseContext, language, baseConfiguration) {
         AppLocale.localizedContext(baseContext, language)
     }
+    val localizedResources = remember(localizedContext) { localizedContext.resources }
     // On capture l'Activity AVANT que LocalContext ne soit remplacé par un createConfigurationContext()
     // (qui renvoie un ContextImpl ne contenant plus l'Activity dans sa chaîne). Sans ça, en aval,
     // LocalActivity.current et `LocalContext as? Activity` valent tous deux null dès qu'une langue est forcée.
@@ -280,6 +291,7 @@ fun GeoTowerLocaleProvider(
             LocalActivity provides activity,
             LocalContext provides localizedContext,
             LocalConfiguration provides localizedConfiguration,
+            LocalResources provides localizedResources,
             content = content
         )
     } else {
@@ -287,6 +299,7 @@ fun GeoTowerLocaleProvider(
             LocalActivity provides activity,
             LocalContext provides localizedContext,
             LocalConfiguration provides localizedConfiguration,
+            LocalResources provides localizedResources,
             content = content
         )
     }
