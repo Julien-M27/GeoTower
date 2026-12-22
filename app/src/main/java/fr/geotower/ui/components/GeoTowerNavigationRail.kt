@@ -185,6 +185,12 @@ private fun OneUiFloatingNavRail(
             pendingTab = null
         }
     }
+    LaunchedEffect(pendingTab) {
+        if (pendingTab != null) {
+            kotlinx.coroutines.delay(400L)
+            pendingTab = null
+        }
+    }
     val displayTab = dragPreviewTab ?: pendingTab ?: activeTab
 
     val sideInset = if (isEndSide) WindowInsetsSides.End else WindowInsetsSides.Start
@@ -339,6 +345,12 @@ private fun StandardNavRail(
     var pendingTab by remember { mutableStateOf<BottomNavTab?>(null) }
     LaunchedEffect(activeTab) {
         if (pendingTab != null && activeTab == pendingTab) {
+            pendingTab = null
+        }
+    }
+    LaunchedEffect(pendingTab) {
+        if (pendingTab != null) {
+            kotlinx.coroutines.delay(400L)
             pendingTab = null
         }
     }

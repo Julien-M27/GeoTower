@@ -1,12 +1,15 @@
 package fr.geotower.ui.screens.settings
 
+import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -165,9 +168,9 @@ fun PreferenceProfilesSheet(
         val json = pendingExportJson ?: return@rememberLauncherForActivityResult
         if (uri != null) {
             runCatching {
-                context.contentResolver.openOutputStream(uri)?.use { stream ->
-                    stream.write(json.toByteArray(Charsets.UTF_8))
-                }
+                val stream = runCatching { context.contentResolver.openOutputStream(uri, "wt") }.getOrNull()
+                    ?: context.contentResolver.openOutputStream(uri)
+                stream?.use { it.write(json.toByteArray(Charsets.UTF_8)) } ?: error("cannot open output stream")
             }.onSuccess {
                 Toast.makeText(context, R.string.preference_profiles_export_saved, Toast.LENGTH_SHORT).show()
             }.onFailure {
@@ -190,10 +193,12 @@ fun PreferenceProfilesSheet(
                 PreferenceProfileManager.parseImport(context, json)
             }.onSuccess { preview ->
                 importPreview = preview
-            }.onFailure {
+            }.onFailure { error ->
+                android.util.Log.w("PreferenceProfiles", "Failed to parse imported profile file", error)
                 importError = resources.getString(R.string.preference_profiles_import_failed)
             }
-        }.onFailure {
+        }.onFailure { error ->
+            android.util.Log.w("PreferenceProfiles", "Failed to read imported profile file", error)
             importError = resources.getString(R.string.preference_profiles_import_failed)
         }
     }
@@ -217,6 +222,20 @@ fun PreferenceProfilesSheet(
             importError = resources.getString(R.string.preference_profiles_import_qr_image_error)
         }
         runCatching { context.contentResolver.delete(uri, null, null) }
+    }
+
+    fun launchQrCameraCapture() {
+        val uri = PreferenceProfileManager.createQrCameraCaptureUri(context)
+        pendingCameraUri = uri.toString()
+        cameraLauncher.launch(uri)
+    }
+
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            launchQrCameraCapture()
+        }
     }
 
     val qrImageLauncher = rememberLauncherForActivityResult(
@@ -372,9 +391,11 @@ fun PreferenceProfilesSheet(
             onDismiss = { showScanQrSourceDialog = false },
             onSelectCamera = {
                 showScanQrSourceDialog = false
-                val uri = PreferenceProfileManager.createQrCameraCaptureUri(context)
-                pendingCameraUri = uri.toString()
-                cameraLauncher.launch(uri)
+                if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                    launchQrCameraCapture()
+                } else {
+                    cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                }
             },
             onSelectGallery = {
                 showScanQrSourceDialog = false

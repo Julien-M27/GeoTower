@@ -27,10 +27,19 @@ data class ChangelogMilestone(
 object AppChangelogRepository {
     val milestones: List<ChangelogMilestone> = listOf(
         ChangelogMilestone(
-            versionName = "2.1.99",
+            versionName = "2.2.0",
             releaseDate = "2026-12-22",
             isCurrent = true,
             badge = MilestoneBadge.CURRENT,
+            summary = "File d'attente des envois de photos (bannière et écran dédié avec annulation), amélioration du rendu raster MapLibre et correctifs de stabilité",
+            itemResIds = listOf(
+                R.string.appstrings_release_v220_upload_queue,
+                R.string.appstrings_release_v220_map_and_stability
+            )
+        ),
+        ChangelogMilestone(
+            versionName = "2.1.99",
+            releaseDate = "2026-12-22",
             summary = "Activation par défaut du moteur de rendu MapLibre sur la carte (sur appareils compatibles) et ajout du fil d'Ariane sur le référentiel de fréquences",
             itemResIds = listOf(R.string.appstrings_release_v2199_maplibre_default_breadcrumb)
         ),

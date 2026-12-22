@@ -126,6 +126,9 @@ object MapEngineConfig {
         }
         val tileUrl = styleUri.removePrefix("raster:")
         val escapedUrl = JSONObject.quote(tileUrl)
+        val isSatellite = tileUrl.contains("ORTHOIMAGERY", ignoreCase = true) ||
+            tileUrl.contains("World_Imagery", ignoreCase = true)
+        val backgroundColor = if (isSatellite) "#1D241E" else "#F2EFE9"
         val rasterJson = """
             {
               "version": 8,
@@ -140,11 +143,21 @@ object MapEngineConfig {
               },
               "layers": [
                 {
+                  "id": "geotower-raster-background",
+                  "type": "background",
+                  "paint": {
+                    "background-color": "$backgroundColor"
+                  }
+                },
+                {
                   "id": "geotower-raster-layer",
                   "type": "raster",
                   "source": "geotower-raster",
                   "minzoom": 0,
-                  "maxzoom": 22
+                  "maxzoom": 22,
+                  "paint": {
+                    "raster-fade-duration": 0
+                  }
                 }
               ]
             }

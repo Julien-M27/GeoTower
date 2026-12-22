@@ -158,6 +158,29 @@ object ExternalPhotoUploadHistoryStore {
         return readInternal(context).any { it.status == STATUS_AWAITING_VALIDATION }
     }
 
+    // Passe en « annulé » uniquement les photos encore en attente/reprise pour cet uploadId,
+    // sans jamais écraser une photo déjà envoyée, en attente de validation ou en échec définitif.
+    @Synchronized
+    fun markPendingEntriesCancelledForUpload(context: Context, uploadId: String): Int {
+        if (uploadId.isBlank()) return 0
+        var updatedCount = 0
+        val nextEntries = readInternal(context).map { entry ->
+            if (
+                entry.uploadId == uploadId &&
+                (entry.status == STATUS_PENDING || entry.status == STATUS_RETRY)
+            ) {
+                updatedCount++
+                entry.copy(status = STATUS_CANCELLED)
+            } else {
+                entry
+            }
+        }
+        if (updatedCount > 0) {
+            saveInternal(context, nextEntries)
+        }
+        return updatedCount
+    }
+
     @Synchronized
     fun removeUpload(context: Context, uploadId: String) {
         if (uploadId.isBlank()) return

@@ -443,6 +443,53 @@ class PreferenceProfileManagerTest {
             PreferenceProfileManager.diffValues(baseDefaults, valuesWithInternalKeys).isEmpty()
         )
     }
+
+    @Test
+    fun extractProfilesArrayJsonAcceptsDirectExportAndFullBackupAndBom() {
+        val directJson = """
+            {
+              "schemaVersion": 2,
+              "profiles": [
+                { "id": "p1", "name": "Terrain", "values": {} }
+              ]
+            }
+        """.trimIndent()
+        val directArray = PreferenceProfileManager.extractProfilesArrayJson("\uFEFF  $directJson")
+        assertEquals(1, directArray.length())
+        assertEquals("Terrain", directArray.getJSONObject(0).getString("name"))
+
+        val backupJson = """
+            {
+              "format": "geotower.backup",
+              "schemaVersion": 1,
+              "sections": {
+                "settings_profiles": {
+                  "schemaVersion": 2,
+                  "profiles": [
+                    { "id": "p2", "name": "Nuit", "values": {} },
+                    { "id": "p3", "name": "Auto", "values": {} }
+                  ]
+                }
+              }
+            }
+        """.trimIndent()
+        val backupArray = PreferenceProfileManager.extractProfilesArrayJson(backupJson)
+        assertEquals(2, backupArray.length())
+        assertEquals("Nuit", backupArray.getJSONObject(0).getString("name"))
+        assertEquals("Auto", backupArray.getJSONObject(1).getString("name"))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun extractProfilesArrayJsonRejectsBackupWithoutSettingsProfilesSection() {
+        val backupJson = """
+            {
+              "format": "geotower.backup",
+              "schemaVersion": 1,
+              "sections": {}
+            }
+        """.trimIndent()
+        PreferenceProfileManager.extractProfilesArrayJson(backupJson)
+    }
 }
 
 

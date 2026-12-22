@@ -648,12 +648,19 @@ fun FhMapScreen(
             }
 
             // En-tête + barre rapide des opérateurs FH
+            val uploadBannerBottom = fr.geotower.ui.components.LocalGeoTowerUploadBannerBottom.current
+            val headerTopModifier = if (uploadBannerBottom > 0.dp) {
+                Modifier.padding(top = uploadBannerBottom + sizing.spacing(12.dp))
+            } else {
+                Modifier.statusBarsPadding().padding(top = sizing.spacing(8.dp))
+            }
             Column(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(horizontal = sizing.spacing(12.dp), vertical = sizing.spacing(8.dp)),
+                    .then(headerTopModifier)
+                    .padding(horizontal = sizing.spacing(12.dp))
+                    .padding(bottom = sizing.spacing(8.dp)),
                 verticalArrangement = Arrangement.spacedBy(sizing.spacing(8.dp))
             ) {
                 Surface(

@@ -1028,12 +1028,12 @@ fun Map3DView(
     }
 
     val mapView = remember(useTextureMode) {
-        val options = if (useTextureMode) {
-            MapLibreMapOptions.createFromAttributes(context).textureMode(true)
-        } else {
-            null
+        val options = MapLibreMapOptions.createFromAttributes(context)
+            .foregroundLoadColor(android.graphics.Color.parseColor("#F2EFE9"))
+        if (useTextureMode) {
+            options.textureMode(true)
         }
-        (if (options != null) MapView(context, options) else MapView(context)).apply {
+        MapView(context, options).apply {
             onCreate(null)
         }
     }
@@ -2482,15 +2482,21 @@ fun Map3DView(
                 )
                 val iconKey = "cluster_${activeOps.sorted().joinToString("_")}_${count}_${defaultOp}_${satelliteMarkerContrast}_$clusterStrength"
                 if (!images.containsKey(iconKey)) {
-                    val clusterDrawable = MapUtils.createClusterIcon(
-                        context,
-                        activeOps,
-                        count,
-                        defaultOp,
-                        satelliteMarkerContrast,
-                        clusterStrength = clusterStrength
-                    )
-                    images[iconKey] = clusterDrawable.bitmap
+                    val cached = pylonMarkerCache.get(iconKey)
+                    if (cached != null) {
+                        images[iconKey] = cached
+                    } else {
+                        val clusterDrawable = MapUtils.createClusterIcon(
+                            context,
+                            activeOps,
+                            count,
+                            defaultOp,
+                            satelliteMarkerContrast,
+                            clusterStrength = clusterStrength
+                        )
+                        pylonMarkerCache.put(iconKey, clusterDrawable.bitmap)
+                        images[iconKey] = clusterDrawable.bitmap
+                    }
                 }
 
                 val feat = Feature.fromGeometry(Point.fromLngLat(fakeAntenna.longitude, fakeAntenna.latitude))
@@ -2510,23 +2516,42 @@ fun Map3DView(
                 val radiusDp = microClusterRadiusPx / density.coerceAtLeast(1f)
                 val degPerDp = 360.0 / (512.0 * Math.pow(2.0, currentMapZoom))
                 val lonThresh = radiusDp * degPerDp
+                val invCell = 1.0 / lonThresh.coerceAtLeast(1e-7)
                 val visited = BooleanArray(groupedDirectSites.size)
                 val siteList = groupedDirectSites.toList()
+                // Grille spatiale O(N) : garantit de trouver tous les voisins à distance <= 1 en
+                // vérifiant les 9 cellules adjacentes (latThresh <= lonThresh partout sur le globe).
+                val grid = HashMap<Long, MutableList<Int>>(siteList.size)
+                fun cellKey(cx: Int, cy: Int): Long = (cx.toLong() shl 32) or (cy.toLong() and 0xFFFFFFFFL)
+                for (i in siteList.indices) {
+                    val first = siteList[i].first()
+                    val cx = kotlin.math.floor(first.longitude * invCell).toInt()
+                    val cy = kotlin.math.floor(first.latitude * invCell).toInt()
+                    grid.getOrPut(cellKey(cx, cy)) { ArrayList(4) }.add(i)
+                }
                 for (i in siteList.indices) {
                     if (visited[i]) continue
                     visited[i] = true
                     val seedSite = siteList[i]
                     val seed = seedSite.first()
                     val latThresh = lonThresh * kotlin.math.cos(Math.toRadians(seed.latitude)).coerceAtLeast(0.1)
+                    val cx0 = kotlin.math.floor(seed.longitude * invCell).toInt()
+                    val cy0 = kotlin.math.floor(seed.latitude * invCell).toInt()
                     val members = mutableListOf(seedSite)
-                    for (j in i + 1 until siteList.size) {
-                        if (visited[j]) continue
-                        val other = siteList[j].first()
-                        val dLat = (other.latitude - seed.latitude) / latThresh
-                        val dLon = (other.longitude - seed.longitude) / lonThresh
-                        if (dLat * dLat + dLon * dLon <= 1.0) {
-                            visited[j] = true
-                            members.add(siteList[j])
+                    for (dx in -1..1) {
+                        for (dy in -1..1) {
+                            val bucket = grid[cellKey(cx0 + dx, cy0 + dy)] ?: continue
+                            for (k in bucket.indices) {
+                                val j = bucket[k]
+                                if (j <= i || visited[j]) continue
+                                val other = siteList[j].first()
+                                val dLat = (other.latitude - seed.latitude) / latThresh
+                                val dLon = (other.longitude - seed.longitude) / lonThresh
+                                if (dLat * dLat + dLon * dLon <= 1.0) {
+                                    visited[j] = true
+                                    members.add(siteList[j])
+                                }
+                            }
                         }
                     }
                     if (members.size == 1) {
@@ -2554,15 +2579,21 @@ fun Map3DView(
                         val count = members.size
                         val iconKey = "cluster_${activeOps.sorted().joinToString("_")}_${count}_${defaultOp}_${satelliteMarkerContrast}_$clusterStrength"
                         if (!images.containsKey(iconKey)) {
-                            val clusterDrawable = MapUtils.createClusterIcon(
-                                context,
-                                activeOps,
-                                count,
-                                defaultOp,
-                                satelliteMarkerContrast,
-                                clusterStrength = clusterStrength
-                            )
-                            images[iconKey] = clusterDrawable.bitmap
+                            val cached = pylonMarkerCache.get(iconKey)
+                            if (cached != null) {
+                                images[iconKey] = cached
+                            } else {
+                                val clusterDrawable = MapUtils.createClusterIcon(
+                                    context,
+                                    activeOps,
+                                    count,
+                                    defaultOp,
+                                    satelliteMarkerContrast,
+                                    clusterStrength = clusterStrength
+                                )
+                                pylonMarkerCache.put(iconKey, clusterDrawable.bitmap)
+                                images[iconKey] = clusterDrawable.bitmap
+                            }
                         }
                         val feat = Feature.fromGeometry(Point.fromLngLat(sumLon / count, sumLat / count))
                         feat.addStringProperty("icon", iconKey)

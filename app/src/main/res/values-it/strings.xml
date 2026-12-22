@@ -3761,4 +3761,29 @@
     <string name="appstrings_release_v2197_outage_dedup_and_clusters">Deduplicazione dei siti guasti per sito/operatore e miglioramento del filtro operatori sui cluster della mappa</string>
     <string name="appstrings_release_v2198_rail_trip_compass_locale">Barra laterale visibile durante il monitoraggio del percorso, freccia di direzione dinamica sulla mappa 3D e cambio lingua fluido senza riavviare l\'attività</string>
     <string name="appstrings_release_v2199_maplibre_default_breadcrumb">Motore di rendering MapLibre attivo per impostazione predefinita sui dispositivi compatibili (Osmdroid resta disponibile per le mappe offline .map) e percorso di navigazione nella pagina delle frequenze</string>
+    <string name="upload_queue_title">Coda di invio</string>
+    <string name="upload_queue_banner_sending">Invio in corso %1$d/%2$d…</string>
+    <string name="upload_queue_banner_sending_multi">Invio in corso (%1$d in coda)…</string>
+    <string name="upload_queue_banner_subtitle_with_operator">In corso: %1$s · Tocca per gestire</string>
+    <string name="upload_queue_banner_view">Vedi coda</string>
+    <string name="upload_queue_status_running">Invio in corso…</string>
+    <string name="upload_queue_status_cancelling">Annullamento…</string>
+    <string name="upload_queue_status_waiting">In attesa</string>
+    <string name="upload_queue_cancel_one">Annulla questo invio</string>
+    <string name="upload_queue_cancel_all">Annulla tutto</string>
+    <string name="upload_queue_cancel_all_title">Annullare tutti gli invii?</string>
+    <string name="upload_queue_cancel_all_desc">Tutti gli invii in corso e in attesa nella coda verranno annullati. Le foto già inviate saranno mantenute.</string>
+    <string name="upload_queue_empty_title">Nessun invio in coda</string>
+    <string name="upload_queue_empty_desc">Tutti gli invii di foto sono terminati o annullati.</string>
+    <string name="upload_queue_open_history">Vedi cronologia invii</string>
+    <plurals name="upload_queue_banner_waiting">
+        <item quantity="one">%1$d invio in attesa…</item>
+        <item quantity="other">%1$d invii in attesa…</item>
+    </plurals>
+    <plurals name="upload_queue_item_photos">
+        <item quantity="one">%1$d foto</item>
+        <item quantity="other">%1$d foto</item>
+    </plurals>
+    <string name="appstrings_release_v220_upload_queue">Nuova schermata e banner per la coda di caricamento foto: monitoraggio degli invii attivi, annullamento singolo o totale e accesso alla cronologia</string>
+    <string name="appstrings_release_v220_map_and_stability">Miglioramento del rendering raster MapLibre (colore di sfondo e visualizzazione immediata), richiesta del permesso fotocamera per il QR del profilo e correzioni di navigazione</string>
 </resources>

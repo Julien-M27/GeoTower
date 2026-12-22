@@ -210,6 +210,11 @@ object AppGlobalState {
     }
 
     val showUploadResultPopup = androidx.compose.runtime.mutableStateOf(false)
+    val isPreparingUpload = androidx.compose.runtime.mutableStateOf(false)
+    val preparingUploadOperator = androidx.compose.runtime.mutableStateOf<String?>(null)
+    val preparingUploadSiteId = androidx.compose.runtime.mutableStateOf<String?>(null)
+    val preparingUploadOperators = androidx.compose.runtime.mutableStateOf<Set<String>>(emptySet())
+    val lastEnqueuedUploadWorkId = androidx.compose.runtime.mutableStateOf<java.util.UUID?>(null)
     val uploadResultPopupMessage = androidx.compose.runtime.mutableStateOf<String?>(null)
     val uploadResultPopupSuccessCount = androidx.compose.runtime.mutableIntStateOf(0)
     val uploadResultPopupTotal = androidx.compose.runtime.mutableIntStateOf(0)
@@ -1110,14 +1115,7 @@ class MainActivity : ComponentActivity() {
                     currentRoute == "splash" ||
                     currentRoute == "first_start" ||
                     currentRoute == "home" ||
-                    currentRoute == "share_router" ||
-                    currentRoute == "sq_upload/{siteId}/{operatorName}"
-                val isRootTab = isBottomNavActive && (
-                    currentRoute in bottomNavEligibleRoutes ||
-                        isStatsSubRoute ||
-                        isNotificationHistoryRoute ||
-                        isDiagnosticRoute
-                    ) && !isMapSubFlow
+                    currentRoute == "share_router"
                 val isMapRoute = currentRoute == "map" || currentRoute?.startsWith("map") == true || currentRoute == "fh_map" || currentRoute == CHANGES_MAP_ROUTE
                 val isSwipeBetweenTabsEnabled = isBottomNavActive && currentRoute in bottomNavTabs && !isMapSubFlow && !isMapRoute
                 val bottomNavStartRoute = if (destinationApresSplash in bottomNavTabs) destinationApresSplash else "map"
@@ -1126,68 +1124,9 @@ class MainActivity : ComponentActivity() {
                 val tabFocusManager = androidx.compose.ui.platform.LocalFocusManager.current
                 val tabKeyboardController = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
 
-                val onNavigateTab: (String) -> Unit = remember(navController, resolvedPopUpRoute, tabFocusManager, tabKeyboardController) {
-                    { targetRoute ->
-                        tabFocusManager.clearFocus(force = true)
-                        tabKeyboardController?.hide()
-                        val activeStatsFilter = !navController.currentBackStackEntry?.arguments?.getString("statsFilterId").isNullOrBlank() ||
-                            !navController.currentBackStackEntry?.arguments?.getString("adminArea").isNullOrBlank()
-                        val activeTripMap = !navController.currentBackStackEntry?.arguments?.getString("tripId").isNullOrBlank()
-                        if (activeStatsFilter) {
-                            navController.popBackStack()
-                        } else if (activeTripMap && targetRoute == "map") {
-                            val poppedToPlainMap = runCatching {
-                                navController.popBackStack("map", inclusive = false)
-                            }.getOrDefault(false) &&
-                                navController.currentBackStackEntry?.arguments?.getString("tripId").isNullOrBlank()
-                            if (!poppedToPlainMap) {
-                                try {
-                                    navController.navigate("map") {
-                                        popUpTo(resolvedPopUpRoute) {
-                                            saveState = true
-                                        }
-                                        launchSingleTop = true
-                                        restoreState = true
-                                    }
-                                } catch (_: Exception) {
-                                    runCatching {
-                                        navController.navigate("map") {
-                                            launchSingleTop = true
-                                        }
-                                    }
-                                }
-                            }
-                            return@remember
-                        }
-                        val currentDest = navController.currentDestination?.route?.substringBefore('?')
-                        if (currentDest != targetRoute) {
-                            val popped = runCatching {
-                                navController.popBackStack(targetRoute, inclusive = false)
-                            }.getOrDefault(false)
-                            if (!popped) {
-                                try {
-                                    navController.navigate(targetRoute) {
-                                        popUpTo(resolvedPopUpRoute) {
-                                            saveState = true
-                                        }
-                                        launchSingleTop = true
-                                        restoreState = true
-                                    }
-                                } catch (_: Exception) {
-                                    runCatching {
-                                        navController.navigate(targetRoute) {
-                                            launchSingleTop = true
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
                 val adaptiveInfo = LocalGeoTowerAdaptiveInfo.current
-                val isRailRoute = isBottomNavActive && !isNonRailRoute && (!isMapSubFlow || isTripMapRoute)
-                val useNavigationRail = adaptiveInfo.supportsSplitPane && isRailRoute
+                val isNavBarRoute = isBottomNavActive && !isNonRailRoute && (!isMapSubFlow || isTripMapRoute)
+                val useNavigationRail = adaptiveInfo.supportsSplitPane && isNavBarRoute
                 val navBackStack by navController.currentBackStack.collectAsState()
                 val activeRootNavRoute = when {
                     isTripMapRoute -> if ("trips" in bottomNavTabs) "trips" else "more"
@@ -1214,9 +1153,146 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                val onNavigateTab: (String) -> Unit = remember(
+                    navController,
+                    resolvedPopUpRoute,
+                    activeRootNavRoute,
+                    tabFocusManager,
+                    tabKeyboardController
+                ) {
+                    { targetRoute ->
+                        tabFocusManager.clearFocus(force = true)
+                        tabKeyboardController?.hide()
+
+                        fun hasMapSubArguments(entry: androidx.navigation.NavBackStackEntry?): Boolean {
+                            val args = entry?.arguments ?: return false
+                            return !args.getString("statsFilterId").isNullOrBlank() ||
+                                !args.getString("adminArea").isNullOrBlank() ||
+                                !args.getString("tripId").isNullOrBlank() ||
+                                !args.getString("photoDraftId").isNullOrBlank()
+                        }
+
+                        val currentEntry = navController.currentBackStackEntry
+                        val currentDest = currentEntry?.destination?.route?.substringBefore('?')
+                        val currentHasMapSubArgs = currentDest == "map" && hasMapSubArguments(currentEntry)
+                        if (currentDest == targetRoute && !currentHasMapSubArgs) {
+                            return@remember
+                        }
+
+                        val isSameTabRetap = targetRoute == activeRootNavRoute
+                        val hasPlainTargetOnStack = navController.currentBackStack.value.any { entry ->
+                            val route = entry.destination.route?.substringBefore('?')
+                            route == targetRoute && (route != "map" || !hasMapSubArguments(entry))
+                        }
+
+                        // Re-clic sur l'onglet déjà actif (depuis une sous-page) :
+                        // on dépile pour revenir à la page de base de cet onglet.
+                        if (isSameTabRetap) {
+                            if (hasPlainTargetOnStack) {
+                                if (targetRoute == "map") {
+                                    while (true) {
+                                        val top = navController.currentBackStackEntry
+                                        val topRoute = top?.destination?.route?.substringBefore('?')
+                                        if (topRoute == "map" && !hasMapSubArguments(top)) break
+                                        if (!navController.popBackStack()) break
+                                    }
+                                    return@remember
+                                }
+                                val popped = runCatching {
+                                    navController.popBackStack(targetRoute, inclusive = false)
+                                }.getOrDefault(false)
+                                if (popped) {
+                                    return@remember
+                                }
+                            }
+                            try {
+                                navController.navigate(targetRoute) {
+                                    popUpTo(resolvedPopUpRoute) {
+                                        saveState = true
+                                    }
+                                    launchSingleTop = true
+                                    restoreState = false
+                                }
+                            } catch (_: Exception) {
+                                runCatching {
+                                    navController.navigate(targetRoute) {
+                                        launchSingleTop = true
+                                    }
+                                }
+                            }
+                            return@remember
+                        }
+
+                        // Si on quitte une carte filtrée/trajet pour ouvrir la carte normale :
+                        if (targetRoute == "map" && currentHasMapSubArgs) {
+                            if (hasPlainTargetOnStack) {
+                                while (true) {
+                                    val top = navController.currentBackStackEntry
+                                    val topRoute = top?.destination?.route?.substringBefore('?')
+                                    if (topRoute == "map" && !hasMapSubArguments(top)) break
+                                    if (!navController.popBackStack()) break
+                                }
+                                return@remember
+                            }
+                            try {
+                                navController.navigate("map") {
+                                    popUpTo(resolvedPopUpRoute) {
+                                        saveState = true
+                                    }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            } catch (_: Exception) {
+                                runCatching {
+                                    navController.navigate("map") {
+                                        launchSingleTop = true
+                                    }
+                                }
+                            }
+                            return@remember
+                        }
+
+                        // Changement d'onglet (clic ou glissement vers un autre onglet) :
+                        // on sauvegarde l'onglet courant et on restaure la page qui était ouverte sur la cible.
+                        // Si la restauration d'état échoue ou laisse sur la même route (ex. après un
+                        // envoi/partage photo ou une pile corrompue), on retombe sur une navigation propre.
+                        try {
+                            navController.navigate(targetRoute) {
+                                popUpTo(resolvedPopUpRoute) {
+                                    saveState = true
+                                }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        } catch (_: Exception) {
+                            runCatching {
+                                navController.navigate(targetRoute) {
+                                    popUpTo(resolvedPopUpRoute) {
+                                        saveState = false
+                                    }
+                                    launchSingleTop = true
+                                    restoreState = false
+                                }
+                            }
+                        }
+                        val afterDest = navController.currentBackStackEntry?.destination?.route?.substringBefore('?')
+                        if (afterDest == currentDest && currentDest != targetRoute) {
+                            runCatching {
+                                navController.navigate(targetRoute) {
+                                    popUpTo(resolvedPopUpRoute) {
+                                        saveState = false
+                                    }
+                                    launchSingleTop = true
+                                    restoreState = false
+                                }
+                            }
+                        }
+                    }
+                }
+
                 var navDragPreviewTab by remember { mutableStateOf<fr.geotower.ui.components.BottomNavTab?>(null) }
-                LaunchedEffect(isRootTab, useNavigationRail) {
-                    if (!isRootTab && !useNavigationRail) navDragPreviewTab = null
+                LaunchedEffect(isNavBarRoute) {
+                    if (!isNavBarRoute) navDragPreviewTab = null
                 }
 
                 Scaffold(
@@ -1226,7 +1302,7 @@ class MainActivity : ComponentActivity() {
                         WindowInsetsSides.Top + WindowInsetsSides.Horizontal
                     ),
                     bottomBar = {
-                        if (isRootTab && !useNavigationRail) {
+                        if (isNavBarRoute && !useNavigationRail) {
                             fr.geotower.ui.components.GeoTowerBottomNavBar(
                                 currentRoute = activeRootNavRoute,
                                 onNavigate = onNavigateTab,
@@ -1258,9 +1334,26 @@ class MainActivity : ComponentActivity() {
                     } else {
                         0.dp
                     }
+                    val uploadBannerContext = androidx.compose.ui.platform.LocalContext.current
+                    val uploadWorkInfos by remember(uploadBannerContext) {
+                        androidx.work.WorkManager.getInstance(uploadBannerContext)
+                            .getWorkInfosByTagFlow(fr.geotower.data.workers.SignalQuestUploadScheduler.GLOBAL_TAG)
+                    }.collectAsState(initial = emptyList())
+                    var uploadBannerBottomDp by remember { mutableStateOf(0.dp) }
+                    val isUploadBannerRoute = currentRoute != "splash" &&
+                        currentRoute != "first_start" &&
+                        currentRoute != "upload_queue"
+                    val effectiveScreenTopPadding by androidx.compose.animation.core.animateDpAsState(
+                        targetValue = if (isUploadBannerRoute && uploadBannerBottomDp > 0.dp) {
+                            uploadBannerBottomDp + uiStyle.sizing.spacing(6.dp)
+                        } else {
+                            innerPadding.calculateTopPadding()
+                        },
+                        label = "uploadBannerScreenTopPadding"
+                    )
                     val screenPadding = PaddingValues(
                         start = innerPadding.calculateStartPadding(layoutDirection) + if (!isNavRailRight) screenPaddingRailReserved else 0.dp,
-                        top = innerPadding.calculateTopPadding(),
+                        top = effectiveScreenTopPadding,
                         end = innerPadding.calculateEndPadding(layoutDirection) + if (isNavRailRight) screenPaddingRailReserved else 0.dp,
                         bottom = 0.dp
                     )
@@ -1304,7 +1397,8 @@ class MainActivity : ComponentActivity() {
                             ),
                             fr.geotower.ui.components.LocalGeoTowerNavRailEndPadding provides (
                                 if (isFloatingRailOverlay && isNavRailRight) railReservedPadding else 0.dp
-                            )
+                            ),
+                            fr.geotower.ui.components.LocalGeoTowerUploadBannerBottom provides uploadBannerBottomDp
                         ) {
                         NavHost(
                             navController = navController,
@@ -2465,11 +2559,27 @@ class MainActivity : ComponentActivity() {
                                                 Toast.makeText(context, txtUnavailable, Toast.LENGTH_SHORT).show()
                                                 return@SignalQuestUploadScreen
                                             }
+                                            if (AppGlobalState.isPreparingUpload.value) {
+                                                return@SignalQuestUploadScreen
+                                            }
+                                            val requestedOperators = targetOperators.ifEmpty { listOf(operatorName) }
+                                            val firstTargetOperator = requestedOperators.firstOrNull() ?: operatorName
+                                            AppGlobalState.lastEnqueuedUploadWorkId.value = null
+                                            AppGlobalState.preparingUploadOperator.value = firstTargetOperator
+                                            AppGlobalState.preparingUploadSiteId.value = siteId
+                                            AppGlobalState.preparingUploadOperators.value = requestedOperators
+                                                .mapNotNull { fr.geotower.data.api.SignalQuestOperators.operatorParamFor(it) ?: it.takeIf(String::isNotBlank) }
+                                                .toSet()
+                                            AppGlobalState.isPreparingUpload.value = true
+                                            // Ferme l'écran d'envoi instantanément : la copie des photos et la mise
+                                            // en file continuent en arrière-plan pendant que la pop-up affiche « Préparation… ».
+                                            navController.popBackStack()
                                             lifecycleScope.launch {
                                                 try {
                                                     // Un batchId commun a tous les operateurs de cet envoi permet a l'overlay
                                                     // d'attendre la fin du lot complet avant d'afficher le recapitulatif.
                                                     val batchId = java.util.UUID.randomUUID().toString()
+                                                    var firstWorkId: java.util.UUID? = null
                                                     withContext(Dispatchers.IO) {
                                                         targetOperators.ifEmpty { listOf(operatorName) }.forEach { targetOperator ->
                                                             val manifest = SignalQuestUploadQueue.createUpload(
@@ -2482,9 +2592,13 @@ class MainActivity : ComponentActivity() {
                                                                 address = uploadAddress
                                                             )
 
-                                                            SignalQuestUploadScheduler.enqueue(applicationContext, manifest, batchId)
+                                                            val workId = SignalQuestUploadScheduler.enqueue(applicationContext, manifest, batchId)
+                                                            if (firstWorkId == null) {
+                                                                firstWorkId = workId
+                                                            }
                                                         }
                                                     }
+                                                    AppGlobalState.lastEnqueuedUploadWorkId.value = firstWorkId
 
                                                     // Envoi lancé depuis l'arrivée sur une étape :
                                                     // la tournée en garde la trace, pour se relire
@@ -2505,14 +2619,32 @@ class MainActivity : ComponentActivity() {
                                                     if (!keepDraft && draftId.isNotBlank()) {
                                                         SignalQuestUploadDraftStore.discard(draftId)
                                                     }
-
-                                                    navController.popBackStack()
                                                 } catch (e: SignalQuestUploadQueueException) {
                                                     Toast.makeText(
-                                                        context,
+                                                        applicationContext,
                                                         e.message ?: txtPhotoPrepareError,
                                                         Toast.LENGTH_LONG
                                                     ).show()
+                                                } finally {
+                                                    AppGlobalState.isPreparingUpload.value = false
+                                                    AppGlobalState.preparingUploadOperator.value = null
+                                                    AppGlobalState.preparingUploadSiteId.value = null
+                                                    AppGlobalState.preparingUploadOperators.value = emptySet()
+                                                }
+                                            }
+                                        }
+                                    )
+                                }
+                            }
+
+                            composable("upload_queue") {
+                                Box(modifier = Modifier.padding(screenPadding)) {
+                                    fr.geotower.ui.screens.upload.UploadQueueScreen(
+                                        onNavigateBack = { navController.popBackStack() },
+                                        onOpenUploadHistory = {
+                                            if (featureFlags.isScreenEnabled(RemoteFeatureFlags.Screens.PHOTO_UPLOAD_HISTORY)) {
+                                                navController.navigate("photo_upload_history") {
+                                                    launchSingleTop = true
                                                 }
                                             }
                                         }
@@ -2522,6 +2654,23 @@ class MainActivity : ComponentActivity() {
                         }
                         }
 
+                        fr.geotower.ui.components.UploadQueueBanner(
+                            workInfos = uploadWorkInfos,
+                            topInset = innerPadding.calculateTopPadding(),
+                            startPadding = innerPadding.calculateStartPadding(layoutDirection) + if (!isNavRailRight) screenPaddingRailReserved else 0.dp,
+                            endPadding = innerPadding.calculateEndPadding(layoutDirection) + if (isNavRailRight) screenPaddingRailReserved else 0.dp,
+                            visible = currentRoute != "splash" &&
+                                currentRoute != "first_start" &&
+                                currentRoute != "upload_queue",
+                            onClick = {
+                                navController.navigate("upload_queue") {
+                                    launchSingleTop = true
+                                }
+                            },
+                            onBottomOffsetChanged = { uploadBannerBottomDp = it },
+                            modifier = Modifier.align(androidx.compose.ui.Alignment.TopCenter)
+                        )
+
                         fr.geotower.ui.components.GlobalUploadOverlay(
                             onOpenUploadHistory = {
                                 if (featureFlags.isScreenEnabled(RemoteFeatureFlags.Screens.PHOTO_UPLOAD_HISTORY)) {
@@ -2529,7 +2678,15 @@ class MainActivity : ComponentActivity() {
                                         launchSingleTop = true
                                     }
                                 }
-                            }
+                            },
+                            onOpenUploadQueue = {
+                                navController.navigate("upload_queue") {
+                                    launchSingleTop = true
+                                }
+                            },
+                            suppressProgressPopup = currentRoute == "share_router" ||
+                                currentRoute == "upload_queue" ||
+                                currentRoute?.startsWith("sq_upload") == true
                         )
 
                         // Rapport PDF enregistré : propose de l'ouvrir ou d'ouvrir les Téléchargements.
@@ -2676,7 +2833,7 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                         androidx.compose.animation.AnimatedVisibility(
-                            visible = (isRootTab || useNavigationRail) && navDragPreviewTab != null,
+                            visible = isNavBarRoute && navDragPreviewTab != null,
                             enter = fadeIn(tween(110)),
                             exit = fadeOut(tween(160)),
                             modifier = Modifier.fillMaxSize()

@@ -6640,15 +6640,15 @@ fun MapScreen(
                     currentLat = lat
                     currentZoom = osmZoom
                     mapOrientationState.floatValue = bearing
-                    if (plannedTripId.isNullOrBlank()) {
-                        prefs.edit()
-                            .putFloat("last_map_lat", lat.toFloat())
-                            .putFloat("last_map_lon", lon.toFloat())
-                            .putFloat("last_map_zoom", osmZoom.toFloat())
-                            .apply()
-                    }
                 },
                 onViewportChanged = { zoom, latNorth, lonEast, latSouth, lonWest ->
+                    if (plannedTripId.isNullOrBlank()) {
+                        prefs.edit()
+                            .putFloat("last_map_lat", map3dLat.toFloat())
+                            .putFloat("last_map_lon", map3dLon.toFloat())
+                            .putFloat("last_map_zoom", zoom.toFloat())
+                            .apply()
+                    }
                     viewModel.loadAntennasInBox(
                         zoom = zoom,
                         latNorth = latNorth,
@@ -7106,6 +7106,16 @@ fun MapScreen(
         var toolboxBoundsInRoot by remember { mutableStateOf<Rect?>(null) }
         var searchBarBandTopPx by remember { mutableStateOf<Float?>(null) }
         var searchBarBandBottomPx by remember { mutableStateOf<Float?>(null) }
+        val uploadBannerBottom = fr.geotower.ui.components.LocalGeoTowerUploadBannerBottom.current
+        val mapHeaderBaseTop = sizing.spacing(48.dp)
+        val uploadBannerShift by animateDpAsState(
+            targetValue = if (uploadBannerBottom > 0.dp) {
+                (uploadBannerBottom + sizing.spacing(16.dp) - mapHeaderBaseTop).coerceAtLeast(0.dp)
+            } else {
+                0.dp
+            },
+            label = "uploadBannerShift"
+        )
 
         if (!isUltraCompact) {
             // Repère permanent de la bande verticale de la barre de recherche : on évite ainsi
@@ -7114,7 +7124,7 @@ fun MapScreen(
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(top = sizing.spacing(110.dp))
+                    .padding(top = sizing.spacing(110.dp) + uploadBannerShift)
                     .width(0.dp)
                     .height(mapSearchBarHeight)
                     .onGloballyPositioned { coordinates ->
@@ -7132,7 +7142,7 @@ fun MapScreen(
                 toolboxBoundsInRoot != null &&
                 toolboxBoundsInRoot!!.top < searchBarBandBottomPx!! &&
                 toolboxBoundsInRoot!!.bottom > searchBarBandTopPx!!
-            val defaultSearchBarTopPadding = sizing.spacing(110.dp)
+            val defaultSearchBarTopPadding = sizing.spacing(110.dp) + uploadBannerShift
             val toolboxTopInBoxDp = if (toolboxOverlapsSearchBand && boxTopInRootPx != null) {
                 with(density) { (toolboxBoundsInRoot!!.top - boxTopInRootPx!!).coerceAtLeast(0f).toDp() }
             } else {
@@ -7244,7 +7254,7 @@ fun MapScreen(
             targetValue = if (isSearchActive && !toolboxExpandsLeft) {
                 searchBarTopPadding + mapSearchBarHeight + sizing.spacing(8.dp)
             } else {
-                sizing.spacing(112.dp)
+                sizing.spacing(112.dp) + uploadBannerShift
             },
             label = "compassAnim"
         )
@@ -7252,14 +7262,23 @@ fun MapScreen(
             targetValue = if (isSearchActive && !toolboxExpandsLeft) {
                 searchBarTopPadding + mapSearchBarHeight + sizing.spacing(72.dp)
             } else {
-                sizing.spacing(if (isSearchActive) 250.dp else 176.dp)
+                sizing.spacing(if (isSearchActive) 250.dp else 176.dp) + uploadBannerShift
             },
             label = "toolsAnim"
         )
         // On ne descend la boussole compacte dans la colonne bas-droite que sous 420dp : au-dessus,
         // la toolbox se dépliant à gauche (< 640dp), la boussole reste proprement sous le filtre.
         val useCompactCompassPlacement = containerMaxHeight < 420.dp
-        val showCompassInMapHeader = showCompass && AppConfig.hasCompass.value &&
+        val hasCompassSensor by AppConfig.hasCompass
+        val isMapRotated by remember {
+            derivedStateOf {
+                abs(shortestAngleDelta(0f, mapOrientationState.floatValue)) > 0.5f
+            }
+        }
+        // Sans capteur de boussole, on n'affiche la rose des vents que si la carte est tournée :
+        // un clic la redresse au nord et la fait disparaître.
+        val shouldShowCompass = (showCompass && hasCompassSensor) || (!hasCompassSensor && isMapRotated)
+        val showCompassInMapHeader = shouldShowCompass &&
             (isStatsFilterMode || isAdminAreaStatsMode || (isLandscapeLayout && !isPlannerMode))
         val navRailEndPadding = fr.geotower.ui.components.LocalGeoTowerNavRailEndPadding.current
         val plannerNavRailEndPadding = if (isPlannerMode) navRailEndPadding else 0.dp
@@ -7272,7 +7291,7 @@ fun MapScreen(
             },
             label = "compassEndAnim"
         )
-        val showCompactCompass = showCompass && AppConfig.hasCompass.value &&
+        val showCompactCompass = shouldShowCompass &&
             useCompactCompassPlacement && !showCompassInMapHeader && !isPlannerMode
 
         // La toolbox et la boussole changent de place selon l'orientation et la taille de l'écran.
@@ -7294,7 +7313,7 @@ fun MapScreen(
             targetValue = if (isSearchActive && !toolboxExpandsLeft) {
                 searchBarTopPadding + mapSearchBarHeight + sizing.spacing(8.dp)
             } else {
-                sizing.spacing(110.dp)
+                sizing.spacing(110.dp) + uploadBannerShift
             },
             label = "measureHintTopPadding"
         )
@@ -7306,8 +7325,7 @@ fun MapScreen(
             measureHintBoundsInRoot != null &&
             toolboxBoundsInRoot!!.top < measureHintBoundsInRoot!!.bottom &&
             toolboxBoundsInRoot!!.bottom > measureHintBoundsInRoot!!.top
-        val topRightCompassVisible = showCompass &&
-            AppConfig.hasCompass.value &&
+        val topRightCompassVisible = shouldShowCompass &&
             !useCompactCompassPlacement &&
             !showCompassInMapHeader &&
             !hideMapChrome &&
@@ -7420,7 +7438,7 @@ fun MapScreen(
          * filtres ; dans les autres modes (consultation, suivi), le bouton de filtres est absent
          * et la boussole prend sa place en haut à droite dans la barre d'en-tête.
          */
-        val showCompassInPlannerHeader = isPlannerMode && tripMode != TRIP_MODE_EDIT && showCompass && AppConfig.hasCompass.value
+        val showCompassInPlannerHeader = isPlannerMode && tripMode != TRIP_MODE_EDIT && shouldShowCompass
         val showPlannerEditCompassUnderFilter = isPlannerMode && tripMode == TRIP_MODE_EDIT && !hideMapControlsForSuggestions
         val zoomControlsHeight = if (showZoomBtns) sizing.component(117.dp) else 0.dp
         val defaultOp by AppConfig.defaultOperator
@@ -7496,7 +7514,7 @@ fun MapScreen(
                 .padding(start = sizing.spacing(16.dp), top = compassTopPadding + topLeftButtonsHeight + sizing.spacing(16.dp))
         } else if (!useCompactCompassPlacement) {
             // Portrait, toolbox repliée : place libre en haut à droite, sous la boussole.
-            val compassShownTopRight = showCompass && AppConfig.hasCompass.value &&
+            val compassShownTopRight = shouldShowCompass &&
                 !showCompassInMapHeader
             Modifier
                 .align(Alignment.TopEnd)
@@ -7839,8 +7857,7 @@ fun MapScreen(
             }
         }
 
-        if (showCompass && AppConfig.hasCompass.value &&
-            ((!useCompactCompassPlacement && !showCompassInMapHeader && !hideMapChrome) || showPlannerEditCompassUnderFilter) &&
+        if (((!useCompactCompassPlacement && !showCompassInMapHeader && !hideMapChrome) || showPlannerEditCompassUnderFilter) &&
             !isComparatorSelectionMode
         ) {
             Box(
@@ -7858,10 +7875,10 @@ fun MapScreen(
                 Box(
                     modifier = Modifier
                         .size(mapControlButtonDiameter)
-                        .then(recordCompassBounds)
+                        .then(if (shouldShowCompass) recordCompassBounds else Modifier)
                 ) {
                     AnimatedVisibility(
-                        visible = !hideCompassForToolbox,
+                        visible = shouldShowCompass && !hideCompassForToolbox,
                         enter = fadeIn(),
                         exit = fadeOut()
                     ) {
@@ -7869,7 +7886,8 @@ fun MapScreen(
                             azimuth = azimuth,
                             mapOrientation = { mapOrientationState.floatValue },
                             followActive = if (tripMode == TRIP_MODE_FOLLOW) !navNorthUp else followOrientation,
-                            onToggleFollow = if (PowerProfile.isEco) null else toggleFollowOrientation,
+                            hasCompassSensor = hasCompassSensor,
+                            onToggleFollow = if (PowerProfile.isEco || (!hasCompassSensor && tripMode != TRIP_MODE_FOLLOW)) null else toggleFollowOrientation,
                             modifier = Modifier.fillMaxSize()
                         ) {
                             safeClick { resetMapOrientation() }
@@ -8093,7 +8111,7 @@ fun MapScreen(
         }
 
 
-        Column(modifier = Modifier.fillMaxWidth().padding(top = sizing.spacing(48.dp)), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(modifier = Modifier.fillMaxWidth().padding(top = mapHeaderBaseTop + uploadBannerShift), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(modifier = Modifier.fillMaxWidth().padding(horizontal = sizing.spacing(16.dp))) {
                 // En mode simplifié la carte est la racine : le retour n'a plus de sens, le bouton
                 // ouvre le tiroir. La sélection de photo partagée garde en revanche son « annuler ».
@@ -8180,7 +8198,8 @@ fun MapScreen(
                                         azimuth = azimuth,
                                         mapOrientation = { mapOrientationState.floatValue },
                                         followActive = if (tripMode == TRIP_MODE_FOLLOW) !navNorthUp else followOrientation,
-                                        onToggleFollow = if (PowerProfile.isEco) null else toggleFollowOrientation,
+                                        hasCompassSensor = hasCompassSensor,
+                                        onToggleFollow = if (PowerProfile.isEco || (!hasCompassSensor && tripMode != TRIP_MODE_FOLLOW)) null else toggleFollowOrientation,
                                         modifier = Modifier.fillMaxSize()
                                     ) {
                                         safeClick { resetMapOrientation() }
@@ -8447,7 +8466,7 @@ fun MapScreen(
             Surface(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .padding(start = sizing.spacing(16.dp), end = sizing.spacing(16.dp), top = sizing.spacing(112.dp))
+                    .padding(start = sizing.spacing(16.dp), end = sizing.spacing(16.dp), top = sizing.spacing(112.dp) + uploadBannerShift)
                     .fillMaxWidth()
                     .onGloballyPositioned { sharedPhotoBannerHeightPx = it.size.height },
                 shape = RoundedCornerShape(20.dp),
@@ -8492,7 +8511,7 @@ fun MapScreen(
             Surface(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .padding(start = sizing.spacing(16.dp), end = sizing.spacing(16.dp), top = sizing.spacing(112.dp))
+                    .padding(start = sizing.spacing(16.dp), end = sizing.spacing(16.dp), top = sizing.spacing(112.dp) + uploadBannerShift)
                     .fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.primaryContainer,
@@ -8654,7 +8673,8 @@ fun MapScreen(
                             azimuth = azimuth,
                             mapOrientation = { mapOrientationState.floatValue },
                             followActive = if (tripMode == TRIP_MODE_FOLLOW) !navNorthUp else followOrientation,
-                            onToggleFollow = if (PowerProfile.isEco) null else toggleFollowOrientation,
+                            hasCompassSensor = hasCompassSensor,
+                            onToggleFollow = if (PowerProfile.isEco || (!hasCompassSensor && tripMode != TRIP_MODE_FOLLOW)) null else toggleFollowOrientation,
                             modifier = Modifier.fillMaxSize()
                         ) {
                             safeClick { resetMapOrientation() }
@@ -10602,6 +10622,7 @@ private fun MapCompassButton(
      */
     mapOrientation: () -> Float,
     followActive: Boolean,
+    hasCompassSensor: Boolean = true,
     modifier: Modifier = Modifier,
     onToggleFollow: (() -> Unit)? = null,
     onReset: () -> Unit
@@ -10665,9 +10686,12 @@ private fun MapCompassButton(
             ComposeCanvas(
                 modifier = Modifier
                     .size(sizing.component(30.dp))
-                    // La rose tourne déjà avec la carte : on l'annule ici pour que l'aiguille garde
-                    // le cap de l'appareil à l'écran, comme un compas posé sur la carte.
-                    .graphicsLayer { rotationZ = -azimuth - mapOrientation() }
+                    // Avec boussole : la rose tourne déjà avec la carte, on l'annule ici pour que
+                    // l'aiguille garde le cap de l'appareil à l'écran, comme un compas posé sur la carte.
+                    // Sans boussole : l'aiguille reste solidaire de la rose et pointe vers le nord de la carte.
+                    .graphicsLayer {
+                        rotationZ = if (hasCompassSensor) -azimuth - mapOrientation() else 0f
+                    }
             ) {
                 val w = size.width
                 val h = size.height

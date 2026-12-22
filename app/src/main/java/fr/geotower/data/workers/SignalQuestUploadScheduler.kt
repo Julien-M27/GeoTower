@@ -7,6 +7,7 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequest
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.workDataOf
 import fr.geotower.data.upload.SignalQuestUploadManifest
@@ -58,6 +59,35 @@ object SignalQuestUploadScheduler {
         )
         return request.id
     }
+
+    fun cancelAll(context: Context) {
+        WorkManager.getInstance(context.applicationContext).cancelUniqueWork(UNIQUE_WORK_NAME)
+    }
+
+    // Annule un seul envoi de la file. S'il est le seul actif, on passe directement par
+    // WorkManager.cancelWorkById. S'il y a d'autres envois actifs dans la meme chaine
+    // APPEND_OR_REPLACE, cancelWorkById les annulerait tous par cascade : on pose donc un
+    // marqueur d'annulation que le worker respectera en retournant Result.success(cancelled=true).
+    fun cancelSingle(context: Context, workInfo: WorkInfo, activeWorks: List<WorkInfo>) {
+        val appContext = context.applicationContext
+        val uploadId = uploadIdFromTags(workInfo.tags)
+        val hasOtherActive = activeWorks.any { it.id != workInfo.id && !it.state.isFinished }
+        if (!hasOtherActive || uploadId == null) {
+            WorkManager.getInstance(appContext).cancelWorkById(workInfo.id)
+            return
+        }
+        SignalQuestUploadQueue.markUploadCancelled(appContext, uploadId)
+        if (workInfo.state == WorkInfo.State.ENQUEUED || workInfo.state == WorkInfo.State.BLOCKED) {
+            SignalQuestUploadWorker.cancelUploadNotifications(appContext, uploadId)
+        }
+    }
+
+    fun isCancelledWork(workInfo: WorkInfo): Boolean {
+        return workInfo.state == WorkInfo.State.CANCELLED ||
+            workInfo.outputData.getBoolean(KEY_CANCELLED, false)
+    }
+
+    const val KEY_CANCELLED = "cancelled"
 
     private fun buildRequest(manifest: SignalQuestUploadManifest, batchId: String?): OneTimeWorkRequest {
         val uploadData = workDataOf(

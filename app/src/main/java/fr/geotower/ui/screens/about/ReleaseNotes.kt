@@ -32,7 +32,8 @@ internal data class ReleaseNoteItem(
 @Composable
 internal fun currentReleaseNotes(): ReleaseNotes = releaseNotes {
     section(stringResource(R.string.nav_map)) {
-        item(stringResource(R.string.appstrings_release_v2199_maplibre_default_breadcrumb))
+        item(stringResource(R.string.appstrings_release_v220_upload_queue))
+        item(stringResource(R.string.appstrings_release_v220_map_and_stability))
     }
 }
 

@@ -13,6 +13,8 @@ import android.net.Uri
 import android.util.Base64
 import androidx.core.content.FileProvider
 import fr.geotower.R
+import fr.geotower.data.backup.AppBackupManager
+import fr.geotower.data.backup.BackupSection
 import fr.geotower.data.share.ShareHistoryStore
 import fr.geotower.data.workers.UpdateCheckScheduler
 import fr.geotower.services.LiveTrackingController
@@ -606,9 +608,25 @@ object PreferenceProfileManager {
         return root.toString(2)
     }
 
+    internal fun extractProfilesArrayJson(text: String): JSONArray {
+        val cleaned = text.removePrefix("\uFEFF").trim()
+        val root = JSONObject(cleaned)
+        val profilesContainer = if (root.optString("format") == AppBackupManager.FORMAT) {
+            root.optJSONObject("sections")?.optJSONObject(BackupSection.SETTINGS_PROFILES)
+                ?: throw IllegalArgumentException("Backup contains no settings profiles section")
+        } else {
+            root
+        }
+        val profilesArray = profilesContainer.optJSONArray("profiles")
+            ?: JSONArray().put(profilesContainer.getJSONObject("profile"))
+        if (profilesArray.length() == 0) {
+            throw IllegalArgumentException("No profiles found")
+        }
+        return profilesArray
+    }
+
     fun parseImport(context: Context, text: String): PreferenceProfileImportPreview {
-        val root = JSONObject(text)
-        val profilesArray = root.optJSONArray("profiles") ?: JSONArray().put(root.getJSONObject("profile"))
+        val profilesArray = extractProfilesArrayJson(text)
         val importedProfiles = buildList {
             for (index in 0 until profilesArray.length()) {
                 add(profileFromJson(profilesArray.getJSONObject(index)))

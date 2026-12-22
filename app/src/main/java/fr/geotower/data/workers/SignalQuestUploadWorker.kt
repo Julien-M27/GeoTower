@@ -58,11 +58,19 @@ class SignalQuestUploadWorker(context: Context, params: WorkerParameters) : Coro
         val uploadId = inputData.getString(SignalQuestUploadQueue.INPUT_UPLOAD_ID)
             ?: return Result.failure()
 
+        if (SignalQuestUploadQueue.isUploadCancelled(applicationContext, uploadId)) {
+            SignalQuestUploadQueue.finalizeCancelledUpload(applicationContext, uploadId)
+            cancelUploadNotifications(applicationContext, uploadId)
+            return Result.success(workDataOf(SignalQuestUploadScheduler.KEY_CANCELLED to true))
+        }
+
         var manifest = try {
             SignalQuestUploadQueue.loadManifest(applicationContext, uploadId)
         } catch (e: SignalQuestUploadQueueException) {
             logUploadIssue("invalid_manifest", e)
-            return Result.failure()
+            SignalQuestUploadQueue.cleanupUpload(applicationContext, uploadId)
+            cancelUploadNotifications(applicationContext, uploadId)
+            return Result.success(workDataOf(SignalQuestUploadScheduler.KEY_CANCELLED to true))
         }
 
         if (
@@ -92,6 +100,13 @@ class SignalQuestUploadWorker(context: Context, params: WorkerParameters) : Coro
             }
 
             for (uploadFile in SignalQuestUploadQueue.filesInUploadOrder(manifest.files)) {
+                if (SignalQuestUploadQueue.isUploadCancelled(applicationContext, uploadId)) {
+                    cancelSafely(progressNotificationId)
+                    SignalQuestUploadQueue.finalizeCancelledUpload(applicationContext, uploadId)?.let { summary ->
+                        showCancelledNotification(uploadId, summary, resultNotificationId)
+                    }
+                    return Result.success(workDataOf(SignalQuestUploadScheduler.KEY_CANCELLED to true))
+                }
                 if (!SignalQuestUploadFileStatus.shouldUpload(uploadFile.status)) {
                     syncHistoryFromManifest(uploadFile)
                     continue
@@ -119,6 +134,14 @@ class SignalQuestUploadWorker(context: Context, params: WorkerParameters) : Coro
                 val current = finishedCount(manifest)
                 setProgress(workDataOf("current" to current, "total" to total))
                 showProgressNotification(manifest, current, total, progressNotificationId)
+
+                if (SignalQuestUploadQueue.isUploadCancelled(applicationContext, uploadId)) {
+                    cancelSafely(progressNotificationId)
+                    SignalQuestUploadQueue.finalizeCancelledUpload(applicationContext, uploadId)?.let { summary ->
+                        showCancelledNotification(uploadId, summary, resultNotificationId)
+                    }
+                    return Result.success(workDataOf(SignalQuestUploadScheduler.KEY_CANCELLED to true))
+                }
 
                 if (result.outcome == UploadFileOutcome.RetryableFailure) {
                     showRetryNotification(progressNotificationId, resultNotificationId)

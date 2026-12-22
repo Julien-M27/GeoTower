@@ -3763,4 +3763,29 @@
     <string name="appstrings_release_v2197_outage_dedup_and_clusters">Déduplication des compteurs de sites en panne par site/opérateur et amélioration du filtrage des opérateurs sur les clusters</string>
     <string name="appstrings_release_v2198_rail_trip_compass_locale">Maintien du rail latéral pendant le suivi de trajet, flèche de direction dynamique sur la carte 3D et changement de langue fluide sans recréer l\'activité</string>
     <string name="appstrings_release_v2199_maplibre_default_breadcrumb">Activation par défaut du moteur de rendu MapLibre sur les appareils compatibles (Osmdroid reste disponible et utilisé pour les cartes hors-ligne .map) et ajout du fil d\'Ariane sur le référentiel de fréquences</string>
+    <string name="upload_queue_title">File d\'attente des envois</string>
+    <string name="upload_queue_banner_sending">Envoi en cours %1$d/%2$d…</string>
+    <string name="upload_queue_banner_sending_multi">Envoi en cours (%1$d dans la file)…</string>
+    <string name="upload_queue_banner_subtitle_with_operator">En cours : %1$s · Toucher pour gérer</string>
+    <string name="upload_queue_banner_view">Voir la file</string>
+    <string name="upload_queue_status_running">Envoi en cours…</string>
+    <string name="upload_queue_status_cancelling">Annulation…</string>
+    <string name="upload_queue_status_waiting">En attente</string>
+    <string name="upload_queue_cancel_one">Annuler cet envoi</string>
+    <string name="upload_queue_cancel_all">Tout annuler</string>
+    <string name="upload_queue_cancel_all_title">Annuler tous les envois ?</string>
+    <string name="upload_queue_cancel_all_desc">Tous les envois en cours et en attente dans la file seront annulés. Les photos déjà envoyées seront conservées.</string>
+    <string name="upload_queue_empty_title">Aucun envoi en attente</string>
+    <string name="upload_queue_empty_desc">Tous les envois de photos sont terminés ou annulés.</string>
+    <string name="upload_queue_open_history">Voir l\'historique des envois</string>
+    <plurals name="upload_queue_banner_waiting">
+        <item quantity="one">%1$d envoi en attente…</item>
+        <item quantity="other">%1$d envois en attente…</item>
+    </plurals>
+    <plurals name="upload_queue_item_photos">
+        <item quantity="one">%1$d photo</item>
+        <item quantity="other">%1$d photos</item>
+    </plurals>
+    <string name="appstrings_release_v220_upload_queue">Nouvel écran et bannière de file d\'attente des envois de photos : suivi des envois actifs, annulation individuelle ou globale et accès à l\'historique</string>
+    <string name="appstrings_release_v220_map_and_stability">Amélioration du rendu raster MapLibre (couleur de fond adaptée et affichage sans fondu), demande de permission caméra pour scanner un QR code de profil et correctifs de navigation</string>
 </resources>

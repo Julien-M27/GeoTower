@@ -294,6 +294,7 @@ object SignalQuestUploadQueue {
     private const val PUBLIC_CAMERA_DIR_NAME = "Camera"
     private const val PUBLIC_FALLBACK_PHOTOS_DIR_NAME = "GeoTower Photos"
     private const val MANIFEST_FILE_NAME = "manifest.json"
+    private const val CANCELLED_MARKER_FILE_NAME = "cancelled.flag"
     private const val STALE_CACHE_MAX_AGE_MS = 48L * 60L * 60L * 1000L
     private val exifAttributeTags: List<String> by lazy { discoverExifAttributeTags() }
     private val transferableExifAttributeTags: Set<String> by lazy {
@@ -499,7 +500,29 @@ object SignalQuestUploadQueue {
     }
 
     fun cleanupUpload(context: Context, uploadId: String) {
-        deleteInsideRoot(uploadRoot(context), uploadDir(context, uploadId))
+        deleteInsideRoot(uploadRoot(context), File(uploadRoot(context), uploadId))
+        deleteInsideRoot(legacyCacheUploadRoot(context), File(legacyCacheUploadRoot(context), uploadId))
+    }
+
+    // Marque un envoi individuel comme annule sans supprimer son dossier immediatement :
+    // le worker s'arretera proprement et retournera Result.success(cancelled=true) afin de
+    // ne pas annuler les envois suivants chaines par APPEND_OR_REPLACE dans WorkManager.
+    @Synchronized
+    fun markUploadCancelled(context: Context, uploadId: String): Boolean {
+        if (uploadId.isBlank()) return false
+        val dir = uploadDir(context, uploadId)
+        if (!dir.isDirectory) return false
+        val marker = cancelledMarkerFile(dir)
+        runCatching {
+            if (!marker.exists()) marker.createNewFile()
+        }
+        ExternalPhotoUploadHistoryStore.markPendingEntriesCancelledForUpload(context, uploadId)
+        return true
+    }
+
+    fun isUploadCancelled(context: Context, uploadId: String): Boolean {
+        if (uploadId.isBlank()) return false
+        return cancelledMarkerFile(uploadDir(context, uploadId)).isFile
     }
 
     // Finalise un upload annule par l'utilisateur : les photos pas encore envoyees passent en
@@ -509,7 +532,13 @@ object SignalQuestUploadQueue {
     @Synchronized
     fun finalizeCancelledUpload(context: Context, uploadId: String): CancelledUploadSummary? {
         if (uploadId.isBlank()) return null
-        val manifest = runCatching { loadManifest(context, uploadId) }.getOrNull() ?: return null
+        val manifest = runCatching { loadManifest(context, uploadId) }.getOrNull()
+        if (manifest == null) {
+            // Même si le manifeste a disparu, on nettoie les entrées encore bloquées « En cours ».
+            ExternalPhotoUploadHistoryStore.markPendingEntriesCancelledForUpload(context, uploadId)
+            cleanupUpload(context, uploadId)
+            return null
+        }
 
         manifest.files.forEach { uploadFile ->
             if (SignalQuestUploadFileStatus.shouldUpload(uploadFile.status)) {
@@ -520,6 +549,8 @@ object SignalQuestUploadQueue {
                 )
             }
         }
+        // Filet de sécurité si une ligne de l'historique est restée en pending/retry malgré le manifeste.
+        ExternalPhotoUploadHistoryStore.markPendingEntriesCancelledForUpload(context, uploadId)
         cleanupUpload(context, uploadId)
 
         return CancelledUploadSummary(
@@ -530,6 +561,7 @@ object SignalQuestUploadQueue {
 
     fun cleanupStaleFiles(context: Context, maxAgeMillis: Long = STALE_CACHE_MAX_AGE_MS) {
         cleanupOldUploadChildren(uploadRoot(context), maxAgeMillis)
+        cleanupOldUploadChildren(legacyCacheUploadRoot(context), maxAgeMillis)
         cleanupOldChildren(cameraRoot(context), maxAgeMillis)
     }
 
@@ -641,13 +673,24 @@ object SignalQuestUploadQueue {
         }
     }
 
-    private fun uploadRoot(context: Context): File = File(context.cacheDir, UPLOAD_DIR_NAME)
+    // Stockage persistant non sauvegardé (noBackupFilesDir) pour que Android n'évince jamais
+    // une photo en attente d'envoi comme il peut le faire avec cacheDir sous pression disque.
+    private fun uploadRoot(context: Context): File = File(context.noBackupFilesDir, UPLOAD_DIR_NAME)
+
+    private fun legacyCacheUploadRoot(context: Context): File = File(context.cacheDir, UPLOAD_DIR_NAME)
 
     private fun cameraRoot(context: Context): File = File(context.cacheDir, CAMERA_DIR_NAME)
 
-    private fun uploadDir(context: Context, uploadId: String): File = File(uploadRoot(context), uploadId)
+    private fun uploadDir(context: Context, uploadId: String): File {
+        val persistentDir = File(uploadRoot(context), uploadId)
+        if (persistentDir.exists()) return persistentDir
+        val legacyDir = File(legacyCacheUploadRoot(context), uploadId)
+        return if (legacyDir.exists()) legacyDir else persistentDir
+    }
 
     private fun manifestFile(uploadDir: File): File = File(uploadDir, MANIFEST_FILE_NAME)
+
+    private fun cancelledMarkerFile(uploadDir: File): File = File(uploadDir, CANCELLED_MARKER_FILE_NAME)
 
     private fun createCacheCameraUri(context: Context): Uri {
         val cameraDir = cameraRoot(context).apply { mkdirs() }

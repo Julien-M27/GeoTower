@@ -372,19 +372,32 @@ fun SignalQuestUploadScreen(
         cameraLauncher.launch(uri)
     }
 
-    val legacyCameraStoragePermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) {
+    val cameraPermissionsLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        val cameraGranted = grants[Manifest.permission.CAMERA] == true ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+        val storageGranted = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ||
+            grants[Manifest.permission.WRITE_EXTERNAL_STORAGE] == true ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+        if (cameraGranted && storageGranted) {
             launchCameraCapture()
         }
     }
 
     fun launchCameraCaptureWithStorageCheck() {
-        val needsLegacyStoragePermission = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
-        if (needsLegacyStoragePermission) {
-            legacyCameraStoragePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        val missingPermissions = buildList {
+            if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+                add(Manifest.permission.CAMERA)
+            }
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
+            ) {
+                add(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            }
+        }
+        if (missingPermissions.isNotEmpty()) {
+            cameraPermissionsLauncher.launch(missingPermissions.toTypedArray())
         } else {
             launchCameraCapture()
         }
@@ -487,7 +500,15 @@ fun SignalQuestUploadScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .adaptiveReadableWidth()
-                .padding(sizing.spacing(20.dp)),
+                .padding(
+                    start = sizing.spacing(20.dp),
+                    top = sizing.spacing(20.dp),
+                    end = sizing.spacing(20.dp),
+                    bottom = fr.geotower.ui.components.geoTowerBottomContentPadding(
+                        defaultBottomPadding = sizing.spacing(20.dp),
+                        bottomBarExtraPadding = sizing.spacing(12.dp)
+                    )
+                ),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // --- 2. CARROUSEL OU IMAGE CENTRÉE ---
@@ -935,7 +956,7 @@ fun SignalQuestUploadScreen(
                 colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = surfaceColor, focusedContainerColor = surfaceColor, unfocusedTextColor = textColor, focusedTextColor = textColor)
             )
 
-            Spacer(modifier = Modifier.height(sizing.spacing(24.dp)))
+            Spacer(modifier = Modifier.height(sizing.spacing(12.dp)))
 
             // Récapitulatif
             Card(modifier = Modifier.fillMaxWidth(), shape = blockShape, colors = CardDefaults.cardColors(containerColor = surfaceColor)) {
@@ -953,7 +974,7 @@ fun SignalQuestUploadScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(sizing.spacing(32.dp)))
+            Spacer(modifier = Modifier.height(sizing.spacing(12.dp)))
 
             // --- 4. BOUTON D'ENVOI ---
             Button(
@@ -974,7 +995,7 @@ fun SignalQuestUploadScreen(
                 Text(pluralStringResource(R.plurals.upload_sq_button, currentUris.size, currentUris.size), fontWeight = FontWeight.Bold)
             }
 
-            Spacer(modifier = Modifier.height(sizing.spacing(16.dp)))
+            Spacer(modifier = Modifier.height(sizing.spacing(12.dp)))
             Text(stringResource(R.string.appstrings_upload_sq_limit), fontSize = sizing.text(12.sp), color = textColor.copy(alpha = 0.5f))
         }
         }
@@ -1115,14 +1136,21 @@ fun SignalQuestUploadScreen(
                             }
                         }
 
-                        // NOUVEAU : LA MINI-CARTE DANS LE POP-UP
+                        // NOUVEAU : LA MINI-CARTE DANS LE POP-UP (montée après la première frame pour un affichage instantané)
+                        var showMiniMap by remember { mutableStateOf(false) }
+                        LaunchedEffect(Unit) {
+                            delay(80L)
+                            showMiniMap = true
+                        }
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(sizing.component(160.dp))
                                 .clip(mapShape)
+                                .background(surfaceColor.copy(alpha = 0.5f))
                                 .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f), mapShape)
                         ) {
+                            if (showMiniMap) {
                             // ✅ 1. On prépare l'antenne et les couleurs avant la carte
                             val rawPrimaryColor = MaterialTheme.colorScheme.primary.toArgb()
                             val isColorTooLight = androidx.core.graphics.ColorUtils.calculateLuminance(rawPrimaryColor) > 0.85
@@ -1272,6 +1300,7 @@ fun SignalQuestUploadScreen(
                                     map.invalidate()
                                 }
                             )
+                            }
                             }
                         }
                     }

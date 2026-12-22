@@ -54,7 +54,9 @@ private data class BatchOperatorResult(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun GlobalUploadOverlay(
-    onOpenUploadHistory: () -> Unit = {}
+    onOpenUploadHistory: () -> Unit = {},
+    onOpenUploadQueue: () -> Unit = {},
+    suppressProgressPopup: Boolean = false
 ) {
     val sizing = LocalGeoTowerUiStyle.current.sizing
     val context = LocalContext.current
@@ -73,7 +75,10 @@ fun GlobalUploadOverlay(
         WorkManager.getInstance(context).getWorkInfosByTagFlow(SignalQuestUploadScheduler.GLOBAL_TAG)
     }.collectAsState(initial = emptyList())
 
-    var isUploadPopupHidden by remember { mutableStateOf(false) }
+    var isUploadPopupHidden by remember { mutableStateOf(true) }
+    var hasInitializedWorkInfos by remember { mutableStateOf(false) }
+    var popupWorkId by remember { mutableStateOf<UUID?>(null) }
+    var pinnedOperatorKey by remember { mutableStateOf<String?>(null) }
     var showFinishedDialog by remember { mutableStateOf(false) }
     var finishedDialogMessageOverride by remember { mutableStateOf<String?>(null) }
     var finishedDialogHasErrorsOverride by remember { mutableStateOf<Boolean?>(null) }
@@ -81,9 +86,11 @@ fun GlobalUploadOverlay(
     // Résultats par opérateur pour le récapitulatif de lot (vide = affichage mono-opérateur).
     var batchResults by remember { mutableStateOf<List<BatchOperatorResult>>(emptyList()) }
 
-    // Statistiques du job en cours/terminé
+    // Statistiques du job en cours/terminé (total séparé pour le récapitulatif afin qu'un
+    // autre envoi en file d'attente à 0/0 n'écrase pas le total du lot terminé).
     var currentProgress by remember { mutableIntStateOf(0) }
     var totalPhotos by remember { mutableIntStateOf(0) }
+    var finishedDialogTotalPhotos by remember { mutableIntStateOf(0) }
     var finalSuccessCount by remember { mutableIntStateOf(0) }
     val lifetimeScore = prefs.getInt("total_lifetime_uploads", 0)
 
@@ -94,14 +101,51 @@ fun GlobalUploadOverlay(
     // Mémoire des états pour détecter les vraies transitions (RUNNING/ENQUEUED → terminé).
     val previousStates = remember { mutableMapOf<UUID, WorkInfo.State>() }
 
-    val activeWork = workInfos.firstOrNull { it.state == WorkInfo.State.RUNNING }
-        ?: workInfos.firstOrNull { it.state == WorkInfo.State.ENQUEUED }
+    val activeWork = workInfos.firstOrNull {
+        it.state == WorkInfo.State.RUNNING &&
+            SignalQuestUploadScheduler.uploadIdFromTags(it.tags)?.let { id ->
+                !SignalQuestUploadQueue.isUploadCancelled(context, id)
+            } != false
+    } ?: workInfos.firstOrNull {
+        it.state == WorkInfo.State.ENQUEUED &&
+            SignalQuestUploadScheduler.uploadIdFromTags(it.tags)?.let { id ->
+                !SignalQuestUploadQueue.isUploadCancelled(context, id)
+            } != false
+    }
     val isUploading = activeWork != null
+    val isPreparingUpload by AppGlobalState.isPreparingUpload
+    val preparingUploadOperator by AppGlobalState.preparingUploadOperator
+    val lastEnqueuedUploadWorkId by AppGlobalState.lastEnqueuedUploadWorkId
 
-    LaunchedEffect(workInfos) {
-        if (isUploading) {
-            currentProgress = activeWork!!.progress.getInt("current", 0)
-            totalPhotos = activeWork.progress.getInt("total", 0)
+    LaunchedEffect(isPreparingUpload, preparingUploadOperator) {
+        if (isPreparingUpload) {
+            pinnedOperatorKey = preparingUploadOperator
+            isUploadPopupHidden = false
+        }
+    }
+
+    LaunchedEffect(lastEnqueuedUploadWorkId) {
+        if (lastEnqueuedUploadWorkId != null) {
+            popupWorkId = lastEnqueuedUploadWorkId
+        }
+    }
+
+    // Ne jamais retomber sur l'envoi déjà en cours (activeWork) tant qu'on attend
+    // l'apparition du nouvel envoi (popupWorkId / pinnedOperatorKey) dans WorkManager.
+    val popupWork = popupWorkId?.let { targetId ->
+        workInfos.firstOrNull { work ->
+            work.id == targetId && !work.state.isFinished &&
+                SignalQuestUploadScheduler.uploadIdFromTags(work.tags)?.let { id ->
+                    !SignalQuestUploadQueue.isUploadCancelled(context, id)
+                } != false
+        }
+    } ?: if (popupWorkId == null && pinnedOperatorKey == null) activeWork else null
+
+    LaunchedEffect(workInfos, popupWork?.id) {
+        val displayedWork = popupWork
+        if (displayedWork != null) {
+            currentProgress = displayedWork.progress.getInt("current", 0)
+            totalPhotos = displayedWork.progress.getInt("total", 0)
         }
 
         // 1. Détecter les lots qui viennent de se terminer (AVANT de mettre à jour previousStates) :
@@ -114,20 +158,44 @@ fun GlobalUploadOverlay(
                 batchId != null &&
                     batchId !in finishedBatchIds &&
                     works.all { it.state.isFinished } &&
-                    works.any { it.state != WorkInfo.State.CANCELLED } &&
+                    works.any { !SignalQuestUploadScheduler.isCancelledWork(it) } &&
                     works.any { w ->
                         val prev = previousStates[w.id]
                         (prev == WorkInfo.State.RUNNING || prev == WorkInfo.State.ENQUEUED) && w.state.isFinished
                     }
             }
 
-        // 2. Réafficher le pop-up en cours si un tout nouveau job apparaît, puis MAJ previousStates.
+        // 2. Réafficher le pop-up uniquement lorsqu'un tout nouveau job apparaît après
+        //    l'état initial (si un envoi était déjà en cours à l'ouverture, notamment lors
+        //    d'un partage externe vers l'app, on laisse le bandeau discret sans bloquer l'écran).
+        var newestWorkId: UUID? = null
         for (work in workInfos) {
             val prevState = previousStates[work.id]
-            if (prevState == null && (work.state == WorkInfo.State.RUNNING || work.state == WorkInfo.State.ENQUEUED)) {
-                isUploadPopupHidden = false
+            if (hasInitializedWorkInfos &&
+                prevState == null &&
+                (work.state == WorkInfo.State.RUNNING || work.state == WorkInfo.State.ENQUEUED)
+            ) {
+                newestWorkId = work.id
             }
             previousStates[work.id] = work.state
+        }
+        if (workInfos.isNotEmpty()) {
+            hasInitializedWorkInfos = true
+        }
+        if (newestWorkId != null) {
+            if (lastEnqueuedUploadWorkId == null) {
+                popupWorkId = newestWorkId
+            }
+            if (!suppressProgressPopup) {
+                isUploadPopupHidden = false
+            }
+        } else if (
+            popupWorkId != null &&
+            workInfos.any { it.id == popupWorkId && it.state.isFinished }
+        ) {
+            popupWorkId = null
+            pinnedOperatorKey = null
+            AppGlobalState.lastEnqueuedUploadWorkId.value = null
         }
 
         // 3. Construire et afficher le récapitulatif du lot terminé.
@@ -136,7 +204,7 @@ fun GlobalUploadOverlay(
             finishedBatchIds.add(batchId!!)
 
             val results = works
-                .filter { it.state != WorkInfo.State.CANCELLED }
+                .filter { !SignalQuestUploadScheduler.isCancelledWork(it) }
                 .map { work ->
                     val operatorParam = SignalQuestUploadScheduler.operatorParamFromTags(work.tags)
                     val spec = operatorParam?.let { OperatorColors.specForKey(it) }
@@ -150,13 +218,16 @@ fun GlobalUploadOverlay(
                 }
 
             batchResults = results
-            totalPhotos = results.maxOfOrNull { it.total } ?: totalPhotos
             finalSuccessCount = results.sumOf { it.successCount }
+            finishedDialogTotalPhotos = maxOf(
+                results.maxOfOrNull { it.total } ?: 0,
+                finalSuccessCount
+            )
             finishedDialogMessageOverride = null
             finishedDialogHasErrorsOverride = null
             // Miniature : première photo réussie/en validation du lot (mêmes photos pour tous).
             finishedDialogUploadId = works
-                .firstOrNull { it.state != WorkInfo.State.CANCELLED }
+                .firstOrNull { !SignalQuestUploadScheduler.isCancelledWork(it) }
                 ?.let { SignalQuestUploadScheduler.uploadIdFromTags(it.tags) }
 
             prefs.edit().putInt("total_lifetime_uploads", lifetimeScore + finalSuccessCount).apply()
@@ -188,7 +259,10 @@ fun GlobalUploadOverlay(
     LaunchedEffect(showNotificationUploadResultPopup) {
         if (showNotificationUploadResultPopup) {
             finalSuccessCount = AppGlobalState.uploadResultPopupSuccessCount.intValue
-            totalPhotos = AppGlobalState.uploadResultPopupTotal.intValue
+            finishedDialogTotalPhotos = maxOf(
+                AppGlobalState.uploadResultPopupTotal.intValue,
+                finalSuccessCount
+            )
             finishedDialogMessageOverride = AppGlobalState.uploadResultPopupMessage.value
             finishedDialogHasErrorsOverride = AppGlobalState.uploadResultPopupHasErrors.value
             finishedDialogUploadId = AppGlobalState.uploadResultPopupUploadId.value
@@ -199,15 +273,34 @@ fun GlobalUploadOverlay(
         }
     }
 
-    // 1. POP-UP D'ENVOI EN COURS
-    if (isUploading && !isUploadPopupHidden) {
+    // 1. POP-UP D'ENVOI EN COURS (affiché dès la préparation pour éviter toute latence après le clic sur Valider)
+    val displayedPopupWork = popupWork
+    val hasPinnedPendingUpload = isPreparingUpload || (pinnedOperatorKey != null && displayedPopupWork == null)
+    if ((displayedPopupWork != null || hasPinnedPendingUpload) && !isUploadPopupHidden && !suppressProgressPopup) {
         Dialog(
-            onDismissRequest = { isUploadPopupHidden = true },
+            onDismissRequest = {
+                isUploadPopupHidden = true
+                popupWorkId = null
+                pinnedOperatorKey = null
+            },
             properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false)
         ) {
-            val operatorSpec = activeWork?.tags
-                ?.let { SignalQuestUploadScheduler.operatorParamFromTags(it) }
-                ?.let { OperatorColors.specForKey(it) }
+            val operatorSpec = when {
+                pinnedOperatorKey != null && hasPinnedPendingUpload ->
+                    OperatorColors.keyFor(pinnedOperatorKey!!)?.let { OperatorColors.specForKey(it) }
+                displayedPopupWork != null ->
+                    displayedPopupWork.tags
+                        .let { SignalQuestUploadScheduler.operatorParamFromTags(it) }
+                        ?.let { OperatorColors.specForKey(it) }
+                else ->
+                    (preparingUploadOperator ?: pinnedOperatorKey)?.let { key ->
+                        OperatorColors.keyFor(key)?.let { OperatorColors.specForKey(it) }
+                    }
+            }
+            val isQueuedBehindOther = !hasPinnedPendingUpload &&
+                displayedPopupWork != null &&
+                displayedPopupWork.state != WorkInfo.State.RUNNING &&
+                workInfos.any { it.state == WorkInfo.State.RUNNING && it.id != displayedPopupWork.id }
 
             Surface(shape = blockShape, color = sheetBgColor, shadowElevation = 8.dp, modifier = Modifier.fillMaxWidth().padding(sizing.spacing(16.dp))) {
                 Column(modifier = Modifier.padding(sizing.spacing(24.dp)).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(sizing.spacing(20.dp))) {
@@ -230,10 +323,12 @@ fun GlobalUploadOverlay(
                         color = MaterialTheme.colorScheme.primary
                     )
 
-                    val textProgress = if (totalPhotos > 0) {
-                        pluralStringResource(R.plurals.upload_progress, totalPhotos, currentProgress, totalPhotos)
-                    } else {
-                        stringResource(R.string.appstrings_upload_preparing)
+                    val textProgress = when {
+                        hasPinnedPendingUpload -> stringResource(R.string.appstrings_upload_preparing)
+                        isQueuedBehindOther -> stringResource(R.string.upload_queue_status_waiting)
+                        displayedPopupWork != null && totalPhotos > 0 ->
+                            pluralStringResource(R.plurals.upload_progress, totalPhotos, currentProgress, totalPhotos)
+                        else -> stringResource(R.string.appstrings_upload_preparing)
                     }
                     Text(textProgress, style = sizing.textStyle(MaterialTheme.typography.bodyLarge), color = MaterialTheme.colorScheme.onSurfaceVariant)
 
@@ -243,19 +338,39 @@ fun GlobalUploadOverlay(
                     ) {
                         OutlinedButton(
                             onClick = {
-                                activeWork?.id?.let { workId ->
-                                    WorkManager.getInstance(context).cancelWorkById(workId)
-                                }
                                 isUploadPopupHidden = true
+                                popupWorkId = null
+                                pinnedOperatorKey = null
+                                onOpenUploadQueue()
                             },
+                            enabled = displayedPopupWork != null || isUploading,
                             shape = CircleShape,
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text(stringResource(R.string.appstrings_upload_cancel), fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.upload_queue_title), fontWeight = FontWeight.Bold)
+                        }
+                        if (displayedPopupWork != null && !hasPinnedPendingUpload) {
+                            OutlinedButton(
+                                onClick = {
+                                    val activeList = workInfos.filter { !it.state.isFinished }
+                                    SignalQuestUploadScheduler.cancelSingle(context, displayedPopupWork, activeList)
+                                    isUploadPopupHidden = true
+                                    popupWorkId = null
+                                    pinnedOperatorKey = null
+                                },
+                                shape = CircleShape,
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                            ) {
+                                Text(stringResource(R.string.appstrings_upload_cancel), fontWeight = FontWeight.Bold)
+                            }
                         }
                         Button(
-                            onClick = { isUploadPopupHidden = true },
+                            onClick = {
+                                isUploadPopupHidden = true
+                                popupWorkId = null
+                                pinnedOperatorKey = null
+                            },
                             shape = CircleShape,
                             modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
@@ -273,7 +388,7 @@ fun GlobalUploadOverlay(
         val isMultiOperator = batchResults.size > 1
         val hasErrors = finishedDialogHasErrorsOverride
             ?: if (batchResults.isNotEmpty()) batchResults.any { !it.isFullSuccess }
-               else (totalPhotos > 0 && finalSuccessCount < totalPhotos)
+               else (finishedDialogTotalPhotos > 0 && finalSuccessCount < finishedDialogTotalPhotos)
         val finalIcon = if (hasErrors) Icons.Default.Warning else Icons.Default.CheckCircle
         val iconColor = if (hasErrors) MaterialTheme.colorScheme.error else Color(0xFF4CAF50)
 
@@ -315,14 +430,14 @@ fun GlobalUploadOverlay(
                                     .size(sizing.component(72.dp))
                                     .clip(RoundedCornerShape(18.dp))
                             )
-                            if (totalPhotos > 1) {
+                            if (finishedDialogTotalPhotos > 1) {
                                 Surface(
                                     color = MaterialTheme.colorScheme.primaryContainer,
                                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                                     shape = RoundedCornerShape(topEnd = 12.dp, bottomEnd = 12.dp)
                                 ) {
                                     Text(
-                                        text = "+${totalPhotos - 1}",
+                                        text = "+${finishedDialogTotalPhotos - 1}",
                                         style = sizing.textStyle(MaterialTheme.typography.titleSmall),
                                         fontWeight = FontWeight.ExtraBold,
                                         modifier = Modifier.padding(horizontal = sizing.spacing(8.dp), vertical = sizing.spacing(6.dp))
@@ -380,7 +495,12 @@ fun GlobalUploadOverlay(
                         }
                     } else {
                         Text(
-                            text = finishedDialogMessageOverride ?: pluralStringResource(R.plurals.upload_result, totalPhotos, finalSuccessCount, totalPhotos),
+                            text = finishedDialogMessageOverride ?: pluralStringResource(
+                                R.plurals.upload_result,
+                                finishedDialogTotalPhotos,
+                                finalSuccessCount,
+                                finishedDialogTotalPhotos
+                            ),
                             style = sizing.textStyle(MaterialTheme.typography.bodyLarge),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center

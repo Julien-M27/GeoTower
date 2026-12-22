@@ -690,11 +690,24 @@ fun SupportDetailScreen(
     val activeUploadWorkInfos by remember(uploadSiteTagId) {
         WorkManager.getInstance(context).getWorkInfosByTagFlow("sq_upload_$uploadSiteTagId")
     }.collectAsState(initial = emptyList())
-    val uploadingOperatorParams = remember(activeUploadWorkInfos) {
-        activeUploadWorkInfos
-            .filterNot { it.state.isFinished }
+    val preparingUploadSiteId by fr.geotower.AppGlobalState.preparingUploadSiteId
+    val preparingUploadOperators by fr.geotower.AppGlobalState.preparingUploadOperators
+    val uploadingOperatorParams = remember(activeUploadWorkInfos, preparingUploadSiteId, preparingUploadOperators, uploadSiteTagId) {
+        val fromWorkManager = activeUploadWorkInfos
+            .filterNot { work ->
+                work.state.isFinished ||
+                    (work.state != androidx.work.WorkInfo.State.RUNNING &&
+                        SignalQuestUploadScheduler.uploadIdFromTags(work.tags)?.let { uploadId ->
+                            fr.geotower.data.upload.SignalQuestUploadQueue.isUploadCancelled(context, uploadId)
+                        } == true)
+            }
             .mapNotNull { SignalQuestUploadScheduler.operatorParamFromTags(it.tags) }
             .toSet()
+        if (preparingUploadSiteId == uploadSiteTagId) {
+            fromWorkManager + preparingUploadOperators
+        } else {
+            fromWorkManager
+        }
     }
 
     LaunchedEffect(uploadingOperatorParams) {
@@ -770,20 +783,33 @@ fun SupportDetailScreen(
         cameraLauncher.launch(uri)
     }
 
-    val legacyCameraStoragePermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) {
+    val cameraPermissionsLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        val cameraGranted = grants[Manifest.permission.CAMERA] == true ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+        val storageGranted = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ||
+            grants[Manifest.permission.WRITE_EXTERNAL_STORAGE] == true ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+        if (cameraGranted && storageGranted) {
             launchCameraCapture()
         }
     }
 
     fun launchCameraCaptureWithStorageCheck() {
         if (!featureFlags.isFeatureEnabled(RemoteFeatureFlags.Features.SITE_PHOTO_CAMERA)) return
-        val needsLegacyStoragePermission = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
-        if (needsLegacyStoragePermission) {
-            legacyCameraStoragePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        val missingPermissions = buildList {
+            if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+                add(Manifest.permission.CAMERA)
+            }
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
+            ) {
+                add(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            }
+        }
+        if (missingPermissions.isNotEmpty()) {
+            cameraPermissionsLauncher.launch(missingPermissions.toTypedArray())
         } else {
             launchCameraCapture()
         }

@@ -241,6 +241,12 @@ private fun OneUiFloatingBottomNavBar(
             pendingTab = null
         }
     }
+    LaunchedEffect(pendingTab) {
+        if (pendingTab != null) {
+            kotlinx.coroutines.delay(400L)
+            pendingTab = null
+        }
+    }
     val displayTab = dragPreviewTab ?: pendingTab ?: activeTab
     val animatedBarWidth by animateDpAsState(
         targetValue = targetBarWidth,
@@ -504,6 +510,12 @@ private fun StandardBottomNavBar(
     var pendingTab by remember { mutableStateOf<BottomNavTab?>(null) }
     LaunchedEffect(activeTab) {
         if (pendingTab != null && activeTab == pendingTab) {
+            pendingTab = null
+        }
+    }
+    LaunchedEffect(pendingTab) {
+        if (pendingTab != null) {
+            kotlinx.coroutines.delay(400L)
             pendingTab = null
         }
     }

@@ -3774,4 +3774,29 @@
     <string name="appstrings_release_v2197_outage_dedup_and_clusters">Deduplicated outage site counts per site/operator and improved operator filtering for map clusters</string>
     <string name="appstrings_release_v2198_rail_trip_compass_locale">Keep side navigation rail visible during trip follow, dynamic direction arrow on the 3D map, and seamless language switching without activity restart</string>
     <string name="appstrings_release_v2199_maplibre_default_breadcrumb">MapLibre rendering engine enabled by default on compatible devices (Osmdroid remains available and used for offline .map files) and navigation breadcrumb added on the frequency reference screen</string>
+    <string name="upload_queue_title">Upload queue</string>
+    <string name="upload_queue_banner_sending">Uploading %1$d/%2$d…</string>
+    <string name="upload_queue_banner_sending_multi">Uploading (%1$d in queue)…</string>
+    <string name="upload_queue_banner_subtitle_with_operator">Current: %1$s · Tap to manage</string>
+    <string name="upload_queue_banner_view">View queue</string>
+    <string name="upload_queue_status_running">Uploading…</string>
+    <string name="upload_queue_status_cancelling">Cancelling…</string>
+    <string name="upload_queue_status_waiting">Waiting</string>
+    <string name="upload_queue_cancel_one">Cancel this upload</string>
+    <string name="upload_queue_cancel_all">Cancel all</string>
+    <string name="upload_queue_cancel_all_title">Cancel all uploads?</string>
+    <string name="upload_queue_cancel_all_desc">All pending and in-progress uploads in the queue will be cancelled. Photos already sent will be kept.</string>
+    <string name="upload_queue_empty_title">No uploads in queue</string>
+    <string name="upload_queue_empty_desc">All photo uploads have finished or been cancelled.</string>
+    <string name="upload_queue_open_history">View upload history</string>
+    <plurals name="upload_queue_banner_waiting">
+        <item quantity="one">%1$d upload waiting…</item>
+        <item quantity="other">%1$d uploads waiting…</item>
+    </plurals>
+    <plurals name="upload_queue_item_photos">
+        <item quantity="one">%1$d photo</item>
+        <item quantity="other">%1$d photos</item>
+    </plurals>
+    <string name="appstrings_release_v220_upload_queue">New photo upload queue screen and banner to track active uploads, cancel individual or all items, and jump to upload history</string>
+    <string name="appstrings_release_v220_map_and_stability">Improved MapLibre raster rendering (background color and instant tile display), camera permission prompt for profile QR scanning, and navigation bar fixes</string>
 </resources>

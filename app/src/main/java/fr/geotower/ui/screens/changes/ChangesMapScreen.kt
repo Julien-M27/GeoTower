@@ -572,11 +572,18 @@ fun ChangesMapScreen(
             // Rangée 1 : [Retour] --- [Changements / Semaine du ...] --- [Actualiser]
             // Rangée 2 : [Filtres] --- [Nb de changements] --- [Calendrier / Semaines]
             val elementHeight = mapControlButtonDiameter
+            val uploadBannerBottom = fr.geotower.ui.components.LocalGeoTowerUploadBannerBottom.current
+            val headerTopModifier = if (uploadBannerBottom > 0.dp) {
+                Modifier.padding(top = uploadBannerBottom + sizing.spacing(16.dp))
+            } else {
+                Modifier.statusBarsPadding().padding(top = sizing.spacing(4.dp))
+            }
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(horizontal = sizing.spacing(16.dp), vertical = sizing.spacing(4.dp)),
+                    .then(headerTopModifier)
+                    .padding(horizontal = sizing.spacing(16.dp))
+                    .padding(bottom = sizing.spacing(4.dp)),
                 verticalArrangement = Arrangement.spacedBy(sizing.spacing(6.dp))
             ) {
                 // Ligne 1 : [Retour] --- [Changements / Semaine du ...] --- [Actualiser]
