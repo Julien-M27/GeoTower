@@ -27,10 +27,19 @@ data class ChangelogMilestone(
 object AppChangelogRepository {
     val milestones: List<ChangelogMilestone> = listOf(
         ChangelogMilestone(
-            versionName = "2.1.96",
-            releaseDate = "2026-12-21",
+            versionName = "2.1.97",
+            releaseDate = "2026-12-22",
             isCurrent = true,
             badge = MilestoneBadge.CURRENT,
+            summary = "Extension de l'écran scindé et de la barre latérale sur grand écran, déduplication des sites en panne et amélioration du filtrage des clusters",
+            itemResIds = listOf(
+                R.string.appstrings_release_v2197_split_screen_and_nav_rail,
+                R.string.appstrings_release_v2197_outage_dedup_and_clusters
+            )
+        ),
+        ChangelogMilestone(
+            versionName = "2.1.96",
+            releaseDate = "2026-12-21",
             summary = "Correctifs sur la sauvegarde des profils, le filtrage par fréquence des changements, l'espacement boussole AR / speedtests et la barre de navigation",
             itemResIds = listOf(R.string.appstrings_release_v2196_fixes_backup_changes_ui)
         ),

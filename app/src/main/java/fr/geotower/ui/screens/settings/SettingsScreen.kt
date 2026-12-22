@@ -324,6 +324,19 @@ private fun isBackgroundLocationGranted(context: Context): Boolean {
     }
 }
 
+private enum class SettingsSidePane {
+    Diagnostic,
+    NetworkLog,
+    DatabaseViewer,
+    DatabaseViewerInfo,
+    LocalMode,
+    PhotosFavorites,
+    PhotoReports,
+    Histories,
+    Backup,
+    HiddenSites
+}
+
 @Composable
 fun SettingsScreen(
     navController: NavController,
@@ -407,6 +420,34 @@ fun SettingsScreen(
     val packageInfo = remember { try { context.packageManager.getPackageInfo(context.packageName, 0) } catch (e: Exception) { null } }
     val versionName = packageInfo?.versionName ?: "1.0.0"
     val isWideScreen = minOf(configuration.screenWidthDp, configuration.screenHeightDp) >= 600
+    val splitDisplay = AppConfig.splitDisplayEnabled(
+        style = AppConfig.effectiveDisplayStyle(),
+        smallestDimensionDp = minOf(configuration.screenWidthDp, configuration.screenHeightDp)
+    )
+    var activeSidePane by rememberSaveable { mutableStateOf<SettingsSidePane?>(null) }
+    val isSidePaneActive = activeSidePane != null && splitDisplay
+    val adaptiveInfoForSplit = LocalGeoTowerAdaptiveInfo.current
+    val preferredLeftFraction = if (adaptiveInfoForSplit.isBookPosture || adaptiveInfoForSplit.isSeparatingFold) {
+        adaptiveInfoForSplit.preferredLeftPaneFraction(0.5f)
+    } else {
+        0.5f
+    }
+    val leftPaneWidthFraction by animateFloatAsState(
+        targetValue = if (isSidePaneActive) preferredLeftFraction else 1f,
+        animationSpec = tween(durationMillis = 400, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+        label = "settings_split_anim"
+    )
+    LaunchedEffect(splitDisplay) {
+        if (!splitDisplay) activeSidePane = null
+    }
+    val openSidePane: (SettingsSidePane, String) -> Unit = { pane, route ->
+        if (splitDisplay) {
+            activeSidePane = pane
+        } else {
+            navController.navigate(route)
+        }
+    }
+    val openDiagnostic: () -> Unit = { openSidePane(SettingsSidePane.Diagnostic, "diagnostic") }
 
     val safeClick = rememberSafeClick()
     val safeBackNavigation = rememberSafeBackNavigation(navController, fallbackRoute = ROOT_FALLBACK_ROUTE)
@@ -466,22 +507,22 @@ fun SettingsScreen(
     val isSectionOpen = useSectionsHome && openedSection != null
     val isSearchActive = settingsSearchQuery.isNotBlank()
 
-    BackHandler(enabled = showColorPalettePage) {
+    BackHandler(enabled = !isSidePaneActive && showColorPalettePage) {
         showColorPalettePage = false
     }
 
     // Recherche active : le retour efface d'abord la recherche au lieu de quitter l'écran.
-    BackHandler(enabled = !showColorPalettePage && isSearchActive) {
+    BackHandler(enabled = !isSidePaneActive && !showColorPalettePage && isSearchActive) {
         settingsSearchQuery = ""
     }
 
     // Accueil par sections : le retour remonte d'abord à la liste des sections.
-    BackHandler(enabled = !showColorPalettePage && !isSearchActive && isSectionOpen) {
+    BackHandler(enabled = !isSidePaneActive && !showColorPalettePage && !isSearchActive && isSectionOpen) {
         openSection(null)
     }
 
     BackHandler(
-        enabled = !showColorPalettePage && !isSearchActive && !isSectionOpen &&
+        enabled = !isSidePaneActive && !showColorPalettePage && !isSearchActive && !isSectionOpen &&
             !safeBackNavigation.isLocked
     ) {
         safeBackNavigation.navigateBack()
@@ -1213,7 +1254,7 @@ fun SettingsScreen(
                 "serveur server miroir mirror principal secours bascule api hote host reseau geotower cajejuma",
                 SettingsSectionIds.forSearchEntry(SettingsSearchEntryId.API_SERVER)
             )
-            entry(resources.getString(R.string.appstrings_diagnostic_title), "diagnostic logs debogage info journal probleme", SECTION_SYSTEM) { navController.navigate("diagnostic") }
+            entry(resources.getString(R.string.appstrings_diagnostic_title), "diagnostic logs debogage info journal probleme", SECTION_SYSTEM) { openDiagnostic() }
 
             // --- Base de données ---
             entry(resources.getString(R.string.settings_section_database), "base de donnees database telechargement anfr isde ised canada support antenne", SECTION_DATABASE)
@@ -1228,7 +1269,7 @@ fun SettingsScreen(
             entry(resources.getString(R.string.outage_download_title), "pannes sites hs telecharger actualiser generer copie hors ligne serveur coupures", SECTION_DATABASE)
             // La page a été rebaptisée « Provenance des données » : on garde son ancien nom dans les
             // mots-clés, pour qui la cherche encore sous « traitement local ».
-            entry(resources.getString(R.string.local_mode_settings_title), "provenance origine source des donnees serveur appareil traitement local autonomie hors ligne generation", SECTION_DATABASE) { navController.navigate("local_mode") }
+            entry(resources.getString(R.string.local_mode_settings_title), "provenance origine source des donnees serveur appareil traitement local autonomie hors ligne generation", SECTION_DATABASE) { openSidePane(SettingsSidePane.LocalMode, "local_mode") }
             // Les pannes n'ont pas de page dédiée : leurs réglages d'exécution (fréquence,
             // arrière-plan, mise à jour immédiate) s'affichent DANS cette section, sous la carte
             // des sites en panne, dès que le cran les récupère sur l'appareil. La recherche mène
@@ -1249,19 +1290,19 @@ fun SettingsScreen(
                 resources.getString(R.string.photos_favorites_title),
                 "photos favorites galerie images preferees",
                 Icons.Default.PhotoLibrary
-            ) { navController.navigate("photos_favorites") }
+            ) { openSidePane(SettingsSidePane.PhotosFavorites, "photos_favorites") }
             directEntry(
                 resources.getString(R.string.photo_reports_title),
                 "signalements signaler photos signalquest moderation retrait",
                 Icons.Default.Flag
-            ) { navController.navigate("photo_reports") }
+            ) { openSidePane(SettingsSidePane.PhotoReports, "photo_reports") }
             // Les deux journaux locaux sont derrière un bouton commun : la recherche garde leurs
             // deux vocabulaires, mais mène à la page qui les regroupe.
             directEntry(
                 resources.getString(R.string.histories_title),
                 "historiques historique envoi photos signalquest upload signalements signalement partages partage export pdf sites supports genere notifications notification journal alertes rappels",
                 Icons.Default.History
-            ) { navController.navigate("histories") }
+            ) { openSidePane(SettingsSidePane.Histories, "histories") }
             directEntry(
                 resources.getString(R.string.department_stats_title),
                 "statistiques departement departements supports stations antennes densite habitants km2 population",
@@ -1271,12 +1312,12 @@ fun SettingsScreen(
                 resources.getString(R.string.backup_title),
                 "sauvegarde backup restauration restaurer export exporter import importer transfert changer telephone migration donnees historiques fusion",
                 Icons.Outlined.Backup
-            ) { navController.navigate("backup") }
+            ) { openSidePane(SettingsSidePane.Backup, "backup") }
             directEntry(
                 resources.getString(R.string.hidden_sites_title),
                 "sites masques cachés cache retrait operateur antenne retablir restaurer",
                 Icons.Outlined.VisibilityOff
-            ) { navController.navigate("hidden_sites") }
+            ) { openSidePane(SettingsSidePane.HiddenSites, "hidden_sites") }
             directEntry(
                 resources.getString(R.string.preference_profiles_title),
                 "profil profils profiles preferences sauvegarde configuration",
@@ -1412,9 +1453,12 @@ fun SettingsScreen(
                 }
             }
         } else {
+        Row(modifier = Modifier.fillMaxSize()) {
+            Box(modifier = Modifier.fillMaxWidth(leftPaneWidthFraction).fillMaxHeight()) {
         fr.geotower.ui.components.ResponsiveDualPaneLayout(
             // 🚨 CORRECTION 1 : On utilise uniquement le padding du haut
             modifier = Modifier.padding(top = innerPadding.calculateTopPadding()),
+            isSidebarAllowed = !isSidePaneActive,
             // ✅ AJOUT : onCloseSidebar
             sidebar = { width, onCloseSidebar ->
                 // Seul le contenu de la barre latérale doit défiler : les actions retour/menu
@@ -1495,23 +1539,23 @@ fun SettingsScreen(
                             HorizontalDivider(modifier = Modifier.padding(horizontal = sizing.spacing(16.dp), vertical = sizing.spacing(8.dp)), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
                             // Entrées directes : une galerie et un méta-réglage, pas des sections.
                             NavigationMenuItem(stringResource(R.string.photos_favorites_title), Icons.Default.PhotoLibrary, false, isDark) {
-                                safeClick { navController.navigate("photos_favorites") }
+                                safeClick { openSidePane(SettingsSidePane.PhotosFavorites, "photos_favorites") }
                             }
                             Spacer(Modifier.height(sizing.spacing(8.dp)))
                             NavigationMenuItem(stringResource(R.string.photo_reports_title), Icons.Default.Flag, false, isDark) {
-                                safeClick { navController.navigate("photo_reports") }
+                                safeClick { openSidePane(SettingsSidePane.PhotoReports, "photo_reports") }
                             }
                             Spacer(Modifier.height(sizing.spacing(8.dp)))
                             NavigationMenuItem(stringResource(R.string.histories_title), Icons.Default.History, false, isDark) {
-                                safeClick { navController.navigate("histories") }
+                                safeClick { openSidePane(SettingsSidePane.Histories, "histories") }
                             }
                             Spacer(Modifier.height(sizing.spacing(8.dp)))
                             NavigationMenuItem(stringResource(R.string.backup_title), Icons.Outlined.Backup, false, isDark) {
-                                safeClick { navController.navigate("backup") }
+                                safeClick { openSidePane(SettingsSidePane.Backup, "backup") }
                             }
                             Spacer(Modifier.height(sizing.spacing(8.dp)))
                             NavigationMenuItem(stringResource(R.string.hidden_sites_title), Icons.Outlined.VisibilityOff, false, isDark) {
-                                safeClick { navController.navigate("hidden_sites") }
+                                safeClick { openSidePane(SettingsSidePane.HiddenSites, "hidden_sites") }
                             }
                             Spacer(Modifier.height(sizing.spacing(8.dp)))
                             NavigationMenuItem(stringResource(R.string.preference_profiles_title), Icons.Outlined.Bookmarks, false, isDark) {
@@ -1557,9 +1601,22 @@ fun SettingsScreen(
                             modifier = Modifier.fillMaxWidth().padding(top = sizing.spacing(4.dp), bottom = sizing.spacing(8.dp)),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            AnimatedVisibility(visible = !isSidebarVisible, enter = fadeIn() + expandHorizontally(), exit = fadeOut() + shrinkHorizontally()) {
+                            AnimatedVisibility(visible = !isSidebarVisible && !isSidePaneActive, enter = fadeIn() + expandHorizontally(), exit = fadeOut() + shrinkHorizontally()) {
                                 IconButton(onClick = onToggleSidebar, modifier = Modifier.padding(start = sizing.spacing(8.dp))) {
                                     Icon(Icons.Default.Menu, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
+                                }
+                            }
+                            AnimatedVisibility(visible = isSidePaneActive && wideOpenSection == null, enter = fadeIn() + expandHorizontally(), exit = fadeOut() + shrinkHorizontally()) {
+                                IconButton(
+                                    onClick = { safeBackNavigation.navigateBack() },
+                                    enabled = !safeBackNavigation.isLocked,
+                                    modifier = Modifier.padding(start = sizing.spacing(8.dp))
+                                ) {
+                                    Icon(
+                                        Icons.AutoMirrored.Filled.ArrowBack,
+                                        contentDescription = stringResource(R.string.appstrings_back),
+                                        tint = MaterialTheme.colorScheme.onSurface
+                                    )
                                 }
                             }
                             AnimatedVisibility(visible = wideOpenSection != null, enter = fadeIn() + expandHorizontally(), exit = fadeOut() + shrinkHorizontally()) {
@@ -1573,7 +1630,9 @@ fun SettingsScreen(
                             }
                             // Contrepoids du bouton de bascule posé à droite : sans lui le titre
                             // serait décentré de la moitié de sa largeur.
-                            Spacer(Modifier.width(sizing.component(56.dp)))
+                            if (!isSidePaneActive) {
+                                Spacer(Modifier.width(sizing.component(56.dp)))
+                            }
                             Text(
                                 text = wideOpenSection?.let { menuItems[it].first } ?: stringResource(R.string.nav_settings),
                                 style = sizing.textStyle(MaterialTheme.typography.headlineSmall),
@@ -1581,7 +1640,7 @@ fun SettingsScreen(
                                 modifier = Modifier.weight(1f),
                                 textAlign = TextAlign.Center
                             )
-                            AnimatedVisibility(visible = !isSidebarVisible) { Spacer(Modifier.width(sizing.component(56.dp))) }
+                            AnimatedVisibility(visible = !isSidebarVisible && !isSidePaneActive) { Spacer(Modifier.width(sizing.component(56.dp))) }
                             AnimatedVisibility(visible = wideOpenSection != null) { Spacer(Modifier.width(sizing.component(56.dp))) }
                             // Bascule « accueil par sections » ↔ « tout sur une page », pendant
                             // exact du bouton de la barre du haut des téléphones.
@@ -1737,11 +1796,11 @@ fun SettingsScreen(
                                     sections = visibleMenuItems,
                                     onSectionClick = { openSection(it) },
                                     onShowAll = { if (useWideSections) setNavMode(0) else setSettingsSectionsMode(false) },
-                                    onPhotosFavorites = { navController.navigate("photos_favorites") },
-                                    onPhotoReports = { navController.navigate("photo_reports") },
-                                    onHistories = { navController.navigate("histories") },
-                                    onBackup = { navController.navigate("backup") },
-                                    onHiddenSites = { navController.navigate("hidden_sites") },
+                                    onPhotosFavorites = { openSidePane(SettingsSidePane.PhotosFavorites, "photos_favorites") },
+                                    onPhotoReports = { openSidePane(SettingsSidePane.PhotoReports, "photo_reports") },
+                                    onHistories = { openSidePane(SettingsSidePane.Histories, "histories") },
+                                    onBackup = { openSidePane(SettingsSidePane.Backup, "backup") },
+                                    onHiddenSites = { openSidePane(SettingsSidePane.HiddenSites, "hidden_sites") },
                                     onPreferenceProfiles = { showPreferenceProfilesSheet = true },
                                     shape = cardShape,
                                     border = cardBorder,
@@ -1805,15 +1864,15 @@ fun SettingsScreen(
                                     scrollMaxValue = scrollState.maxValue,
                                     targetMapFilename = offlineMapsTargetFilename,
                                     onTargetMapPositioned = { top, height -> offlineMapsTargetBounds = SettingsSectionBounds(top = top, height = height) },
-                                    onOpenDiagnostic = { navController.navigate("diagnostic") },
-                                    onOpenNetworkLog = { navController.navigate("network_log") },
-                                    onPhotosFavorites = { navController.navigate("photos_favorites") },
-                                    onPhotoReports = { navController.navigate("photo_reports") },
-                                    onHistories = { navController.navigate("histories") },
-                                    onBackup = { navController.navigate("backup") },
-                                    onHiddenSites = { navController.navigate("hidden_sites") },
-                                    onLocalMode = { navController.navigate("local_mode") },
-                                    onOpenDatabaseViewer = { navController.navigate("database_viewer") },
+                                    onOpenDiagnostic = { openDiagnostic() },
+                                    onOpenNetworkLog = { openSidePane(SettingsSidePane.NetworkLog, "network_log") },
+                                    onPhotosFavorites = { openSidePane(SettingsSidePane.PhotosFavorites, "photos_favorites") },
+                                    onPhotoReports = { openSidePane(SettingsSidePane.PhotoReports, "photo_reports") },
+                                    onHistories = { openSidePane(SettingsSidePane.Histories, "histories") },
+                                    onBackup = { openSidePane(SettingsSidePane.Backup, "backup") },
+                                    onHiddenSites = { openSidePane(SettingsSidePane.HiddenSites, "hidden_sites") },
+                                    onLocalMode = { openSidePane(SettingsSidePane.LocalMode, "local_mode") },
+                                    onOpenDatabaseViewer = { openSidePane(SettingsSidePane.DatabaseViewer, "database_viewer") },
                                     databaseCardModifiers = databaseCardAnchorModifiers,
                                     databaseRefreshState = databaseRefreshState,
                                     initialOpenDisclosure = initialSection == "background_disclosure",
@@ -1939,8 +1998,8 @@ fun SettingsScreen(
                                         bubbleColor = bubbleBaseColor,
                                         useOneUi = useOneUi,
                                         safeClick = safeClick,
-                                        onOpenDiagnostic = { navController.navigate("diagnostic") },
-                                        onOpenNetworkLog = { navController.navigate("network_log") },
+                                        onOpenDiagnostic = { openDiagnostic() },
+                                        onOpenNetworkLog = { openSidePane(SettingsSidePane.NetworkLog, "network_log") },
                                         initialOpenDisclosure = initialSection == "background_disclosure",
                                         initialOpenGarminDialog = initialSection == "garmin" || initialSection == "garmin_companion",
                                         openDisclosure = triggerBgDisclosure,
@@ -1961,8 +2020,8 @@ fun SettingsScreen(
                                         scope,
                                         context,
                                         modifier = sectionAnchorModifiers[SECTION_DATABASE],
-                                        onLocalMode = { navController.navigate("local_mode") },
-                                        onOpenDatabaseViewer = { navController.navigate("database_viewer") },
+                                        onLocalMode = { openSidePane(SettingsSidePane.LocalMode, "local_mode") },
+                                        onOpenDatabaseViewer = { openSidePane(SettingsSidePane.DatabaseViewer, "database_viewer") },
                                         safeClick = safeClick,
                                         databaseCardModifiers = databaseCardAnchorModifiers,
                                         refreshState = databaseRefreshState
@@ -1982,6 +2041,73 @@ fun SettingsScreen(
                 }
             }
         )
+            }
+            fr.geotower.ui.screens.emitters.AnimatedSplitPane(visible = isSidePaneActive) {
+                Box(modifier = Modifier.fillMaxSize().padding(top = innerPadding.calculateTopPadding())) {
+                    when (activeSidePane) {
+                        SettingsSidePane.Diagnostic -> fr.geotower.ui.screens.diagnostic.DiagnosticScreen(
+                            navController = navController,
+                            isSplitScreen = true,
+                            onCloseSplitScreen = { activeSidePane = null }
+                        )
+                        SettingsSidePane.NetworkLog -> fr.geotower.ui.screens.diagnostic.NetworkLogScreen(
+                            navController = navController,
+                            isSplitScreen = true,
+                            onCloseSplitScreen = { activeSidePane = null }
+                        )
+                        SettingsSidePane.DatabaseViewer -> DatabaseViewerScreen(
+                            navController = navController,
+                            isSplitScreen = true,
+                            onCloseSplitScreen = { activeSidePane = null },
+                            onOpenInfo = { activeSidePane = SettingsSidePane.DatabaseViewerInfo }
+                        )
+                        SettingsSidePane.DatabaseViewerInfo -> DatabaseViewerInfoScreen(
+                            navController = navController,
+                            isSplitScreen = true,
+                            onCloseSplitScreen = { activeSidePane = SettingsSidePane.DatabaseViewer }
+                        )
+                        SettingsSidePane.LocalMode -> LocalModeScreen(
+                            navController = navController,
+                            repository = repository,
+                            isSplitScreen = true,
+                            onCloseSplitScreen = { activeSidePane = null }
+                        )
+                        SettingsSidePane.PhotosFavorites -> PhotosFavoritesScreen(
+                            navController = navController,
+                            repository = repository,
+                            isSplitScreen = true,
+                            onCloseSplitScreen = { activeSidePane = null }
+                        )
+                        SettingsSidePane.PhotoReports -> PhotoReportsScreen(
+                            navController = navController,
+                            repository = repository,
+                            isSplitScreen = true,
+                            onCloseSplitScreen = { activeSidePane = null }
+                        )
+                        SettingsSidePane.Histories -> HistoriesScreen(
+                            onNavigateBack = { activeSidePane = null },
+                            onOpenPhotoUploadHistory = { navController.navigate("photo_upload_history") },
+                            onOpenPhotoReports = { activeSidePane = SettingsSidePane.PhotoReports },
+                            onOpenShareHistory = { navController.navigate("share_history") },
+                            onOpenNotificationHistory = { navController.navigate("notification_history") },
+                            onOpenTripHistory = { navController.navigate("trip_history") }
+                        )
+                        SettingsSidePane.Backup -> BackupScreen(
+                            navController = navController,
+                            isSplitScreen = true,
+                            onCloseSplitScreen = { activeSidePane = null }
+                        )
+                        SettingsSidePane.HiddenSites -> HiddenSitesScreen(
+                            navController = navController,
+                            repository = repository,
+                            isSplitScreen = true,
+                            onCloseSplitScreen = { activeSidePane = null }
+                        )
+                        null -> Unit
+                    }
+                }
+            }
+        }
         }
 
         if (showIconSheet) {

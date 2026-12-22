@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -56,6 +57,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -103,15 +105,19 @@ private enum class ChangelogCategoryFilter {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ChangelogHistoryScreen(navController: NavController) {
+fun ChangelogHistoryScreen(
+    navController: NavController,
+    isSplitScreen: Boolean = false,
+    onCloseSplitScreen: () -> Unit = {}
+) {
     val context = LocalContext.current
     val resources = androidx.compose.ui.platform.LocalResources.current
     val uiStyle = LocalGeoTowerUiStyle.current
     val sizing = uiStyle.sizing
     val safeBackNavigation = rememberSafeBackNavigation(navController, fallbackRoute = "about")
 
-    BackHandler(enabled = !safeBackNavigation.isLocked) {
-        safeBackNavigation.navigateBack()
+    BackHandler(enabled = isSplitScreen || !safeBackNavigation.isLocked) {
+        if (isSplitScreen) onCloseSplitScreen() else safeBackNavigation.navigateBack()
     }
 
     val prefs = remember(context) { context.getSharedPreferences(PreferenceStores.APP, Context.MODE_PRIVATE) }
@@ -171,11 +177,12 @@ fun ChangelogHistoryScreen(navController: NavController) {
     val lazyListState = rememberLazyListState()
 
     Scaffold(
+        contentWindowInsets = if (isSplitScreen) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
         topBar = {
             GeoTowerBackTopBar(
                 title = stringResource(R.string.appstrings_changelogs_history_title),
-                onBack = { safeBackNavigation.navigateBack() },
-                backEnabled = !safeBackNavigation.isLocked,
+                onBack = { if (isSplitScreen) onCloseSplitScreen() else safeBackNavigation.navigateBack() },
+                backEnabled = isSplitScreen || !safeBackNavigation.isLocked,
                 actions = {
                     IconButton(
                         onClick = {

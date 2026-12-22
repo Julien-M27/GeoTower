@@ -52,8 +52,9 @@ import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
-import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapLibreMapOptions
+import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.layers.CircleLayer
@@ -1005,6 +1006,7 @@ fun Map3DView(
     onSiteClick: (LocalisationEntity) -> Unit,
     onSiteLongClick: ((LocalisationEntity) -> Unit)? = null,
     onMapLibreReady: ((MapLibreMap) -> Unit)? = null,
+    useTextureMode: Boolean = false,
     splitRightFraction: Float = 0f,
     targetSplitRightFraction: Float = splitRightFraction,
     modifier: Modifier = Modifier
@@ -1021,8 +1023,13 @@ fun Map3DView(
         }
     }
 
-    val mapView = remember {
-        MapView(context).apply {
+    val mapView = remember(useTextureMode) {
+        val options = if (useTextureMode) {
+            MapLibreMapOptions.createFromAttributes(context).textureMode(true)
+        } else {
+            null
+        }
+        (if (options != null) MapView(context, options) else MapView(context)).apply {
             onCreate(null)
         }
     }
@@ -2443,12 +2450,8 @@ fun Map3DView(
             clusterAntennas.forEach { fakeAntenna ->
                 if (fakeAntenna.latitude == 0.0 && fakeAntenna.longitude == 0.0) return@forEach
                 val count = fakeAntenna.idAnfr.removePrefix("CLUSTER_").toIntOrNull() ?: 1
-                val activeOps = visibleOperatorKeysForAntenna(
+                val activeOps = visibleOperatorKeysForCluster(
                     antenna = fakeAntenna,
-                    hsOperatorMap = hsOperatorMap,
-                    showSitesInService = showSitesInService,
-                    showSitesOutOfService = showSitesOutOfService,
-                    showProjectSites = showProjectSites,
                     selectedOperatorKeys = selectedOperators
                 )
                 val iconKey = "cluster_${activeOps.sorted().joinToString("_")}_${count}_${defaultOp}_${satelliteMarkerContrast}_$clusterStrength"

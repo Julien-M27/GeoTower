@@ -2380,7 +2380,7 @@
     <string name="outage_source_generating">A atualizar…</string>
     <string name="outage_source_last_generated">Última atualização: %1$s</string>
     <string name="outage_source_never">Nunca atualizado</string>
-    <string name="outage_source_generated_count">%1$d falhas</string>
+    <string name="outage_source_generated_count">%1$d sites com falhas</string>
     <string name="outage_source_failed">Falha na atualização: %1$s</string>
     <string name="outage_source_db_missing">Base de dados em falta: sem a base ANFR, as falhas não podem ser associadas aos sites. Transfira-a ou gere-a em Definições ▸ Dados e atualizações.</string>
     <string name="outage_source_db_invalid">Base de dados inutilizável: reinstale-a em Definições ▸ Dados e atualizações antes de preparar as falhas neste dispositivo.</string>
@@ -2391,7 +2391,7 @@
     <string name="outage_download_local_copy">Recebido no dispositivo:\u0020</string>
     <string name="outage_download_no_copy">Sem cópia</string>
     <string name="outage_download_never">Desconhecida</string>
-    <string name="outage_download_count">%1$d falhas guardadas</string>
+    <string name="outage_download_count">%1$d sites com falhas guardados</string>
     <string name="outage_download_size">Espaço ocupado: %1$s</string>
     <string name="outage_tech_breakdown_title">Tecnologias fora de serviço</string>
     <string name="outage_tech_breakdown_total">Total</string>
@@ -3757,4 +3757,6 @@
     <string name="appstrings_release_v2195_adaptive_nav_rail">Barra de navegação lateral adaptativa em ecrãs grandes (esquerda ou direita) e ajuste de transparência para elementos flutuantes</string>
     <string name="appstrings_release_v2195_onboarding_profile_and_changes">Importação de perfil no primeiro arranque e melhor gestão do modo offline e dos filtros no mapa de alterações</string>
     <string name="appstrings_release_v2196_fixes_backup_changes_ui">Correções na cópia de segurança de perfis, na filtragem por frequência das alterações, no espaçamento bússola AR / speedtests e na barra de navegação</string>
+    <string name="appstrings_release_v2197_split_screen_and_nav_rail">Suporte alargado de ecrã dividido e barra de navegação lateral nas definições, sobre e emissores próximos em ecrãs grandes</string>
+    <string name="appstrings_release_v2197_outage_dedup_and_clusters">Deduplicação da contagem de sites em falha por site/operador e melhoria da filtragem de operadores nos clusters do mapa</string>
 </resources>

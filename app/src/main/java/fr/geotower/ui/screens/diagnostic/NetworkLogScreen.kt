@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -56,6 +57,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -97,7 +99,9 @@ import java.util.Locale
 
 @Composable
 fun NetworkLogScreen(
-    navController: NavController
+    navController: NavController,
+    isSplitScreen: Boolean = false,
+    onCloseSplitScreen: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val resources = androidx.compose.ui.platform.LocalResources.current
@@ -106,7 +110,7 @@ fun NetworkLogScreen(
     val sizing = uiStyle.sizing
     val safeBack = rememberSafeBackNavigation(navController)
 
-    BackHandler { safeBack.navigateBack() }
+    BackHandler { if (isSplitScreen) onCloseSplitScreen() else safeBack.navigateBack() }
 
     var requests by remember { mutableStateOf<List<NetworkRequestEntry>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
@@ -176,10 +180,11 @@ fun NetworkLogScreen(
     }
 
     Scaffold(
+        contentWindowInsets = if (isSplitScreen) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
         topBar = {
             GeoTowerBackTopBar(
                 title = stringResource(R.string.network_log_screen_title),
-                onBack = { safeBack.navigateBack() },
+                onBack = { if (isSplitScreen) onCloseSplitScreen() else safeBack.navigateBack() },
                 actions = {
                     IconButton(
                         onClick = { showExportDialog = true },

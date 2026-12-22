@@ -72,16 +72,16 @@ object OutageTechBreakdown {
      * de la fiche site, où une case rouge suffit à dire « cette génération ne passe plus ».
      * Ordre identique à [OutageLocalConfig.breakdownOf] pour que les deux blocs se lisent en vis-à-vis.
      */
-    fun of(sites: List<SiteHsEntity>): List<OutageTechRow> =
-        sites.groupBy { it.operateur }
-            .entries
-            .sortedByDescending { it.value.size }
-            .map { (operateur, operatorSites) ->
-                OutageTechRow(
-                    operateur = operateur,
-                    counts = OutageTechnology.entries.map { technology -> countDown(operatorSites, technology) },
-                )
-            }
+    fun of(sites: List<SiteHsEntity>): List<OutageTechRow> {
+        val grouped = sites.groupBy { it.operateur }
+        return OutageLocalConfig.breakdownOf(sites).map { (operateur, _) ->
+            val operatorSites = grouped[operateur].orEmpty()
+            OutageTechRow(
+                operateur = operateur,
+                counts = OutageTechnology.entries.map { technology -> countDown(operatorSites, technology) },
+            )
+        }
+    }
 
     /** Cumul par génération, [UNPUBLISHED] tant qu'aucun opérateur ne publie la génération. */
     fun totalsOf(rows: List<OutageTechRow>): List<Int> = OutageTechnology.entries.map { technology ->

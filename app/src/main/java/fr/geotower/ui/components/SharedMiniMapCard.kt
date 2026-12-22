@@ -276,6 +276,7 @@ fun SharedMiniMapCard(
                 onViewportChanged = { _, _, _, _, _ -> },
                 onSiteClick = { site -> currentOnMapTap?.invoke(site.latitude, site.longitude) },
                 onMapLibreReady = onMapLibreReady,
+                useTextureMode = true,
                 modifier = Modifier.fillMaxSize()
             )
         } else {

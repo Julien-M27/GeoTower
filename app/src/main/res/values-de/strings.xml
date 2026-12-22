@@ -2380,7 +2380,7 @@
     <string name="outage_source_generating">Wird aktualisiert…</string>
     <string name="outage_source_last_generated">Zuletzt aktualisiert: %1$s</string>
     <string name="outage_source_never">Nie aktualisiert</string>
-    <string name="outage_source_generated_count">%1$d Störungen</string>
+    <string name="outage_source_generated_count">%1$d gestörte Standorte</string>
     <string name="outage_source_failed">Aktualisierung fehlgeschlagen: %1$s</string>
     <string name="outage_source_db_missing">Datenbank fehlt: ohne die ANFR-Datenbank lassen sich Störungen keinen Standorten zuordnen. Laden oder erzeugen Sie sie unter Einstellungen ▸ Daten und Updates.</string>
     <string name="outage_source_db_invalid">Datenbank unbrauchbar: installieren Sie sie unter Einstellungen ▸ Daten und Updates neu, bevor Störungen auf dem Gerät aufbereitet werden.</string>
@@ -2391,7 +2391,7 @@
     <string name="outage_download_local_copy">Auf dem Gerät empfangen:\u0020</string>
     <string name="outage_download_no_copy">Keine Kopie</string>
     <string name="outage_download_never">Unbekannt</string>
-    <string name="outage_download_count">%1$d gespeicherte Störungen</string>
+    <string name="outage_download_count">%1$d gespeicherte gestörte Standorte</string>
     <string name="outage_download_size">Belegter Speicher: %1$s</string>
     <string name="outage_tech_breakdown_title">Technologien außer Betrieb</string>
     <string name="outage_tech_breakdown_total">Gesamt</string>
@@ -3757,4 +3757,6 @@
     <string name="appstrings_release_v2195_adaptive_nav_rail">Adaptive seitliche Navigationsleiste auf großen Bildschirmen (links oder rechts) und Transparenzeinstellung für schwebende Elemente</string>
     <string name="appstrings_release_v2195_onboarding_profile_and_changes">Profilimport beim ersten Start sowie verbesserte Offline-Behandlung und Filter auf der Änderungskarte</string>
     <string name="appstrings_release_v2196_fixes_backup_changes_ui">Korrekturen bei Profilsicherung/-import, Frequenzfilterung der Änderungskarte, AR-Kompass-/Speedtest-Abständen und der Navigationsleiste</string>
+    <string name="appstrings_release_v2197_split_screen_and_nav_rail">Erweiterte Unterstützung für geteilten Bildschirm und seitliche Navigationsleiste in Einstellungen, Info und Sendern in der Nähe auf großen Bildschirmen</string>
+    <string name="appstrings_release_v2197_outage_dedup_and_clusters">Deduplizierung der ausgefallenen Standorte pro Standort/Betreiber und verbesserte Betreiberfilterung für Karten-Cluster</string>
 </resources>

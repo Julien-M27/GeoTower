@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Tag
 import androidx.compose.material.icons.filled.Terrain
 import androidx.compose.material.icons.filled.VerticalAlignTop
+import androidx.compose.material.icons.filled.WifiTethering
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,7 +52,8 @@ import fr.geotower.utils.AppLogger
 internal enum class SiteDetailSidePane {
     ElevationProfile,
     ThroughputCalculator,
-    TheoreticalCoverage
+    TheoreticalCoverage,
+    FrequencyReference
 }
 
 /**
@@ -158,6 +160,11 @@ fun SupportSiteWrapperScreen(
                     icon = Icons.Default.Map,
                     key = "theoretical_coverage"
                 )
+                SiteDetailSidePane.FrequencyReference -> GeoTowerBreadcrumbItem(
+                    label = stringResource(R.string.appstrings_frequency_reference_title),
+                    icon = Icons.Default.WifiTethering,
+                    key = "frequency_reference"
+                )
                 null -> null
             }
             GeoTowerSplitNavigationBreadcrumbBar(
@@ -177,7 +184,8 @@ fun SupportSiteWrapperScreen(
                         onClose = { selectedSidePane = null },
                         onOpenElevation = { selectedSidePane = SiteDetailSidePane.ElevationProfile },
                         onOpenThroughput = { selectedSidePane = SiteDetailSidePane.ThroughputCalculator },
-                        onOpenCoverage = { selectedSidePane = SiteDetailSidePane.TheoreticalCoverage }
+                        onOpenCoverage = { selectedSidePane = SiteDetailSidePane.TheoreticalCoverage },
+                        onOpenFrequencyReference = { selectedSidePane = SiteDetailSidePane.FrequencyReference }
                     )
                 } else {
                     SupportDetailScreen(
@@ -238,6 +246,10 @@ fun SupportSiteWrapperScreen(
                         antennaId = siteId,
                         onClose = { selectedSidePane = null }
                     )
+                    SiteDetailSidePane.FrequencyReference -> FrequencyReferencePane(
+                        navController = navController,
+                        onClose = { selectedSidePane = null }
+                    )
                     null -> SiteDetailPane(
                         navController = navController,
                         repository = repository,
@@ -246,7 +258,8 @@ fun SupportSiteWrapperScreen(
                         onClose = { closeSitePane() },
                         onOpenElevation = { selectedSidePane = SiteDetailSidePane.ElevationProfile },
                         onOpenThroughput = { selectedSidePane = SiteDetailSidePane.ThroughputCalculator },
-                        onOpenCoverage = { selectedSidePane = SiteDetailSidePane.TheoreticalCoverage }
+                        onOpenCoverage = { selectedSidePane = SiteDetailSidePane.TheoreticalCoverage },
+                        onOpenFrequencyReference = { selectedSidePane = SiteDetailSidePane.FrequencyReference }
                     )
                 }
             }
@@ -326,6 +339,11 @@ fun NearEmittersSupportWrapperScreen(
                     icon = Icons.Default.Map,
                     key = "theoretical_coverage"
                 )
+                SiteDetailSidePane.FrequencyReference -> GeoTowerBreadcrumbItem(
+                    label = stringResource(R.string.appstrings_frequency_reference_title),
+                    icon = Icons.Default.WifiTethering,
+                    key = "frequency_reference"
+                )
                 null -> null
             }
             GeoTowerSplitNavigationBreadcrumbBar(
@@ -348,7 +366,8 @@ fun NearEmittersSupportWrapperScreen(
                         onClose = { selectedSidePane = null },
                         onOpenElevation = { selectedSidePane = SiteDetailSidePane.ElevationProfile },
                         onOpenThroughput = { selectedSidePane = SiteDetailSidePane.ThroughputCalculator },
-                        onOpenCoverage = { selectedSidePane = SiteDetailSidePane.TheoreticalCoverage }
+                        onOpenCoverage = { selectedSidePane = SiteDetailSidePane.TheoreticalCoverage },
+                        onOpenFrequencyReference = { selectedSidePane = SiteDetailSidePane.FrequencyReference }
                     )
                     selectedSiteId != null && selectedSupportId != null -> SupportSiteWrapperScreen(
                         navController = navController,
@@ -428,6 +447,10 @@ fun NearEmittersSupportWrapperScreen(
                         antennaId = siteId,
                         onClose = { selectedSidePane = null }
                     )
+                    selectedSidePane == SiteDetailSidePane.FrequencyReference -> FrequencyReferencePane(
+                        navController = navController,
+                        onClose = { selectedSidePane = null }
+                    )
                     else -> SiteDetailPane(
                         navController = navController,
                         repository = repository,
@@ -438,7 +461,8 @@ fun NearEmittersSupportWrapperScreen(
                         },
                         onOpenElevation = { selectedSidePane = SiteDetailSidePane.ElevationProfile },
                         onOpenThroughput = { selectedSidePane = SiteDetailSidePane.ThroughputCalculator },
-                        onOpenCoverage = { selectedSidePane = SiteDetailSidePane.TheoreticalCoverage }
+                        onOpenCoverage = { selectedSidePane = SiteDetailSidePane.TheoreticalCoverage },
+                        onOpenFrequencyReference = { selectedSidePane = SiteDetailSidePane.FrequencyReference }
                     )
                 }
             }
@@ -497,6 +521,11 @@ fun SiteDetailToolWrapperScreen(
                     icon = Icons.Default.Map,
                     key = "theoretical_coverage"
                 )
+                SiteDetailSidePane.FrequencyReference -> GeoTowerBreadcrumbItem(
+                    label = stringResource(R.string.appstrings_frequency_reference_title),
+                    icon = Icons.Default.WifiTethering,
+                    key = "frequency_reference"
+                )
                 null -> null
             }
             GeoTowerSplitNavigationBreadcrumbBar(
@@ -530,6 +559,10 @@ fun SiteDetailToolWrapperScreen(
                     onOpenTheoreticalCoverage = {
                         if (splitDisplay) selectedSidePane = SiteDetailSidePane.TheoreticalCoverage
                         else navController.navigate("theoretical_coverage/$it")
+                    },
+                    onOpenFrequencyReference = {
+                        if (splitDisplay) selectedSidePane = SiteDetailSidePane.FrequencyReference
+                        else navController.navigate(FREQUENCY_REFERENCE_ROUTE) { launchSingleTop = true }
                     }
                 )
             }
@@ -552,6 +585,10 @@ fun SiteDetailToolWrapperScreen(
                         navController = navController,
                         repository = repository,
                         antennaId = antennaId,
+                        onClose = { selectedSidePane = null }
+                    )
+                    SiteDetailSidePane.FrequencyReference -> FrequencyReferencePane(
+                        navController = navController,
                         onClose = { selectedSidePane = null }
                     )
                     null -> Unit
@@ -647,7 +684,8 @@ internal fun SiteDetailPane(
     onClose: () -> Unit,
     onOpenElevation: (String) -> Unit,
     onOpenThroughput: (String) -> Unit,
-    onOpenCoverage: (String) -> Unit
+    onOpenCoverage: (String) -> Unit,
+    onOpenFrequencyReference: () -> Unit = {}
 ) {
     SiteDetailScreen(
         navController = navController,
@@ -659,7 +697,8 @@ internal fun SiteDetailPane(
         onCloseSplitScreen = onClose,
         onOpenElevationProfile = onOpenElevation,
         onOpenThroughputCalculator = onOpenThroughput,
-        onOpenTheoreticalCoverage = onOpenCoverage
+        onOpenTheoreticalCoverage = onOpenCoverage,
+        onOpenFrequencyReference = onOpenFrequencyReference
     )
 }
 
@@ -710,6 +749,18 @@ internal fun TheoreticalCoveragePane(
         idAnfr = antennaId,
         isSplitScreen = true,
         showBreadcrumb = false,
+        onCloseSplitScreen = onClose
+    )
+}
+
+@Composable
+internal fun FrequencyReferencePane(
+    navController: NavController,
+    onClose: () -> Unit
+) {
+    FrequencyReferenceScreen(
+        navController = navController,
+        isSplitScreen = true,
         onCloseSplitScreen = onClose
     )
 }

@@ -29,6 +29,7 @@ private const val LARGE_SCREEN_MIN_DIMENSION_DP = 600
 @Composable
 fun ResponsiveDualPaneLayout(
     modifier: Modifier = Modifier,
+    isSidebarAllowed: Boolean = true,
     sidebar: @Composable (width: Dp, onCloseSidebar: () -> Unit) -> Unit,
     content: @Composable (isExpanded: Boolean, isSidebarVisible: Boolean, onToggleSidebar: () -> Unit) -> Unit
 ) {
@@ -43,12 +44,14 @@ fun ResponsiveDualPaneLayout(
     val isExpanded = adaptiveInfo.supportsSplitPane ||
         minOf(configuration.screenWidthDp, configuration.screenHeightDp) >= LARGE_SCREEN_MIN_DIMENSION_DP
 
+    val effectiveSidebarVisible = isSidebarVisible && isSidebarAllowed
+
     Box(modifier = modifier.fillMaxSize()) {
         if (isExpanded) {
             Row(modifier = Modifier.fillMaxSize()) {
                 // 1. LA BARRE LATÉRALE AVEC ANIMATION
                 AnimatedVisibility(
-                    visible = isSidebarVisible,
+                    visible = effectiveSidebarVisible,
                     enter = expandHorizontally(
                         expandFrom = Alignment.Start,
                         animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessLow)
@@ -66,7 +69,7 @@ fun ResponsiveDualPaneLayout(
                 Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
                     content(
                         true,
-                        isSidebarVisible,
+                        effectiveSidebarVisible,
                         { isSidebarVisible = !isSidebarVisible }
                     )
                 }

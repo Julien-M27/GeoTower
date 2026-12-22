@@ -2380,7 +2380,7 @@
     <string name="outage_source_generating">Aggiornamento in corso…</string>
     <string name="outage_source_last_generated">Ultimo aggiornamento: %1$s</string>
     <string name="outage_source_never">Mai aggiornato</string>
-    <string name="outage_source_generated_count">%1$d guasti</string>
+    <string name="outage_source_generated_count">%1$d siti con guasti</string>
     <string name="outage_source_failed">Aggiornamento non riuscito: %1$s</string>
     <string name="outage_source_db_missing">Database mancante: senza il database ANFR i guasti non possono essere associati ai siti. Scaricalo o generalo da Impostazioni ▸ Dati e aggiornamenti.</string>
     <string name="outage_source_db_invalid">Database inutilizzabile: reinstallalo da Impostazioni ▸ Dati e aggiornamenti prima di elaborare i guasti su questo dispositivo.</string>
@@ -2391,7 +2391,7 @@
     <string name="outage_download_local_copy">Ricevuto sul dispositivo:\u0020</string>
     <string name="outage_download_no_copy">Nessuna copia</string>
     <string name="outage_download_never">Sconosciuta</string>
-    <string name="outage_download_count">%1$d guasti salvati</string>
+    <string name="outage_download_count">%1$d siti con guasti salvati</string>
     <string name="outage_download_size">Spazio occupato: %1$s</string>
     <string name="outage_tech_breakdown_title">Tecnologie fuori servizio</string>
     <string name="outage_tech_breakdown_total">Totale</string>
@@ -3757,4 +3757,6 @@
     <string name="appstrings_release_v2195_adaptive_nav_rail">Barra di navigazione laterale adattiva su schermi grandi (sinistra o destra) e regolazione della trasparenza per gli elementi flottanti</string>
     <string name="appstrings_release_v2195_onboarding_profile_and_changes">Importazione profilo al primo avvio e gestione migliorata della modalità offline e dei filtri sulla mappa delle modifiche</string>
     <string name="appstrings_release_v2196_fixes_backup_changes_ui">Correzioni al backup dei profili, al filtro per frequenza delle modifiche, alla spaziatura bussola AR / speedtest e alla barra di navigazione</string>
+    <string name="appstrings_release_v2197_split_screen_and_nav_rail">Supporto esteso per schermo diviso e barra di navigazione laterale in impostazioni, info e ripetitori vicini su schermi grandi</string>
+    <string name="appstrings_release_v2197_outage_dedup_and_clusters">Deduplicazione dei siti guasti per sito/operatore e miglioramento del filtro operatori sui cluster della mappa</string>
 </resources>

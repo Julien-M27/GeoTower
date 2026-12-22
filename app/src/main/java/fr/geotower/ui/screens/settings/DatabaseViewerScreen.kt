@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -38,6 +39,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -75,7 +77,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 @Composable
-fun DatabaseViewerScreen(navController: NavController) {
+fun DatabaseViewerScreen(
+    navController: NavController,
+    isSplitScreen: Boolean = false,
+    onCloseSplitScreen: () -> Unit = {},
+    onOpenInfo: (() -> Unit)? = null
+) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val resources = androidx.compose.ui.platform.LocalResources.current
     val uiStyle = LocalGeoTowerUiStyle.current
@@ -104,7 +111,9 @@ fun DatabaseViewerScreen(navController: NavController) {
     val isSuggestionMenuExpanded =
         searchSuggestions.isNotEmpty() && dismissedSuggestionQuery != normalizedSearchQuery
 
-    BackHandler(enabled = !safeBack.isLocked) { safeBack.navigateBack() }
+    BackHandler(enabled = isSplitScreen || !safeBack.isLocked) {
+        if (isSplitScreen) onCloseSplitScreen() else safeBack.navigateBack()
+    }
 
     LaunchedEffect(selectedDatabase) {
         isLoadingTables = true
@@ -159,13 +168,14 @@ fun DatabaseViewerScreen(navController: NavController) {
 
     Scaffold(
         containerColor = uiStyle.backgroundColor,
+        contentWindowInsets = if (isSplitScreen) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
         topBar = {
             GeoTowerBackTopBar(
                 title = stringResource(R.string.database_viewer_title),
-                onBack = { safeBack.navigateBack() },
-                backEnabled = !safeBack.isLocked,
+                onBack = { if (isSplitScreen) onCloseSplitScreen() else safeBack.navigateBack() },
+                backEnabled = isSplitScreen || !safeBack.isLocked,
                 actions = {
-                    IconButton(onClick = { navController.navigate("database_viewer_info") }) {
+                    IconButton(onClick = { onOpenInfo?.invoke() ?: navController.navigate("database_viewer_info") }) {
                         Icon(
                             Icons.Outlined.Info,
                             contentDescription = stringResource(R.string.database_viewer_info_title),

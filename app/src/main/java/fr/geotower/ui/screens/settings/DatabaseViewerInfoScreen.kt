@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -26,6 +27,7 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -59,7 +61,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 @Composable
-fun DatabaseViewerInfoScreen(navController: NavController) {
+fun DatabaseViewerInfoScreen(
+    navController: NavController,
+    isSplitScreen: Boolean = false,
+    onCloseSplitScreen: () -> Unit = {}
+) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val uiStyle = LocalGeoTowerUiStyle.current
     val sizing = uiStyle.sizing
@@ -76,7 +82,9 @@ fun DatabaseViewerInfoScreen(navController: NavController) {
     val resources = androidx.compose.ui.platform.LocalResources.current
     val language = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]?.language.orEmpty()
 
-    BackHandler(enabled = !safeBack.isLocked) { safeBack.navigateBack() }
+    BackHandler(enabled = isSplitScreen || !safeBack.isLocked) {
+        if (isSplitScreen) onCloseSplitScreen() else safeBack.navigateBack()
+    }
 
     LaunchedEffect(selectedDatabase) {
         isLoadingTables = true
@@ -128,11 +136,12 @@ fun DatabaseViewerInfoScreen(navController: NavController) {
 
     Scaffold(
         containerColor = uiStyle.backgroundColor,
+        contentWindowInsets = if (isSplitScreen) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
         topBar = {
             GeoTowerBackTopBar(
                 title = stringResource(R.string.database_viewer_info_title),
-                onBack = { safeBack.navigateBack() },
-                backEnabled = !safeBack.isLocked,
+                onBack = { if (isSplitScreen) onCloseSplitScreen() else safeBack.navigateBack() },
+                backEnabled = isSplitScreen || !safeBack.isLocked,
             )
         },
     ) { padding ->

@@ -77,6 +77,32 @@ class OutageLocalConfigTest {
     }
 
     @Test
+    fun breakdownAndCountDeduplicateByOperatorAndSite() {
+        val prefs = FakePrefs()
+        val config = OutageLocalConfig(prefs)
+
+        config.recordGeneration(
+            atMillis = 1_700_000_000_000L,
+            sites = listOf(
+                site("123456", "Orange").copy(voix2g = "HS"),
+                site("123456", "Orange").copy(voix3g = "HS"),
+                site("123456", "Orange").copy(voix4g = "HS"),
+                // Même site ANFR mais autre opérateur : doit compter séparément.
+                site("123456", "SFR").copy(voix4g = "HS"),
+                // Sans idAnfr : dédupliqué par coordonnées arrondies.
+                site("", "Free Mobile").copy(latitude = 48.850001, longitude = 2.350001),
+                site("", "Free Mobile").copy(latitude = 48.850002, longitude = 2.350002),
+            ),
+        )
+
+        assertEquals(3, config.lastGeneratedCount)
+        assertEquals(
+            listOf("Orange" to 1, "SFR" to 1, "Free Mobile" to 1),
+            config.lastBreakdown,
+        )
+    }
+
+    @Test
     fun corruptedBreakdownLinesAreIgnored() {
         val prefs = FakePrefs(OutageLocalConfig.KEY_LAST_BREAKDOWN to "Orange\t42\nn'importe quoi\nSFR\tabc\n\n")
         val config = OutageLocalConfig(prefs)

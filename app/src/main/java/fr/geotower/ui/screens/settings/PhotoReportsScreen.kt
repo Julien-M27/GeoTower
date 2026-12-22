@@ -168,7 +168,9 @@ fun PhotoReportsShortcut(
 @Composable
 fun PhotoReportsScreen(
     navController: NavController,
-    repository: AnfrRepository? = null
+    repository: AnfrRepository? = null,
+    isSplitScreen: Boolean = false,
+    onCloseSplitScreen: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -202,11 +204,13 @@ fun PhotoReportsScreen(
     var showClearDialog by rememberSaveable { mutableStateOf(false) }
     var reloadTick by remember { mutableStateOf(0) }
 
-    BackHandler(enabled = !safeBackNavigation.isLocked) {
+    BackHandler(enabled = isSplitScreen || !safeBackNavigation.isLocked) {
         if (showSettingsSheet) {
             showSettingsSheet = false
         } else if (isSelectionMode) {
             selectedIds = emptyList()
+        } else if (isSplitScreen) {
+            onCloseSplitScreen()
         } else {
             safeBackNavigation.navigateBack()
         }
@@ -276,8 +280,8 @@ fun PhotoReportsScreen(
             } else {
                 GeoTowerBackTopBar(
                     title = stringResource(R.string.photo_reports_title),
-                    onBack = { safeBackNavigation.navigateBack() },
-                    backEnabled = !safeBackNavigation.isLocked,
+                    onBack = { if (isSplitScreen) onCloseSplitScreen() else safeBackNavigation.navigateBack() },
+                    backEnabled = isSplitScreen || !safeBackNavigation.isLocked,
                     backgroundColor = uiStyle.backgroundColor,
                     actions = {
                         IconButton(

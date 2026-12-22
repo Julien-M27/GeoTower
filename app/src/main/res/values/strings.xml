@@ -2454,7 +2454,7 @@
     <string name="outage_source_generating">Updating…</string>
     <string name="outage_source_last_generated">Last updated: %1$s</string>
     <string name="outage_source_never">Never updated</string>
-    <string name="outage_source_generated_count">%1$d outages</string>
+    <string name="outage_source_generated_count">%1$d affected sites</string>
     <string name="outage_source_failed">Update failed: %1$s</string>
     <string name="outage_source_db_missing">Database missing: without the ANFR database, outages cannot be matched to sites. Download or generate it from Settings ▸ Data and updates.</string>
     <string name="outage_source_db_invalid">Database unusable: reinstall it from Settings ▸ Data and updates before preparing outages on this device.</string>
@@ -2465,7 +2465,7 @@
     <string name="outage_download_local_copy">Received on this device:\u0020</string>
     <string name="outage_download_no_copy">No copy</string>
     <string name="outage_download_never">Unknown</string>
-    <string name="outage_download_count">%1$d outages stored</string>
+    <string name="outage_download_count">%1$d affected sites stored</string>
     <string name="outage_download_size">Space used: %1$s</string>
     <!-- Network outages: per-technology table, shared by the server and on-device cards -->
     <string name="outage_tech_breakdown_title">Technologies out of service</string>
@@ -3770,4 +3770,6 @@
     <string name="appstrings_release_v2195_adaptive_nav_rail">Adaptive side navigation rail on large screens (left or right) and floating element transparency across navigation bar and controls</string>
     <string name="appstrings_release_v2195_onboarding_profile_and_changes">Profile import step during first launch and improved offline handling and filters on the changes map</string>
     <string name="appstrings_release_v2196_fixes_backup_changes_ui">Fixes for profile backup/import, frequency filtering on the changes map, AR compass and speedtest spacing, and navigation bar taps</string>
+    <string name="appstrings_release_v2197_split_screen_and_nav_rail">Expanded split-screen and side navigation rail support across settings, about, and nearby emitters on large screens</string>
+    <string name="appstrings_release_v2197_outage_dedup_and_clusters">Deduplicated outage site counts per site/operator and improved operator filtering for map clusters</string>
 </resources>

@@ -2444,7 +2444,7 @@
     <string name="outage_source_generating">Mise à jour en cours…</string>
     <string name="outage_source_last_generated">Dernière mise à jour : %1$s</string>
     <string name="outage_source_never">Jamais mis à jour</string>
-    <string name="outage_source_generated_count">%1$d pannes</string>
+    <string name="outage_source_generated_count">%1$d sites en panne</string>
     <string name="outage_source_failed">Échec de la mise à jour : %1$s</string>
     <string name="outage_source_db_missing">Base de données manquante : sans la base ANFR, les pannes ne peuvent pas être rattachées aux sites. Téléchargez-la ou générez-la depuis Réglages ▸ Données et mises à jour.</string>
     <string name="outage_source_db_invalid">Base de données inutilisable : réinstallez-la depuis Réglages ▸ Données et mises à jour avant de préparer les pannes sur cet appareil.</string>
@@ -2455,7 +2455,7 @@
     <string name="outage_download_local_copy">Reçu sur l\'appareil :\u0020</string>
     <string name="outage_download_no_copy">Aucune copie</string>
     <string name="outage_download_never">Inconnue</string>
-    <string name="outage_download_count">%1$d pannes enregistrées</string>
+    <string name="outage_download_count">%1$d sites en panne enregistrés</string>
     <string name="outage_download_size">Espace occupé : %1$s</string>
     <string name="outage_tech_breakdown_title">Technologies hors service</string>
     <string name="outage_tech_breakdown_total">Total</string>
@@ -3759,4 +3759,6 @@
     <string name="appstrings_release_v2195_adaptive_nav_rail">Barre de navigation latérale adaptative sur grand écran (gauche ou droite) et réglage de transparence étendu aux éléments flottants</string>
     <string name="appstrings_release_v2195_onboarding_profile_and_changes">Import de profil au premier démarrage et gestion améliorée du mode hors ligne et des filtres sur la carte des changements</string>
     <string name="appstrings_release_v2196_fixes_backup_changes_ui">Correctifs sur la sauvegarde des profils, le filtrage par fréquence des changements, l\'espacement boussole AR / speedtests et la barre de navigation</string>
+    <string name="appstrings_release_v2197_split_screen_and_nav_rail">Extension de l\'écran scindé et de la barre de navigation latérale aux réglages, à propos et émetteurs à proximité sur grand écran</string>
+    <string name="appstrings_release_v2197_outage_dedup_and_clusters">Déduplication des compteurs de sites en panne par site/opérateur et amélioration du filtrage des opérateurs sur les clusters</string>
 </resources>

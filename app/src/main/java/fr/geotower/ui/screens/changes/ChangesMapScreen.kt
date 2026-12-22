@@ -1102,6 +1102,17 @@ fun ChangesMapScreen(
                         selectedPoint = null
                         sheetHeightPx = 0
                         savedSelectedSupportId = null
+                        savedLat = pt.latitude
+                        savedLon = pt.longitude
+                        if (useMapLibre) {
+                            mapLibreMapRef?.animateCamera(
+                                org.maplibre.android.camera.CameraUpdateFactory.newLatLng(
+                                    org.maplibre.android.geometry.LatLng(pt.latitude, pt.longitude)
+                                )
+                            )
+                        } else {
+                            mapViewRef?.controller?.animateTo(GeoPoint(pt.latitude, pt.longitude))
+                        }
                     },
                     onOpenSupportDetail = { supId ->
                         savedLat = pt.latitude

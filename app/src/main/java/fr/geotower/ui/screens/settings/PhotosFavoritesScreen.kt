@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -44,6 +45,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -138,7 +140,9 @@ private data class FavoriteSiteGroup(
 @Composable
 fun PhotosFavoritesScreen(
     navController: NavController,
-    repository: AnfrRepository
+    repository: AnfrRepository,
+    isSplitScreen: Boolean = false,
+    onCloseSplitScreen: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
@@ -158,8 +162,8 @@ fun PhotosFavoritesScreen(
     var viewerState by remember { mutableStateOf<Triple<List<CommunityPhoto>, Int, String>?>(null) }
     var pendingRemoval by remember { mutableStateOf<FavoritePhotoUi?>(null) }
 
-    BackHandler(enabled = !safeBackNavigation.isLocked) {
-        safeBackNavigation.navigateBack()
+    BackHandler(enabled = isSplitScreen || !safeBackNavigation.isLocked) {
+        if (isSplitScreen) onCloseSplitScreen() else safeBackNavigation.navigateBack()
     }
 
     LaunchedEffect(reloadTick) {
@@ -171,11 +175,12 @@ fun PhotosFavoritesScreen(
 
     Scaffold(
         containerColor = uiStyle.backgroundColor,
+        contentWindowInsets = if (isSplitScreen) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
         topBar = {
             GeoTowerBackTopBar(
                 title = stringResource(R.string.photos_favorites_title),
-                onBack = { safeBackNavigation.navigateBack() },
-                backEnabled = !safeBackNavigation.isLocked,
+                onBack = { if (isSplitScreen) onCloseSplitScreen() else safeBackNavigation.navigateBack() },
+                backEnabled = isSplitScreen || !safeBackNavigation.isLocked,
                 actionsWidth = 56.dp,
                 actions = {
                     IconButton(

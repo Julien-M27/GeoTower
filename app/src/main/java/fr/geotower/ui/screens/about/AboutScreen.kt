@@ -151,6 +151,13 @@ private const val VERSIONS_REFRESH_ID = "about_versions"
 private const val VERSIONS_SECTION = 4
 private const val DEVELOPMENT_SECTION = 5
 
+private enum class AboutSidePane {
+    Diagnostic,
+    Histories,
+    Terms,
+    Changelogs
+}
+
 @Composable
 fun AboutScreen(navController: NavController) {
 
@@ -209,6 +216,34 @@ fun AboutScreen(navController: NavController) {
     val appLogoDrawingChoice by AppConfig.appLogoDrawingChoice
     val displayLogoResId = AppLogoDrawingResources.resolve(appLogoDrawingChoice, logoResId, isDark)
     val isWideScreen = minOf(configuration.screenWidthDp, configuration.screenHeightDp) >= 600
+    val splitDisplay = AppConfig.splitDisplayEnabled(
+        style = AppConfig.effectiveDisplayStyle(),
+        smallestDimensionDp = minOf(configuration.screenWidthDp, configuration.screenHeightDp)
+    )
+    var activeSidePane by rememberSaveable { mutableStateOf<AboutSidePane?>(null) }
+    val isSidePaneActive = activeSidePane != null && splitDisplay
+    val adaptiveInfoForSplit = fr.geotower.ui.adaptive.LocalGeoTowerAdaptiveInfo.current
+    val preferredLeftFraction = if (adaptiveInfoForSplit.isBookPosture || adaptiveInfoForSplit.isSeparatingFold) {
+        adaptiveInfoForSplit.preferredLeftPaneFraction(0.5f)
+    } else {
+        0.5f
+    }
+    val leftPaneWidthFraction by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (isSidePaneActive) preferredLeftFraction else 1f,
+        animationSpec = tween(durationMillis = 400, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+        label = "about_split_anim"
+    )
+    LaunchedEffect(splitDisplay) {
+        if (!splitDisplay) activeSidePane = null
+    }
+    val openSidePane: (AboutSidePane, String) -> Unit = { pane, route ->
+        if (splitDisplay) {
+            activeSidePane = pane
+        } else {
+            navController.navigate(route)
+        }
+    }
+    val openDiagnostic: () -> Unit = { openSidePane(AboutSidePane.Diagnostic, "diagnostic") }
 
     // Parties retirées depuis « Personnalisation des pages » : elles quittent la page ET son menu
     // latéral, sinon on proposerait d'aller à une section qui n'existe plus.
@@ -254,7 +289,7 @@ fun AboutScreen(navController: NavController) {
     }
 
     // Un cran par appui sur « retour » : refermer la partie ouverte (téléphone), puis quitter.
-    BackHandler(enabled = phoneOpenedSection != null || !safeBackNavigation.isLocked) {
+    BackHandler(enabled = !isSidePaneActive && (phoneOpenedSection != null || !safeBackNavigation.isLocked)) {
         if (phoneOpenedSection != null) openPhoneSection(null) else safeBackNavigation.navigateBack()
     }
 
@@ -384,10 +419,13 @@ fun AboutScreen(navController: NavController) {
             }
         }
     ) { innerPadding ->
+        Row(modifier = Modifier.fillMaxSize()) {
+            Box(modifier = Modifier.fillMaxWidth(leftPaneWidthFraction).fillMaxHeight()) {
         // 🚀 NOUVEL AFFICHAGE QUI UTILISE LE COMPOSANT COMMUN
         fr.geotower.ui.components.ResponsiveDualPaneLayout(
             // 🚨 CORRECTION 1 : Seulement le topPadding pour passer sous la barre
             modifier = Modifier.padding(top = innerPadding.calculateTopPadding()),
+            isSidebarAllowed = !isSidePaneActive,
             // ✅ AJOUT : onCloseSidebar
             sidebar = { width, onCloseSidebar ->
                 // Même garde que dans les Réglages : la colonne défile, sinon les dernières entrées
@@ -507,7 +545,7 @@ fun AboutScreen(navController: NavController) {
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             AnimatedVisibility(
-                                visible = !isSidebarVisible,
+                                visible = !isSidebarVisible && !isSidePaneActive,
                                 enter = fadeIn(animationSpec = tween(300)) + expandHorizontally(),
                                 exit = fadeOut(animationSpec = tween(200)) + shrinkHorizontally()
                             ) {
@@ -516,6 +554,24 @@ fun AboutScreen(navController: NavController) {
                                     modifier = Modifier.padding(start = sizing.spacing(8.dp))
                                 ) {
                                     Icon(Icons.Default.Menu, contentDescription = stringResource(R.string.appstrings_open_menu), tint = MaterialTheme.colorScheme.onSurface)
+                                }
+                            }
+
+                            AnimatedVisibility(
+                                visible = isSidePaneActive,
+                                enter = fadeIn(animationSpec = tween(300)) + expandHorizontally(),
+                                exit = fadeOut(animationSpec = tween(200)) + shrinkHorizontally()
+                            ) {
+                                IconButton(
+                                    onClick = { safeBackNavigation.navigateBack() },
+                                    enabled = !safeBackNavigation.isLocked,
+                                    modifier = Modifier.padding(start = sizing.spacing(8.dp))
+                                ) {
+                                    Icon(
+                                        Icons.AutoMirrored.Filled.ArrowBack,
+                                        contentDescription = stringResource(R.string.appstrings_back),
+                                        tint = MaterialTheme.colorScheme.onSurface
+                                    )
                                 }
                             }
 
@@ -583,16 +639,16 @@ fun AboutScreen(navController: NavController) {
                                     visibleSections = visibleSections,
                                     sectionModifiers = sectionAnchorModifiers,
                                     onOpenHistories = {
-                                        navController.navigate("histories")
+                                        openSidePane(AboutSidePane.Histories, "histories")
                                     },
                                     onOpenDiagnostic = {
-                                        navController.navigate("diagnostic")
+                                        openDiagnostic()
                                     },
                                     onOpenTerms = {
-                                        navController.navigate("terms")
+                                        openSidePane(AboutSidePane.Terms, "terms")
                                     },
                                     onOpenChangelogs = {
-                                        navController.navigate("changelogs")
+                                        openSidePane(AboutSidePane.Changelogs, "changelogs")
                                     }
                                 )
                                 Spacer(modifier = Modifier.height(sizing.spacing(60.dp)))
@@ -607,10 +663,10 @@ fun AboutScreen(navController: NavController) {
                                         logoResId = displayLogoResId,
                                         cardShape = cardShape,
                                         bubbleColor = bubbleBaseColor,
-                                        onOpenHistories = { navController.navigate("histories") },
-                                        onOpenDiagnostic = { navController.navigate("diagnostic") },
-                                        onOpenTerms = { navController.navigate("terms") },
-                                        onOpenChangelogs = { navController.navigate("changelogs") }
+                                        onOpenHistories = { openSidePane(AboutSidePane.Histories, "histories") },
+                                        onOpenDiagnostic = { openDiagnostic() },
+                                        onOpenTerms = { openSidePane(AboutSidePane.Terms, "terms") },
+                                        onOpenChangelogs = { openSidePane(AboutSidePane.Changelogs, "changelogs") }
                                     )
                                 }
                             }
@@ -636,10 +692,10 @@ fun AboutScreen(navController: NavController) {
                                         logoResId = displayLogoResId,
                                         cardShape = cardShape,
                                         bubbleColor = bubbleBaseColor,
-                                        onOpenHistories = { navController.navigate("histories") },
-                                        onOpenDiagnostic = { navController.navigate("diagnostic") },
-                                        onOpenTerms = { navController.navigate("terms") },
-                                        onOpenChangelogs = { navController.navigate("changelogs") }
+                                        onOpenHistories = { openSidePane(AboutSidePane.Histories, "histories") },
+                                        onOpenDiagnostic = { openDiagnostic() },
+                                        onOpenTerms = { openSidePane(AboutSidePane.Terms, "terms") },
+                                        onOpenChangelogs = { openSidePane(AboutSidePane.Changelogs, "changelogs") }
                                     )
                                 }
                                 Spacer(modifier = Modifier.height(sizing.spacing(60.dp)))
@@ -652,6 +708,38 @@ fun AboutScreen(navController: NavController) {
                 }
             }
         )
+            }
+            fr.geotower.ui.screens.emitters.AnimatedSplitPane(visible = isSidePaneActive) {
+                Box(modifier = Modifier.fillMaxSize().padding(top = innerPadding.calculateTopPadding())) {
+                    when (activeSidePane) {
+                        AboutSidePane.Diagnostic -> fr.geotower.ui.screens.diagnostic.DiagnosticScreen(
+                            navController = navController,
+                            isSplitScreen = true,
+                            onCloseSplitScreen = { activeSidePane = null }
+                        )
+                        AboutSidePane.Histories -> fr.geotower.ui.screens.settings.HistoriesScreen(
+                            onNavigateBack = { activeSidePane = null },
+                            onOpenPhotoUploadHistory = { navController.navigate("photo_upload_history") },
+                            onOpenPhotoReports = { navController.navigate("photo_reports") },
+                            onOpenShareHistory = { navController.navigate("share_history") },
+                            onOpenNotificationHistory = { navController.navigate("notification_history") },
+                            onOpenTripHistory = { navController.navigate("trip_history") }
+                        )
+                        AboutSidePane.Terms -> fr.geotower.ui.screens.terms.TermsScreen(
+                            navController = navController,
+                            isSplitScreen = true,
+                            onCloseSplitScreen = { activeSidePane = null }
+                        )
+                        AboutSidePane.Changelogs -> ChangelogHistoryScreen(
+                            navController = navController,
+                            isSplitScreen = true,
+                            onCloseSplitScreen = { activeSidePane = null }
+                        )
+                        null -> Unit
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -1124,6 +1212,9 @@ fun SectionVersions(
     // fois, celle de la source réellement utilisée.
     var hsLocalGeneratedAt by remember { mutableLongStateOf(0L) }
     var hsServerGeneratedAt by remember { mutableLongStateOf(0L) }
+    var hsCount by remember { mutableIntStateOf(-1) }
+    var hsBreakdown by remember { mutableStateOf<List<Pair<String, Int>>>(emptyList()) }
+    var hsTechBreakdown by remember { mutableStateOf<List<fr.geotower.data.outages.OutageTechRow>>(emptyList()) }
     var hsRefreshTick by remember { mutableIntStateOf(0) }
     // Base EN LIGNE : ses métadonnées sont affichées même lorsqu'une base locale fournit les
     // données à l'application. `liveDbInUse` décrit la source active, tandis que `liveDbDataset`
@@ -1378,6 +1469,9 @@ fun SectionVersions(
             hsDate = state.serverDate
             hsLocalGeneratedAt = state.localGeneratedAtMillis
             hsServerGeneratedAt = state.serverGeneratedAtMillis
+            hsCount = state.count
+            hsBreakdown = state.breakdown
+            hsTechBreakdown = state.techBreakdown
         }
     }
 
@@ -1515,6 +1609,15 @@ fun SectionVersions(
     )
 
     Spacer(modifier = Modifier.height(sizing.spacing(12.dp)))
+    OutagesVersionsCard(
+        cardShape = cardShape,
+        cardColor = cardColor,
+        count = hsCount,
+        breakdown = hsBreakdown,
+        techBreakdown = hsTechBreakdown
+    )
+
+    Spacer(modifier = Modifier.height(sizing.spacing(12.dp)))
 
     Surface(
         onClick = { AppDistribution.openUpdateLink(context, uriHandler) },
@@ -1642,15 +1745,32 @@ private fun LiveDatabaseVersionsCard(
                     }
                     add(
                         (if (isCanada) stringResource(R.string.db_source_monthly_canada) else stringResource(R.string.appstrings_version_monthly_label)) to
-                            LocalizedDateLabels.formatMonthlyVersion(
-                                context,
-                                (if (isCanada) {
-                                    dataset.dateMajAnfr?.takeIf { it.isNotBlank() && it != "Inconnue" }
-                                        ?: dataset.zipVersion
+                            run {
+                                if (isCanada) {
+                                    val candidate = dataset.dateMajAnfr?.takeIf { it.isNotBlank() && it != "Inconnue" }
+                                    val formattedCandidate = candidate?.let { LocalizedDateLabels.formatMonthlyVersion(context, it) }
+                                    if (!formattedCandidate.isNullOrBlank()) {
+                                        formattedCandidate
+                                    } else {
+                                        val zipRaw = dataset.zipVersion?.takeIf { it.isNotBlank() }
+                                        val formattedZip = zipRaw?.let { LocalizedDateLabels.formatMonthlyVersion(context, it) }
+                                        if (formattedZip != null && formattedZip != zipRaw) {
+                                            formattedZip
+                                        } else {
+                                            val fallbackDate = dataset.offlineDbVersion?.takeIf { it.isNotBlank() }
+                                                ?: dataset.generatedAt?.takeIf { it.isNotBlank() }
+                                            fallbackDate?.let { LocalizedDateLabels.formatMonthlyVersion(context, it) }
+                                                ?: zipRaw
+                                                ?: "-"
+                                        }
+                                    }
                                 } else {
-                                    dataset.zipVersion
-                                })?.takeIf { it.isNotBlank() } ?: "-"
-                            )
+                                    LocalizedDateLabels.formatMonthlyVersion(
+                                        context,
+                                        dataset.zipVersion?.takeIf { it.isNotBlank() } ?: "-"
+                                    )
+                                }
+                            }
                     )
                     // Ligne absente, et non vide, quand le serveur ne publie pas la version
                     // trimestrielle : la donnée ARCEP (zones blanches, NIDT) est bien servie par la
@@ -1878,10 +1998,69 @@ private fun readQuarterlyDataVersion(db: SQLiteDatabase): String {
  * Ligne « sites HS » : date de la donnée serveur, plus l'horodatage de génération de chaque source
  * (0 pour celle qui n'est pas utilisée).
  */
+@Composable
+private fun OutagesVersionsCard(
+    cardShape: Shape,
+    cardColor: Color,
+    count: Int,
+    breakdown: List<Pair<String, Int>>,
+    techBreakdown: List<fr.geotower.data.outages.OutageTechRow>
+) {
+    val sizing = LocalGeoTowerUiStyle.current.sizing
+    Card(
+        colors = CardDefaults.cardColors(containerColor = cardColor),
+        shape = cardShape,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(horizontal = sizing.spacing(16.dp), vertical = sizing.spacing(12.dp))) {
+            Text(
+                text = "${stringResource(R.string.outage_download_title)} (France)",
+                style = sizing.textStyle(MaterialTheme.typography.titleSmall),
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Spacer(modifier = Modifier.height(sizing.spacing(8.dp)))
+            if (count >= 0) {
+                Text(
+                    text = stringResource(R.string.outage_download_count, count),
+                    style = sizing.textStyle(MaterialTheme.typography.bodyMedium),
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                if (breakdown.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(sizing.spacing(8.dp)))
+                    breakdown.forEachIndexed { index, (operateur, nombre) ->
+                        VersionLine(operateur, nombre.toString())
+                        if (index < breakdown.lastIndex) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(vertical = sizing.spacing(2.dp)),
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                            )
+                        }
+                    }
+                }
+                fr.geotower.ui.components.OutageTechBreakdownTable(
+                    rows = techBreakdown,
+                    modifier = Modifier.padding(top = sizing.spacing(12.dp))
+                )
+            } else {
+                Text(
+                    text = "-",
+                    style = sizing.textStyle(MaterialTheme.typography.bodyMedium),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
 private data class SitesHsState(
     val serverDate: String,
     val serverGeneratedAtMillis: Long,
-    val localGeneratedAtMillis: Long
+    val localGeneratedAtMillis: Long,
+    val count: Int = -1,
+    val breakdown: List<Pair<String, Int>> = emptyList(),
+    val techBreakdown: List<fr.geotower.data.outages.OutageTechRow> = emptyList()
 )
 
 /**
@@ -1894,10 +2073,16 @@ private fun readSitesHsState(context: Context): SitesHsState {
     val config = OutageLocalConfig(prefs)
     val generatedLocally = AppConfig.outagesLocal()
     val sourceMode = AppConfig.outageSourceMode.value
+    val count = if (generatedLocally) config.getLastGeneratedCount(sourceMode) else OutageServerInfo.count(prefs, sourceMode)
+    val breakdown = if (generatedLocally) config.getLastBreakdown(sourceMode) else OutageServerInfo.breakdown(prefs, sourceMode)
+    val techBreakdown = if (generatedLocally) config.getLastTechBreakdown(sourceMode) else OutageServerInfo.techBreakdown(prefs, sourceMode)
     return SitesHsState(
         serverDate = OutageServerInfo.lastUpdate(prefs, sourceMode),
         serverGeneratedAtMillis = if (generatedLocally) 0L else OutageServerInfo.generatedAtMillis(prefs, sourceMode),
-        localGeneratedAtMillis = if (generatedLocally) config.getLastGeneratedAtMillis(sourceMode) else 0L
+        localGeneratedAtMillis = if (generatedLocally) config.getLastGeneratedAtMillis(sourceMode) else 0L,
+        count = count,
+        breakdown = breakdown,
+        techBreakdown = techBreakdown
     )
 }
 

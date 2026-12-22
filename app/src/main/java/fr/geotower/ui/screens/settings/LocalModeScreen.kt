@@ -3,11 +3,13 @@ package fr.geotower.ui.screens.settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -46,23 +48,28 @@ import fr.geotower.ui.theme.LocalGeoTowerUiStyle
 fun LocalModeScreen(
     navController: NavController,
     repository: AnfrRepository,
+    isSplitScreen: Boolean = false,
+    onCloseSplitScreen: () -> Unit = {}
 ) {
     val uiStyle = LocalGeoTowerUiStyle.current
     val sizing = uiStyle.sizing
     val useOneUi = uiStyle.useOneUi
     val safeBack = rememberSafeBackNavigation(navController, fallbackRoute = "settings")
 
-    BackHandler(enabled = !safeBack.isLocked) { safeBack.navigateBack() }
+    BackHandler(enabled = isSplitScreen || !safeBack.isLocked) {
+        if (isSplitScreen) onCloseSplitScreen() else safeBack.navigateBack()
+    }
 
     val scrollState = rememberScrollState()
 
     Scaffold(
         containerColor = uiStyle.backgroundColor,
+        contentWindowInsets = if (isSplitScreen) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
         topBar = {
             GeoTowerBackTopBar(
                 title = stringResource(R.string.local_mode_settings_title),
-                onBack = { safeBack.navigateBack() },
-                backEnabled = !safeBack.isLocked,
+                onBack = { if (isSplitScreen) onCloseSplitScreen() else safeBack.navigateBack() },
+                backEnabled = isSplitScreen || !safeBack.isLocked,
             )
         },
     ) { padding ->

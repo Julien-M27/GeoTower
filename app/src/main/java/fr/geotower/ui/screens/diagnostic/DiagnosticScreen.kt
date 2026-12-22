@@ -41,11 +41,11 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -86,6 +86,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -184,7 +185,11 @@ private const val SCAN_SPIN_PERIOD_MS = 1300
 private const val SCAN_PULSE_PERIOD_MS = 900
 
 @Composable
-fun DiagnosticScreen(navController: NavController) {
+fun DiagnosticScreen(
+    navController: NavController,
+    isSplitScreen: Boolean = false,
+    onCloseSplitScreen: () -> Unit = {}
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val safeBackNavigation = rememberSafeBackNavigation(navController, fallbackRoute = "settings")
@@ -316,8 +321,8 @@ fun DiagnosticScreen(navController: NavController) {
         }
     }
 
-    BackHandler(enabled = !safeBackNavigation.isLocked) {
-        safeBackNavigation.navigateBack()
+    BackHandler(enabled = isSplitScreen || !safeBackNavigation.isLocked) {
+        if (isSplitScreen) onCloseSplitScreen() else safeBackNavigation.navigateBack()
     }
 
     LaunchedEffect(liveFallbackEnabled) {
@@ -326,11 +331,12 @@ fun DiagnosticScreen(navController: NavController) {
 
     Scaffold(
         containerColor = uiStyle.backgroundColor,
+        contentWindowInsets = if (isSplitScreen) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
         topBar = {
             GeoTowerBackTopBar(
                 title = stringResource(R.string.appstrings_diagnostic_title),
-                onBack = { safeBackNavigation.navigateBack() },
-                backEnabled = !safeBackNavigation.isLocked,
+                onBack = { if (isSplitScreen) onCloseSplitScreen() else safeBackNavigation.navigateBack() },
+                backEnabled = isSplitScreen || !safeBackNavigation.isLocked,
                 actionsWidth = 56.dp,
                 actions = {
                     val refreshLabel = stringResource(R.string.appstrings_diagnostic_refresh)
@@ -395,7 +401,7 @@ fun DiagnosticScreen(navController: NavController) {
                         .geoTowerFadingEdge(scrollState, fadeHeight = diagnosticFadeHeight)
                         .pageScrollbar(PageScrollPrefs.DIAGNOSTIC, scrollState)
                         .verticalScroll(scrollState)
-                        .navigationBarsPadding()
+                        .padding(bottom = fr.geotower.ui.components.geoTowerBottomContentPadding())
                         .padding(
                             horizontal = uiStyle.sizing.spacing(18.dp),
                             vertical = uiStyle.sizing.spacing(12.dp)

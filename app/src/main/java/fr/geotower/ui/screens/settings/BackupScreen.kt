@@ -76,7 +76,11 @@ import fr.geotower.utils.LocalizedDateLabels
  * rendre compte.
  */
 @Composable
-fun BackupScreen(navController: NavController) {
+fun BackupScreen(
+    navController: NavController,
+    isSplitScreen: Boolean = false,
+    onCloseSplitScreen: () -> Unit = {}
+) {
     val context = LocalContext.current
     val resources = androidx.compose.ui.platform.LocalResources.current
     val uiStyle = LocalGeoTowerUiStyle.current
@@ -95,7 +99,9 @@ fun BackupScreen(navController: NavController) {
     var importResult by remember { mutableStateOf<BackupImportResult?>(null) }
     var importError by remember { mutableStateOf<String?>(null) }
 
-    BackHandler(enabled = !safeBackNavigation.isLocked) { safeBackNavigation.navigateBack() }
+    BackHandler(enabled = isSplitScreen || !safeBackNavigation.isLocked) {
+        if (isSplitScreen) onCloseSplitScreen() else safeBackNavigation.navigateBack()
+    }
 
     LaunchedEffect(reloadTick) {
         sizes = AppBackupManager.deviceSizes(context)
@@ -142,8 +148,8 @@ fun BackupScreen(navController: NavController) {
         topBar = {
             GeoTowerBackTopBar(
                 title = stringResource(R.string.backup_title),
-                onBack = { safeBackNavigation.navigateBack() },
-                backEnabled = !safeBackNavigation.isLocked
+                onBack = { if (isSplitScreen) onCloseSplitScreen() else safeBackNavigation.navigateBack() },
+                backEnabled = isSplitScreen || !safeBackNavigation.isLocked
             )
         }
     ) { innerPadding ->

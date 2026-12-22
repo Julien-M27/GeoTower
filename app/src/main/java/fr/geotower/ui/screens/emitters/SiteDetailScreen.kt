@@ -294,6 +294,7 @@ fun SiteDetailScreen(
     onOpenElevationProfile: ((String) -> Unit)? = null,
     onOpenThroughputCalculator: ((String) -> Unit)? = null,
     onOpenTheoreticalCoverage: ((String) -> Unit)? = null,
+    onOpenFrequencyReference: (() -> Unit)? = null,
     // Mode « inséré » (accordéon de la fiche support en mode simplifié) : l'écran perd sa barre
     // de titre, son fil d'Ariane, son tiré-pour-rafraîchir et surtout son propre défilement —
     // deux défilements verticaux imbriqués font mesurer le contenu avec une hauteur infinie.
@@ -687,6 +688,11 @@ fun SiteDetailScreen(
     val openTheoreticalCoverage = onOpenTheoreticalCoverage ?: { id: String ->
         if (canUseTheoreticalCoverage) {
             navController.navigate("theoretical_coverage/$id")
+        }
+    }
+    val openFrequencyReference = onOpenFrequencyReference ?: {
+        navController.navigate(FREQUENCY_REFERENCE_ROUTE) {
+            launchSingleTop = true
         }
     }
     fun openSiteSpeedtests(site: LocalisationEntity, sitePhysique: PhysiqueEntity?) {
@@ -2082,11 +2088,7 @@ fun SiteDetailScreen(
                                     blockShape = blockShape,
                                     applyMapFilters = applyMapFilters,
                                     showAntennaTypeTable = true,
-                                    onOpenFrequencyReference = {
-                                        navController.navigate(FREQUENCY_REFERENCE_ROUTE) {
-                                            launchSingleTop = true
-                                        }
-                                    }
+                                    onOpenFrequencyReference = { openFrequencyReference() }
                                 )
                             }
                             caIsedDetails?.let { caDetails ->

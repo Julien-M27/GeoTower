@@ -108,16 +108,21 @@ import fr.geotower.ui.components.SecureScreenEffect
 import fr.geotower.ui.components.rememberSafeClick
 import fr.geotower.ui.navigation.ROOT_FALLBACK_ROUTE
 import fr.geotower.ui.navigation.rememberSafeBackNavigation
+import fr.geotower.ui.screens.map.ActiveMapFiltersBanner
+import fr.geotower.ui.screens.map.ActiveMapFiltersDialog
 import fr.geotower.ui.screens.map.FilterToggleButton
 import fr.geotower.ui.screens.map.FreqRow
+import fr.geotower.ui.screens.map.OperatorFilterGroup
 import fr.geotower.ui.screens.map.ProjectFilterColor
 import fr.geotower.ui.screens.map.SectionTitle
 import fr.geotower.ui.screens.map.SelectableButton
+import fr.geotower.ui.screens.map.buildActiveMapFilterSummary
 import fr.geotower.ui.screens.map.extractExplicitOperatorQuery
 import fr.geotower.ui.screens.map.parseOperatorSearchKeys
 import fr.geotower.ui.screens.map.suggestOperatorsForExplicitQuery
 import fr.geotower.ui.screens.settings.NearbySettingsSheet
 import fr.geotower.utils.OperatorColorSpec
+import fr.geotower.utils.OperatorZones
 import fr.geotower.ui.theme.LocalGeoTowerUiStyle
 import fr.geotower.utils.AnfrDisplayText
 import fr.geotower.utils.AppConfig
@@ -126,6 +131,8 @@ import fr.geotower.utils.FrequencyFilterSelection
 import fr.geotower.utils.LocationHelper
 import fr.geotower.ui.components.rememberLocationFixAction
 import fr.geotower.utils.LocationReadiness
+import fr.geotower.utils.MapFilterDefaults
+import fr.geotower.utils.MobileTechnologyOnly
 import fr.geotower.utils.OperatorColors
 import fr.geotower.utils.locationReadiness
 import fr.geotower.utils.openAppLocationSettings
@@ -347,6 +354,8 @@ fun NearEmittersScreen(
     var showNearbySites by remember { mutableStateOf(prefs.getBoolean("show_nearby_sites", true)) }
     var nearbyOrder by remember { mutableStateOf(prefs.getString("nearby_order", "search,sites")!!.split(",")) }
     var showNearbyFrequencyFiltersSheet by remember { mutableStateOf(false) }
+    var showActiveFiltersDialog by remember { mutableStateOf(false) }
+    var activeFilterDefaultsVersion by remember { mutableIntStateOf(0) }
     var showNearbySettingsSheet by remember { mutableStateOf(false) }
     val frequencyFiltersSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     val settingsSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -357,12 +366,74 @@ fun NearEmittersScreen(
     val nearbyFrequencyFilter = FrequencyFilterSelection.fromMapConfig()
     val isZbNearbySearch = currentSearchSpec.field == NearbySearchField.Zb
 
-    // Filtres « Affichage des sites » partagés avec la carte (zone blanche, hors service, souterrains)
+    // Filtres partagés avec la carte (opérateurs, technos/fréquences, statut, zone blanche, souterrains)
+    val selectedOperatorKeys by AppConfig.selectedOperatorKeys
     val showSitesInService by AppConfig.showSitesInService
     val showSitesOutOfService by AppConfig.showSitesOutOfService
     val showProjectSites by AppConfig.showProjectSites
     val showOnlyZbSites by AppConfig.showOnlyZbSites
     val hideUndergroundSites by AppConfig.hideUndergroundSites
+
+    val resources = androidx.compose.ui.platform.LocalResources.current
+    val txtOperatorsTitle = stringResource(R.string.appstrings_operators_title)
+    val txtTechnologiesTitle = stringResource(R.string.appstrings_technologies_title)
+    val txtTechnologyOnlyTitle = stringResource(R.string.appstrings_map_technology_only_title)
+    val technologyOnlyLabels = mapOf(
+        MobileTechnologyOnly.NONE to stringResource(R.string.appstrings_map_technology_only_none),
+        MobileTechnologyOnly.TWO_G to stringResource(R.string.appstrings_map_technology_only_2g),
+        MobileTechnologyOnly.THREE_G to stringResource(R.string.appstrings_map_technology_only_3g),
+        MobileTechnologyOnly.FOUR_G to stringResource(R.string.appstrings_map_technology_only_4g),
+        MobileTechnologyOnly.FIVE_G to stringResource(R.string.appstrings_map_technology_only_5g)
+    )
+    val txtFrequenciesTitle = stringResource(R.string.appstrings_frequencies_title)
+    val txtSiteDisplayTitle = stringResource(R.string.appstrings_site_display_title)
+    val txtInService = stringResource(R.string.appstrings_sites_in_service_label)
+    val txtOutOfService = stringResource(R.string.appstrings_sites_out_of_service_label)
+    val txtProjectSites = stringResource(R.string.appstrings_sites_project_label)
+    val txtHideUndergroundSites = stringResource(R.string.appstrings_hide_underground_sites_label)
+    val txtOnlyZbSites = stringResource(R.string.appstrings_show_only_zb_sites_label)
+    val txtNoActiveFilterValue = stringResource(R.string.appstrings_map_active_filters_none)
+    val activeFilterReference = remember(activeFilterDefaultsVersion) {
+        MapFilterDefaults.reference(prefs)
+    }
+    val activeFilterSummary = buildActiveMapFilterSummary(
+        selectedOperatorKeys = selectedOperatorKeys,
+        frequencyFilter = nearbyFrequencyFilter,
+        reference = activeFilterReference,
+        showSitesInService = showSitesInService,
+        showSitesOutOfService = showSitesOutOfService,
+        showProjectSites = showProjectSites,
+        hideUndergroundSites = hideUndergroundSites,
+        showOnlyZbSites = showOnlyZbSites,
+        showRadioTv = activeFilterReference.showRadioTv,
+        showRadioBroadcast = activeFilterReference.showRadioBroadcast,
+        showRadioPrivateMobile = activeFilterReference.showRadioPrivateMobile,
+        showRadioFh = activeFilterReference.showRadioFh,
+        showRadioOther = activeFilterReference.showRadioOther,
+        showSignalQuestCoveragePoints = false,
+        selectedSignalQuestCoverageOperatorKeys = activeFilterReference.signalQuestCoverageOperatorKeys,
+        operatorsLabel = txtOperatorsTitle,
+        technologiesLabel = txtTechnologiesTitle,
+        frequenciesLabel = txtFrequenciesTitle,
+        siteDisplayLabel = txtSiteDisplayTitle,
+        radioLabel = "",
+        signalQuestCoverageLabel = "",
+        technologyOnlyLabel = txtTechnologyOnlyTitle,
+        technologyOnlyValueLabel = { technologyOnly -> technologyOnlyLabels.getValue(technologyOnly) },
+        inServiceLabel = txtInService,
+        outOfServiceLabel = txtOutOfService,
+        projectLabel = txtProjectSites,
+        hideUndergroundLabel = txtHideUndergroundSites,
+        onlyZbLabel = txtOnlyZbSites,
+        radioTvLabel = "",
+        radioBroadcastLabel = "",
+        radioPrivateMobileLabel = "",
+        radioFhLabel = "",
+        radioOtherLabel = "",
+        noneLabel = txtNoActiveFilterValue,
+        exceptLabel = { value -> resources.getString(R.string.appstrings_map_active_filters_except, value) },
+        moreLabel = { count -> resources.getString(R.string.appstrings_map_active_filters_more, count) }
+    )
 
     // Base des sites hors service (HS), comme la carte, pour le filtre « En service / Hors service »
     var sitesHs by remember { mutableStateOf<List<SiteHsEntity>>(emptyList()) }
@@ -471,7 +542,6 @@ fun NearEmittersScreen(
         }
     }
 
-    val resources = androidx.compose.ui.platform.LocalResources.current
     LaunchedEffect(activeCountry, nearbySwitchCheckTrigger) {
         val online = withContext(Dispatchers.IO) {
             fr.geotower.data.api.LiveDatabaseStatus.isInUse(context, activeCountry)
@@ -577,7 +647,7 @@ fun NearEmittersScreen(
     // Recherche locale instantanee; les resultats globaux arrivent ensuite depuis un cache separe.
     val filteredSites = remember(
         sites, searchQuery, maxItemsToShow, remoteSearchQuery, remoteSearchSites,
-        showSitesInService, showSitesOutOfService, showProjectSites, showOnlyZbSites, hideUndergroundSites,
+        selectedOperatorKeys, showSitesInService, showSitesOutOfService, showProjectSites, showOnlyZbSites, hideUndergroundSites,
         hsOperatorMap, hiddenSites
     ) {
         val query = searchQuery.trim()
@@ -585,7 +655,7 @@ fun NearEmittersScreen(
         val visibleRemoteSites = remoteSearchSites.applyHiddenSiteOperators(context)
         if (query.isEmpty()) {
             return@remember visibleSites
-                .applyNearbyDisplayFilters(showSitesInService, showSitesOutOfService, showProjectSites, showOnlyZbSites, hideUndergroundSites, hsOperatorMap)
+                .applyNearbyDisplayFilters(selectedOperatorKeys, showSitesInService, showSitesOutOfService, showProjectSites, showOnlyZbSites, hideUndergroundSites, hsOperatorMap)
                 .take(maxItemsToShow)
         }
 
@@ -594,7 +664,7 @@ fun NearEmittersScreen(
         val matchingRemoteSites = if (remoteSearchQuery == query) visibleRemoteSites else emptyList()
         (localMatches + matchingRemoteSites)
             .distinctBy { it.idSupport ?: "${it.id}_${it.latitude}_${it.longitude}" }
-            .applyNearbyDisplayFilters(showSitesInService, showSitesOutOfService, showProjectSites, showOnlyZbSites, hideUndergroundSites, hsOperatorMap)
+            .applyNearbyDisplayFilters(selectedOperatorKeys, showSitesInService, showSitesOutOfService, showProjectSites, showOnlyZbSites, hideUndergroundSites, hsOperatorMap)
             .sortedBy { it.distance }
             .take(maxItemsToShow)
     }
@@ -1058,13 +1128,26 @@ fun NearEmittersScreen(
                                             )
                                         }
                                         Spacer(modifier = Modifier.weight(1f))
-                                        if (filteredSites.isNotEmpty()) {
-                                            IconButton(onClick = { safeClick { showNearbyFrequencyFiltersSheet = true } }) {
+                                        IconButton(onClick = { safeClick { showNearbyFrequencyFiltersSheet = true } }) {
+                                            Box {
                                                 Icon(
                                                     Icons.Default.FilterList,
                                                     contentDescription = stringResource(R.string.appstrings_filter),
-                                                    tint = MaterialTheme.colorScheme.onSurface
+                                                    tint = if (activeFilterSummary != null) {
+                                                        MaterialTheme.colorScheme.primary
+                                                    } else {
+                                                        MaterialTheme.colorScheme.onSurface
+                                                    }
                                                 )
+                                                if (activeFilterSummary != null) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .align(Alignment.TopEnd)
+                                                            .size(8.dp)
+                                                            .clip(CircleShape)
+                                                            .background(MaterialTheme.colorScheme.primary)
+                                                    )
+                                                }
                                             }
                                         }
                                     }
@@ -1073,6 +1156,18 @@ fun NearEmittersScreen(
                         }
                     }
                     "sites" -> {
+                        if (activeFilterSummary != null) {
+                            ActiveMapFiltersBanner(
+                                summary = activeFilterSummary,
+                                onClick = { safeClick { showActiveFiltersDialog = true } },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(
+                                        horizontal = sizing.spacing(16.dp),
+                                        vertical = sizing.spacing(4.dp)
+                                    )
+                            )
+                        }
                         if (showNearbySites) {
                             GeoTowerPullToRefreshBox(
                                 isRefreshing = isRefreshing,
@@ -1243,7 +1338,30 @@ fun NearEmittersScreen(
         NearbyFrequencyFilterSheet(
             prefs = prefs,
             sheetState = frequencyFiltersSheetState,
+            referenceLat = (searchCenter ?: userLocation)?.latitude,
+            referenceLon = (searchCenter ?: userLocation)?.longitude,
             onDismiss = { showNearbyFrequencyFiltersSheet = false }
+        )
+    }
+
+    if (showActiveFiltersDialog && activeFilterSummary != null) {
+        ActiveMapFiltersDialog(
+            summary = activeFilterSummary,
+            onDisable = {
+                MapFilterDefaults.applyReference(
+                    prefs = prefs,
+                    reference = MapFilterDefaults.reference(prefs)
+                )
+                activeFilterDefaultsVersion++
+                showActiveFiltersDialog = false
+            },
+            onMakePermanent = {
+                MapFilterDefaults.persistCurrentAsDefault(prefs)
+                activeFilterDefaultsVersion++
+                showActiveFiltersDialog = false
+            },
+            onDismiss = { showActiveFiltersDialog = false },
+            usePaneScoped = false
         )
     }
 
@@ -1278,14 +1396,21 @@ fun NearEmittersScreen(
     }
 }
 
+private const val PREF_NEARBY_OPERATOR_FILTER_METRO_EXPANDED = "map_operator_filter_metro_expanded"
+private const val PREF_NEARBY_OPERATOR_FILTER_OVERSEAS_EXPANDED = "map_operator_filter_overseas_expanded"
+private const val PREF_NEARBY_OPERATOR_FILTER_CANADA_EXPANDED = "map_operator_filter_canada_expanded"
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun NearbyFrequencyFilterSheet(
     prefs: SharedPreferences,
     sheetState: SheetState,
+    referenceLat: Double?,
+    referenceLon: Double?,
     onDismiss: () -> Unit
 ) {
     val sizing = LocalGeoTowerUiStyle.current.sizing
+    var selectedOperatorKeys by AppConfig.selectedOperatorKeys
     var show2G by AppConfig.showTechno2G
     var show3G by AppConfig.showTechno3G
     var show4G by AppConfig.showTechno4G
@@ -1310,6 +1435,104 @@ private fun NearbyFrequencyFilterSheet(
                 .padding(horizontal = sizing.spacing(24.dp))
                 .padding(bottom = sizing.spacing(48.dp))
         ) {
+            val activeCountry by fr.geotower.data.db.DatabaseCountryStore.activeCountryState
+            val isFranceSelected = activeCountry == fr.geotower.data.db.DatabaseCountry.FR
+
+            SectionTitle(stringResource(R.string.appstrings_operators_title))
+            fun saveOperatorSelection(next: Set<String>) {
+                AppConfig.saveSelectedOperatorKeys(prefs, next)
+                selectedOperatorKeys = AppConfig.selectedOperatorKeys.value
+            }
+            if (isFranceSelected) {
+                val metroOperators = listOfNotNull(
+                    OperatorColors.specForKey(OperatorColors.ORANGE_KEY),
+                    OperatorColors.specForKey(OperatorColors.SFR_KEY),
+                    OperatorColors.specForKey(OperatorColors.BOUYGUES_KEY)?.copy(label = "Bouygues"),
+                    OperatorColors.specForKey(OperatorColors.FREE_KEY)?.copy(label = "Free")
+                )
+                val activeOverseasZone = if (referenceLat != null && referenceLon != null) {
+                    OperatorZones.detectOverseasZone(referenceLat, referenceLon)
+                } else {
+                    null
+                }
+                val overseasGroupedOperators = OperatorZones.overseasGroups.map { group ->
+                    stringResource(group.labelResId) to group.operators()
+                }
+                val defaultOperatorKey = OperatorColors.keyFor(AppConfig.defaultOperator.value)
+                val defaultOperatorIsMetro = metroOperators.any { it.key == defaultOperatorKey }
+                val defaultOperatorIsOverseas = OperatorColors.overseas.any { it.key == defaultOperatorKey }
+                var isCurrentZoneExpanded by remember(activeOverseasZone?.id) {
+                    mutableStateOf(true)
+                }
+                var isMetroExpanded by remember(defaultOperatorKey, activeOverseasZone?.id) {
+                    mutableStateOf(
+                        if (activeOverseasZone != null) false
+                        else prefs.getBoolean(PREF_NEARBY_OPERATOR_FILTER_METRO_EXPANDED, defaultOperatorIsMetro)
+                    )
+                }
+                var isOverseasExpanded by remember(defaultOperatorKey, activeOverseasZone?.id) {
+                    mutableStateOf(
+                        if (activeOverseasZone != null) false
+                        else prefs.getBoolean(PREF_NEARBY_OPERATOR_FILTER_OVERSEAS_EXPANDED, defaultOperatorIsOverseas)
+                    )
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(sizing.spacing(12.dp))) {
+                    if (activeOverseasZone != null) {
+                        OperatorFilterGroup(
+                            title = "${stringResource(activeOverseasZone.labelResId)} · ${stringResource(R.string.operator_zone_current)}",
+                            operators = activeOverseasZone.operators(),
+                            selectedKeys = selectedOperatorKeys,
+                            isExpanded = isCurrentZoneExpanded,
+                            onExpandedChange = { isCurrentZoneExpanded = it },
+                            onSelectionChange = ::saveOperatorSelection
+                        )
+                    }
+                    OperatorFilterGroup(
+                        title = stringResource(R.string.operator_region_metro),
+                        operators = metroOperators,
+                        selectedKeys = selectedOperatorKeys,
+                        isExpanded = isMetroExpanded,
+                        onExpandedChange = {
+                            isMetroExpanded = it
+                            if (activeOverseasZone == null) {
+                                prefs.edit().putBoolean(PREF_NEARBY_OPERATOR_FILTER_METRO_EXPANDED, it).apply()
+                            }
+                        },
+                        onSelectionChange = ::saveOperatorSelection
+                    )
+                    OperatorFilterGroup(
+                        title = stringResource(R.string.operator_region_overseas),
+                        operators = OperatorColors.overseas,
+                        selectedKeys = selectedOperatorKeys,
+                        isExpanded = isOverseasExpanded,
+                        onExpandedChange = {
+                            isOverseasExpanded = it
+                            if (activeOverseasZone == null) {
+                                prefs.edit().putBoolean(PREF_NEARBY_OPERATOR_FILTER_OVERSEAS_EXPANDED, it).apply()
+                            }
+                        },
+                        onSelectionChange = ::saveOperatorSelection,
+                        groupedOperators = overseasGroupedOperators
+                    )
+                }
+            } else {
+                var isCanadaExpanded by remember {
+                    mutableStateOf(prefs.getBoolean(PREF_NEARBY_OPERATOR_FILTER_CANADA_EXPANDED, true))
+                }
+                OperatorFilterGroup(
+                    title = stringResource(R.string.country_name_ca),
+                    operators = OperatorColors.canada,
+                    selectedKeys = selectedOperatorKeys,
+                    isExpanded = isCanadaExpanded,
+                    onExpandedChange = {
+                        isCanadaExpanded = it
+                        prefs.edit().putBoolean(PREF_NEARBY_OPERATOR_FILTER_CANADA_EXPANDED, it).apply()
+                    },
+                    onSelectionChange = ::saveOperatorSelection
+                )
+            }
+
+            Spacer(modifier = Modifier.height(sizing.spacing(28.dp)))
             SectionTitle(stringResource(R.string.appstrings_technologies_title))
             Row(horizontalArrangement = Arrangement.spacedBy(sizing.spacing(8.dp)), modifier = Modifier.fillMaxWidth()) {
                 SelectableButton("5G", show5G, Modifier.weight(1f)) {
@@ -1487,14 +1710,6 @@ private fun NearbyQuickSearchSuggestions(
     var showSearchHelp by remember { mutableStateOf(false) }
     val suggestions = listOf(
         NearbySearchSuggestion(stringResource(R.string.appstrings_nearby_search_suggestion_city), "ville:"),
-        NearbySearchSuggestion(stringResource(R.string.map_search_suggestion_operator), "op:"),
-        NearbySearchSuggestion("Orange", "op:Orange"),
-        NearbySearchSuggestion("SFR", "op:SFR"),
-        NearbySearchSuggestion("Bouygues", "op:Bouygues"),
-        NearbySearchSuggestion("Free", "op:Free"),
-        NearbySearchSuggestion("ZB", "zb"),
-        NearbySearchSuggestion("5G", "tech:5G"),
-        NearbySearchSuggestion("4G", "tech:4G"),
         NearbySearchSuggestion(stringResource(R.string.appstrings_nearby_search_suggestion_pylon), "type:pylone"),
         NearbySearchSuggestion(stringResource(R.string.appstrings_nearby_search_suggestion_roof), "type:toit"),
         NearbySearchSuggestion("ID ANFR", "anfr:"),
@@ -2095,30 +2310,49 @@ private fun nearbyHsOperatorsForSite(site: UiSite, hsOperatorMap: Map<String, Se
 }
 
 private fun List<UiSite>.applyNearbyDisplayFilters(
+    selectedOperatorKeys: Set<String>,
     showInService: Boolean,
     showOutOfService: Boolean,
     showProject: Boolean,
     showOnlyZb: Boolean,
     hideUnderground: Boolean,
     hsOperatorMap: Map<String, Set<String>>
-): List<UiSite> = filter { site ->
-    // Statuts exclusifs, comme sur la carte : un site sans aucune émission en service
-    // relève de « En projet », pas de « En service ».
-    val statusOk = if (site.isEntirelyProject) {
-        showProject
-    } else when {
-        showInService && showOutOfService -> true
-        !showInService && !showOutOfService -> false
-        else -> {
-            val hsOperators = nearbyHsOperatorsForSite(site, hsOperatorMap)
-            val hasInServiceOperator = site.operators.any { it !in hsOperators }
-            val hasOutOfServiceOperator = site.operators.any { it in hsOperators }
-            if (showInService) hasInServiceOperator else hasOutOfServiceOperator
+): List<UiSite> {
+    val hasOperatorFilter = !selectedOperatorKeys.containsAll(OperatorColors.defaultVisibleKeys)
+    return mapNotNull { site ->
+        val visibleOperators = if (!hasOperatorFilter) {
+            site.operators
+        } else {
+            site.operators.filter { operator ->
+                operator in selectedOperatorKeys ||
+                    OperatorColors.keysFor(operator).any { it in selectedOperatorKeys }
+            }
+        }
+        if (hasOperatorFilter && visibleOperators.isEmpty()) return@mapNotNull null
+
+        // Statuts exclusifs, comme sur la carte : un site sans aucune émission en service
+        // relève de « En projet », pas de « En service ».
+        val statusOk = if (site.isEntirelyProject) {
+            showProject
+        } else when {
+            showInService && showOutOfService -> true
+            !showInService && !showOutOfService -> false
+            else -> {
+                val hsOperators = nearbyHsOperatorsForSite(site, hsOperatorMap)
+                val hasInServiceOperator = visibleOperators.any { it !in hsOperators }
+                val hasOutOfServiceOperator = visibleOperators.any { it in hsOperators }
+                if (showInService) hasInServiceOperator else hasOutOfServiceOperator
+            }
+        }
+        val matches = statusOk &&
+            (!showOnlyZb || site.isZb) &&
+            (!hideUnderground || !site.hasUnderground)
+        if (matches) {
+            if (hasOperatorFilter) site.copy(operators = visibleOperators) else site
+        } else {
+            null
         }
     }
-    statusOk &&
-        (!showOnlyZb || site.isZb) &&
-        (!hideUnderground || !site.hasUnderground)
 }
 
 /** Retire uniquement les opérateurs masqués : un site partagé reste visible si l'autre opérateur

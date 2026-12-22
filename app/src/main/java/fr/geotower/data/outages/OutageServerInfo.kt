@@ -86,11 +86,12 @@ object OutageServerInfo {
     ): Long {
         val generatedAt = LocalizedDateLabels.isoInstantMillis(generatedAtIso)
         val genKey = keyFor(KEY_GENERATED_AT, mode)
+        val breakdown = OutageLocalConfig.breakdownOf(sites)
         val editor = prefs.edit()
             .putString(keyFor(KEY_LAST_UPDATE, mode), lastUpdate)
             .putLong(keyFor(KEY_DOWNLOADED_AT, mode), downloadedAtMillis)
-            .putInt(keyFor(KEY_COUNT, mode), sites.size)
-            .putString(keyFor(KEY_BREAKDOWN, mode), OutageLocalConfig.encodeBreakdown(OutageLocalConfig.breakdownOf(sites)))
+            .putInt(keyFor(KEY_COUNT, mode), breakdown.sumOf { it.second })
+            .putString(keyFor(KEY_BREAKDOWN, mode), OutageLocalConfig.encodeBreakdown(breakdown))
             .putString(keyFor(KEY_TECH_BREAKDOWN, mode), OutageTechBreakdown.encode(OutageTechBreakdown.of(sites)))
         if (generatedAt > 0L) {
             editor.putLong(genKey, generatedAt)

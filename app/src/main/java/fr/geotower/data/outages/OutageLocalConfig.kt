@@ -95,10 +95,11 @@ class OutageLocalConfig(private val prefs: SharedPreferences) {
      * relit la page « Source des pannes ».
      */
     fun recordGeneration(atMillis: Long, sites: List<SiteHsEntity>, mode: OutageSourceMode = sourceMode) {
+        val breakdown = breakdownOf(sites)
         prefs.edit()
             .putLong(keyFor(KEY_LAST_GENERATED, mode), atMillis)
-            .putInt(keyFor(KEY_LAST_COUNT, mode), sites.size)
-            .putString(keyFor(KEY_LAST_BREAKDOWN, mode), encodeBreakdown(breakdownOf(sites)))
+            .putInt(keyFor(KEY_LAST_COUNT, mode), breakdown.sumOf { it.second })
+            .putString(keyFor(KEY_LAST_BREAKDOWN, mode), encodeBreakdown(breakdown))
             .putString(keyFor(KEY_LAST_TECH_BREAKDOWN, mode), OutageTechBreakdown.encode(OutageTechBreakdown.of(sites)))
             .putString(KEY_LAST_SOURCE_MODE, mode.key)
             .apply()
@@ -108,9 +109,27 @@ class OutageLocalConfig(private val prefs: SharedPreferences) {
 
     companion object {
 
-        /** Répartition par opérateur, du plus touché au moins touché. */
+        /**
+         * Déduplique les entrées par opérateur et site : par `idAnfr` s'il est renseigné, sinon
+         * par coordonnées arrondies à 5 décimales (~1 m). Garantit qu'un même site dupliqué dans
+         * un flux externe ou présent sur plusieurs lignes n'est compté qu'une seule fois.
+         */
+        fun deduplicateBySite(sites: List<SiteHsEntity>): List<SiteHsEntity> =
+            sites.distinctBy { site ->
+                val id = site.idAnfr.trim()
+                if (id.isNotEmpty()) {
+                    "anfr|${site.operateur}|$id"
+                } else {
+                    val latRounded = String.format(java.util.Locale.US, "%.5f", site.latitude)
+                    val lonRounded = String.format(java.util.Locale.US, "%.5f", site.longitude)
+                    "pos|${site.operateur}|$latRounded|$lonRounded"
+                }
+            }
+
+        /** Répartition par opérateur (nombre de sites uniques), du plus touché au moins touché. */
         fun breakdownOf(sites: List<SiteHsEntity>): List<Pair<String, Int>> =
-            sites.groupingBy { it.operateur }.eachCount()
+            deduplicateBySite(sites)
+                .groupingBy { it.operateur }.eachCount()
                 .entries.sortedByDescending { it.value }
                 .map { it.key to it.value }
 

@@ -75,7 +75,9 @@ import kotlinx.coroutines.coroutineScope
 @Composable
 fun HiddenSitesScreen(
     navController: NavController,
-    repository: AnfrRepository
+    repository: AnfrRepository,
+    isSplitScreen: Boolean = false,
+    onCloseSplitScreen: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val uiStyle = LocalGeoTowerUiStyle.current
@@ -95,8 +97,8 @@ fun HiddenSitesScreen(
         .toList()
         .sortedBy { (_, siteRecords) -> siteRecords.firstOrNull()?.idAnfr.orEmpty() }
 
-    BackHandler(enabled = !safeBackNavigation.isLocked) {
-        safeBackNavigation.navigateBack()
+    BackHandler(enabled = isSplitScreen || !safeBackNavigation.isLocked) {
+        if (isSplitScreen) onCloseSplitScreen() else safeBackNavigation.navigateBack()
     }
 
     // L'adresse et la photo sont des enrichissements facultatifs : la carte reste utilisable
@@ -193,8 +195,8 @@ fun HiddenSitesScreen(
         topBar = {
             GeoTowerBackTopBar(
                 title = stringResource(R.string.hidden_sites_title),
-                onBack = { safeBackNavigation.navigateBack() },
-                backEnabled = !safeBackNavigation.isLocked,
+                onBack = { if (isSplitScreen) onCloseSplitScreen() else safeBackNavigation.navigateBack() },
+                backEnabled = isSplitScreen || !safeBackNavigation.isLocked,
                 backgroundColor = uiStyle.backgroundColor,
                 actions = {
                     IconButton(

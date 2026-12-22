@@ -1174,6 +1174,7 @@ fun SignalQuestUploadScreen(
                                     onCameraChange = { _, _, _, _ -> },
                                     onViewportChanged = { _, _, _, _, _ -> },
                                     onSiteClick = {},
+                                    useTextureMode = true,
                                     modifier = Modifier.fillMaxSize()
                                 )
                             } else {

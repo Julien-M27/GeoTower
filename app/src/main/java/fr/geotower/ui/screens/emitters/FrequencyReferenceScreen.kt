@@ -10,10 +10,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -38,6 +38,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -396,7 +397,11 @@ internal object FrequencyReferenceCatalog {
 }
 
 @Composable
-fun FrequencyReferenceScreen(navController: NavController) {
+fun FrequencyReferenceScreen(
+    navController: NavController,
+    isSplitScreen: Boolean = false,
+    onCloseSplitScreen: () -> Unit = {}
+) {
     val uiStyle = LocalGeoTowerUiStyle.current
     val sizing = uiStyle.sizing
     val context = LocalContext.current
@@ -446,9 +451,11 @@ fun FrequencyReferenceScreen(navController: NavController) {
     val cardBgColor = uiStyle.cardColor
     val blockShape = uiStyle.blockShape
 
-    BackHandler(enabled = searchQuery.isNotBlank() || !safeBackNavigation.isLocked) {
+    BackHandler(enabled = searchQuery.isNotBlank() || isSplitScreen || !safeBackNavigation.isLocked) {
         if (searchQuery.isNotBlank()) {
             searchQuery = ""
+        } else if (isSplitScreen) {
+            onCloseSplitScreen()
         } else {
             safeBackNavigation.navigateBack()
         }
@@ -456,12 +463,13 @@ fun FrequencyReferenceScreen(navController: NavController) {
 
     Scaffold(
         containerColor = mainBgColor,
+        contentWindowInsets = if (isSplitScreen) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
         topBar = {
             GeoTowerBackTopBar(
                 title = stringResource(R.string.appstrings_frequency_reference_title),
-                onBack = { safeBackNavigation.navigateBack() },
+                onBack = { if (isSplitScreen) onCloseSplitScreen() else safeBackNavigation.navigateBack() },
                 backgroundColor = mainBgColor,
-                backEnabled = !safeBackNavigation.isLocked,
+                backEnabled = isSplitScreen || !safeBackNavigation.isLocked,
                 actions = {
                     PageCustomizationHint(
                         page = PageScrollPrefs.FREQUENCY_REFERENCE,
@@ -491,7 +499,7 @@ fun FrequencyReferenceScreen(navController: NavController) {
                     .geoTowerFadingEdge(scrollState, requireScrollableContent = true)
                     .pageScrollbar(PageScrollPrefs.FREQUENCY_REFERENCE, scrollState)
                     .verticalScroll(scrollState)
-                    .navigationBarsPadding()
+                    .padding(bottom = fr.geotower.ui.components.geoTowerBottomContentPadding())
                     .padding(horizontal = sizing.spacing(16.dp), vertical = sizing.spacing(12.dp)),
                 verticalArrangement = Arrangement.spacedBy(sizing.spacing(16.dp))
             ) {

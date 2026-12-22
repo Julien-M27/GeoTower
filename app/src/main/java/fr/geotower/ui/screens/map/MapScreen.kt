@@ -1395,6 +1395,21 @@ internal fun visibleOperatorKeysForAntenna(
 }
 
 /**
+ * Retourne les opérateurs sélectionnés d'un cluster (`CLUSTER_*`).
+ *
+ * Les clusters générés après filtrage (pannes seules, projets seuls, slider temporel) sont déjà
+ * restreints aux statuts demandés ; leur `idAnfr` synthétique ne figure jamais dans la carte des
+ * pannes et porte `hasActive = 1`. Leur appliquer [visibleOperatorKeysForAntenna] les faisait
+ * disparaître dès que « En service » était décoché.
+ */
+internal fun visibleOperatorKeysForCluster(
+    antenna: LocalisationEntity,
+    selectedOperatorKeys: Set<String>
+): List<String> = extractOperatorKeys(antenna.operateur).filter { operatorKey ->
+    isOperatorSelected(operatorKey, selectedOperatorKeys)
+}
+
+/**
  * Filtres d'affichage d'un site réel : opérateurs visibles, sous-sol, zone blanche, technologies.
  *
  * Volontairement muet sur les regroupements, l'emprise d'une commune et le slider temporel, qui
@@ -1464,7 +1479,7 @@ private fun summarizedActiveFilterSelection(
     }
 }
 
-private fun buildActiveMapFilterSummary(
+internal fun buildActiveMapFilterSummary(
     selectedOperatorKeys: Set<String>,
     frequencyFilter: FrequencyFilterSelection,
     reference: MapFilterDefaults.Reference,
@@ -4336,12 +4351,11 @@ fun MapScreen(
                 // ✅ 1. ON VÉRIFIE LES OPÉRATEURS TOUT DE SUITE
                 // 🚨 2. LA CORRECTION : Si c'est un cluster, on vérifie au moins l'opérateur !
                 if (antenna.idAnfr.startsWith("CLUSTER_")) {
-                    val visibleOperators = visibleOperatorKeysForAntenna(
+                    if (!showSitesInService && !showSitesOutOfService && !showProjectSites) {
+                        return@filter false
+                    }
+                    val visibleOperators = visibleOperatorKeysForCluster(
                         antenna = antenna,
-                        hsOperatorMap = hsOperatorMap,
-                        showSitesInService = showSitesInService,
-                        showSitesOutOfService = showSitesOutOfService,
-                        showProjectSites = showProjectSites,
                         selectedOperatorKeys = selectedOperators
                     )
                     return@filter visibleOperators.isNotEmpty() &&
@@ -5212,12 +5226,8 @@ fun MapScreen(
                     }.apply {
                         position = GeoPoint(fakeAntenna.latitude, fakeAntenna.longitude)
                         setAnchor(org.osmdroid.views.overlay.Marker.ANCHOR_CENTER, org.osmdroid.views.overlay.Marker.ANCHOR_CENTER)
-                        val activeOps = visibleOperatorKeysForAntenna(
+                        val activeOps = visibleOperatorKeysForCluster(
                             antenna = fakeAntenna,
-                            hsOperatorMap = hsOperatorMap,
-                            showSitesInService = showSitesInService,
-                            showSitesOutOfService = showSitesOutOfService,
-                            showProjectSites = showProjectSites,
                             selectedOperatorKeys = selectedOperators
                         )
                         icon = MapUtils.createClusterIcon(
@@ -9963,7 +9973,7 @@ private fun correctLegacyAzimuthForDisplay(azimuth: Float, displayRotation: Int)
 }
 
 @Composable
-private fun ActiveMapFiltersBanner(
+internal fun ActiveMapFiltersBanner(
     summary: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -10523,54 +10533,70 @@ private fun MeasureSearchBlockedDialog(
 }
 
 @Composable
-private fun ActiveMapFiltersDialog(
+internal fun ActiveMapFiltersDialog(
     summary: String,
     onDisable: () -> Unit,
     onMakePermanent: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    usePaneScoped: Boolean = fr.geotower.ui.components.LocalPaneWidthFraction.current < 1f
 ) {
     val sizing = LocalGeoTowerUiSizing.current
-    PaneAlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surface,
-        title = {
+    val titleContent: @Composable () -> Unit = {
+        Text(
+            text = stringResource(R.string.appstrings_map_active_filters_dialog_title),
+            fontWeight = FontWeight.Bold,
+            style = sizing.textStyle(MaterialTheme.typography.titleLarge)
+        )
+    }
+    val textContent: @Composable () -> Unit = {
+        Column(verticalArrangement = Arrangement.spacedBy(sizing.spacing(10.dp))) {
             Text(
-                text = stringResource(R.string.appstrings_map_active_filters_dialog_title),
-                fontWeight = FontWeight.Bold,
-                style = sizing.textStyle(MaterialTheme.typography.titleLarge)
+                text = stringResource(R.string.appstrings_map_active_filters_dialog_message),
+                style = sizing.textStyle(MaterialTheme.typography.bodyMedium),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(sizing.spacing(10.dp))) {
-                Text(
-                    text = stringResource(R.string.appstrings_map_active_filters_dialog_message),
-                    style = sizing.textStyle(MaterialTheme.typography.bodyMedium),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    text = summary,
-                    style = sizing.textStyle(MaterialTheme.typography.bodyMedium),
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
+            Text(
+                text = summary,
+                style = sizing.textStyle(MaterialTheme.typography.bodyMedium),
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+    }
+    val confirmContent: @Composable () -> Unit = {
+        Column(horizontalAlignment = Alignment.End) {
+            TextButton(onClick = onMakePermanent) {
+                Text(stringResource(R.string.appstrings_map_active_filters_make_permanent))
             }
-        },
-        confirmButton = {
-            Column(horizontalAlignment = Alignment.End) {
-                TextButton(onClick = onMakePermanent) {
-                    Text(stringResource(R.string.appstrings_map_active_filters_make_permanent))
-                }
-                Button(onClick = onDisable) {
-                    Text(stringResource(R.string.appstrings_map_active_filters_disable))
-                }
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.appstrings_cancel))
+            Button(onClick = onDisable) {
+                Text(stringResource(R.string.appstrings_map_active_filters_disable))
             }
         }
-    )
+    }
+    val dismissContent: @Composable () -> Unit = {
+        TextButton(onClick = onDismiss) {
+            Text(stringResource(R.string.appstrings_cancel))
+        }
+    }
+    if (usePaneScoped) {
+        PaneAlertDialog(
+            onDismissRequest = onDismiss,
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = titleContent,
+            text = textContent,
+            confirmButton = confirmContent,
+            dismissButton = dismissContent
+        )
+    } else {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = titleContent,
+            text = textContent,
+            confirmButton = confirmContent,
+            dismissButton = dismissContent
+        )
+    }
 }
 
 /**

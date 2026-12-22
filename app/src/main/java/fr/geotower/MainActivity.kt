@@ -1103,10 +1103,18 @@ class MainActivity : ComponentActivity() {
                     fr.geotower.ui.components.BottomNavTab.entries.map { it.route }.toSet()
                 }
                 val isNotificationHistoryRoute = currentRoute == "notification_history"
+                val isDiagnosticRoute = currentRoute == "diagnostic"
+                val isNonRailRoute = currentRoute == null ||
+                    currentRoute == "splash" ||
+                    currentRoute == "first_start" ||
+                    currentRoute == "home" ||
+                    currentRoute == "share_router" ||
+                    currentRoute == "sq_upload/{siteId}/{operatorName}"
                 val isRootTab = isBottomNavActive && (
                     currentRoute in bottomNavEligibleRoutes ||
                         isStatsSubRoute ||
-                        isNotificationHistoryRoute
+                        isNotificationHistoryRoute ||
+                        isDiagnosticRoute
                     ) && !isMapSubFlow
                 val isMapRoute = currentRoute == "map" || currentRoute?.startsWith("map") == true || currentRoute == "fh_map" || currentRoute == CHANGES_MAP_ROUTE
                 val isSwipeBetweenTabsEnabled = isBottomNavActive && currentRoute in bottomNavTabs && !isMapSubFlow && !isMapRoute
@@ -1152,18 +1160,36 @@ class MainActivity : ComponentActivity() {
                 }
 
                 val adaptiveInfo = LocalGeoTowerAdaptiveInfo.current
-                val useNavigationRail = isRootTab && adaptiveInfo.supportsSplitPane
+                val isRailRoute = isBottomNavActive && !isNonRailRoute && !isMapSubFlow
+                val useNavigationRail = adaptiveInfo.supportsSplitPane && isRailRoute
+                val navBackStack by navController.currentBackStack.collectAsState()
                 val activeRootNavRoute = when {
                     isStatsFilterMapRoute || isStatsSubRoute -> if ("stats" in bottomNavTabs) "stats" else "more"
                     isNotificationHistoryRoute -> "more"
+                    isDiagnosticRoute -> {
+                        val prev = navController.previousBackStackEntry?.destination?.route?.substringBefore('?')
+                        when {
+                            prev in bottomNavTabs -> prev
+                            else -> "more"
+                        }
+                    }
                     currentRoute in bottomNavTabs -> currentRoute
                     currentRoute in bottomNavEligibleRoutes -> "more"
-                    else -> currentRoute
+                    else -> {
+                        val ancestorRootRoute = navBackStack.asReversed()
+                            .mapNotNull { it.destination.route?.substringBefore('?') }
+                            .firstOrNull { it in bottomNavEligibleRoutes }
+                        when {
+                            ancestorRootRoute in bottomNavTabs -> ancestorRootRoute
+                            ancestorRootRoute != null -> "more"
+                            else -> currentRoute
+                        }
+                    }
                 }
 
                 var navDragPreviewTab by remember { mutableStateOf<fr.geotower.ui.components.BottomNavTab?>(null) }
-                LaunchedEffect(isRootTab) {
-                    if (!isRootTab) navDragPreviewTab = null
+                LaunchedEffect(isRootTab, useNavigationRail) {
+                    if (!isRootTab && !useNavigationRail) navDragPreviewTab = null
                 }
 
                 Scaffold(
@@ -1222,7 +1248,7 @@ class MainActivity : ComponentActivity() {
                             .fillMaxHeight()
                             .clipToBounds()
                             .rootTabSwipe(
-                                enabled = isSwipeBetweenTabsEnabled,
+                                enabled = isSwipeBetweenTabsEnabled && !useNavigationRail,
                                 isRtl = isRtl,
                                 rootTabsList = rootTabsList,
                                 currentRoute = currentRoute,
@@ -2608,7 +2634,7 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                         androidx.compose.animation.AnimatedVisibility(
-                            visible = isRootTab && navDragPreviewTab != null,
+                            visible = (isRootTab || useNavigationRail) && navDragPreviewTab != null,
                             enter = fadeIn(tween(110)),
                             exit = fadeOut(tween(160)),
                             modifier = Modifier.fillMaxSize()

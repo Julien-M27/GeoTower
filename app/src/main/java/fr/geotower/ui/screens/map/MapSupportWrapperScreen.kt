@@ -38,6 +38,7 @@ import fr.geotower.ui.components.NavRailVisibilityState
 import fr.geotower.ui.components.LocalPaneWidthFraction
 import fr.geotower.ui.screens.emitters.AnimatedSplitPane
 import fr.geotower.ui.screens.emitters.ElevationProfilePane
+import fr.geotower.ui.screens.emitters.FrequencyReferencePane
 import fr.geotower.ui.screens.emitters.SiteDetailPane
 import fr.geotower.ui.screens.emitters.SiteDetailSidePane
 import fr.geotower.ui.screens.emitters.SupportSiteWrapperScreen
@@ -298,6 +299,10 @@ fun MapSupportWrapperScreen(
                         antennaId = siteId,
                         onClose = { selectedSidePane = null }
                     )
+                    siteId != null && sidePane == SiteDetailSidePane.FrequencyReference -> FrequencyReferencePane(
+                        navController = navController,
+                        onClose = { selectedSidePane = null }
+                    )
                     siteId != null -> SiteDetailPane(
                         navController = navController,
                         repository = repository,
@@ -309,7 +314,8 @@ fun MapSupportWrapperScreen(
                         },
                         onOpenElevation = { selectedSidePane = SiteDetailSidePane.ElevationProfile },
                         onOpenThroughput = { selectedSidePane = SiteDetailSidePane.ThroughputCalculator },
-                        onOpenCoverage = { selectedSidePane = SiteDetailSidePane.TheoreticalCoverage }
+                        onOpenCoverage = { selectedSidePane = SiteDetailSidePane.TheoreticalCoverage },
+                        onOpenFrequencyReference = { selectedSidePane = SiteDetailSidePane.FrequencyReference }
                     )
                     else -> SupportSiteWrapperScreen(
                         navController = navController,
