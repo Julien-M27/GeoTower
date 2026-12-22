@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Tag
 import androidx.compose.material.icons.filled.WifiTethering
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -64,6 +65,8 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import fr.geotower.R
 import fr.geotower.ui.components.GeoTowerBackTopBar
+import fr.geotower.ui.components.GeoTowerBreadcrumbItem
+import fr.geotower.ui.components.GeoTowerNavigationBreadcrumbBar
 import fr.geotower.ui.components.PageCustomizationFooter
 import fr.geotower.ui.components.PageCustomizationHint
 import fr.geotower.ui.components.PageScrollEdgeButtons
@@ -400,6 +403,7 @@ internal object FrequencyReferenceCatalog {
 fun FrequencyReferenceScreen(
     navController: NavController,
     isSplitScreen: Boolean = false,
+    showBreadcrumb: Boolean = true,
     onCloseSplitScreen: () -> Unit = {}
 ) {
     val uiStyle = LocalGeoTowerUiStyle.current
@@ -450,6 +454,8 @@ fun FrequencyReferenceScreen(
     val mainBgColor = uiStyle.backgroundColor
     val cardBgColor = uiStyle.cardColor
     val blockShape = uiStyle.blockShape
+    val txtTitle = stringResource(R.string.appstrings_frequency_reference_title)
+    val txtSiteDetailsTitle = stringResource(R.string.appstrings_site_detail_title)
 
     BackHandler(enabled = searchQuery.isNotBlank() || isSplitScreen || !safeBackNavigation.isLocked) {
         if (searchQuery.isNotBlank()) {
@@ -465,26 +471,55 @@ fun FrequencyReferenceScreen(
         containerColor = mainBgColor,
         contentWindowInsets = if (isSplitScreen) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
         topBar = {
-            GeoTowerBackTopBar(
-                title = stringResource(R.string.appstrings_frequency_reference_title),
-                onBack = { if (isSplitScreen) onCloseSplitScreen() else safeBackNavigation.navigateBack() },
-                backgroundColor = mainBgColor,
-                backEnabled = isSplitScreen || !safeBackNavigation.isLocked,
-                actions = {
-                    PageCustomizationHint(
-                        page = PageScrollPrefs.FREQUENCY_REFERENCE,
-                        onOpenSettings = { showSettingsSheet = true }
-                    ) {
-                        IconButton(onClick = { showSettingsSheet = true }) {
-                            Icon(
-                                imageVector = Icons.Default.Settings,
-                                contentDescription = stringResource(R.string.appstrings_settings_title),
-                                tint = MaterialTheme.colorScheme.onSurface
-                            )
+            Column(modifier = Modifier.background(mainBgColor)) {
+                GeoTowerBackTopBar(
+                    title = txtTitle,
+                    onBack = { if (isSplitScreen) onCloseSplitScreen() else safeBackNavigation.navigateBack() },
+                    backgroundColor = mainBgColor,
+                    backEnabled = isSplitScreen || !safeBackNavigation.isLocked,
+                    actions = {
+                        PageCustomizationHint(
+                            page = PageScrollPrefs.FREQUENCY_REFERENCE,
+                            onOpenSettings = { showSettingsSheet = true }
+                        ) {
+                            IconButton(onClick = { showSettingsSheet = true }) {
+                                Icon(
+                                    imageVector = Icons.Default.Settings,
+                                    contentDescription = stringResource(R.string.appstrings_settings_title),
+                                    tint = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
                         }
                     }
+                )
+                if (showBreadcrumb) {
+                    GeoTowerNavigationBreadcrumbBar(
+                        navController = navController,
+                        currentItem = GeoTowerBreadcrumbItem(
+                            label = txtTitle,
+                            icon = Icons.Default.WifiTethering,
+                            key = "frequency_reference"
+                        ),
+                        currentRouteKeys = setOf("frequency_reference"),
+                        impliedParentItems = if (isSplitScreen) {
+                            listOf(
+                                GeoTowerBreadcrumbItem(
+                                    label = txtSiteDetailsTitle,
+                                    icon = Icons.Default.Tag,
+                                    onClick = onCloseSplitScreen,
+                                    key = "site_detail"
+                                )
+                            )
+                        } else {
+                            emptyList()
+                        },
+                        onBackStackItemClick = {
+                            if (isSplitScreen) onCloseSplitScreen()
+                        },
+                        backgroundColor = if (uiStyle.useOneUi) cardBgColor else MaterialTheme.colorScheme.surfaceContainer
+                    )
                 }
-            )
+            }
         }
     ) { padding ->
         Box(

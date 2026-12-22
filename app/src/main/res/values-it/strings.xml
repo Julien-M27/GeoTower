@@ -3661,8 +3661,8 @@
     <string name="appstrings_local_build_phase_reading_ca">Lettura ZIP ISED (filtro mobile)</string>
     <string name="appstrings_local_build_phase_details_ca">Assemblaggio schede settori ISED</string>
     <string name="appstrings_local_build_retry">Nuovo tentativo (%1$d/%2$d)…</string>
-    <string name="maplibre_2d_engine_title">Motore MapLibre 2D (beta)</string>
-    <string name="maplibre_2d_engine_desc">Rendering GPU fluido per le mappe online. Osmdroid resta attivo per le mappe offline (.map).</string>
+    <string name="maplibre_2d_engine_title">Motore di rendering MapLibre</string>
+    <string name="maplibre_2d_engine_desc">Attivo per impostazione predefinita per un rendering fluido accelerato dalla GPU. Disattivalo per usare Osmdroid; resta comunque usato per le mappe offline (.map).</string>
     <string name="maplibre_vector_style_title">Stile vettoriale (OpenFreeMap)</string>
     <string name="maplibre_vector_style_desc">Sostituisce i livelli classici (OSM, IGN, Satellite) con gli stili vettoriali.</string>
     <string name="onboarding_nearby_devices_title">Dispositivi nelle vicinanze</string>
@@ -3760,4 +3760,5 @@
     <string name="appstrings_release_v2197_split_screen_and_nav_rail">Supporto esteso per schermo diviso e barra di navigazione laterale in impostazioni, info e ripetitori vicini su schermi grandi</string>
     <string name="appstrings_release_v2197_outage_dedup_and_clusters">Deduplicazione dei siti guasti per sito/operatore e miglioramento del filtro operatori sui cluster della mappa</string>
     <string name="appstrings_release_v2198_rail_trip_compass_locale">Barra laterale visibile durante il monitoraggio del percorso, freccia di direzione dinamica sulla mappa 3D e cambio lingua fluido senza riavviare l\'attività</string>
+    <string name="appstrings_release_v2199_maplibre_default_breadcrumb">Motore di rendering MapLibre attivo per impostazione predefinita sui dispositivi compatibili (Osmdroid resta disponibile per le mappe offline .map) e percorso di navigazione nella pagina delle frequenze</string>
 </resources>

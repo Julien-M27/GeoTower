@@ -27,10 +27,16 @@ data class ChangelogMilestone(
 object AppChangelogRepository {
     val milestones: List<ChangelogMilestone> = listOf(
         ChangelogMilestone(
-            versionName = "2.1.98",
+            versionName = "2.1.99",
             releaseDate = "2026-12-22",
             isCurrent = true,
             badge = MilestoneBadge.CURRENT,
+            summary = "Activation par défaut du moteur de rendu MapLibre sur la carte (sur appareils compatibles) et ajout du fil d'Ariane sur le référentiel de fréquences",
+            itemResIds = listOf(R.string.appstrings_release_v2199_maplibre_default_breadcrumb)
+        ),
+        ChangelogMilestone(
+            versionName = "2.1.98",
+            releaseDate = "2026-12-22",
             summary = "Maintien du rail latéral pendant le suivi de trajet, affichage dynamique de la flèche de direction sur la carte 3D et changement de langue sans redémarrage",
             itemResIds = listOf(R.string.appstrings_release_v2198_rail_trip_compass_locale)
         ),

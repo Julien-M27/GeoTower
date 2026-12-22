@@ -617,7 +617,7 @@ object AppConfig {
     // --- Capteurs matériels ---
     var hasCompass = mutableStateOf(true) // Vrai par défaut, vérifié au lancement
     var supports3DMap = mutableStateOf(true) // Déterminé au démarrage selon le support OpenGL ES 3.0
-    var useMapLibre2D = mutableStateOf(false) // Mode intermédiaire : moteur MapLibre en 2D (osmdroid reste actif par défaut et pour le hors-ligne .map)
+    var useMapLibre2D = mutableStateOf(true) // Moteur MapLibre en 2D (actif par défaut si OpenGL ES 3.0 est supporté ; osmdroid reste actif pour le hors-ligne .map)
     var mapLibreUseVector = mutableStateOf(false) // En MapLibre 2D : false = calques raster (OSM/IGN/Esri), true = style vectoriel OpenFreeMap
 
     // --- AFFICHAGE DES SPEEDTESTS
@@ -645,7 +645,7 @@ object AppConfig {
         smoothMapLocation.value = MapDisplayPrefs.smoothLocation.read(prefs)
         mapRotationEnabled.value = MapDisplayPrefs.mapRotationEnabled.read(prefs)
         mapFollowOrientation.value = MapDisplayPrefs.mapFollowOrientation.read(prefs)
-        useMapLibre2D.value = prefs.getBoolean(PREF_USE_MAPLIBRE_2D, false)
+        useMapLibre2D.value = prefs.getBoolean(PREF_USE_MAPLIBRE_2D, supports3DMap.value)
         mapLibreUseVector.value = prefs.getBoolean(PREF_MAPLIBRE_USE_VECTOR, false)
         mapLocationZoom.intValue = MapDisplayPrefs.locationZoom.read(prefs)
             .coerceIn(MIN_MAP_LOCATION_ZOOM, MAX_MAP_LOCATION_ZOOM)

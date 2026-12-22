@@ -1418,7 +1418,7 @@ object PreferenceProfileManager {
             AppLogoDrawingResources.PREF_KEY -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, AppLogoDrawingResources.AUTO)
             "map_provider" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, 1) // OpenStreetMap
             "ign_style" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, 0)
-            AppConfig.PREF_USE_MAPLIBRE_2D -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, false)
+            AppConfig.PREF_USE_MAPLIBRE_2D -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, AppConfig.supports3DMap.value)
             AppConfig.PREF_MAPLIBRE_USE_VECTOR -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, false)
             AppConfig.PREF_SMOOTH_MAP_LOCATION -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, AppConfig.DEFAULT_SMOOTH_MAP_LOCATION)
             AppConfig.PREF_MAP_LOCATION_ZOOM -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, AppConfig.DEFAULT_MAP_LOCATION_ZOOM)

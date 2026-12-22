@@ -3661,8 +3661,8 @@
     <string name="appstrings_local_build_phase_reading_ca">ISED-ZIP wird gelesen (Mobilfunk-Filter)</string>
     <string name="appstrings_local_build_phase_details_ca">ISED-Sektordetails werden zusammengestellt</string>
     <string name="appstrings_local_build_retry">Erneuter Versuch (%1$d/%2$d)…</string>
-    <string name="maplibre_2d_engine_title">MapLibre-2D-Engine (Beta)</string>
-    <string name="maplibre_2d_engine_desc">Flüssiges GPU-Rendering für Online-Karten. Für Offline-Karten (.map) bleibt Osmdroid aktiv.</string>
+    <string name="maplibre_2d_engine_title">MapLibre-Rendering-Engine</string>
+    <string name="maplibre_2d_engine_desc">Standardmäßig aktiviert für flüssiges GPU-beschleunigtes Rendering. Deaktivieren Sie die Option, um Osmdroid zu verwenden; für Offline-Karten (.map) bleibt Osmdroid aktiv.</string>
     <string name="maplibre_vector_style_title">Vektorstil (OpenFreeMap)</string>
     <string name="maplibre_vector_style_desc">Ersetzt klassische Kachelebenen (OSM, IGN, Satellit) durch Vektorstile.</string>
     <string name="onboarding_nearby_devices_title">Geräte in der Nähe</string>
@@ -3760,4 +3760,5 @@
     <string name="appstrings_release_v2197_split_screen_and_nav_rail">Erweiterte Unterstützung für geteilten Bildschirm und seitliche Navigationsleiste in Einstellungen, Info und Sendern in der Nähe auf großen Bildschirmen</string>
     <string name="appstrings_release_v2197_outage_dedup_and_clusters">Deduplizierung der ausgefallenen Standorte pro Standort/Betreiber und verbesserte Betreiberfilterung für Karten-Cluster</string>
     <string name="appstrings_release_v2198_rail_trip_compass_locale">Seitliche Navigationsleiste bleibt bei der Routenverfolgung sichtbar, dynamischer Richtungspfeil auf der 3D-Karte und nahtloser Sprachwechsel ohne Neustart</string>
+    <string name="appstrings_release_v2199_maplibre_default_breadcrumb">MapLibre-Rendering-Engine auf kompatiblen Geräten standardmäßig aktiviert (Osmdroid bleibt verfügbar und für Offline-.map-Dateien aktiv) sowie Navigationspfad in der Frequenzübersicht</string>
 </resources>

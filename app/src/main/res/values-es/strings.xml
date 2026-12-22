@@ -3661,8 +3661,8 @@
     <string name="appstrings_local_build_phase_reading_ca">Leyendo ZIP de ISED (filtrado móvil)</string>
     <string name="appstrings_local_build_phase_details_ca">Ensamblando fichas de sectores ISED</string>
     <string name="appstrings_local_build_retry">Reintentando (%1$d/%2$d)…</string>
-    <string name="maplibre_2d_engine_title">Motor MapLibre 2D (beta)</string>
-    <string name="maplibre_2d_engine_desc">Renderizado GPU fluido para mapas en línea. Osmdroid sigue activo para los mapas sin conexión (.map).</string>
+    <string name="maplibre_2d_engine_title">Motor de renderizado MapLibre</string>
+    <string name="maplibre_2d_engine_desc">Activado por defecto para un renderizado fluido acelerado por GPU. Desactívalo para usar Osmdroid; este se sigue usando para los mapas sin conexión (.map).</string>
     <string name="maplibre_vector_style_title">Estilo vectorial (OpenFreeMap)</string>
     <string name="maplibre_vector_style_desc">Sustituye las capas clásicas (OSM, IGN, Satélite) por estilos vectoriales.</string>
     <string name="onboarding_nearby_devices_title">Dispositivos cercanos</string>
@@ -3760,4 +3760,5 @@
     <string name="appstrings_release_v2197_split_screen_and_nav_rail">Soporte ampliado de pantalla dividida y barra de navegación lateral en ajustes, acerca de y emisores cercanos en pantallas grandes</string>
     <string name="appstrings_release_v2197_outage_dedup_and_clusters">Deduplicación del recuento de sitios averiados por sitio/operador y mejora del filtrado de operadores en los clústeres del mapa</string>
     <string name="appstrings_release_v2198_rail_trip_compass_locale">Barra lateral visible durante el seguimiento de ruta, flecha de dirección dinámica en el mapa 3D y cambio de idioma fluido sin reiniciar la actividad</string>
+    <string name="appstrings_release_v2199_maplibre_default_breadcrumb">Motor de renderizado MapLibre activado por defecto en dispositivos compatibles (Osmdroid sigue disponible para mapas sin conexión .map) y ruta de navegación en la referencia de frecuencias</string>
 </resources>

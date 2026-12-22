@@ -3674,8 +3674,8 @@
     <string name="appstrings_local_build_phase_reading_ca">Reading ISED ZIP (mobile filtering)</string>
     <string name="appstrings_local_build_phase_details_ca">Assembling ISED sector details</string>
     <string name="appstrings_local_build_retry">Retrying (%1$d/%2$d)…</string>
-    <string name="maplibre_2d_engine_title">MapLibre 2D engine (beta)</string>
-    <string name="maplibre_2d_engine_desc">Smooth GPU rendering for online maps. Osmdroid remains active for offline maps (.map).</string>
+    <string name="maplibre_2d_engine_title">MapLibre rendering engine</string>
+    <string name="maplibre_2d_engine_desc">Enabled by default for smooth GPU-accelerated rendering. Turn it off to use Osmdroid; Osmdroid is still used for offline maps (.map).</string>
     <string name="maplibre_vector_style_title">Vector style (OpenFreeMap)</string>
     <string name="maplibre_vector_style_desc">Replaces classic tile layers (OSM, IGN, Satellite) with vector styles.</string>
     <string name="onboarding_nearby_devices_title">Nearby devices</string>
@@ -3773,4 +3773,5 @@
     <string name="appstrings_release_v2197_split_screen_and_nav_rail">Expanded split-screen and side navigation rail support across settings, about, and nearby emitters on large screens</string>
     <string name="appstrings_release_v2197_outage_dedup_and_clusters">Deduplicated outage site counts per site/operator and improved operator filtering for map clusters</string>
     <string name="appstrings_release_v2198_rail_trip_compass_locale">Keep side navigation rail visible during trip follow, dynamic direction arrow on the 3D map, and seamless language switching without activity restart</string>
+    <string name="appstrings_release_v2199_maplibre_default_breadcrumb">MapLibre rendering engine enabled by default on compatible devices (Osmdroid remains available and used for offline .map files) and navigation breadcrumb added on the frequency reference screen</string>
 </resources>

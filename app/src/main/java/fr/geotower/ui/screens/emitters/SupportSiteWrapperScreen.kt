@@ -761,6 +761,7 @@ internal fun FrequencyReferencePane(
     FrequencyReferenceScreen(
         navController = navController,
         isSplitScreen = true,
+        showBreadcrumb = false,
         onCloseSplitScreen = onClose
     )
 }
