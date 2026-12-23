@@ -412,6 +412,7 @@ fun ChangesMapScreen(
                     effectiveZoom = effectiveZoom,
                     isSatellite = ignStyle == 2 || changesStyleUri.contains("dark"),
                     primaryColorArgb = primaryColorArgb,
+                    useTextureMode = isSplitScreen,
                     onMapReady = { mapLibreMapRef = it },
                     onUserLocationChanged = { mapLibreUserLocation = it },
                     onCameraChanged = { lat, lon, osmZoom ->
@@ -1308,8 +1309,10 @@ class ChangesLocationOverlay(
     var currentAzimuth: Float = 0f
 
     override fun enableMyLocation(): Boolean {
-        rotationSensor?.let {
-            sensorManager?.registerListener(this, it, SensorManager.SENSOR_DELAY_UI)
+        if (AppConfig.hasCompass.value) {
+            rotationSensor?.let {
+                sensorManager?.registerListener(this, it, SensorManager.SENSOR_DELAY_UI)
+            }
         }
         return super.enableMyLocation()
     }
@@ -1342,13 +1345,20 @@ class ChangesLocationOverlay(
         lastFix: android.location.Location
     ) {
         projection.toPixels(org.osmdroid.util.GeoPoint(lastFix.latitude, lastFix.longitude), pt)
-        val rotation = if (lastFix.hasBearing()) lastFix.bearing else currentAzimuth
+        val hasCompass = AppConfig.hasCompass.value
+        val rotation = if (!hasCompass) {
+            0f
+        } else if (lastFix.hasBearing()) {
+            lastFix.bearing
+        } else {
+            currentAzimuth
+        }
         painter.draw(
             canvas = canvas,
             x = pt.x.toFloat(),
             y = pt.y.toFloat(),
             rotationDegrees = rotation,
-            showDirection = true
+            showDirection = hasCompass
         )
     }
 }
@@ -1645,6 +1655,7 @@ private fun ChangesMapLibreView(
     effectiveZoom: Double,
     isSatellite: Boolean,
     primaryColorArgb: Int,
+    useTextureMode: Boolean = false,
     onMapReady: (org.maplibre.android.maps.MapLibreMap) -> Unit,
     onUserLocationChanged: (android.location.Location?) -> Unit,
     onCameraChanged: (lat: Double, lon: Double, osmZoom: Double) -> Unit,
@@ -1660,8 +1671,12 @@ private fun ChangesMapLibreView(
         true
     }
 
-    val mapView = remember {
-        org.maplibre.android.maps.MapView(context).apply {
+    val mapView = remember(useTextureMode) {
+        val options = org.maplibre.android.maps.MapLibreMapOptions.createFromAttributes(context)
+        if (useTextureMode) {
+            options.textureMode(true)
+        }
+        org.maplibre.android.maps.MapView(context, options).apply {
             onCreate(null)
         }
     }

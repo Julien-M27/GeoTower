@@ -3851,4 +3851,5 @@
     <string name="appstrings_release_v221_photo_share">Compartición de subidas de fotos entre varios dispositivos: envía en paralelo por Wi-Fi (QR, NFC o enlace) o sin Wi-Fi mediante Nearby</string>
     <string name="appstrings_release_v221_histories_and_ux">Selección por arrastre en historiales, gestión más clara de fotos ya denunciadas y mejoras en inicio, menú Más y primer arranque</string>
     <string name="appstrings_release_v222_large_screen_qr_compat">Compatibilidad mejorada con tabletas y pantallas grandes: orientación vertical opcional y bloqueo de orientación eliminado en el escáner QR</string>
+    <string name="appstrings_release_v223_split_maps_and_compass">Renderizado más limpio de los mapas en pantalla dividida (modo textura y recorte del panel) y flecha de brújula según disponibilidad en el mapa de cambios</string>
 </resources>

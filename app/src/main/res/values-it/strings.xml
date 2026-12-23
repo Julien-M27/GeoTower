@@ -3851,4 +3851,5 @@
     <string name="appstrings_release_v221_photo_share">Condivisione dell\'invio foto multi-dispositivo: carica in parallelo via Wi-Fi (QR code, NFC o link) oppure senza Wi-Fi tramite Nearby</string>
     <string name="appstrings_release_v221_histories_and_ux">Selezione per trascinamento nelle cronologie, gestione delle foto già segnalate e miglioramenti a home, menu Altro e primo avvio</string>
     <string name="appstrings_release_v222_large_screen_qr_compat">Migliore compatibilità con tablet e schermi grandi: orientamento verticale opzionale e blocco dell\'orientamento rimosso nello scanner QR</string>
+    <string name="appstrings_release_v223_split_maps_and_compass">Rendering più pulito delle mappe in schermo diviso (modalità texture e ritaglio del pannello) e freccia bussola sulla mappa delle modifiche</string>
 </resources>

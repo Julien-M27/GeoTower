@@ -3851,4 +3851,5 @@
     <string name="appstrings_release_v221_photo_share">Geräteübergreifendes Teilen von Foto-Uploads: Warteschlange über WLAN (QR-Code, NFC oder Einladungslink) oder ohne WLAN über Nearby parallel hochladen</string>
     <string name="appstrings_release_v221_histories_and_ux">Zieh-Auswahl in Verlaufslisten, klare Behandlung bereits gemeldeter Fotos sowie Verbesserungen an Startseite, Mehr-Menü und erstem Start</string>
     <string name="appstrings_release_v222_large_screen_qr_compat">Verbesserte Kompatibilität für Tablets und große Bildschirme: Hochformat optional und Ausrichtungssperre des QR-Code-Scanners entfernt</string>
+    <string name="appstrings_release_v223_split_maps_and_compass">Sauberere Kartendarstellung im geteilten Bildschirm (Texturmodus und Bereichszuschnitt) sowie kompassabhängiger Richtungspfeil auf der Änderungskarte</string>
 </resources>

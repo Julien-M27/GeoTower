@@ -6697,6 +6697,7 @@ fun MapScreen(
                     }
                 },
                 onMapLibreReady = { mapLibreMapRef = it },
+                useTextureMode = onCloseSplitScreen != null,
                 splitRightFraction = splitRightFraction,
                 targetSplitRightFraction = targetSplitRightFraction,
                 modifier = Modifier.fillMaxSize()
