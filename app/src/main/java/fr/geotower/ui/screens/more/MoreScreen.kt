@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.MyLocation
@@ -48,6 +49,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
@@ -161,14 +163,88 @@ fun MoreScreen(navController: NavController) {
     val showFhMap by AppConfig.moreShowFhMap
     val showSpeedtests by AppConfig.moreShowSpeedtests
     val showStats by AppConfig.moreShowStats
+    val showSpeedtestFab = prefs.getBoolean("show_home_speedtests", true)
+    val showUploadQueueFab = prefs.getBoolean("show_home_upload_queue", true)
     val reorderEnabled = AppConfig.moreLongPressReorder.value
 
     val helpButtonPosition by AppConfig.homeHelpPosition
     val helpButtonAlignment = homeHelpAlignment(helpButtonPosition)
     val helpButtonPadding = homeHelpCornerPadding(helpButtonPosition, sizing)
-    val helpDragState = rememberHomeHelpDragState { corner ->
-        AppConfig.setHomeHelpPosition(prefs, corner)
+    val speedtestButtonPosition by AppConfig.homeSpeedtestPosition
+    val speedtestButtonAlignment = homeHelpAlignment(speedtestButtonPosition)
+    val speedtestButtonPadding = homeHelpCornerPadding(speedtestButtonPosition, sizing)
+    val uploadQueueButtonPosition by AppConfig.homeUploadQueuePosition
+    val uploadQueueButtonAlignment = homeHelpAlignment(uploadQueueButtonPosition)
+    val uploadQueueButtonPadding = homeHelpCornerPadding(uploadQueueButtonPosition, sizing)
+
+    var cornerStackOrder by remember {
+        val saved = prefs.getString("home_corner_stack_order", "help,speedtests,upload_queue")
+            .orEmpty()
+            .split(",")
+            .filter { it in setOf("help", "speedtests", "upload_queue") }
+        val normalized = (saved + listOf("help", "speedtests", "upload_queue")).distinct()
+        mutableStateOf(normalized)
     }
+
+    val occupiedForHelp = buildMap<String, Int> {
+        if (showSpeedtestFab) put(speedtestButtonPosition, (get(speedtestButtonPosition) ?: 0) + 1)
+        if (showUploadQueueFab) put(uploadQueueButtonPosition, (get(uploadQueueButtonPosition) ?: 0) + 1)
+    }
+    val occupiedForSpeedtest = buildMap<String, Int> {
+        if (showHelp) put(helpButtonPosition, (get(helpButtonPosition) ?: 0) + 1)
+        if (showUploadQueueFab) put(uploadQueueButtonPosition, (get(uploadQueueButtonPosition) ?: 0) + 1)
+    }
+    val occupiedForUploadQueue = buildMap<String, Int> {
+        if (showHelp) put(helpButtonPosition, (get(helpButtonPosition) ?: 0) + 1)
+        if (showSpeedtestFab) put(speedtestButtonPosition, (get(speedtestButtonPosition) ?: 0) + 1)
+    }
+
+    fun moveCornerButtonToSlot(id: String, targetCorner: String, targetSlotIndex: Int) {
+        val othersInTarget = cornerStackOrder.filter { otherId ->
+            otherId != id && when (otherId) {
+                "help" -> showHelp && helpButtonPosition == targetCorner
+                "speedtests" -> showSpeedtestFab && speedtestButtonPosition == targetCorner
+                "upload_queue" -> showUploadQueueFab && uploadQueueButtonPosition == targetCorner
+                else -> false
+            }
+        }
+        val rest = cornerStackOrder.filter { it != id }
+        val next = if (othersInTarget.isEmpty()) {
+            rest + id
+        } else {
+            val clamped = targetSlotIndex.coerceIn(0, othersInTarget.size)
+            val reorderedTarget = othersInTarget.toMutableList().apply { add(clamped, id) }
+            val targetSet = reorderedTarget.toSet()
+            cornerStackOrder.filter { it !in targetSet } + reorderedTarget
+        }
+        cornerStackOrder = next
+        prefs.edit().putString("home_corner_stack_order", next.joinToString(",")).apply()
+    }
+
+    val helpDragState = rememberHomeHelpDragState(
+        occupiedCountsProvider = { occupiedForHelp },
+        ownCornerProvider = { helpButtonPosition },
+        onDropSlot = { corner, slotIndex ->
+            moveCornerButtonToSlot("help", corner, slotIndex)
+            AppConfig.setHomeHelpPosition(prefs, corner)
+        }
+    )
+    val speedtestDragState = rememberHomeHelpDragState(
+        occupiedCountsProvider = { occupiedForSpeedtest },
+        ownCornerProvider = { speedtestButtonPosition },
+        onDropSlot = { corner, slotIndex ->
+            moveCornerButtonToSlot("speedtests", corner, slotIndex)
+            AppConfig.setHomeSpeedtestPosition(prefs, corner)
+        }
+    )
+    val uploadQueueDragState = rememberHomeHelpDragState(
+        occupiedCountsProvider = { occupiedForUploadQueue },
+        ownCornerProvider = { uploadQueueButtonPosition },
+        onDropSlot = { corner, slotIndex ->
+            moveCornerButtonToSlot("upload_queue", corner, slotIndex)
+            AppConfig.setHomeUploadQueuePosition(prefs, corner)
+        }
+    )
     val canDragHelpButton = AppConfig.moreLongPressReorder.value
 
     val logoResId by AppIconManager.currentIconRes
@@ -240,21 +316,6 @@ fun MoreScreen(navController: NavController) {
                             useOneUi = uiStyle.useOneUi,
                             fillWidth = true,
                             onClick = { navController.navigate(FH_MAP_ROUTE) { launchSingleTop = true } }
-                        )
-                    })
-                }
-            }
-            "speedtests" -> {
-                if (showSpeedtests) {
-                    entries.add(MoreMenuEntry(pageId) {
-                        MenuButton(
-                            text = stringResource(R.string.speedtests_title),
-                            icon = Icons.Default.Speed,
-                            color = buttonBgColor,
-                            contentColor = MaterialTheme.colorScheme.onSurface,
-                            useOneUi = uiStyle.useOneUi,
-                            fillWidth = true,
-                            onClick = { navController.navigate("speedtests") { launchSingleTop = true } }
                         )
                     })
                 }
@@ -341,60 +402,63 @@ fun MoreScreen(navController: NavController) {
         AppConfig.setMoreOrder(prefs, HomePrefs.reorderVisible(moreOrder, visibleOrder))
     }
 
-    Scaffold(
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        topBar = {
-            GeoTowerBackTopBar(
-                modifier = Modifier.padding(top = sizing.spacing(4.dp)),
-                title = stringResource(R.string.bottom_nav_more),
-                onBack = { safeBackNavigation.navigateBack() },
-                showBackButton = false,
-                backgroundColor = MaterialTheme.colorScheme.background,
-                navigationIcon = {
-                    HomeNotificationsButton(
-                        unreadCount = unreadNotifications,
-                        onClick = {
-                            safeClick {
-                                navController.navigate("notification_history") { launchSingleTop = true }
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(
+                bottom = maxOf(sizing.component(88.dp), fr.geotower.ui.components.geoTowerBottomContentPadding())
+            )
+    ) {
+        fr.geotower.ui.components.HomeStatusBanners(navController = navController)
+
+        BoxWithConstraints(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .onGloballyPositioned {
+                    helpDragState.onContentPositioned(it)
+                    speedtestDragState.onContentPositioned(it)
+                    uploadQueueDragState.onContentPositioned(it)
+                }
+        ) {
+            val minHeight = maxHeight
+
+            Scaffold(
+                contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                topBar = {
+                    GeoTowerBackTopBar(
+                        modifier = Modifier.padding(top = sizing.spacing(4.dp)),
+                        title = stringResource(R.string.bottom_nav_more),
+                        onBack = { safeBackNavigation.navigateBack() },
+                        showBackButton = false,
+                        backgroundColor = MaterialTheme.colorScheme.background,
+                        navigationIcon = {
+                            HomeNotificationsButton(
+                                unreadCount = unreadNotifications,
+                                onClick = {
+                                    safeClick {
+                                        navController.navigate("notification_history") { launchSingleTop = true }
+                                    }
+                                }
+                            )
+                        },
+                        actions = {
+                            val showQuitButton by AppConfig.homeShowQuitButton
+                            if (showQuitButton) {
+                                HomeQuitButton(onClick = onQuit)
                             }
                         }
                     )
                 },
-                actions = {
-                    val showQuitButton by AppConfig.homeShowQuitButton
-                    if (showQuitButton) {
-                        HomeQuitButton(onClick = onQuit)
-                    }
-                }
-            )
-        },
-        containerColor = MaterialTheme.colorScheme.background
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(
-                    top = innerPadding.calculateTopPadding(),
-                    bottom = maxOf(sizing.component(88.dp), fr.geotower.ui.components.geoTowerBottomContentPadding())
-                )
-        ) {
-            fr.geotower.ui.components.HomeStatusBanners(navController = navController)
-
-            BoxWithConstraints(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .onGloballyPositioned { helpDragState.onContentPositioned(it) }
-                    .padding(horizontal = sizing.spacing(20.dp), vertical = sizing.spacing(16.dp))
-            ) {
-                val minHeight = maxHeight
-                HomeHelpCornerTargets(helpDragState)
-
+                containerColor = MaterialTheme.colorScheme.background
+            ) { innerPadding ->
                 val scrollState = rememberScrollState()
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = minHeight)
+                        .padding(top = innerPadding.calculateTopPadding())
+                        .padding(horizontal = sizing.spacing(20.dp), vertical = sizing.spacing(16.dp))
+                        .heightIn(min = (minHeight - innerPadding.calculateTopPadding() - sizing.spacing(32.dp)).coerceAtLeast(0.dp))
                         .verticalScroll(scrollState),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
@@ -425,20 +489,136 @@ fun MoreScreen(navController: NavController) {
                     AboutSection(version = appVersion)
                     Spacer(modifier = Modifier.height(sizing.spacing(8.dp)))
                 }
+            }
 
-                if (showHelp) {
-                    HomeHelpFab(
-                        state = helpDragState,
-                        draggable = canDragHelpButton,
-                        containerColor = paleColor,
-                        contentColor = onPaleColor,
-                        onClick = { safeClick { navController.navigate("help") { launchSingleTop = true } } },
-                        modifier = Modifier
-                            .align(helpButtonAlignment)
-                            .padding(helpButtonPadding)
-                            .zIndex(2f)
-                    )
+            HomeHelpCornerTargets(
+                state = helpDragState,
+                occupiedCornerCounts = occupiedForHelp
+            )
+            HomeHelpCornerTargets(
+                state = speedtestDragState,
+                icon = Icons.Default.Speed,
+                occupiedCornerCounts = occupiedForSpeedtest
+            )
+            HomeHelpCornerTargets(
+                state = uploadQueueDragState,
+                icon = Icons.Default.CloudUpload,
+                occupiedCornerCounts = occupiedForUploadQueue
+            )
+
+            val activeDragId = when {
+                helpDragState.isDragging -> "help"
+                speedtestDragState.isDragging -> "speedtests"
+                uploadQueueDragState.isDragging -> "upload_queue"
+                else -> null
+            }
+            val activeDragCorner = when (activeDragId) {
+                "help" -> helpDragState.hoveredCorner
+                "speedtests" -> speedtestDragState.hoveredCorner
+                "upload_queue" -> uploadQueueDragState.hoveredCorner
+                else -> null
+            }
+            val activeDragSlot = when (activeDragId) {
+                "help" -> helpDragState.hoveredSlotIndex
+                "speedtests" -> speedtestDragState.hoveredSlotIndex
+                "upload_queue" -> uploadQueueDragState.hoveredSlotIndex
+                else -> 0
+            }
+
+            @Composable
+            fun animatedStackOffsetFor(id: String, corner: String): Dp {
+                val visibleInCorner = cornerStackOrder.filter { itemId ->
+                    itemId != activeDragId && when (itemId) {
+                        "help" -> showHelp && helpButtonPosition == corner
+                        "speedtests" -> showSpeedtestFab && speedtestButtonPosition == corner
+                        "upload_queue" -> showUploadQueueFab && uploadQueueButtonPosition == corner
+                        else -> false
+                    }
                 }
+                val targetOffsetDp = if (id == activeDragId) {
+                    val currentVisible = cornerStackOrder.filter { itemId ->
+                        when (itemId) {
+                            "help" -> showHelp && helpButtonPosition == corner
+                            "speedtests" -> showSpeedtestFab && speedtestButtonPosition == corner
+                            "upload_queue" -> showUploadQueueFab && uploadQueueButtonPosition == corner
+                            else -> false
+                        }
+                    }
+                    (currentVisible.indexOf(id).coerceAtLeast(0) * 72).dp
+                } else {
+                    val baseIndex = visibleInCorner.indexOf(id).coerceAtLeast(0)
+                    val pushed = if (activeDragId != null && activeDragCorner == corner && baseIndex >= activeDragSlot) 1 else 0
+                    ((baseIndex + pushed) * 72).dp
+                }
+                return androidx.compose.animation.core.animateDpAsState(
+                    targetValue = targetOffsetDp,
+                    animationSpec = androidx.compose.animation.core.spring(
+                        dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy,
+                        stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow
+                    ),
+                    label = "moreCornerRepulsion_$id"
+                ).value.coerceAtLeast(0.dp)
+            }
+
+            if (showHelp) {
+                val helpOffset = animatedStackOffsetFor("help", helpButtonPosition)
+                HomeHelpFab(
+                    state = helpDragState,
+                    draggable = canDragHelpButton,
+                    containerColor = paleColor,
+                    contentColor = onPaleColor,
+                    onClick = { safeClick { navController.navigate("help") { launchSingleTop = true } } },
+                    modifier = Modifier
+                        .align(helpButtonAlignment)
+                        .padding(helpButtonPadding)
+                        .padding(
+                            bottom = if (helpButtonPosition.startsWith("bottom")) helpOffset else 0.dp,
+                            top = if (helpButtonPosition.startsWith("top")) helpOffset else 0.dp
+                        )
+                        .zIndex(if (helpDragState.isDragging) 3f else 2f)
+                )
+            }
+
+            if (showSpeedtestFab) {
+                val speedtestOffset = animatedStackOffsetFor("speedtests", speedtestButtonPosition)
+                HomeHelpFab(
+                    state = speedtestDragState,
+                    draggable = canDragHelpButton,
+                    containerColor = paleColor,
+                    contentColor = onPaleColor,
+                    onClick = { safeClick { navController.navigate("speedtests") { launchSingleTop = true } } },
+                    icon = Icons.Default.Speed,
+                    label = stringResource(R.string.speedtests_title),
+                    modifier = Modifier
+                        .align(speedtestButtonAlignment)
+                        .padding(speedtestButtonPadding)
+                        .padding(
+                            bottom = if (speedtestButtonPosition.startsWith("bottom")) speedtestOffset else 0.dp,
+                            top = if (speedtestButtonPosition.startsWith("top")) speedtestOffset else 0.dp
+                        )
+                        .zIndex(if (speedtestDragState.isDragging) 3f else 2f)
+                )
+            }
+
+            if (showUploadQueueFab) {
+                val uploadQueueOffset = animatedStackOffsetFor("upload_queue", uploadQueueButtonPosition)
+                HomeHelpFab(
+                    state = uploadQueueDragState,
+                    draggable = canDragHelpButton,
+                    containerColor = paleColor,
+                    contentColor = onPaleColor,
+                    onClick = { safeClick { navController.navigate("upload_queue") { launchSingleTop = true } } },
+                    icon = Icons.Default.CloudUpload,
+                    label = stringResource(R.string.upload_queue_title),
+                    modifier = Modifier
+                        .align(uploadQueueButtonAlignment)
+                        .padding(uploadQueueButtonPadding)
+                        .padding(
+                            bottom = if (uploadQueueButtonPosition.startsWith("bottom")) uploadQueueOffset else 0.dp,
+                            top = if (uploadQueueButtonPosition.startsWith("top")) uploadQueueOffset else 0.dp
+                        )
+                        .zIndex(if (uploadQueueDragState.isDragging) 3f else 2f)
+                )
             }
         }
     }

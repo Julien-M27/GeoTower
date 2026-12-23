@@ -73,6 +73,8 @@ class HomeHelpDragState internal constructor() {
     /** Coin qui prendra le bouton au relâchement ; nul si le doigt est sorti de la page. */
     var hoveredCorner: String? by mutableStateOf(null)
         private set
+    var hoveredSlotIndex: Int by mutableStateOf(0)
+        private set
 
     private var dragOffset: Offset by mutableStateOf(Offset.Zero)
 
@@ -84,11 +86,24 @@ class HomeHelpDragState internal constructor() {
     private var isRtl: Boolean = false
     private var haptic: HapticFeedback? = null
     private var onDrop: (String) -> Unit = {}
+    private var onDropSlot: ((String, Int) -> Unit)? = null
+    private var occupiedCountsProvider: () -> Map<String, Int> = { emptyMap() }
+    private var ownCornerProvider: () -> String = { "" }
 
-    internal fun update(isRtl: Boolean, haptic: HapticFeedback, onDrop: (String) -> Unit) {
+    internal fun update(
+        isRtl: Boolean,
+        haptic: HapticFeedback,
+        onDrop: (String) -> Unit,
+        onDropSlot: ((String, Int) -> Unit)? = null,
+        occupiedCountsProvider: () -> Map<String, Int> = { emptyMap() },
+        ownCornerProvider: () -> String = { "" }
+    ) {
         this.isRtl = isRtl
         this.haptic = haptic
         this.onDrop = onDrop
+        this.onDropSlot = onDropSlot
+        this.occupiedCountsProvider = occupiedCountsProvider
+        this.ownCornerProvider = ownCornerProvider
     }
 
     internal fun onContentPositioned(coordinates: LayoutCoordinates) {
@@ -106,7 +121,9 @@ class HomeHelpDragState internal constructor() {
         if (contentBounds.isEmpty) return false
         grabPoint = position
         dragOffset = Offset.Zero
-        hoveredCorner = cornerFor(slot.topLeft + position)
+        val point = slot.topLeft + position
+        hoveredCorner = cornerFor(point)
+        hoveredSlotIndex = slotIndexFor(point, hoveredCorner)
         isDragging = true
         haptic?.performHapticFeedback(HapticFeedbackType.LongPress)
         return true
@@ -117,19 +134,46 @@ class HomeHelpDragState internal constructor() {
         // L'emplacement du bouton, lui, ne bouge pas : le réglage n'est écrit qu'au relâchement.
         dragOffset = position - grabPoint
 
-        val corner = cornerFor(slot.topLeft + position)
-        if (corner != hoveredCorner) {
+        val point = slot.topLeft + position
+        val corner = cornerFor(point)
+        val slotIndex = slotIndexFor(point, corner)
+        if (corner != hoveredCorner || slotIndex != hoveredSlotIndex) {
             hoveredCorner = corner
+            hoveredSlotIndex = slotIndex
             if (corner != null) haptic?.performHapticFeedback(HapticFeedbackType.SegmentTick)
         }
     }
 
     internal fun endDrag() {
         val corner = hoveredCorner
+        val slotIndex = hoveredSlotIndex
         isDragging = false
         hoveredCorner = null
+        hoveredSlotIndex = 0
         dragOffset = Offset.Zero
-        if (corner != null) onDrop(corner)
+        if (corner != null) {
+            val slotCallback = onDropSlot
+            if (slotCallback != null) {
+                slotCallback(corner, slotIndex)
+            } else {
+                onDrop(corner)
+            }
+        }
+    }
+
+    private fun slotIndexFor(point: Offset, corner: String?): Int {
+        if (corner == null || contentBounds.isEmpty) return 0
+        val occupied = occupiedCountsProvider()[corner] ?: 0
+        if (occupied <= 0) return 0
+        val totalSlots = occupied + 1
+        val distFromEdge = if (corner.startsWith("bottom")) {
+            (contentBounds.bottom - point.y).coerceAtLeast(0f)
+        } else {
+            (point.y - contentBounds.top).coerceAtLeast(0f)
+        }
+        val stepPx = (contentBounds.height * 0.11f).coerceAtLeast(120f)
+        val rawIndex = (distFromEdge / stepPx).toInt()
+        return rawIndex.coerceIn(0, totalSlots - 1)
     }
 
     private fun cornerFor(point: Offset): String? {
@@ -147,11 +191,16 @@ class HomeHelpDragState internal constructor() {
 }
 
 @Composable
-fun rememberHomeHelpDragState(onDrop: (String) -> Unit): HomeHelpDragState {
+fun rememberHomeHelpDragState(
+    occupiedCountsProvider: () -> Map<String, Int> = { emptyMap() },
+    ownCornerProvider: () -> String = { "" },
+    onDropSlot: ((String, Int) -> Unit)? = null,
+    onDrop: (String) -> Unit = {}
+): HomeHelpDragState {
     val haptic = LocalHapticFeedback.current
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     return remember { HomeHelpDragState() }.also { state ->
-        state.update(isRtl, haptic, onDrop)
+        state.update(isRtl, haptic, onDrop, onDropSlot, occupiedCountsProvider, ownCornerProvider)
     }
 }
 
@@ -237,6 +286,8 @@ fun BoxScope.HomeHelpCornerTargets(
     state: HomeHelpDragState,
     icon: ImageVector = Icons.AutoMirrored.Filled.Help,
     occupiedCorner: String? = null,
+    occupiedCornerCounts: Map<String, Int> = emptyMap(),
+    ownCornerAtBottomWhenDragging: String? = null,
     bottomInset: Dp = 0.dp
 ) {
     val sizing = LocalGeoTowerUiStyle.current.sizing
@@ -248,41 +299,46 @@ fun BoxScope.HomeHelpCornerTargets(
     val activeContainer = MaterialTheme.colorScheme.primaryContainer
 
     homeHelpCorners.forEach { corner ->
-        val hovered = state.hoveredCorner == corner
-        val scale by animateFloatAsState(if (hovered) 1.15f else 1f, label = "helpTarget_$corner")
-        val stackOffset = if (occupiedCorner == corner) sizing.component(72.dp) else 0.dp
+        val occupiedCount = occupiedCornerCounts[corner] ?: if (occupiedCorner == corner) 1 else 0
+        val slotCount = (occupiedCount + 1).coerceAtLeast(1)
 
-        Box(
-            modifier = Modifier
-                .align(homeHelpAlignment(corner))
-                .padding(homeHelpCornerPadding(corner, sizing, bottomInset))
-                .padding(
-                    bottom = if (corner.startsWith("bottom")) stackOffset else 0.dp,
-                    top = if (corner.startsWith("top")) stackOffset else 0.dp
+        for (slotIndex in 0 until slotCount) {
+            val hovered = state.hoveredCorner == corner && state.hoveredSlotIndex == slotIndex
+            val scale by animateFloatAsState(if (hovered) 1.15f else 1f, label = "helpTarget_${corner}_$slotIndex")
+            val stackOffset = sizing.component(72.dp) * slotIndex
+
+            Box(
+                modifier = Modifier
+                    .align(homeHelpAlignment(corner))
+                    .padding(homeHelpCornerPadding(corner, sizing, bottomInset))
+                    .padding(
+                        bottom = if (corner.startsWith("bottom")) stackOffset else 0.dp,
+                        top = if (corner.startsWith("top")) stackOffset else 0.dp
+                    )
+                    .graphicsLayer {
+                        alpha = visibility
+                        scaleX = scale
+                        scaleY = scale
+                    }
+                    .size(sizing.component(56.dp))
+                    .background(
+                        color = if (hovered) activeContainer else restingColor.copy(alpha = 0.10f),
+                        shape = CircleShape
+                    )
+                    .border(
+                        width = if (hovered) 2.dp else 1.dp,
+                        color = if (hovered) activeColor else restingColor.copy(alpha = 0.35f),
+                        shape = CircleShape
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = if (hovered) activeColor else restingColor.copy(alpha = 0.45f),
+                    modifier = Modifier.size(sizing.component(24.dp))
                 )
-                .graphicsLayer {
-                    alpha = visibility
-                    scaleX = scale
-                    scaleY = scale
-                }
-                .size(sizing.component(56.dp))
-                .background(
-                    color = if (hovered) activeContainer else restingColor.copy(alpha = 0.10f),
-                    shape = CircleShape
-                )
-                .border(
-                    width = if (hovered) 2.dp else 1.dp,
-                    color = if (hovered) activeColor else restingColor.copy(alpha = 0.35f),
-                    shape = CircleShape
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (hovered) activeColor else restingColor.copy(alpha = 0.45f),
-                modifier = Modifier.size(sizing.component(24.dp))
-            )
+            }
         }
     }
 }

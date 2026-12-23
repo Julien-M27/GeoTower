@@ -259,3 +259,52 @@ object SignalQuestClient {
             .create(SignalQuestApiService::class.java)
     }
 }
+
+const val SIGNALQUEST_SITE_PHOTOS_PAGE_LIMIT = 100
+
+/**
+ * Récupère toutes les photos publiées d'un site SignalQuest en paginant par tranches de
+ * [pageLimit] (le proxy applique une limite par défaut de 25 et plafonne `limit` à 100).
+ *
+ * S'arrête dès qu'une page est incomplète, échoue, ou n'ajoute aucune photo nouvelle (évite toute
+ * boucle infinie si le serveur ignore `offset`).
+ */
+suspend fun SignalQuestApiService.getAllSitePhotos(
+    siteId: String,
+    operator: String? = null,
+    pageLimit: Int = SIGNALQUEST_SITE_PHOTOS_PAGE_LIMIT
+): List<SqPhotoData> {
+    val limit = pageLimit.coerceIn(1, SIGNALQUEST_SITE_PHOTOS_PAGE_LIMIT)
+    val results = mutableListOf<SqPhotoData>()
+    val seenKeys = HashSet<String>()
+    var offset = 0
+
+    while (true) {
+        val response = getSitePhotos(
+            siteId = siteId,
+            operator = operator,
+            limit = limit,
+            offset = offset
+        )
+        if (!response.isSuccessful) {
+            response.errorBody()?.close()
+            break
+        }
+        val page = response.body()?.data.orEmpty()
+        if (page.isEmpty()) break
+
+        var addedCount = 0
+        for (photo in page) {
+            val key = photo.id?.takeIf { it.isNotBlank() } ?: photo.imageUrl
+            if (seenKeys.add(key)) {
+                results.add(photo)
+                addedCount++
+            }
+        }
+
+        if (addedCount == 0 || page.size < limit) break
+        offset += page.size
+    }
+
+    return results
+}

@@ -43,6 +43,12 @@ object PhotoReportHistoryStore {
     private val gson = Gson()
 
     @Synchronized
+    fun hasReported(context: Context, photoId: String): Boolean {
+        if (photoId.isBlank()) return false
+        return readInternal(context).any { it.photoId == photoId }
+    }
+
+    @Synchronized
     fun add(
         context: Context,
         photoId: String,

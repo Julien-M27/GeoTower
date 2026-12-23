@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,6 +24,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import fr.geotower.R
+import fr.geotower.ui.adaptive.LocalGeoTowerAdaptiveInfo
 import fr.geotower.ui.components.GeoTowerBackTopBar
 import fr.geotower.ui.components.PageScrollEdgeButtons
 import fr.geotower.ui.components.geoTowerFadingEdge
@@ -43,6 +46,14 @@ import fr.geotower.ui.screens.about.PhotoUploadHistoryShortcut
 import fr.geotower.ui.theme.LocalGeoTowerUiStyle
 import fr.geotower.utils.AppConfig
 import fr.geotower.utils.PageScrollPrefs
+
+object HistoriesPane {
+    const val PHOTO_UPLOAD_HISTORY = "photo_upload_history"
+    const val PHOTO_REPORTS = "photo_reports"
+    const val SHARE_HISTORY = "share_history"
+    const val NOTIFICATION_HISTORY = "notification_history"
+    const val TRIP_HISTORY = "trip_history"
+}
 
 /**
  * Point d'entrée unique vers les journaux locaux de l'application : photos envoyées, signalements,
@@ -56,10 +67,17 @@ fun HistoriesScreen(
     onOpenPhotoReports: () -> Unit = {},
     onOpenShareHistory: () -> Unit,
     onOpenNotificationHistory: () -> Unit,
-    onOpenTripHistory: () -> Unit = {}
+    onOpenTripHistory: () -> Unit = {},
+    allowSplitPane: Boolean = true,
+    initialPane: String? = null,
+    onCloseInitialPane: (() -> Unit)? = null,
+    splitPaneContent: (@Composable (pane: String, onClose: () -> Unit) -> Unit)? = null
 ) {
     val safeClick = rememberSafeClick()
     val scrollState = rememberScrollState()
+    val adaptiveInfo = LocalGeoTowerAdaptiveInfo.current
+    val isSplitPane = allowSplitPane && adaptiveInfo.supportsSplitPane && splitPaneContent != null
+    var activePane by remember { mutableStateOf(initialPane) }
     var showSettingsSheet by remember { mutableStateOf(false) }
     val settingsSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -77,7 +95,9 @@ fun HistoriesScreen(
     val cardShape = if (AppConfig.useOneUiDesign) RoundedCornerShape(24.dp) else RoundedCornerShape(12.dp)
     val sizing = LocalGeoTowerUiStyle.current.sizing
 
+    val historiesScaffold: @Composable (Modifier) -> Unit = { scaffoldModifier ->
     Scaffold(
+        modifier = scaffoldModifier,
         containerColor = pageColor,
         topBar = {
             GeoTowerBackTopBar(
@@ -127,32 +147,74 @@ fun HistoriesScreen(
                 PhotoUploadHistoryShortcut(
                     cardShape = cardShape,
                     cardColor = cardColor,
-                    onOpenHistory = onOpenPhotoUploadHistory
+                    onOpenHistory = {
+                        if (isSplitPane) activePane = HistoriesPane.PHOTO_UPLOAD_HISTORY
+                        else onOpenPhotoUploadHistory()
+                    }
                 )
                 PhotoReportsShortcut(
                     cardShape = cardShape,
                     cardColor = cardColor,
-                    onOpenReports = onOpenPhotoReports
+                    onOpenReports = {
+                        if (isSplitPane) activePane = HistoriesPane.PHOTO_REPORTS
+                        else onOpenPhotoReports()
+                    }
                 )
                 ShareHistoryShortcut(
                     cardShape = cardShape,
                     cardColor = cardColor,
-                    onOpenHistory = onOpenShareHistory
+                    onOpenHistory = {
+                        if (isSplitPane) activePane = HistoriesPane.SHARE_HISTORY
+                        else onOpenShareHistory()
+                    }
                 )
                 NotificationHistoryShortcut(
                     cardShape = cardShape,
                     cardColor = cardColor,
-                    onOpenHistory = onOpenNotificationHistory
+                    onOpenHistory = {
+                        if (isSplitPane) activePane = HistoriesPane.NOTIFICATION_HISTORY
+                        else onOpenNotificationHistory()
+                    }
                 )
                 TripHistoryShortcut(
                     cardShape = cardShape,
                     cardColor = cardColor,
-                    onOpenHistory = onOpenTripHistory
+                    onOpenHistory = {
+                        if (isSplitPane) activePane = HistoriesPane.TRIP_HISTORY
+                        else onOpenTripHistory()
+                    }
                 )
             }
 
             PageScrollEdgeButtons(PageScrollPrefs.HISTORIES, scrollState)
         }
+    }
+    }
+
+    val currentPane = activePane
+    if (isSplitPane && currentPane != null && splitPaneContent != null) {
+        Row(modifier = Modifier.fillMaxSize()) {
+            historiesScaffold(Modifier.weight(1f).fillMaxSize())
+            VerticalDivider(
+                thickness = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant
+            )
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxSize()
+            ) {
+                splitPaneContent(currentPane) {
+                    if (initialPane != null && currentPane == initialPane && onCloseInitialPane != null) {
+                        onCloseInitialPane()
+                    } else {
+                        activePane = null
+                    }
+                }
+            }
+        }
+    } else {
+        historiesScaffold(Modifier.fillMaxSize())
     }
 
     if (showSettingsSheet) {

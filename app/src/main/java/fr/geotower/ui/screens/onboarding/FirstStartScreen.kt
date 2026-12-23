@@ -56,6 +56,7 @@ import androidx.compose.material.icons.outlined.ViewAgenda
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -91,6 +92,10 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import fr.geotower.R
 import fr.geotower.data.AnfrRepository
+import fr.geotower.data.backup.AppBackupManager
+import fr.geotower.data.backup.BackupImportPreview
+import fr.geotower.data.backup.BackupImportResult
+import fr.geotower.data.backup.BackupSection
 import fr.geotower.data.build.LocalBuildCapability
 import fr.geotower.data.config.RemoteFeatureFlags
 import fr.geotower.data.db.GeoTowerDatabaseValidator
@@ -100,6 +105,8 @@ import fr.geotower.ui.components.AppLogoImage
 import fr.geotower.ui.components.SafeClick
 import fr.geotower.ui.components.geoTowerFadingEdge
 import fr.geotower.ui.components.rememberSafeClick
+import fr.geotower.ui.screens.settings.BackupImportPreviewDialog
+import fr.geotower.ui.screens.settings.BackupImportResultDialog
 import fr.geotower.ui.screens.settings.LocalModeLevelControls
 import fr.geotower.ui.screens.settings.PreferenceProfilesSheet
 import fr.geotower.ui.theme.LocalGeoTowerUiStyle
@@ -330,6 +337,47 @@ fun FirstStartScreen(
     var showUnitSheet by remember { mutableStateOf(false) }
     var showDefaultCountrySheet by remember { mutableStateOf(false) }
     var showPreferenceProfilesSheet by remember { mutableStateOf(false) }
+    var backupImportPreview by remember { mutableStateOf<BackupImportPreview?>(null) }
+    var backupImportSections by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var backupImportResult by remember { mutableStateOf<BackupImportResult?>(null) }
+    var backupImportError by remember { mutableStateOf<String?>(null) }
+    var backupHasProfilesToChoose by rememberSaveable { mutableStateOf(false) }
+    var isBackupBusy by remember { mutableStateOf(false) }
+    var profileRefreshTick by remember { mutableIntStateOf(0) }
+    val resources = androidx.compose.ui.platform.LocalResources.current
+
+    val backupPickLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null || isBackupBusy) return@rememberLauncherForActivityResult
+        isBackupBusy = true
+        coroutineScope.launch {
+            val previewResult = withContext(Dispatchers.IO) {
+                runCatching {
+                    val text = context.contentResolver.openInputStream(uri)?.use { stream ->
+                        stream.readBytes().toString(Charsets.UTF_8)
+                    } ?: error("fichier illisible")
+                    AppBackupManager.preview(context, text)
+                }
+            }
+            isBackupBusy = false
+            previewResult.onSuccess { preview ->
+                backupImportPreview = preview
+                backupImportSections = preview.sections.filter { it.hasChanges }.map { it.section }.toSet()
+            }.onFailure {
+                backupImportError = resources.getString(R.string.backup_import_failed)
+            }
+        }
+    }
+
+    fun skipCustomizationToPermissions() {
+        showSkipAfterProfileDialog = false
+        showPreferenceProfilesSheet = false
+        isQuickSetup = true
+        maxUnlockedStep = 1
+        pendingStep = 1
+        coroutineScope.launch { pagerState.animateScrollToPage(1) }
+    }
 
     // ✅ NOUVEAU : Variables pour gérer le pop-up de succès de fin de téléchargement
     var showSuccessDialog by remember { mutableStateOf(false) }
@@ -440,7 +488,9 @@ fun FirstStartScreen(
                                 cardShape = cardShape,
                                 cardBorder = cardBorder,
                                 bubbleColor = bubbleColor,
+                                profileRefreshTick = profileRefreshTick,
                                 onOpenPreferenceProfilesSheet = { showPreferenceProfilesSheet = true },
+                                onImportBackupClick = { backupPickLauncher.launch(arrayOf(AppBackupManager.MIME_TYPE, "*/*")) },
                                 onSafeClick = safeClick
                             )
                             OnboardingStep.DisplayMode -> StepDisplayModeDesign(useOneUi = useOneUi)
@@ -598,10 +648,7 @@ fun FirstStartScreen(
                 OutlinedButton(
                     onClick = {
                         safeClick("onboarding_skip_customization") {
-                            isQuickSetup = true
-                            maxUnlockedStep = 1
-                            pendingStep = 1
-                            coroutineScope.launch { pagerState.animateScrollToPage(1) }
+                            skipCustomizationToPermissions()
                         }
                     },
                     modifier = Modifier
@@ -855,13 +902,103 @@ fun FirstStartScreen(
             onDismiss = { showPreferenceProfilesSheet = false },
             sheetState = sheetState,
             useOneUi = useOneUi,
+            showCreateAction = false,
+            recreateOnApply = false,
             onProfileApplied = {
+                profileRefreshTick++
                 if (steps.getOrNull(currentStep) == OnboardingStep.ImportProfile) {
+                    showPreferenceProfilesSheet = false
                     showSkipAfterProfileDialog = true
                 }
             }
         )
     }
+    backupImportPreview?.let { preview ->
+        BackupImportPreviewDialog(
+            context = context,
+            preview = preview,
+            selectedSections = backupImportSections,
+            onToggleSection = { section, checked ->
+                backupImportSections = if (checked) backupImportSections + section else backupImportSections - section
+            },
+            onDismiss = { backupImportPreview = null },
+            onConfirm = {
+                if (isBackupBusy) return@BackupImportPreviewDialog
+                val selectedSections = backupImportSections
+                val selectedProfilesSection = BackupSection.SETTINGS_PROFILES in selectedSections
+                val onImportStep = steps.getOrNull(currentStep) == OnboardingStep.ImportProfile
+                backupImportPreview = null
+                isBackupBusy = true
+                coroutineScope.launch {
+                    val (result, hasProfiles) = withContext(Dispatchers.IO) {
+                        val importResult = AppBackupManager.importBackup(
+                            context = context,
+                            preview = preview,
+                            sections = selectedSections,
+                            autoApplyActiveProfile = false
+                        )
+                        val customProfilesExist = onImportStep &&
+                            selectedProfilesSection &&
+                            PreferenceProfileManager.profiles(context).any { !it.isDefault }
+                        importResult to customProfilesExist
+                    }
+                    isBackupBusy = false
+                    backupImportResult = result
+                    profileRefreshTick++
+                    backupHasProfilesToChoose = hasProfiles
+                }
+            }
+        )
+    }
+
+    if (isBackupBusy) {
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text(stringResource(R.string.backup_import_title)) },
+            text = {
+                Box(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = sizing.spacing(12.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator()
+                }
+            },
+            shape = cardShape,
+            containerColor = MaterialTheme.colorScheme.surface,
+            confirmButton = {}
+        )
+    }
+
+    backupImportResult?.let { result ->
+        BackupImportResultDialog(
+            result = result,
+            onDismiss = {
+                backupImportResult = null
+                if (steps.getOrNull(currentStep) == OnboardingStep.ImportProfile && backupHasProfilesToChoose) {
+                    backupHasProfilesToChoose = false
+                    showPreferenceProfilesSheet = true
+                } else {
+                    backupHasProfilesToChoose = false
+                }
+            }
+        )
+    }
+
+    backupImportError?.let { message ->
+        AlertDialog(
+            onDismissRequest = { backupImportError = null },
+            title = { Text(stringResource(R.string.backup_import_title)) },
+            text = { Text(message) },
+            shape = cardShape,
+            containerColor = MaterialTheme.colorScheme.surface,
+            confirmButton = {
+                TextButton(onClick = { backupImportError = null }) {
+                    Text(stringResource(R.string.appstrings_close))
+                }
+            }
+        )
+    }
+
     if (showSkipAfterProfileDialog) {
         AlertDialog(
             onDismissRequest = { showSkipAfterProfileDialog = false },
@@ -878,13 +1015,7 @@ fun FirstStartScreen(
             containerColor = MaterialTheme.colorScheme.surface,
             confirmButton = {
                 Button(
-                    onClick = {
-                        showSkipAfterProfileDialog = false
-                        isQuickSetup = true
-                        maxUnlockedStep = 1
-                        pendingStep = 1
-                        coroutineScope.launch { pagerState.animateScrollToPage(1) }
-                    }
+                    onClick = { skipCustomizationToPermissions() }
                 ) {
                     Text(stringResource(R.string.onboarding_import_profile_skip_action), fontWeight = FontWeight.Bold)
                 }
@@ -911,12 +1042,14 @@ fun StepImportProfileDesign(
     cardShape: Shape,
     cardBorder: BorderStroke?,
     bubbleColor: Color,
+    profileRefreshTick: Int = 0,
     onOpenPreferenceProfilesSheet: () -> Unit,
+    onImportBackupClick: () -> Unit,
     onSafeClick: SafeClick
 ) {
     val sizing = LocalGeoTowerUiStyle.current.sizing
     val context = LocalContext.current
-    val activeProfile = remember { PreferenceProfileManager.activeProfile(context) }
+    val activeProfile = remember(profileRefreshTick) { PreferenceProfileManager.activeProfile(context) }
 
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
         Spacer(modifier = Modifier.height(sizing.spacing(16.dp)))
@@ -964,6 +1097,40 @@ fun StepImportProfileDesign(
                     )
                     Text(
                         text = stringResource(R.string.onboarding_import_profile_active_label, activeProfile.name),
+                        style = sizing.textStyle(MaterialTheme.typography.bodySmall),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(sizing.spacing(12.dp)))
+
+        Surface(
+            onClick = { onSafeClick("onboarding_import_backup_pick") { onImportBackupClick() } },
+            color = if (useOneUi) bubbleColor else Color.Transparent,
+            border = cardBorder,
+            shape = cardShape,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(sizing.spacing(16.dp)),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.backup_title),
+                        style = sizing.textStyle(MaterialTheme.typography.titleMedium),
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = stringResource(R.string.backup_import_desc),
                         style = sizing.textStyle(MaterialTheme.typography.bodySmall),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1857,6 +2024,11 @@ fun StepDatabaseDesign(useOneUi: Boolean, cardShape: Shape, cardBorder: BorderSt
     // l'application n'aurait aucune donnée) et perd la eNB : exactement ce que la page affiche.
     val generatesInstead = AppConfig.dbForcedLocal()
     val serverDataCutOff = AppConfig.blockCommunityAndUpdates()
+    val activeCountry by remember {
+        fr.geotower.data.db.DatabaseCountryStore.getActive(context)
+        fr.geotower.data.db.DatabaseCountryStore.activeCountryState
+    }
+    val isFrance = activeCountry == fr.geotower.data.db.DatabaseCountry.FR
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
         Spacer(modifier = Modifier.height(sizing.spacing(16.dp)))
         Icon(
@@ -1927,10 +2099,6 @@ fun StepDatabaseDesign(useOneUi: Boolean, cardShape: Shape, cardBorder: BorderSt
             }
 
             Spacer(modifier = Modifier.height(sizing.spacing(8.dp)))
-            val activeCountry by remember {
-                fr.geotower.data.db.DatabaseCountryStore.getActive(context)
-                fr.geotower.data.db.DatabaseCountryStore.activeCountryState
-            }
             Text(
                 text = stringResource(
                     R.string.onboarding_download_all_country_hint,
@@ -1943,48 +2111,47 @@ fun StepDatabaseDesign(useOneUi: Boolean, cardShape: Shape, cardBorder: BorderSt
 
             Spacer(modifier = Modifier.height(sizing.spacing(16.dp)))
 
-            // 🚀 APPEL DES COMPOSANTS PARTAGÉS (FRANCE & CANADA)
-            fr.geotower.ui.components.DatabaseDownloadCard(
-                useOneUi = useOneUi,
-                shape = cardShape,
-                border = cardBorder,
-                bubbleColor = bubbleColor,
-                title = "${stringResource(R.string.settings_database_online_title)} (France — ANFR)",
-                onSafeClick = onSafeClick,
-                disableDownloadAction = disableIndividualDownloads,
-                country = fr.geotower.data.db.DatabaseCountry.FR
-            )
+            if (isFrance) {
+                fr.geotower.ui.components.DatabaseDownloadCard(
+                    useOneUi = useOneUi,
+                    shape = cardShape,
+                    border = cardBorder,
+                    bubbleColor = bubbleColor,
+                    title = "${stringResource(R.string.settings_database_online_title)} (France — ANFR)",
+                    onSafeClick = onSafeClick,
+                    disableDownloadAction = disableIndividualDownloads,
+                    country = fr.geotower.data.db.DatabaseCountry.FR
+                )
 
-            Spacer(modifier = Modifier.height(sizing.spacing(12.dp)))
+                Spacer(modifier = Modifier.height(sizing.spacing(12.dp)))
 
-            fr.geotower.ui.components.DatabaseDownloadCard(
-                useOneUi = useOneUi,
-                shape = cardShape,
-                border = cardBorder,
-                bubbleColor = bubbleColor,
-                title = "${stringResource(R.string.settings_database_online_title)} (Canada — ISDE)",
-                onSafeClick = onSafeClick,
-                disableDownloadAction = disableIndividualDownloads,
-                country = fr.geotower.data.db.DatabaseCountry.CA
-            )
-
-            Spacer(modifier = Modifier.height(sizing.spacing(12.dp)))
-
-            fr.geotower.ui.components.RadioDatabaseDownloadCard(
-                useOneUi = useOneUi,
-                shape = cardShape,
-                border = cardBorder,
-                bubbleColor = bubbleColor,
-                onSafeClick = onSafeClick,
-                disableDownloadAction = disableIndividualDownloads
-            )
+                fr.geotower.ui.components.RadioDatabaseDownloadCard(
+                    useOneUi = useOneUi,
+                    shape = cardShape,
+                    border = cardBorder,
+                    bubbleColor = bubbleColor,
+                    onSafeClick = onSafeClick,
+                    disableDownloadAction = disableIndividualDownloads
+                )
+            } else {
+                fr.geotower.ui.components.DatabaseDownloadCard(
+                    useOneUi = useOneUi,
+                    shape = cardShape,
+                    border = cardBorder,
+                    bubbleColor = bubbleColor,
+                    title = "${stringResource(R.string.settings_database_online_title)} (Canada — ISDE)",
+                    onSafeClick = onSafeClick,
+                    disableDownloadAction = disableIndividualDownloads,
+                    country = fr.geotower.data.db.DatabaseCountry.CA
+                )
+            }
         }
 
         // Identifiants eNB/gNB : donnée du partenaire eNB-Analytics (pas de l'ANFR), d'où
         // l'attribution cliquable portée par la carte elle-même. Absente au cran maximal, qui la
-        // coupe pour tous les appareils. Chaque bloc porte l'espace qui le PRÉCÈDE : selon le cran,
-        // n'importe lequel peut être le premier de la page.
-        if (!serverDataCutOff) {
+        // coupe pour tous les appareils, et réservée à la France.
+        val showEnbCard = isFrance && !serverDataCutOff
+        if (showEnbCard) {
             if (!generatesInstead) Spacer(modifier = Modifier.height(sizing.spacing(12.dp)))
             fr.geotower.ui.components.EnbDatabaseDownloadCard(
                 useOneUi = useOneUi,
@@ -1997,7 +2164,7 @@ fun StepDatabaseDesign(useOneUi: Boolean, cardShape: Shape, cardBorder: BorderSt
         }
 
         if (buildEligibility.eligible && buildsDbLocally) {
-            if (!generatesInstead || !serverDataCutOff) {
+            if (!generatesInstead || showEnbCard) {
                 Spacer(modifier = Modifier.height(sizing.spacing(12.dp)))
             }
 
@@ -2012,7 +2179,7 @@ fun StepDatabaseDesign(useOneUi: Boolean, cardShape: Shape, cardBorder: BorderSt
 
         // Une carte qui disparaît sans un mot ressemble à un bug. Le cran précédent l'annonce
         // déjà dans sa description ; ici on le rappelle là où le manque se voit.
-        if (serverDataCutOff) {
+        if (isFrance && serverDataCutOff) {
             Spacer(modifier = Modifier.height(sizing.spacing(12.dp)))
             Text(
                 text = stringResource(R.string.onboarding_database_enb_cut_by_level),

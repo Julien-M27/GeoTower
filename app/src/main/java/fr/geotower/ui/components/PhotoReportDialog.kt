@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -72,6 +73,38 @@ fun PhotoReportDialog(
     var selectedReason by remember { mutableStateOf(SignalQuestPhotoReportReasons.ordered.first()) }
     var description by rememberSaveable { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
+    var alreadyReported by remember(context, photoId) {
+        mutableStateOf(PhotoReportHistoryStore.hasReported(context, photoId))
+    }
+
+    if (alreadyReported) {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = {
+                Text(
+                    text = stringResource(R.string.appstrings_photo_report_already_reported_title),
+                    style = sizing.textStyle(MaterialTheme.typography.titleMedium),
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    text = stringResource(R.string.appstrings_photo_report_already_reported_message),
+                    style = sizing.textStyle(MaterialTheme.typography.bodyMedium)
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = onDismiss) {
+                    Text(
+                        text = stringResource(R.string.appstrings_close),
+                        style = sizing.textStyle(MaterialTheme.typography.labelLarge),
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        )
+        return
+    }
 
     val txtSent = stringResource(R.string.appstrings_photo_report_sent)
     val txtRateLimited = stringResource(R.string.appstrings_photo_report_rate_limited)
@@ -207,6 +240,10 @@ fun PhotoReportDialog(
                     TextButton(
                         enabled = !sending,
                         onClick = {
+                            if (PhotoReportHistoryStore.hasReported(context, photoId)) {
+                                alreadyReported = true
+                                return@TextButton
+                            }
                             sending = true
                             scope.launch {
                                 val result = SignalQuestPhotoReporter.report(

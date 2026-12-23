@@ -31,6 +31,8 @@ import fr.geotower.data.upload.SignalQuestUploadFileStatus
 import fr.geotower.data.upload.SignalQuestUploadManifest
 import fr.geotower.data.upload.SignalQuestUploadQueue
 import fr.geotower.data.upload.SignalQuestUploadQueueException
+import fr.geotower.data.upload.share.PhotoShareHostServer
+import fr.geotower.data.upload.share.PhotoShareNearbyManager
 import fr.geotower.utils.AppLogger
 import fr.geotower.data.notifications.NotificationHistoryStore
 import fr.geotower.utils.AppNotifications
@@ -111,6 +113,11 @@ class SignalQuestUploadWorker(context: Context, params: WorkerParameters) : Coro
                     syncHistoryFromManifest(uploadFile)
                     continue
                 }
+                if (PhotoShareHostServer.hasActiveLease(uploadId, uploadFile.sourceFileName) ||
+                    PhotoShareNearbyManager.hasActiveLease(uploadId, uploadFile.sourceFileName)
+                ) {
+                    continue
+                }
 
                 val result = uploadOneFile(manifest, uploadFile)
                 manifest = SignalQuestUploadQueue.updateFileResult(
@@ -122,6 +129,7 @@ class SignalQuestUploadWorker(context: Context, params: WorkerParameters) : Coro
                     remoteImageUrl = result.remoteImageUrl,
                     remoteUploadedAt = result.remoteUploadedAt
                 )
+                PhotoShareHostServer.onLocalManifestUpdated(manifest)
                 ExternalPhotoUploadHistoryStore.updateUploadResult(
                     context = applicationContext,
                     entryId = uploadFile.historyEntryId,
@@ -156,16 +164,19 @@ class SignalQuestUploadWorker(context: Context, params: WorkerParameters) : Coro
                     Result.retry()
                 }
                 summary.uploadedCount == total -> {
+                    PhotoShareHostServer.onLocalUploadRemoved(uploadId)
                     SignalQuestUploadQueue.cleanupUpload(applicationContext, uploadId)
                     showFinishedNotification(uploadId, manifest.siteId, manifest.operator, summary.uploadedCount, total, partial = false, progressNotificationId, resultNotificationId)
                     Result.success(uploadResultData(summary.uploadedCount, total))
                 }
                 summary.uploadedCount > 0 -> {
+                    PhotoShareHostServer.onLocalUploadRemoved(uploadId)
                     SignalQuestUploadQueue.cleanupUpload(applicationContext, uploadId)
                     showFinishedNotification(uploadId, manifest.siteId, manifest.operator, summary.uploadedCount, total, partial = true, progressNotificationId, resultNotificationId)
                     Result.success(uploadResultData(summary.uploadedCount, total))
                 }
                 else -> {
+                    PhotoShareHostServer.onLocalUploadRemoved(uploadId)
                     SignalQuestUploadQueue.cleanupUpload(applicationContext, uploadId)
                     showFinishedNotification(uploadId, manifest.siteId, manifest.operator, summary.uploadedCount, total, partial = true, progressNotificationId, resultNotificationId)
                     Result.failure(uploadResultData(summary.uploadedCount, total))

@@ -494,6 +494,7 @@ object RemoteFeatureFlags {
         const val DIAGNOSTIC_NETWORK_TESTS = "diagnostic.networkTests"
         const val SIGNALQUEST_PHOTOS = "signalQuest.photos"
         const val SIGNALQUEST_UPLOAD = "signalQuest.upload"
+        const val PHOTO_SHARE_TEST_MODE = "photoShare.testMode"
         const val SIGNALQUEST_PHOTO_REPORT = "signalQuest.photoReport"
         const val SIGNALQUEST_SPEEDTESTS = "signalQuest.speedtests"
         const val SIGNALQUEST_COVERAGE = "signalQuest.coverage"
@@ -690,6 +691,7 @@ object RemoteFeatureFlags {
             Features.DIAGNOSTIC_NETWORK_TESTS to true,
             Features.SIGNALQUEST_PHOTOS to true,
             Features.SIGNALQUEST_UPLOAD to true,
+        Features.PHOTO_SHARE_TEST_MODE to false,
             Features.SIGNALQUEST_PHOTO_REPORT to true,
             Features.SIGNALQUEST_SPEEDTESTS to true,
             Features.SIGNALQUEST_COVERAGE to true,

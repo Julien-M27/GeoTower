@@ -329,7 +329,7 @@ fun BackupScreen(
 }
 
 @Composable
-private fun BackupImportPreviewDialog(
+internal fun BackupImportPreviewDialog(
     context: Context,
     preview: BackupImportPreview,
     selectedSections: Set<String>,
@@ -417,7 +417,7 @@ private fun BackupImportPreviewDialog(
 }
 
 @Composable
-private fun BackupImportResultDialog(result: BackupImportResult, onDismiss: () -> Unit) {
+internal fun BackupImportResultDialog(result: BackupImportResult, onDismiss: () -> Unit) {
     val sizing = LocalGeoTowerUiStyle.current.sizing
     val touched = result.outcomes.filter { it.touched > 0 }
 

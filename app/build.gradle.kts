@@ -38,8 +38,8 @@ android {
         targetSdk = 37
         // Google Play ne compare QUE versionCode : il doit augmenter a chaque envoi et un numero
         // deja envoye ne peut jamais etre reutilise. versionName n'est qu'un libelle d'affichage.
-        versionCode = 205
-        versionName = "2.2.0"
+        versionCode = 206
+        versionName = "2.2.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         val manifestPublicKeys = providers
@@ -170,6 +170,10 @@ dependencies {
     implementation(libs.zxing.core)
     // INDISPENSABLE pour le GPS
     implementation(libs.play.services.location)
+    // Nearby Connections (partage local multi-telephones sans Wi-Fi ni hotspot)
+    implementation(libs.play.services.nearby)
+    // Scanner QR en direct (Google Code Scanner, sans prise de photo)
+    implementation(libs.play.services.code.scanner)
 
     implementation(libs.kotlinx.coroutines.play.services)
     // Net

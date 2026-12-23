@@ -78,8 +78,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -114,6 +118,8 @@ fun PreferenceProfilesSheet(
     sheetState: SheetState,
     useOneUi: Boolean,
     initialProfileData: String? = null,
+    showCreateAction: Boolean = true,
+    recreateOnApply: Boolean = true,
     onProfileApplied: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
@@ -124,6 +130,7 @@ fun PreferenceProfilesSheet(
     val sheetBgColor = if (isDark && isOledMode) Color.Black else MaterialTheme.colorScheme.surfaceContainerLow
     val resources = androidx.compose.ui.platform.LocalResources.current
     val scrollState = rememberScrollState()
+    val coroutineScope = rememberCoroutineScope()
 
     var profiles by remember { mutableStateOf(PreferenceProfileManager.profiles(context)) }
     var activeProfileId by remember { mutableStateOf(PreferenceProfileManager.activeProfileId(context)) }
@@ -184,22 +191,30 @@ fun PreferenceProfilesSheet(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
-        runCatching {
-            context.contentResolver.openInputStream(uri)?.use { stream ->
-                stream.readBytes().toString(Charsets.UTF_8)
-            } ?: error("empty")
-        }.onSuccess { json ->
-            runCatching {
-                PreferenceProfileManager.parseImport(context, json)
-            }.onSuccess { preview ->
-                importPreview = preview
+        coroutineScope.launch {
+            val readResult = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openInputStream(uri)?.use { stream ->
+                        stream.readBytes().toString(Charsets.UTF_8)
+                    } ?: error("empty")
+                }
+            }
+            readResult.onSuccess { json ->
+                val parseResult = withContext(Dispatchers.Default) {
+                    runCatching {
+                        PreferenceProfileManager.parseImport(context, json)
+                    }
+                }
+                parseResult.onSuccess { preview ->
+                    importPreview = preview
+                }.onFailure { error ->
+                    android.util.Log.w("PreferenceProfiles", "Failed to parse imported profile file", error)
+                    importError = resources.getString(R.string.preference_profiles_import_failed)
+                }
             }.onFailure { error ->
-                android.util.Log.w("PreferenceProfiles", "Failed to parse imported profile file", error)
+                android.util.Log.w("PreferenceProfiles", "Failed to read imported profile file", error)
                 importError = resources.getString(R.string.preference_profiles_import_failed)
             }
-        }.onFailure { error ->
-            android.util.Log.w("PreferenceProfiles", "Failed to read imported profile file", error)
-            importError = resources.getString(R.string.preference_profiles_import_failed)
         }
     }
 
@@ -301,15 +316,28 @@ fun PreferenceProfilesSheet(
             )
 
             val defaultProfile = remember(profiles) { profiles.firstOrNull { it.isDefault } }
-            profiles.forEach { profile ->
-                val isQrSupported = remember(profile.id, profile.updatedAt, defaultProfile) {
-                    PreferenceProfileManager.isProfileQrSupported(profile, defaultProfile)
+            var qrSupportedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+            var diffCounts by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
+            LaunchedEffect(profiles) {
+                val (supported, diffs) = withContext(Dispatchers.Default) {
+                    val supportedSet = profiles
+                        .filter { PreferenceProfileManager.isProfileQrSupported(it, defaultProfile) }
+                        .mapTo(mutableSetOf()) { it.id }
+                    val diffMap = profiles.associate { profile ->
+                        profile.id to PreferenceProfileManager.profileDifferencesCount(context, profile)
+                    }
+                    supportedSet to diffMap
                 }
+                qrSupportedIds = supported
+                diffCounts = diffs
+            }
+            profiles.forEach { profile ->
                 PreferenceProfileRow(
                     profile = profile,
                     active = profile.id == activeProfileId,
                     useOneUi = useOneUi,
-                    isQrSupported = isQrSupported,
+                    isQrSupported = profile.id in qrSupportedIds,
+                    diffCount = diffCounts[profile.id],
                     onClick = {
                         if (profile.id != activeProfileId) {
                             profileToApply = profile
@@ -336,14 +364,16 @@ fun PreferenceProfilesSheet(
             }
 
             Spacer(Modifier.height(sizing.spacing(8.dp)))
-            ProfileActionButton(
-                title = stringResource(R.string.preference_profiles_create),
-                desc = stringResource(R.string.preference_profiles_create_desc),
-                icon = Icons.Default.Add,
-                useOneUi = useOneUi,
-                onClick = { showCreateDialog = true }
-            )
-            Spacer(Modifier.height(sizing.spacing(10.dp)))
+            if (showCreateAction) {
+                ProfileActionButton(
+                    title = stringResource(R.string.preference_profiles_create),
+                    desc = stringResource(R.string.preference_profiles_create_desc),
+                    icon = Icons.Default.Add,
+                    useOneUi = useOneUi,
+                    onClick = { showCreateDialog = true }
+                )
+                Spacer(Modifier.height(sizing.spacing(10.dp)))
+            }
             ProfileActionButton(
                 title = stringResource(R.string.preference_profiles_import),
                 desc = stringResource(R.string.preference_profiles_import_desc),
@@ -458,7 +488,7 @@ fun PreferenceProfilesSheet(
                 profileToApply = null
                 refreshProfiles()
                 onProfileApplied?.invoke()
-                recreateHostActivity(context)
+                if (recreateOnApply) recreateHostActivity(context)
             }
         )
     }
@@ -468,8 +498,11 @@ fun PreferenceProfilesSheet(
             PreferenceProfileManager.profileDifferencesFromDefault(context, profile)
         }
         val defaultProfile = remember(profiles) { profiles.firstOrNull { it.isDefault } }
-        val isQrSupported = remember(profile.id, profile.updatedAt, defaultProfile) {
-            PreferenceProfileManager.isProfileQrSupported(profile, defaultProfile)
+        var isQrSupported by remember(profile.id, profile.updatedAt, defaultProfile) { mutableStateOf(false) }
+        LaunchedEffect(profile.id, profile.updatedAt, defaultProfile) {
+            isQrSupported = withContext(Dispatchers.Default) {
+                PreferenceProfileManager.isProfileQrSupported(profile, defaultProfile)
+            }
         }
         ProfileDetailsDialog(
             profile = profile,
@@ -492,7 +525,7 @@ fun PreferenceProfilesSheet(
                 profileToShowDetails = null
                 refreshProfiles()
                 onProfileApplied?.invoke()
-                recreateHostActivity(context)
+                if (recreateOnApply) recreateHostActivity(context)
             }
         )
     }
@@ -531,7 +564,7 @@ fun PreferenceProfilesSheet(
                 ).show()
                 if (result.activeProfileChanged) {
                     onProfileApplied?.invoke()
-                    recreateHostActivity(context)
+                    if (recreateOnApply) recreateHostActivity(context)
                 }
             }
         )
@@ -612,6 +645,7 @@ private fun PreferenceProfileRow(
     active: Boolean,
     useOneUi: Boolean,
     isQrSupported: Boolean,
+    diffCount: Int?,
     onClick: () -> Unit,
     onShowDetails: () -> Unit,
     onShareQr: () -> Unit,
@@ -650,9 +684,6 @@ private fun PreferenceProfileRow(
                     style = sizing.textStyle(MaterialTheme.typography.titleMedium),
                     fontWeight = FontWeight.Bold
                 )
-                val diffCount = remember(profile.id, profile.updatedAt) {
-                    PreferenceProfileManager.profileDifferencesCount(context, profile)
-                }
                 val subtitle = if (profile.isDefault) {
                     if (active) {
                         "${stringResource(R.string.preference_profiles_active)} • ${stringResource(R.string.preference_profiles_base_version)}"
@@ -660,16 +691,16 @@ private fun PreferenceProfileRow(
                         "${stringResource(R.string.preference_profiles_base_version)} • ${stringResource(R.string.preference_profiles_tap_to_apply)}"
                     }
                 } else {
-                    val diffText = if (diffCount == 0) {
-                        stringResource(R.string.preference_profiles_diff_base_identical)
-                    } else {
-                        pluralStringResource(R.plurals.preference_profiles_diff_count, diffCount, diffCount)
+                    val diffText = when (diffCount) {
+                        null -> null
+                        0 -> stringResource(R.string.preference_profiles_diff_base_identical)
+                        else -> pluralStringResource(R.plurals.preference_profiles_diff_count, diffCount, diffCount)
                     }
-                    if (active) {
-                        "${stringResource(R.string.preference_profiles_active)} • $diffText"
-                    } else {
-                        "$diffText • ${stringResource(R.string.preference_profiles_tap_to_apply)}"
-                    }
+                    listOfNotNull(
+                        stringResource(R.string.preference_profiles_active).takeIf { active },
+                        diffText,
+                        stringResource(R.string.preference_profiles_tap_to_apply).takeIf { !active }
+                    ).joinToString(" • ")
                 }
                 Text(
                     text = subtitle,

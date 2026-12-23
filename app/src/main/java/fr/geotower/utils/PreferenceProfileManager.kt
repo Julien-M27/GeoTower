@@ -1312,6 +1312,7 @@ object PreferenceProfileManager {
         AppConfig.settingsSectionsMode.value = prefs.getBoolean(AppConfig.PREF_SETTINGS_SECTIONS_MODE, true)
         AppConfig.defaultOperator.value = prefs.getString("default_operator", "Aucun") ?: "Aucun"
         AppConfig.uiScalePercent.intValue = AppConfig.readUiScalePercent(prefs)
+        fr.geotower.data.db.DatabaseCountryStore.reloadFromPreferences(context)
         AppConfig.loadSavedFilters(prefs)
         // Un profil écrase toutes les clés : les états miroités en mémoire doivent être relus.
         // (l'ordre de l'accueil et ses réglages repassent par loadSavedFilters, juste au-dessus)

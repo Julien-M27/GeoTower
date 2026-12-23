@@ -719,11 +719,11 @@ fun AboutScreen(navController: NavController) {
                         )
                         AboutSidePane.Histories -> fr.geotower.ui.screens.settings.HistoriesScreen(
                             onNavigateBack = { activeSidePane = null },
-                            onOpenPhotoUploadHistory = { navController.navigate("photo_upload_history") },
-                            onOpenPhotoReports = { navController.navigate("photo_reports") },
-                            onOpenShareHistory = { navController.navigate("share_history") },
-                            onOpenNotificationHistory = { navController.navigate("notification_history") },
-                            onOpenTripHistory = { navController.navigate("trip_history") }
+                            onOpenPhotoUploadHistory = { navController.navigate("histories?pane=photo_upload_history") },
+                            onOpenPhotoReports = { navController.navigate("histories?pane=photo_reports") },
+                            onOpenShareHistory = { navController.navigate("histories?pane=share_history") },
+                            onOpenNotificationHistory = { navController.navigate("histories?pane=notification_history") },
+                            onOpenTripHistory = { navController.navigate("histories?pane=trip_history") }
                         )
                         AboutSidePane.Terms -> fr.geotower.ui.screens.terms.TermsScreen(
                             navController = navController,

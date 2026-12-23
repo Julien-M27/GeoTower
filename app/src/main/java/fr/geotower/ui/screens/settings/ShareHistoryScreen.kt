@@ -3,9 +3,8 @@ package fr.geotower.ui.screens.settings
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.rememberScrollState
@@ -90,6 +89,7 @@ import fr.geotower.ui.components.formatHistoryDay
 import fr.geotower.ui.components.formatHistoryDateTime
 import fr.geotower.ui.components.formatHistoryStorageBytes
 import fr.geotower.ui.components.geoTowerLazyListFadingEdge
+import fr.geotower.ui.components.lazyListDragToSelect
 import fr.geotower.ui.components.pageScrollbar
 import fr.geotower.ui.components.rememberSafeClick
 import fr.geotower.ui.theme.LocalGeoTowerUiStyle
@@ -303,12 +303,19 @@ fun ShareHistoryScreen(
                 .padding(top = innerPadding.calculateTopPadding())
                 .fillMaxSize()
         ) {
+            val visibleItemIds = remember(visibleItems) { visibleItems.map { it.id } }
             LazyColumn(
                 state = listState,
                 modifier = Modifier
                     .fillMaxSize()
                     .geoTowerLazyListFadingEdge(listState)
-                    .pageScrollbar(PageScrollPrefs.SHARE_HISTORY, listState),
+                    .pageScrollbar(PageScrollPrefs.SHARE_HISTORY, listState)
+                    .lazyListDragToSelect(
+                        listState = listState,
+                        orderedIds = visibleItemIds,
+                        selectedIds = selectedIds,
+                        onSelectionChange = { selectedIds = it }
+                    ),
                 contentPadding = PaddingValues(
                     start = sizing.spacing(16.dp),
                     top = sizing.spacing(16.dp),
@@ -661,7 +668,6 @@ private fun ShareHistoryKindFilterBar(
 }
 
 @Composable
-@OptIn(ExperimentalFoundationApi::class)
 private fun ShareHistoryRow(
     item: ShareHistoryEntry,
     showAddress: Boolean,
@@ -683,10 +689,7 @@ private fun ShareHistoryRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .combinedClickable(
-                onClick = { if (isSelectionMode) onToggleSelection() else onOpen() },
-                onLongClick = onSelect
-            )
+            .clickable { if (isSelectionMode) onToggleSelection() else onOpen() }
             .padding(horizontal = sizing.spacing(14.dp), vertical = sizing.spacing(12.dp)),
         verticalAlignment = Alignment.CenterVertically
     ) {

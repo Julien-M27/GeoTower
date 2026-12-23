@@ -1,6 +1,7 @@
 @file:OptIn(ExperimentalMaterial3Api::class)
 package fr.geotower.ui.screens.emitters
 
+import fr.geotower.data.api.getAllSitePhotos
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.ClipData
@@ -1819,29 +1820,27 @@ private suspend fun loadSupportCommunityPhotos(
                     }
                     val seenPhotoIds = mutableSetOf<String>()
                     signalQuestSiteIds.forEach { sqSiteId ->
-                        val response = fr.geotower.data.api.SignalQuestClient.api.getSitePhotos(
+                        val photos = fr.geotower.data.api.SignalQuestClient.api.getAllSitePhotos(
                             siteId = sqSiteId
                         )
-                        if (response.isSuccessful) {
-                            response.body()?.data?.forEach { photo ->
-                                val stableId = photo.id ?: photo.imageUrl
-                                if (seenPhotoIds.add(stableId)) {
-                                    val photoOperatorKey = OperatorColors.keyFor(photo.operator)
-                                    val photoOperatorLabel = OperatorColors.specForKey(photoOperatorKey)?.label
-                                    photosTemp.add(
-                                        CommunityPhoto(
-                                            url = photo.imageUrl,
-                                            communityName = "Signal Quest",
-                                            author = photo.authorName,
-                                            date = photo.uploadedAt,
-                                            exifMetadata = photo.publicMetadata,
-                                            sourceId = CommunityDataPreferences.SOURCE_SIGNALQUEST,
-                                            stableId = stableId,
-                                            operatorKey = photoOperatorKey,
-                                            operatorLabel = photoOperatorLabel ?: photo.operator
-                                        )
+                        photos.forEach { photo ->
+                            val stableId = photo.id ?: photo.imageUrl
+                            if (seenPhotoIds.add(stableId)) {
+                                val photoOperatorKey = OperatorColors.keyFor(photo.operator)
+                                val photoOperatorLabel = OperatorColors.specForKey(photoOperatorKey)?.label
+                                photosTemp.add(
+                                    CommunityPhoto(
+                                        url = photo.imageUrl,
+                                        communityName = "Signal Quest",
+                                        author = photo.authorName,
+                                        date = photo.uploadedAt,
+                                        exifMetadata = photo.publicMetadata,
+                                        sourceId = CommunityDataPreferences.SOURCE_SIGNALQUEST,
+                                        stableId = stableId,
+                                        operatorKey = photoOperatorKey,
+                                        operatorLabel = photoOperatorLabel ?: photo.operator
                                     )
-                                }
+                                )
                             }
                         }
                     }

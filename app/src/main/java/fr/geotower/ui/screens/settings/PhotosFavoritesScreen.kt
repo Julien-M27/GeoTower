@@ -83,6 +83,7 @@ import fr.geotower.R
 import fr.geotower.data.AnfrRepository
 import fr.geotower.data.api.SignalQuestClient
 import fr.geotower.data.api.SqPhotoData
+import fr.geotower.data.api.getAllSitePhotos
 import fr.geotower.data.community.CommunityDataPreferences
 import fr.geotower.ui.components.GeoTowerBackTopBar
 import fr.geotower.ui.components.GeoTowerLoadingMessage
@@ -775,9 +776,8 @@ private suspend fun loadFavoriteGroups(
         }
         val signalQuestById: Map<String, SqPhotoData> = if (needsSignalQuest) {
             try {
-                SignalQuestClient.api.getSitePhotos(siteId = siteId).body()?.data
-                    ?.associateBy { it.id ?: it.imageUrl }
-                    ?: emptyMap()
+                SignalQuestClient.api.getAllSitePhotos(siteId = siteId)
+                    .associateBy { it.id ?: it.imageUrl }
             } catch (e: Exception) {
                 emptyMap()
             }

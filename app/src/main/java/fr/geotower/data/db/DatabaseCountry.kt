@@ -148,6 +148,23 @@ object DatabaseCountryStore {
         }
     }
 
+    fun reloadFromPreferences(context: Context) {
+        val appContext = context.applicationContext
+        val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val defaultCountry = DatabaseCountry.fromCode(prefs.getString(KEY_DEFAULT_COUNTRY, DatabaseCountry.FR.code))
+        cachedDefaultCountry = defaultCountry
+        _defaultCountryState.value = defaultCountry
+        defaultInitialized = true
+        val activeCountry = DatabaseCountry.fromCode(prefs.getString(KEY_ACTIVE_COUNTRY, defaultCountry.code))
+        val previous = cachedCountry
+        cachedCountry = activeCountry
+        _activeCountryState.value = activeCountry
+        initialized = true
+        if (previous != activeCountry) {
+            AppDatabase.closeDatabase()
+        }
+    }
+
     fun requestMapViewportForCountry(
         context: Context,
         country: DatabaseCountry,

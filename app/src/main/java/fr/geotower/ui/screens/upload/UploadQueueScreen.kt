@@ -12,12 +12,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -31,6 +28,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -48,6 +46,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -74,11 +73,14 @@ import coil.compose.AsyncImage
 import fr.geotower.R
 import fr.geotower.data.upload.SignalQuestUploadFileStatus
 import fr.geotower.data.upload.SignalQuestUploadQueue
+import fr.geotower.data.upload.share.PhotoShareRelayClient
 import fr.geotower.data.workers.SignalQuestUploadScheduler
 import fr.geotower.ui.components.GeoTowerBackTopBar
+import fr.geotower.ui.components.geoTowerBottomContentPadding
 import fr.geotower.ui.components.geoTowerLazyListFadingEdge
 import fr.geotower.ui.components.pageScrollbar
 import fr.geotower.ui.components.rememberSafeClick
+import fr.geotower.ui.adaptive.LocalGeoTowerAdaptiveInfo
 import fr.geotower.ui.theme.LocalGeoTowerUiStyle
 import fr.geotower.utils.AppConfig
 import fr.geotower.utils.OperatorColors
@@ -103,7 +105,9 @@ private data class UploadQueueItem(
 @Composable
 fun UploadQueueScreen(
     onNavigateBack: () -> Unit,
-    onOpenUploadHistory: () -> Unit
+    onOpenUploadHistory: () -> Unit,
+    onOpenSharePage: (() -> Unit)? = null,
+    allowSplitPane: Boolean = true
 ) {
     val context = LocalContext.current
     val appContext = context.applicationContext
@@ -118,8 +122,19 @@ fun UploadQueueScreen(
 
     val safeClick = rememberSafeClick()
     val listState = rememberLazyListState()
+    val adaptiveInfo = LocalGeoTowerAdaptiveInfo.current
+    val isSplitPane = allowSplitPane && adaptiveInfo.supportsSplitPane
     var showCancelAllDialog by remember { mutableStateOf(false) }
+    var showShareDialog by remember { mutableStateOf(false) }
+    var showSharePane by remember { mutableStateOf(true) }
     var refreshTick by remember { mutableIntStateOf(0) }
+    val pendingInvite by PhotoShareRelayClient.pendingInvite.collectAsState()
+
+    LaunchedEffect(pendingInvite, isSplitPane) {
+        if (!pendingInvite.isNullOrBlank() && !isSplitPane) {
+            showShareDialog = true
+        }
+    }
 
     val workInfos by remember(appContext) {
         WorkManager.getInstance(appContext).getWorkInfosByTagFlow(SignalQuestUploadScheduler.GLOBAL_TAG)
@@ -194,7 +209,9 @@ fun UploadQueueScreen(
         }
     }
 
+    val queueScaffold: @Composable (Modifier) -> Unit = { scaffoldModifier ->
     Scaffold(
+        modifier = scaffoldModifier,
         containerColor = bgColor,
         topBar = {
             GeoTowerBackTopBar(
@@ -205,6 +222,25 @@ fun UploadQueueScreen(
                     }
                 },
                 actions = {
+                    if (!isSplitPane || !showSharePane) {
+                        IconButton(
+                            onClick = {
+                                if (isSplitPane) {
+                                    showSharePane = true
+                                } else if (onOpenSharePage != null) {
+                                    onOpenSharePage()
+                                } else {
+                                    showShareDialog = true
+                                }
+                            }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.QrCode2,
+                                contentDescription = stringResource(R.string.photo_share_title),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
                     if (queueItems.size > 1) {
                         IconButton(
                             onClick = { showCancelAllDialog = true }
@@ -220,130 +256,171 @@ fun UploadQueueScreen(
             )
         }
     ) { padding ->
-        val navBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val navBottomPadding = geoTowerBottomContentPadding()
+        val activeUploadIds = remember(queueItems) {
+            queueItems.mapNotNull { it.uploadId }.distinct()
+        }
 
-        if (queueItems.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding)
-                    .padding(bottom = navBottomPadding)
-                    .padding(sizing.spacing(24.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(sizing.spacing(12.dp))
+        val queueContent: @Composable (Modifier) -> Unit = { contentModifier ->
+            if (queueItems.isEmpty()) {
+                Box(
+                    modifier = contentModifier
+                        .fillMaxSize()
+                        .padding(bottom = navBottomPadding)
+                        .padding(sizing.spacing(24.dp)),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        modifier = Modifier.size(sizing.component(68.dp))
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(sizing.spacing(12.dp))
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Default.CloudDone,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(sizing.component(34.dp))
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            modifier = Modifier.size(sizing.component(68.dp))
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.CloudDone,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(sizing.component(34.dp))
+                                )
+                            }
+                        }
+                        Text(
+                            text = stringResource(R.string.upload_queue_empty_title),
+                            style = sizing.textStyle(MaterialTheme.typography.titleMedium),
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            textAlign = TextAlign.Center
+                        )
+                        Text(
+                            text = stringResource(R.string.upload_queue_empty_desc),
+                            style = sizing.textStyle(MaterialTheme.typography.bodyMedium),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
+                        Spacer(modifier = Modifier.height(sizing.spacing(4.dp)))
+                        OutlinedButton(
+                            onClick = {
+                                safeClick("upload_queue_open_history") {
+                                    onOpenUploadHistory()
+                                }
+                            },
+                            shape = CircleShape
+                        ) {
+                            Text(
+                                text = stringResource(R.string.upload_queue_open_history),
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                     }
-                    Text(
-                        text = stringResource(R.string.upload_queue_empty_title),
-                        style = sizing.textStyle(MaterialTheme.typography.titleMedium),
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        textAlign = TextAlign.Center
-                    )
-                    Text(
-                        text = stringResource(R.string.upload_queue_empty_desc),
-                        style = sizing.textStyle(MaterialTheme.typography.bodyMedium),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center
-                    )
-                    Spacer(modifier = Modifier.height(sizing.spacing(4.dp)))
-                    OutlinedButton(
-                        onClick = {
-                            safeClick("upload_queue_open_history") {
-                                onOpenUploadHistory()
-                            }
-                        },
-                        shape = CircleShape
-                    ) {
-                        Text(
-                            text = stringResource(R.string.upload_queue_open_history),
-                            fontWeight = FontWeight.SemiBold
+                }
+            } else {
+                LazyColumn(
+                    state = listState,
+                    modifier = contentModifier
+                        .fillMaxSize()
+                        .geoTowerLazyListFadingEdge(listState)
+                        .pageScrollbar("upload_queue", listState),
+                    contentPadding = PaddingValues(
+                        start = sizing.spacing(16.dp),
+                        end = sizing.spacing(16.dp),
+                        top = sizing.spacing(12.dp),
+                        bottom = sizing.spacing(24.dp) + navBottomPadding
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(sizing.spacing(12.dp))
+                ) {
+                    items(queueItems, key = { it.workInfo.id.toString() }) { item ->
+                        UploadQueueCard(
+                            item = item,
+                            cardShape = cardShape,
+                            cardColor = cardColor,
+                            onCancel = {
+                                SignalQuestUploadScheduler.cancelSingle(
+                                    context = appContext,
+                                    workInfo = item.workInfo,
+                                    activeWorks = activeWorks
+                                )
+                                refreshTick++
+                            },
+                            modifier = Modifier.animateItem(
+                                fadeInSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                                placementSpec = spring(
+                                    dampingRatio = Spring.DampingRatioLowBouncy,
+                                    stiffness = Spring.StiffnessMediumLow
+                                ),
+                                fadeOutSpec = spring(stiffness = Spring.StiffnessMediumLow)
+                            )
                         )
                     }
-                }
-            }
-        } else {
-            LazyColumn(
-                state = listState,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding)
-                    .geoTowerLazyListFadingEdge(listState)
-                    .pageScrollbar("upload_queue", listState),
-                contentPadding = PaddingValues(
-                    start = sizing.spacing(16.dp),
-                    end = sizing.spacing(16.dp),
-                    top = sizing.spacing(12.dp),
-                    bottom = sizing.spacing(24.dp) + navBottomPadding
-                ),
-                verticalArrangement = Arrangement.spacedBy(sizing.spacing(12.dp))
-            ) {
-                items(queueItems, key = { it.workInfo.id.toString() }) { item ->
-                    UploadQueueCard(
-                        item = item,
-                        cardShape = cardShape,
-                        cardColor = cardColor,
-                        onCancel = {
-                            SignalQuestUploadScheduler.cancelSingle(
-                                context = appContext,
-                                workInfo = item.workInfo,
-                                activeWorks = activeWorks
-                            )
-                            refreshTick++
-                        },
-                        modifier = Modifier.animateItem(
-                            fadeInSpec = spring(stiffness = Spring.StiffnessMediumLow),
-                            placementSpec = spring(
-                                dampingRatio = Spring.DampingRatioLowBouncy,
-                                stiffness = Spring.StiffnessMediumLow
-                            ),
-                            fadeOutSpec = spring(stiffness = Spring.StiffnessMediumLow)
-                        )
-                    )
-                }
 
-                if (queueItems.size > 1) {
-                    item(key = "cancel_all_footer") {
-                        Spacer(modifier = Modifier.height(sizing.spacing(4.dp)))
-                        OutlinedButton(
-                            onClick = { showCancelAllDialog = true },
-                            shape = CircleShape,
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                contentColor = MaterialTheme.colorScheme.error
-                            )
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.DeleteSweep,
-                                contentDescription = null,
-                                modifier = Modifier.size(sizing.component(18.dp))
-                            )
-                            Spacer(modifier = Modifier.width(sizing.spacing(8.dp)))
-                            Text(
-                                text = stringResource(R.string.upload_queue_cancel_all),
-                                fontWeight = FontWeight.Bold
-                            )
+                    if (queueItems.size > 1) {
+                        item(key = "cancel_all_footer") {
+                            Spacer(modifier = Modifier.height(sizing.spacing(4.dp)))
+                            OutlinedButton(
+                                onClick = { showCancelAllDialog = true },
+                                shape = CircleShape,
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    contentColor = MaterialTheme.colorScheme.error
+                                )
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.DeleteSweep,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(sizing.component(18.dp))
+                                )
+                                Spacer(modifier = Modifier.width(sizing.spacing(8.dp)))
+                                Text(
+                                    text = stringResource(R.string.upload_queue_cancel_all),
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
                     }
                 }
             }
         }
+
+        queueContent(Modifier.padding(top = padding.calculateTopPadding()))
+    }
+    }
+
+    if (isSplitPane && showSharePane) {
+        val activeUploadIds = remember(queueItems) {
+            queueItems.mapNotNull { it.uploadId }.distinct()
+        }
+        Row(modifier = Modifier.fillMaxSize()) {
+            queueScaffold(Modifier.weight(1f).fillMaxSize())
+            VerticalDivider(
+                thickness = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant
+            )
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxSize()
+            ) {
+                PhotoShareScreen(
+                    activeUploadIds = activeUploadIds,
+                    onNavigateBack = { showSharePane = false }
+                )
+            }
+        }
+    } else {
+        queueScaffold(Modifier.fillMaxSize())
+    }
+
+    if (showShareDialog && !isSplitPane) {
+        val activeUploadIds = remember(queueItems) {
+            queueItems.mapNotNull { it.uploadId }.distinct()
+        }
+        PhotoShareDialog(
+            activeUploadIds = activeUploadIds,
+            onDismiss = { showShareDialog = false }
+        )
     }
 
     if (showCancelAllDialog) {

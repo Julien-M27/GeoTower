@@ -1075,6 +1075,7 @@ fun HomeSettingsSheet(
     var showLogo by remember { mutableStateOf(prefs.getBoolean("show_home_logo", true)) }
     var showHelpButton by remember { mutableStateOf(prefs.getBoolean("show_home_help", true)) }
     var showSpeedtestButton by remember { mutableStateOf(prefs.getBoolean("show_home_speedtests", true)) }
+    var showUploadQueueButton by remember { mutableStateOf(prefs.getBoolean("show_home_upload_queue", true)) }
     var showAboutLink by remember { mutableStateOf(HomePrefs.showAboutLink.read(prefs)) }
     var showTripsPage by remember { mutableStateOf(HomePrefs.showTripsPage.read(prefs)) }
     var showFhMapPage by remember { mutableStateOf(HomePrefs.showFhMapPage.read(prefs)) }
@@ -1083,10 +1084,12 @@ fun HomeSettingsSheet(
     // Partagé avec l'accueil, qui déplace aussi ce bouton par appui long : l'un doit voir l'autre.
     val helpButtonPosition by AppConfig.homeHelpPosition
     val speedtestButtonPosition by AppConfig.homeSpeedtestPosition
+    val uploadQueueButtonPosition by AppConfig.homeUploadQueuePosition
     var showLogoSettings by remember { mutableStateOf(false) }
     var logoSelectorResetKey by remember { mutableStateOf(0) }
     var showHelpPositionSettings by remember { mutableStateOf(false) }
     var showSpeedtestPositionSettings by remember { mutableStateOf(false) }
+    var showUploadQueuePositionSettings by remember { mutableStateOf(false) }
     val safeClick = rememberSafeClick()
     val featureFlags by RemoteFeatureFlags.config
     val sizing = LocalGeoTowerUiStyle.current.sizing
@@ -1119,6 +1122,7 @@ fun HomeSettingsSheet(
                 showLogoSettings -> showLogoSettings = false
                 showHelpPositionSettings -> showHelpPositionSettings = false
                 showSpeedtestPositionSettings -> showSpeedtestPositionSettings = false
+                showUploadQueuePositionSettings -> showUploadQueuePositionSettings = false
                 else -> onBack()
             }
         }
@@ -1191,6 +1195,25 @@ fun HomeSettingsSheet(
                     SettingsRadioItem(stringResource(R.string.appstrings_position_top_right), speedtestButtonPosition == "top_end", useOneUi, bubbleColor) { savePosition("top_end") }
                     SettingsRadioItem(stringResource(R.string.appstrings_position_bottom_left), speedtestButtonPosition == "bottom_start", useOneUi, bubbleColor) { savePosition("bottom_start") }
                     SettingsRadioItem(stringResource(R.string.appstrings_position_bottom_right), speedtestButtonPosition == "bottom_end", useOneUi, bubbleColor) { savePosition("bottom_end") }
+                }
+
+                Spacer(modifier = Modifier.height(sizing.spacing(32.dp)).navigationBarsPadding())
+            } else if (showUploadQueuePositionSettings) {
+                Row(modifier = Modifier.fillMaxWidth().padding(bottom = sizing.spacing(24.dp)), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { showUploadQueuePositionSettings = false }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null) }
+                    Text(stringResource(R.string.upload_queue_title), style = sizing.textStyle(MaterialTheme.typography.titleLarge), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
+                    Spacer(Modifier.width(sizing.spacing(48.dp)))
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(sizing.spacing(12.dp))) {
+                    val savePosition = { position: String ->
+                        AppConfig.setHomeUploadQueuePosition(prefs, position)
+                    }
+
+                    SettingsRadioItem(stringResource(R.string.appstrings_position_top_left), uploadQueueButtonPosition == "top_start", useOneUi, bubbleColor) { savePosition("top_start") }
+                    SettingsRadioItem(stringResource(R.string.appstrings_position_top_right), uploadQueueButtonPosition == "top_end", useOneUi, bubbleColor) { savePosition("top_end") }
+                    SettingsRadioItem(stringResource(R.string.appstrings_position_bottom_left), uploadQueueButtonPosition == "bottom_start", useOneUi, bubbleColor) { savePosition("bottom_start") }
+                    SettingsRadioItem(stringResource(R.string.appstrings_position_bottom_right), uploadQueueButtonPosition == "bottom_end", useOneUi, bubbleColor) { savePosition("bottom_end") }
                 }
 
                 Spacer(modifier = Modifier.height(sizing.spacing(32.dp)).navigationBarsPadding())
@@ -1311,6 +1334,19 @@ fun HomeSettingsSheet(
                         bubbleColor = bubbleColor,
                         useOneUi = useOneUi
                     )
+                    ConfigurableSwitchCard(
+                        title = stringResource(R.string.upload_queue_title),
+                        checked = showUploadQueueButton,
+                        onCheckedChange = {
+                            showUploadQueueButton = it
+                            prefs.edit().putBoolean("show_home_upload_queue", it).apply()
+                        },
+                        onSettingsClick = { showUploadQueuePositionSettings = true },
+                        shape = shape,
+                        border = border,
+                        bubbleColor = bubbleColor,
+                        useOneUi = useOneUi
+                    )
                     SimpleSwitchCard(
                         title = stringResource(R.string.appstrings_home_quit_app),
                         showMapLocation = showQuitButton,
@@ -1340,12 +1376,14 @@ fun HomeSettingsSheet(
                 showLogo = true
                 showHelpButton = true
                 showSpeedtestButton = true
+                showUploadQueueButton = true
                 showQuitButton = true
                 showFhMapPage = HomePrefs.showFhMapPage.defaultValue
                 showAboutLink = HomePrefs.showAboutLink.defaultValue
                 AppConfig.setHomeLongPressReorder(prefs, true)
                 AppConfig.setHomeHelpPosition(prefs, AppConfig.DEFAULT_HOME_HELP_POSITION)
                 AppConfig.setHomeSpeedtestPosition(prefs, AppConfig.DEFAULT_HOME_SPEEDTEST_POSITION)
+                AppConfig.setHomeUploadQueuePosition(prefs, AppConfig.DEFAULT_HOME_UPLOAD_QUEUE_POSITION)
                 AppConfig.setHomeShowQuitButton(prefs, true)
                 HomePrefs.showFhMapPage.write(prefs.edit(), HomePrefs.showFhMapPage.defaultValue).apply()
                 HomePrefs.showAboutLink.write(
@@ -1353,6 +1391,7 @@ fun HomeSettingsSheet(
                         .putBoolean("show_home_logo", true)
                         .putBoolean("show_home_help", true)
                         .putBoolean("show_home_speedtests", true)
+                        .putBoolean("show_home_upload_queue", true)
                         .putString("home_logo_choice", "app"),
                     HomePrefs.showAboutLink.defaultValue
                 ).apply()

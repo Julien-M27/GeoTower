@@ -26,6 +26,8 @@ retrofit = "2.11.0"
 coilCompose = "2.6.0"
 zxing = "3.5.4"
 playServicesLocation = "21.3.0"
+playServicesNearby = "19.3.0"
+playServicesCodeScanner = "16.1.0"
 glance = "1.1.1"
 work = "2.11.2"
 exifinterface = "1.4.2"
@@ -86,6 +88,8 @@ retrofit-converter-gson = { group = "com.squareup.retrofit2", name = "converter-
 coil-compose = { group = "io.coil-kt", name = "coil-compose", version.ref = "coilCompose" }
 zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" }
 play-services-location = { group = "com.google.android.gms", name = "play-services-location", version.ref = "playServicesLocation" }
+play-services-nearby = { group = "com.google.android.gms", name = "play-services-nearby", version.ref = "playServicesNearby" }
+play-services-code-scanner = { group = "com.google.android.gms", name = "play-services-code-scanner", version.ref = "playServicesCodeScanner" }
 play-services-wearable = { group = "com.google.android.gms", name = "play-services-wearable", version.ref = "playServicesWearable" }
 androidx-wear-compose-material = { group = "androidx.wear.compose", name = "compose-material", version.ref = "wearCompose" }
 androidx-wear-compose-foundation = { group = "androidx.wear.compose", name = "compose-foundation", version.ref = "wearCompose" }

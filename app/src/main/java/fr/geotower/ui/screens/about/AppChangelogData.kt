@@ -27,10 +27,19 @@ data class ChangelogMilestone(
 object AppChangelogRepository {
     val milestones: List<ChangelogMilestone> = listOf(
         ChangelogMilestone(
-            versionName = "2.2.0",
-            releaseDate = "2026-12-22",
+            versionName = "2.2.1",
+            releaseDate = "2026-12-23",
             isCurrent = true,
             badge = MilestoneBadge.CURRENT,
+            summary = "Partage d'envoi de photos multi-appareils (Wi-Fi par QR/NFC/lien ou Nearby sans Wi-Fi), sélection par glissement dans les historiques et améliorations d'interface",
+            itemResIds = listOf(
+                R.string.appstrings_release_v221_photo_share,
+                R.string.appstrings_release_v221_histories_and_ux
+            )
+        ),
+        ChangelogMilestone(
+            versionName = "2.2.0",
+            releaseDate = "2026-12-22",
             summary = "File d'attente des envois de photos (bannière et écran dédié avec annulation), amélioration du rendu raster MapLibre et correctifs de stabilité",
             itemResIds = listOf(
                 R.string.appstrings_release_v220_upload_queue,

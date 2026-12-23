@@ -16,7 +16,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -103,6 +102,7 @@ import fr.geotower.data.speedtest.SpeedtestRepository
 import fr.geotower.ui.components.GeoTowerBackTopBar
 import fr.geotower.ui.components.PageScrollEdgeButtons
 import fr.geotower.ui.components.geoTowerLazyListFadingEdge
+import fr.geotower.ui.components.lazyListDragToSelect
 import fr.geotower.ui.components.pageScrollbar
 import fr.geotower.ui.screens.settings.HistoryPageSettingsSheet
 import fr.geotower.ui.theme.LocalGeoTowerUiStyle
@@ -421,6 +421,7 @@ fun SpeedtestsScreen(
                 BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                     val isFoldOrWide = maxWidth >= 600.dp
                     val activeEntryId = activeFocusedId
+                    val filteredEntryIds = remember(filteredEntries) { filteredEntries.map { it.id } }
 
                     if (isFoldOrWide && activeEntryId != null) {
                         Row(modifier = Modifier.fillMaxSize()) {
@@ -434,7 +435,13 @@ fun SpeedtestsScreen(
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .geoTowerLazyListFadingEdge(listState)
-                                        .pageScrollbar(PageScrollPrefs.SPEEDTESTS, listState),
+                                        .pageScrollbar(PageScrollPrefs.SPEEDTESTS, listState)
+                                        .lazyListDragToSelect(
+                                            listState = listState,
+                                            orderedIds = filteredEntryIds,
+                                            selectedIds = selectedIds,
+                                            onSelectionChange = { selectedIds = it }
+                                        ),
                                     contentPadding = PaddingValues(
                                         start = sizing.spacing(12.dp),
                                         end = sizing.spacing(12.dp),
@@ -492,7 +499,13 @@ fun SpeedtestsScreen(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .geoTowerLazyListFadingEdge(listState)
-                                    .pageScrollbar(PageScrollPrefs.SPEEDTESTS, listState),
+                                    .pageScrollbar(PageScrollPrefs.SPEEDTESTS, listState)
+                                    .lazyListDragToSelect(
+                                        listState = listState,
+                                        orderedIds = filteredEntryIds,
+                                        selectedIds = selectedIds,
+                                        onSelectionChange = { selectedIds = it }
+                                    ),
                                 contentPadding = PaddingValues(
                                     start = sizing.spacing(12.dp),
                                     end = sizing.spacing(16.dp),
@@ -671,10 +684,7 @@ private fun SpeedtestTimelineRow(
                 .weight(1f)
                 .padding(vertical = sizing.spacing(5.dp))
                 .clip(RoundedCornerShape(16.dp))
-                .combinedClickable(
-                    onClick = onClick,
-                    onLongClick = onLongClick
-                )
+                .clickable(onClick = onClick)
         ) {
             Row(
                 modifier = Modifier

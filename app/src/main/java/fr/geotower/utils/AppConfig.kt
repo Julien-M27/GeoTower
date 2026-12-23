@@ -598,6 +598,10 @@ object AppConfig {
     const val DEFAULT_HOME_SPEEDTEST_POSITION = "bottom_start"
     val homeSpeedtestPosition = mutableStateOf(DEFAULT_HOME_SPEEDTEST_POSITION)
 
+    const val PREF_HOME_UPLOAD_QUEUE_POSITION = "home_upload_queue_position"
+    const val DEFAULT_HOME_UPLOAD_QUEUE_POSITION = "bottom_start"
+    val homeUploadQueuePosition = mutableStateOf(DEFAULT_HOME_UPLOAD_QUEUE_POSITION)
+
     val homeShowQuitButton = mutableStateOf(true)
 
     // Volet latéral du mode simplifié : ordre des boutons et déplacement par appui long.
@@ -1211,6 +1215,11 @@ object AppConfig {
         prefs.edit().putString(PREF_HOME_SPEEDTEST_POSITION, position).apply()
     }
 
+    fun setHomeUploadQueuePosition(prefs: SharedPreferences, position: String) {
+        homeUploadQueuePosition.value = position
+        prefs.edit().putString(PREF_HOME_UPLOAD_QUEUE_POSITION, position).apply()
+    }
+
     fun setLogoMaterialWaves(prefs: SharedPreferences, enabled: Boolean) {
         isLogoMaterialWavesEnabled.value = enabled
         prefs.edit().putBoolean(PREF_LOGO_MATERIAL_WAVES, enabled).apply()
@@ -1313,6 +1322,8 @@ object AppConfig {
             ?: DEFAULT_HOME_HELP_POSITION
         homeSpeedtestPosition.value = prefs.getString(PREF_HOME_SPEEDTEST_POSITION, DEFAULT_HOME_SPEEDTEST_POSITION)
             ?: DEFAULT_HOME_SPEEDTEST_POSITION
+        homeUploadQueuePosition.value = prefs.getString(PREF_HOME_UPLOAD_QUEUE_POSITION, DEFAULT_HOME_UPLOAD_QUEUE_POSITION)
+            ?: DEFAULT_HOME_UPLOAD_QUEUE_POSITION
 
         homeShowQuitButton.value = HomePrefs.showQuitButton.read(prefs)
 

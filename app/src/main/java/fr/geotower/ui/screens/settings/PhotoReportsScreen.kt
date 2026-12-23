@@ -4,9 +4,8 @@ import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -83,7 +82,10 @@ import fr.geotower.data.community.PhotoReportHistoryEntry
 import fr.geotower.data.community.PhotoReportHistoryStore
 import fr.geotower.utils.PreferenceStores
 import fr.geotower.ui.components.GeoTowerBackTopBar
+import fr.geotower.ui.components.dragSelectItem
 import fr.geotower.ui.components.geoTowerFadingEdge
+import fr.geotower.ui.components.rememberScrollDragSelectState
+import fr.geotower.ui.components.scrollDragToSelect
 import fr.geotower.ui.navigation.rememberSafeBackNavigation
 import fr.geotower.ui.theme.LocalGeoTowerUiStyle
 import fr.geotower.utils.AppConfig
@@ -298,6 +300,8 @@ fun PhotoReportsScreen(
             }
         }
     ) { innerPadding ->
+        val dragSelectState = rememberScrollDragSelectState()
+        val entryIds = remember(entries) { entries.map { it.id } }
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -308,6 +312,13 @@ fun PhotoReportsScreen(
                     .fillMaxSize()
                     .geoTowerFadingEdge(scrollState, fadeHeight = sizing.component(72.dp))
                     .pageScrollbar(PageScrollPrefs.PHOTO_REPORTS, scrollState)
+                    .scrollDragToSelect(
+                        scrollState = scrollState,
+                        dragState = dragSelectState,
+                        orderedIds = entryIds,
+                        selectedIds = selectedIds,
+                        onSelectionChange = { selectedIds = it }
+                    )
                     .verticalScroll(scrollState)
                     .navigationBarsPadding()
                     .padding(horizontal = sizing.spacing(16.dp))
@@ -386,7 +397,8 @@ fun PhotoReportsScreen(
                             } else {
                                 selectedIds + entry.id
                             }
-                        }
+                        },
+                        modifier = Modifier.dragSelectItem(entry.id, dragSelectState)
                     )
                 }
 
@@ -571,7 +583,6 @@ private fun PhotoReportSelectionIndicator(isSelected: Boolean) {
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun PhotoReportRow(
     entry: PhotoReportHistoryEntry,
@@ -583,7 +594,8 @@ private fun PhotoReportRow(
     isSelectionMode: Boolean,
     onOpenSite: () -> Unit,
     onSelect: () -> Unit,
-    onToggleSelection: () -> Unit
+    onToggleSelection: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val uiStyle = LocalGeoTowerUiStyle.current
@@ -606,21 +618,18 @@ private fun PhotoReportRow(
             uiStyle.cardBorder
         },
         elevation = CardDefaults.cardElevation(0.dp),
-        modifier = Modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth()
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .combinedClickable(
-                    onClick = {
-                        if (isSelectionMode) {
-                            onToggleSelection()
-                        } else if (canOpen) {
-                            onOpenSite()
-                        }
-                    },
-                    onLongClick = onSelect
-                )
+                .clickable {
+                    if (isSelectionMode) {
+                        onToggleSelection()
+                    } else if (canOpen) {
+                        onOpenSite()
+                    }
+                }
                 .padding(sizing.spacing(14.dp)),
             verticalAlignment = Alignment.CenterVertically
         ) {

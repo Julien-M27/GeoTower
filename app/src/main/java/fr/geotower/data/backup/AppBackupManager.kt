@@ -396,7 +396,8 @@ object AppBackupManager {
     fun importBackup(
         context: Context,
         preview: BackupImportPreview,
-        sections: Set<String>
+        sections: Set<String>,
+        autoApplyActiveProfile: Boolean = true
     ): BackupImportResult {
         val root = runCatching { JSONObject(preview.rawJson) }.getOrElse {
             throw BackupFormatException("document illisible")
@@ -406,13 +407,18 @@ object AppBackupManager {
         val outcomes = BackupSection.ALL.mapNotNull { section ->
             if (section !in sections) return@mapNotNull null
             val sectionJson = sectionsJson.optJSONObject(section) ?: return@mapNotNull null
-            runCatching { importSection(context, section, sectionJson) }
+            runCatching { importSection(context, section, sectionJson, autoApplyActiveProfile) }
                 .getOrDefault(BackupSectionOutcome(section, 0))
         }
         return BackupImportResult(outcomes)
     }
 
-    private fun importSection(context: Context, section: String, json: JSONObject): BackupSectionOutcome {
+    private fun importSection(
+        context: Context,
+        section: String,
+        json: JSONObject,
+        autoApplyActiveProfile: Boolean
+    ): BackupSectionOutcome {
         val entries = json.objects("entries")
         return when (section) {
             BackupSection.SHARE_HISTORY -> BackupSectionOutcome(
@@ -437,7 +443,7 @@ object AppBackupManager {
             }
             BackupSection.PHOTO_FAVORITES -> BackupSectionOutcome(section, importFavorites(context, entries))
             BackupSection.COUNTERS -> BackupSectionOutcome(section, importCounters(context, json))
-            BackupSection.SETTINGS_PROFILES -> importProfiles(context, json)
+            BackupSection.SETTINGS_PROFILES -> importProfiles(context, json, autoApplyActiveProfile)
             BackupSection.HIDDEN_SITES -> BackupSectionOutcome(
                 section,
                 HiddenSitesStore.merge(context, entries.mapNotNull(::hiddenSiteFromJson))
@@ -501,7 +507,11 @@ object AppBackupManager {
      * de profils depuis les réglages, créerait un « Profil 2 », puis un « Profil 3 » à chaque
      * réimport de la même sauvegarde.
      */
-    private fun importProfiles(context: Context, json: JSONObject): BackupSectionOutcome {
+    private fun importProfiles(
+        context: Context,
+        json: JSONObject,
+        autoApplyActiveProfile: Boolean
+    ): BackupSectionOutcome {
         val parsed = runCatching {
             PreferenceProfileManager.parseImport(context, json.toString())
         }.getOrNull() ?: return BackupSectionOutcome(BackupSection.SETTINGS_PROFILES, 0)
@@ -517,12 +527,14 @@ object AppBackupManager {
         )
 
         var added = result.addedCount
-        val activeName = json.optString("activeProfileName").takeIf { it.isNotBlank() && it != "null" }
-        if (activeName != null && PreferenceProfileManager.activeProfileId(context) == PreferenceProfileManager.DEFAULT_PROFILE_ID) {
-            val targetProfile = PreferenceProfileManager.profiles(context)
-                .firstOrNull { !it.isDefault && it.name.equals(activeName, ignoreCase = true) }
-            if (targetProfile != null) {
-                PreferenceProfileManager.applyProfile(context, targetProfile.id)
+        if (autoApplyActiveProfile) {
+            val activeName = json.optString("activeProfileName").takeIf { it.isNotBlank() && it != "null" }
+            if (activeName != null && PreferenceProfileManager.activeProfileId(context) == PreferenceProfileManager.DEFAULT_PROFILE_ID) {
+                val targetProfile = PreferenceProfileManager.profiles(context)
+                    .firstOrNull { !it.isDefault && it.name.equals(activeName, ignoreCase = true) }
+                if (targetProfile != null) {
+                    PreferenceProfileManager.applyProfile(context, targetProfile.id)
+                }
             }
         }
 

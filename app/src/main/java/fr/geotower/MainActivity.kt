@@ -577,6 +577,11 @@ class MainActivity : ComponentActivity() {
         }
 
         intent.data?.let { uri ->
+            if (uri.scheme == "geotower-share") {
+                fr.geotower.data.upload.share.PhotoShareRelayClient.setPendingInvite(uri.toString())
+                navigateToSiteFlow.tryEmit("photo_share")
+                return
+            }
             if (uri.scheme == "geotower") {
                 // On récupère le navController depuis notre NavHost (via navigateToSiteFlow ou accès direct)
                 navigateToSiteFlow.tryEmit(uri.toString())
@@ -830,7 +835,11 @@ class MainActivity : ComponentActivity() {
 
         // 🌟 3. DÉTECTION DU LIEN (QR CODE OU NOTIFICATION)
         val deepLinkUri = intent.data
-        val isDeepLink = deepLinkUri != null && deepLinkUri.scheme == "geotower"
+        val isPhotoShareDeepLink = deepLinkUri != null && deepLinkUri.scheme == "geotower-share"
+        if (isPhotoShareDeepLink && !isFirstRun) {
+            fr.geotower.data.upload.share.PhotoShareRelayClient.setPendingInvite(deepLinkUri.toString())
+        }
+        val isDeepLink = deepLinkUri != null && (deepLinkUri.scheme == "geotower" || isPhotoShareDeepLink)
         val sharedPhotoRoute = if (isFirstRun) null else sharedPhotoMapRoute(intent)
         val mapDeepLinkRoute = if (isFirstRun) null else mapDeepLinkDestination(intent)
 
@@ -876,6 +885,8 @@ class MainActivity : ComponentActivity() {
             sharedPhotoRoute
         } else if (mapDeepLinkRoute != null) {
             mapDeepLinkRoute
+        } else if (isPhotoShareDeepLink) {
+            "photo_share"
         } else if (isDeepLink) {
             // ✅ On laisse le NavHost gérer la navigation profonde
             when {
@@ -2050,7 +2061,17 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
 
-                            composable("histories") {
+                            composable(
+                                route = "histories?pane={pane}",
+                                arguments = listOf(
+                                    navArgument("pane") {
+                                        type = NavType.StringType
+                                        nullable = true
+                                        defaultValue = null
+                                    }
+                                )
+                            ) { backStackEntry ->
+                                val initialPane = backStackEntry.arguments?.getString("pane")
                                 Box(modifier = Modifier.padding(screenPadding)) {
                                     fr.geotower.ui.screens.settings.HistoriesScreen(
                                         onNavigateBack = { navController.popBackStack() },
@@ -2058,7 +2079,67 @@ class MainActivity : ComponentActivity() {
                                         onOpenPhotoReports = { navController.navigate("photo_reports") },
                                         onOpenShareHistory = { navController.navigate("share_history") },
                                         onOpenNotificationHistory = { navController.navigate("notification_history") },
-                                        onOpenTripHistory = { navController.navigate("trip_history") }
+                                        onOpenTripHistory = { navController.navigate("trip_history") },
+                                        initialPane = initialPane,
+                                        onCloseInitialPane = { navController.popBackStack() },
+                                        splitPaneContent = { pane, onClose ->
+                                            when (pane) {
+                                                fr.geotower.ui.screens.settings.HistoriesPane.PHOTO_UPLOAD_HISTORY -> {
+                                                    if (featureFlags.isScreenEnabled(RemoteFeatureFlags.Screens.PHOTO_UPLOAD_HISTORY)) {
+                                                        PhotoUploadHistoryScreen(
+                                                            onNavigateBack = onClose,
+                                                            onOpenUploadQueue = {
+                                                                navController.navigate("photo_upload_history?openQueue=true") {
+                                                                    launchSingleTop = true
+                                                                }
+                                                            },
+                                                            onOpenSite = { _, _ ->
+                                                                navController.navigate("photo_upload_history") {
+                                                                    launchSingleTop = true
+                                                                }
+                                                            },
+                                                            allowSplitPane = false
+                                                        )
+                                                    }
+                                                }
+                                                fr.geotower.ui.screens.settings.HistoriesPane.PHOTO_REPORTS -> {
+                                                    fr.geotower.ui.screens.settings.PhotoReportsScreen(
+                                                        navController = navController,
+                                                        repository = repository,
+                                                        isSplitScreen = true,
+                                                        onCloseSplitScreen = onClose
+                                                    )
+                                                }
+                                                fr.geotower.ui.screens.settings.HistoriesPane.SHARE_HISTORY -> {
+                                                    ShareHistoryScreen(
+                                                        onNavigateBack = onClose,
+                                                        onOpenEntry = {
+                                                            navController.navigate("share_history") {
+                                                                launchSingleTop = true
+                                                            }
+                                                        }
+                                                    )
+                                                }
+                                                fr.geotower.ui.screens.settings.HistoriesPane.NOTIFICATION_HISTORY -> {
+                                                    NotificationHistoryScreen(
+                                                        onNavigateBack = onClose,
+                                                        onOpenEntry = {
+                                                            navController.navigate("notification_history") {
+                                                                launchSingleTop = true
+                                                            }
+                                                        }
+                                                    )
+                                                }
+                                                fr.geotower.ui.screens.settings.HistoriesPane.TRIP_HISTORY -> {
+                                                    fr.geotower.ui.screens.settings.TripHistoryScreen(
+                                                        onNavigateBack = onClose,
+                                                        onOpenTrip = { plan ->
+                                                            navController.navigate("map?tripId=${Uri.encode(plan.id)}")
+                                                        }
+                                                    )
+                                                }
+                                            }
+                                        }
                                     )
                                 }
                             }
@@ -2192,11 +2273,26 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
 
-                            composable("photo_upload_history") {
+                            composable(
+                                route = "photo_upload_history?openQueue={openQueue}",
+                                arguments = listOf(
+                                    navArgument("openQueue") {
+                                        type = NavType.BoolType
+                                        defaultValue = false
+                                    }
+                                )
+                            ) { backStackEntry ->
+                                val openQueue = backStackEntry.arguments?.getBoolean("openQueue") ?: false
                                 Box(modifier = Modifier.padding(screenPadding)) {
                                     if (featureFlags.isScreenEnabled(RemoteFeatureFlags.Screens.PHOTO_UPLOAD_HISTORY)) {
                                         PhotoUploadHistoryScreen(
                                             onNavigateBack = { navController.popBackStack() },
+                                            onOpenUploadQueue = {
+                                                navController.navigate("upload_queue") {
+                                                    launchSingleTop = true
+                                                }
+                                            },
+                                            initialShowQueuePane = openQueue,
                                             onOpenSite = { supportId, operator ->
                                                 lifecycleScope.launch {
                                                     val targetAntenna = withContext(Dispatchers.IO) {
@@ -2647,7 +2743,29 @@ class MainActivity : ComponentActivity() {
                                                     launchSingleTop = true
                                                 }
                                             }
+                                        },
+                                        onOpenSharePage = {
+                                            navController.navigate("photo_share") {
+                                                launchSingleTop = true
+                                            }
                                         }
+                                    )
+                                }
+                            }
+
+                            composable("photo_share") {
+                                val activeUploadIds = remember(uploadWorkInfos) {
+                                    uploadWorkInfos
+                                        .filter { !it.state.isFinished }
+                                        .mapNotNull {
+                                            fr.geotower.data.workers.SignalQuestUploadScheduler.uploadIdFromTags(it.tags)
+                                        }
+                                        .distinct()
+                                }
+                                Box(modifier = Modifier.padding(screenPadding)) {
+                                    fr.geotower.ui.screens.upload.PhotoShareScreen(
+                                        activeUploadIds = activeUploadIds,
+                                        onNavigateBack = { navController.popBackStack() }
                                     )
                                 }
                             }

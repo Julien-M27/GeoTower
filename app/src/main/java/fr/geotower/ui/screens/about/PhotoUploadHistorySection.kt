@@ -3,9 +3,8 @@ package fr.geotower.ui.screens.about
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,15 +12,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -52,6 +48,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -74,13 +71,16 @@ import coil.compose.AsyncImage
 import fr.geotower.data.upload.ExternalPhotoUploadHistoryEntry
 import fr.geotower.data.upload.ExternalPhotoUploadHistoryStore
 import fr.geotower.data.upload.ExternalPhotoUploadHistoryValidator
+import fr.geotower.ui.adaptive.LocalGeoTowerAdaptiveInfo
 import fr.geotower.ui.components.GeoTowerBackTopBar
 import fr.geotower.ui.components.PageScrollEdgeButtons
 import fr.geotower.ui.components.formatHistoryDay
 import fr.geotower.ui.components.pageScrollbar
 import fr.geotower.ui.components.formatHistoryDateTime
 import fr.geotower.ui.components.formatHistoryStorageBytes
+import fr.geotower.ui.components.geoTowerBottomContentPadding
 import fr.geotower.ui.components.geoTowerLazyListFadingEdge
+import fr.geotower.ui.components.lazyListDragToSelect
 import fr.geotower.ui.components.rememberSafeClick
 import fr.geotower.ui.theme.LocalGeoTowerUiStyle
 import fr.geotower.utils.AppConfig
@@ -89,6 +89,7 @@ import fr.geotower.utils.PreferenceStores
 import fr.geotower.ui.screens.settings.HistoryPageOption
 import fr.geotower.ui.screens.settings.HistoryPagePreferences
 import fr.geotower.ui.screens.settings.HistoryPageSettingsSheet
+import fr.geotower.ui.screens.upload.UploadQueueScreen
 import kotlinx.coroutines.delay
 import java.io.File
 import androidx.compose.ui.res.pluralStringResource
@@ -160,7 +161,10 @@ fun PhotoUploadHistoryShortcut(
 @Composable
 fun PhotoUploadHistoryScreen(
     onNavigateBack: () -> Unit,
-    onOpenSite: (String, String) -> Unit
+    onOpenSite: (String, String) -> Unit,
+    onOpenUploadQueue: () -> Unit = {},
+    allowSplitPane: Boolean = true,
+    initialShowQueuePane: Boolean = false
 ) {
     val safeClick = rememberSafeClick()
     val context = LocalContext.current
@@ -241,8 +245,13 @@ fun PhotoUploadHistoryScreen(
     }
     val cardShape = if (AppConfig.useOneUiDesign) RoundedCornerShape(24.dp) else RoundedCornerShape(12.dp)
     val sizing = LocalGeoTowerUiStyle.current.sizing
+    val adaptiveInfo = LocalGeoTowerAdaptiveInfo.current
+    val isSplitPane = allowSplitPane && adaptiveInfo.supportsSplitPane
+    var showQueuePane by rememberSaveable { mutableStateOf(initialShowQueuePane) }
 
+    val historyScaffold: @Composable (Modifier) -> Unit = { scaffoldModifier ->
     Scaffold(
+        modifier = scaffoldModifier,
         containerColor = pageColor,
         topBar = {
             if (isSelectionMode) {
@@ -281,6 +290,25 @@ fun PhotoUploadHistoryScreen(
                     },
                     backgroundColor = pageColor,
                     actions = {
+                        if (!isSplitPane || !showQueuePane) {
+                            IconButton(
+                                onClick = {
+                                    safeClick("photo_upload_history_open_queue") {
+                                        if (isSplitPane) {
+                                            showQueuePane = true
+                                        } else {
+                                            onOpenUploadQueue()
+                                        }
+                                    }
+                                }
+                            ) {
+                                Icon(
+                                    Icons.Default.CloudUpload,
+                                    contentDescription = stringResource(R.string.upload_queue_title),
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
                         IconButton(onClick = { showSettingsSheet = true }) {
                             Icon(
                                 Icons.Default.Settings,
@@ -293,141 +321,177 @@ fun PhotoUploadHistoryScreen(
             }
         }
     ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .padding(top = innerPadding.calculateTopPadding())
-                .fillMaxSize()
-        ) {
-            LazyColumn(
-                state = listState,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .geoTowerLazyListFadingEdge(listState)
-                    .pageScrollbar(PageScrollPrefs.PHOTO_UPLOAD_HISTORY, listState),
-                contentPadding = PaddingValues(
-                    start = sizing.spacing(16.dp),
-                    top = sizing.spacing(16.dp),
-                    end = sizing.spacing(16.dp),
-                    bottom = sizing.spacing(16.dp) +
-                        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() +
-                        if (isSelectionMode) sizing.spacing(76.dp) else 0.dp
-                ),
-                verticalArrangement = Arrangement.spacedBy(sizing.spacing(12.dp))
+        val navBottomPadding = geoTowerBottomContentPadding()
+        val historyItemIds = remember(historyItems) { historyItems.map { it.id } }
+
+        val historyPane: @Composable (Modifier) -> Unit = { paneModifier ->
+            Box(
+                modifier = paneModifier.fillMaxSize()
             ) {
-                if (historyItems.isEmpty()) {
-                    item {
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = cardColor),
-                            shape = cardShape,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                text = stringResource(R.string.appstrings_upload_history_empty),
-                                style = sizing.textStyle(MaterialTheme.typography.bodyMedium),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(sizing.spacing(16.dp))
-                            )
-                        }
-                    }
-                } else {
-                    itemsIndexed(historyItems, key = { _, item -> item.id }) { index, item ->
-                        val day = formatHistoryDay(context, item.createdAtMillis, appLanguage)
-                        val previousDay = historyItems.getOrNull(index - 1)?.createdAtMillis?.let {
-                            formatHistoryDay(context, it, appLanguage)
-                        }
-                        if (index == 0 || day != previousDay) {
-                            Text(
-                                text = day,
-                                style = sizing.textStyle(MaterialTheme.typography.titleMedium),
-                                fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = sizing.spacing(2.dp), vertical = sizing.spacing(6.dp))
-                            )
-                        }
-
-                        val isSelected = item.id in selectedIdSet
-                        Card(
-                            colors = CardDefaults.cardColors(
-                                containerColor = if (isSelected) {
-                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.36f)
-                                } else {
-                                    cardColor
-                                }
-                            ),
-                            border = if (isSelected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
-                            shape = cardShape,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            PhotoUploadHistoryRow(
-                                item = item,
-                                showThumbnail = showThumbnails,
-                                isSelected = isSelected,
-                                isSelectionMode = isSelectionMode,
-                                onOpenSite = { supportId ->
-                                    safeClick("photo_upload_history_open_${item.id}") {
-                                        onOpenSite(supportId, item.operator)
-                                    }
-                                },
-                                onSelect = { selectHistoryItem(item.id) },
-                                onToggleSelection = {
-                                    toggleHistoryItem(item.id)
-                                }
-                            )
-                        }
-                    }
-
-                    if (!isSelectionMode) {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .geoTowerLazyListFadingEdge(listState)
+                        .pageScrollbar(PageScrollPrefs.PHOTO_UPLOAD_HISTORY, listState)
+                        .lazyListDragToSelect(
+                            listState = listState,
+                            orderedIds = historyItemIds,
+                            selectedIds = selectedIds,
+                            onSelectionChange = { selectedIds = it }
+                        ),
+                    contentPadding = PaddingValues(
+                        start = sizing.spacing(16.dp),
+                        top = sizing.spacing(16.dp),
+                        end = sizing.spacing(16.dp),
+                        bottom = sizing.spacing(16.dp) +
+                            navBottomPadding +
+                            if (isSelectionMode) sizing.spacing(76.dp) else 0.dp
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(sizing.spacing(12.dp))
+                ) {
+                    if (historyItems.isEmpty()) {
                         item {
-                            TextButton(
-                                onClick = {
-                                    safeClick("photo_upload_history_clear_open") {
-                                        showClearDialog = true
-                                    }
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = sizing.spacing(8.dp), bottom = sizing.spacing(24.dp))
+                            Card(
+                                colors = CardDefaults.cardColors(containerColor = cardColor),
+                                shape = cardShape,
+                                modifier = Modifier.fillMaxWidth()
                             ) {
-                                Icon(Icons.Default.DeleteSweep, contentDescription = null, modifier = Modifier.size(sizing.component(18.dp)))
-                                Spacer(modifier = Modifier.width(sizing.spacing(8.dp)))
-                                Text("${stringResource(R.string.appstrings_upload_history_clear)} (${formatUploadHistoryBytes(totalFreedBytes)})")
+                                Text(
+                                    text = stringResource(R.string.appstrings_upload_history_empty),
+                                    style = sizing.textStyle(MaterialTheme.typography.bodyMedium),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(sizing.spacing(16.dp))
+                                )
+                            }
+                        }
+                    } else {
+                        itemsIndexed(historyItems, key = { _, item -> item.id }) { index, item ->
+                            val day = formatHistoryDay(context, item.createdAtMillis, appLanguage)
+                            val previousDay = historyItems.getOrNull(index - 1)?.createdAtMillis?.let {
+                                formatHistoryDay(context, it, appLanguage)
+                            }
+                            if (index == 0 || day != previousDay) {
+                                Text(
+                                    text = day,
+                                    style = sizing.textStyle(MaterialTheme.typography.titleMedium),
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = sizing.spacing(2.dp), vertical = sizing.spacing(6.dp))
+                                )
+                            }
+
+                            val isSelected = item.id in selectedIdSet
+                            Card(
+                                colors = CardDefaults.cardColors(
+                                    containerColor = if (isSelected) {
+                                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.36f)
+                                    } else {
+                                        cardColor
+                                    }
+                                ),
+                                border = if (isSelected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
+                                shape = cardShape,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                PhotoUploadHistoryRow(
+                                    item = item,
+                                    showThumbnail = showThumbnails,
+                                    isSelected = isSelected,
+                                    isSelectionMode = isSelectionMode,
+                                    onOpenSite = { supportId ->
+                                        safeClick("photo_upload_history_open_${item.id}") {
+                                            onOpenSite(supportId, item.operator)
+                                        }
+                                    },
+                                    onSelect = { selectHistoryItem(item.id) },
+                                    onToggleSelection = {
+                                        toggleHistoryItem(item.id)
+                                    }
+                                )
+                            }
+                        }
+
+                        if (!isSelectionMode) {
+                            item {
+                                TextButton(
+                                    onClick = {
+                                        safeClick("photo_upload_history_clear_open") {
+                                            showClearDialog = true
+                                        }
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = sizing.spacing(8.dp), bottom = sizing.spacing(24.dp))
+                                ) {
+                                    Icon(Icons.Default.DeleteSweep, contentDescription = null, modifier = Modifier.size(sizing.component(18.dp)))
+                                    Spacer(modifier = Modifier.width(sizing.spacing(8.dp)))
+                                    Text("${stringResource(R.string.appstrings_upload_history_clear)} (${formatUploadHistoryBytes(totalFreedBytes)})")
+                                }
                             }
                         }
                     }
                 }
-            }
 
-            PageScrollEdgeButtons(PageScrollPrefs.PHOTO_UPLOAD_HISTORY, listState)
+                PageScrollEdgeButtons(PageScrollPrefs.PHOTO_UPLOAD_HISTORY, listState)
 
-            if (isSelectionMode) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(
-                            start = sizing.spacing(16.dp),
-                            end = sizing.spacing(16.dp),
-                            bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + sizing.spacing(16.dp)
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    val floatingShape = CircleShape
-                    Button(
-                        onClick = {
-                            safeClick("photo_upload_history_delete_selected") {
-                                showDeleteSelectedDialog = true
-                            }
-                        },
-                        shape = floatingShape
+                if (isSelectionMode) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(
+                                start = sizing.spacing(16.dp),
+                                end = sizing.spacing(16.dp),
+                                bottom = navBottomPadding + sizing.spacing(16.dp)
+                            ),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Default.DeleteSweep, contentDescription = null, modifier = Modifier.size(sizing.component(18.dp)))
-                        Spacer(modifier = Modifier.width(sizing.spacing(8.dp)))
-                        Text("${stringResource(R.string.appstrings_delete)} (${selectedIds.size}) - ${formatUploadHistoryBytes(selectedFreedBytes)}")
+                        val floatingShape = CircleShape
+                        Button(
+                            onClick = {
+                                safeClick("photo_upload_history_delete_selected") {
+                                    showDeleteSelectedDialog = true
+                                }
+                            },
+                            shape = floatingShape
+                        ) {
+                            Icon(Icons.Default.DeleteSweep, contentDescription = null, modifier = Modifier.size(sizing.component(18.dp)))
+                            Spacer(modifier = Modifier.width(sizing.spacing(8.dp)))
+                            Text("${stringResource(R.string.appstrings_delete)} (${selectedIds.size}) - ${formatUploadHistoryBytes(selectedFreedBytes)}")
+                        }
                     }
                 }
             }
         }
+
+        historyPane(Modifier.padding(top = innerPadding.calculateTopPadding()))
+    }
+    }
+
+    if (isSplitPane && showQueuePane) {
+        Row(modifier = Modifier.fillMaxSize()) {
+            historyScaffold(Modifier.weight(1f).fillMaxSize())
+            VerticalDivider(
+                thickness = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant
+            )
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxSize()
+            ) {
+                UploadQueueScreen(
+                    onNavigateBack = { showQueuePane = false },
+                    onOpenUploadHistory = { showQueuePane = false },
+                    onOpenSharePage = onOpenUploadQueue,
+                    allowSplitPane = false
+                )
+            }
+        }
+    } else {
+        historyScaffold(Modifier.fillMaxSize())
     }
 
     if (showSettingsSheet) {
@@ -522,7 +586,6 @@ fun PhotoUploadHistoryScreen(
 }
 
 @Composable
-@OptIn(ExperimentalFoundationApi::class)
 private fun PhotoUploadHistoryRow(
     item: ExternalPhotoUploadHistoryEntry,
     showThumbnail: Boolean,
@@ -552,16 +615,13 @@ private fun PhotoUploadHistoryRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .combinedClickable(
-                onClick = {
-                    if (isSelectionMode) {
-                        onToggleSelection()
-                    } else if (item.supportId.isNotBlank()) {
-                        onOpenSite(item.supportId)
-                    }
-                },
-                onLongClick = onSelect
-            )
+            .clickable {
+                if (isSelectionMode) {
+                    onToggleSelection()
+                } else if (item.supportId.isNotBlank()) {
+                    onOpenSite(item.supportId)
+                }
+            }
             .padding(horizontal = sizing.spacing(14.dp), vertical = sizing.spacing(12.dp)),
         verticalAlignment = Alignment.CenterVertically
     ) {

@@ -1,6 +1,7 @@
 @file:OptIn(ExperimentalMaterial3Api::class)
 package fr.geotower.ui.screens.emitters
 
+import fr.geotower.data.api.getAllSitePhotos
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.ClipData
@@ -944,12 +945,12 @@ fun SiteDetailScreen(
             if (signalQuestOperator != null && CommunityDataPreferences.isSignalQuestPhotosEnabled(prefs, opName)) {
                 try {
                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                        val response = fr.geotower.data.api.SignalQuestClient.api.getSitePhotos(
+                        val photos = fr.geotower.data.api.SignalQuestClient.api.getAllSitePhotos(
                             siteId = signalQuestSiteId
                         )
                         val allowedOperators = (listOfNotNull(signalQuestOperator) + supportAntennas.mapNotNull { it.operateur }).distinct()
-                        response.body()?.data
-                            ?.filter { photo ->
+                        photos
+                            .filter { photo ->
                                 val photoOperator = photo.operator
                                 photoOperator.isNullOrBlank() ||
                                     allowedOperators.any { op ->
@@ -957,7 +958,7 @@ fun SiteDetailScreen(
                                             SignalQuestOperators.operatorParamFor(photoOperator).equals(op, ignoreCase = true)
                                     }
                             }
-                            ?.forEach {
+                            .forEach {
                                 val photoOpKey = OperatorColors.keyFor(it.operator) ?: signalQuestOperatorKey
                                 val photoOpLabel = OperatorColors.specForKey(photoOpKey)?.label ?: signalQuestOperatorLabel
                                 photosTemp.add(

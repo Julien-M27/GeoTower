@@ -35,6 +35,7 @@ import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Info
@@ -315,25 +316,83 @@ fun HomeScreen(navController: NavController) {
                 val speedtestButtonAlignment = homeHelpAlignment(speedtestButtonPosition)
                 val speedtestButtonPadding = homeHelpCornerPadding(speedtestButtonPosition, sizing, bottomInset = navBarBottomPadding)
 
-                var cornerSecondary by remember {
-                    mutableStateOf(prefs.getString("home_corner_secondary", "speedtests") ?: "speedtests")
+                val showUploadQueueButton = prefs.getBoolean("show_home_upload_queue", true)
+                val uploadQueueButtonPosition by AppConfig.homeUploadQueuePosition
+                val uploadQueueButtonAlignment = homeHelpAlignment(uploadQueueButtonPosition)
+                val uploadQueueButtonPadding = homeHelpCornerPadding(uploadQueueButtonPosition, sizing, bottomInset = navBarBottomPadding)
+
+                var cornerStackOrder by remember {
+                    val saved = prefs.getString("home_corner_stack_order", "help,speedtests,upload_queue")
+                        .orEmpty()
+                        .split(",")
+                        .filter { it in setOf("help", "speedtests", "upload_queue") }
+                    val normalized = (saved + listOf("help", "speedtests", "upload_queue")).distinct()
+                    mutableStateOf(normalized)
                 }
 
-                val helpDragState = rememberHomeHelpDragState { corner ->
-                    if (showSpeedtestButton && corner == speedtestButtonPosition) {
-                        cornerSecondary = "help"
-                        prefs.edit().putString("home_corner_secondary", "help").apply()
-                    }
-                    AppConfig.setHomeHelpPosition(prefs, corner)
+                val helpVisibleInCorner = showHelpButton && !(isSideBySide && isHelpButtonAtBottom)
+                val occupiedForHelp = buildMap<String, Int> {
+                    if (showSpeedtestButton) put(speedtestButtonPosition, (get(speedtestButtonPosition) ?: 0) + 1)
+                    if (showUploadQueueButton) put(uploadQueueButtonPosition, (get(uploadQueueButtonPosition) ?: 0) + 1)
+                }
+                val occupiedForSpeedtest = buildMap<String, Int> {
+                    if (helpVisibleInCorner) put(helpButtonPosition, (get(helpButtonPosition) ?: 0) + 1)
+                    if (showUploadQueueButton) put(uploadQueueButtonPosition, (get(uploadQueueButtonPosition) ?: 0) + 1)
+                }
+                val occupiedForUploadQueue = buildMap<String, Int> {
+                    if (helpVisibleInCorner) put(helpButtonPosition, (get(helpButtonPosition) ?: 0) + 1)
+                    if (showSpeedtestButton) put(speedtestButtonPosition, (get(speedtestButtonPosition) ?: 0) + 1)
                 }
 
-                val speedtestDragState = rememberHomeHelpDragState { corner ->
-                    if (showHelpButton && !isSideBySide && corner == helpButtonPosition) {
-                        cornerSecondary = "speedtests"
-                        prefs.edit().putString("home_corner_secondary", "speedtests").apply()
+                fun moveCornerButtonToSlot(id: String, targetCorner: String, targetSlotIndex: Int) {
+                    val othersInTarget = cornerStackOrder.filter { otherId ->
+                        otherId != id && when (otherId) {
+                            "help" -> helpVisibleInCorner && helpButtonPosition == targetCorner
+                            "speedtests" -> showSpeedtestButton && speedtestButtonPosition == targetCorner
+                            "upload_queue" -> showUploadQueueButton && uploadQueueButtonPosition == targetCorner
+                            else -> false
+                        }
                     }
-                    AppConfig.setHomeSpeedtestPosition(prefs, corner)
+                    val rest = cornerStackOrder.filter { it != id }
+                    val next = if (othersInTarget.isEmpty()) {
+                        rest + id
+                    } else {
+                        val clamped = targetSlotIndex.coerceIn(0, othersInTarget.size)
+                        val reorderedTarget = othersInTarget.toMutableList().apply { add(clamped, id) }
+                        val targetSet = reorderedTarget.toSet()
+                        val remaining = cornerStackOrder.filter { it !in targetSet }
+                        remaining + reorderedTarget
+                    }
+                    cornerStackOrder = next
+                    prefs.edit().putString("home_corner_stack_order", next.joinToString(",")).apply()
                 }
+
+                val helpDragState = rememberHomeHelpDragState(
+                    occupiedCountsProvider = { occupiedForHelp },
+                    ownCornerProvider = { helpButtonPosition },
+                    onDropSlot = { corner, slotIndex ->
+                        moveCornerButtonToSlot("help", corner, slotIndex)
+                        AppConfig.setHomeHelpPosition(prefs, corner)
+                    }
+                )
+
+                val speedtestDragState = rememberHomeHelpDragState(
+                    occupiedCountsProvider = { occupiedForSpeedtest },
+                    ownCornerProvider = { speedtestButtonPosition },
+                    onDropSlot = { corner, slotIndex ->
+                        moveCornerButtonToSlot("speedtests", corner, slotIndex)
+                        AppConfig.setHomeSpeedtestPosition(prefs, corner)
+                    }
+                )
+
+                val uploadQueueDragState = rememberHomeHelpDragState(
+                    occupiedCountsProvider = { occupiedForUploadQueue },
+                    ownCornerProvider = { uploadQueueButtonPosition },
+                    onDropSlot = { corner, slotIndex ->
+                        moveCornerButtonToSlot("upload_queue", corner, slotIndex)
+                        AppConfig.setHomeUploadQueuePosition(prefs, corner)
+                    }
+                )
 
                 val canDragHelpButton = AppConfig.homeLongPressReorder.value && !isSideBySide
 
@@ -343,19 +402,40 @@ fun HomeScreen(navController: NavController) {
                         .onGloballyPositioned {
                             helpDragState.onContentPositioned(it)
                             speedtestDragState.onContentPositioned(it)
+                            uploadQueueDragState.onContentPositioned(it)
                         }
                 ) {
                     // Les quatre cibles en premier : elles se dessinent sous le reste de la page,
                     // donc sous le bouton qu'on déplace au-dessus d'elles.
+                    fun isAtTopOfCorner(id: String, corner: String): Boolean {
+                        val visibleInCorner = cornerStackOrder.filter { itemId ->
+                            when (itemId) {
+                                "help" -> helpVisibleInCorner && helpButtonPosition == corner
+                                "speedtests" -> showSpeedtestButton && speedtestButtonPosition == corner
+                                "upload_queue" -> showUploadQueueButton && uploadQueueButtonPosition == corner
+                                else -> false
+                            }
+                        }
+                        return visibleInCorner.size > 1 && visibleInCorner.lastOrNull() == id
+                    }
                     HomeHelpCornerTargets(
                         state = helpDragState,
-                        occupiedCorner = if (showSpeedtestButton) speedtestButtonPosition else null,
+                        occupiedCornerCounts = occupiedForHelp,
+                        ownCornerAtBottomWhenDragging = if (isAtTopOfCorner("help", helpButtonPosition)) helpButtonPosition else null,
                         bottomInset = navBarBottomPadding
                     )
                     HomeHelpCornerTargets(
                         state = speedtestDragState,
                         icon = Icons.Default.Speed,
-                        occupiedCorner = if (showHelpButton && !isSideBySide) helpButtonPosition else null,
+                        occupiedCornerCounts = occupiedForSpeedtest,
+                        ownCornerAtBottomWhenDragging = if (isAtTopOfCorner("speedtests", speedtestButtonPosition)) speedtestButtonPosition else null,
+                        bottomInset = navBarBottomPadding
+                    )
+                    HomeHelpCornerTargets(
+                        state = uploadQueueDragState,
+                        icon = Icons.Default.CloudUpload,
+                        occupiedCornerCounts = occupiedForUploadQueue,
+                        ownCornerAtBottomWhenDragging = if (isAtTopOfCorner("upload_queue", uploadQueueButtonPosition)) uploadQueueButtonPosition else null,
                         bottomInset = navBarBottomPadding
                     )
 
@@ -511,10 +591,62 @@ fun HomeScreen(navController: NavController) {
                     // bas dès que l'accueil dépassait d'un cheveu la hauteur de l'écran.
                     // En mode côte à côte, seuls les coins du haut : cette disposition a déjà son bouton
                     // d'aide sous le titre, et son pied de page tient sur une ligne.
-                    val sameCorner = showHelpButton && !isSideBySide && showSpeedtestButton && helpButtonPosition == speedtestButtonPosition
+                    val activeDragId = when {
+                        helpDragState.isDragging -> "help"
+                        speedtestDragState.isDragging -> "speedtests"
+                        uploadQueueDragState.isDragging -> "upload_queue"
+                        else -> null
+                    }
+                    val activeDragCorner = when (activeDragId) {
+                        "help" -> helpDragState.hoveredCorner
+                        "speedtests" -> speedtestDragState.hoveredCorner
+                        "upload_queue" -> uploadQueueDragState.hoveredCorner
+                        else -> null
+                    }
+                    val activeDragSlot = when (activeDragId) {
+                        "help" -> helpDragState.hoveredSlotIndex
+                        "speedtests" -> speedtestDragState.hoveredSlotIndex
+                        "upload_queue" -> uploadQueueDragState.hoveredSlotIndex
+                        else -> 0
+                    }
+
+                    @Composable
+                    fun animatedStackOffsetFor(id: String, corner: String): Dp {
+                        val visibleInCorner = cornerStackOrder.filter { itemId ->
+                            itemId != activeDragId && when (itemId) {
+                                "help" -> helpVisibleInCorner && helpButtonPosition == corner
+                                "speedtests" -> showSpeedtestButton && speedtestButtonPosition == corner
+                                "upload_queue" -> showUploadQueueButton && uploadQueueButtonPosition == corner
+                                else -> false
+                            }
+                        }
+                        val targetOffsetDp = if (id == activeDragId) {
+                            val currentVisible = cornerStackOrder.filter { itemId ->
+                                when (itemId) {
+                                    "help" -> helpVisibleInCorner && helpButtonPosition == corner
+                                    "speedtests" -> showSpeedtestButton && speedtestButtonPosition == corner
+                                    "upload_queue" -> showUploadQueueButton && uploadQueueButtonPosition == corner
+                                    else -> false
+                                }
+                            }
+                            (currentVisible.indexOf(id).coerceAtLeast(0) * 72).dp
+                        } else {
+                            val baseIndex = visibleInCorner.indexOf(id).coerceAtLeast(0)
+                            val pushed = if (activeDragId != null && activeDragCorner == corner && baseIndex >= activeDragSlot) 1 else 0
+                            ((baseIndex + pushed) * 72).dp
+                        }
+                        return androidx.compose.animation.core.animateDpAsState(
+                            targetValue = targetOffsetDp,
+                            animationSpec = androidx.compose.animation.core.spring(
+                                dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy,
+                                stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow
+                            ),
+                            label = "cornerRepulsion_$id"
+                        ).value.coerceAtLeast(0.dp)
+                    }
 
                     if (showHelpButton && !(isSideBySide && isHelpButtonAtBottom)) {
-                        val helpOffset = if (sameCorner && cornerSecondary == "help") 72.dp else 0.dp
+                        val helpOffset = animatedStackOffsetFor("help", helpButtonPosition)
                         HomeHelpFab(
                             state = helpDragState,
                             draggable = canDragHelpButton,
@@ -533,7 +665,7 @@ fun HomeScreen(navController: NavController) {
                     }
 
                     if (showSpeedtestButton) {
-                        val speedtestOffset = if (sameCorner && cornerSecondary != "help") 72.dp else 0.dp
+                        val speedtestOffset = animatedStackOffsetFor("speedtests", speedtestButtonPosition)
                         HomeHelpFab(
                             state = speedtestDragState,
                             draggable = canDragHelpButton,
@@ -550,6 +682,27 @@ fun HomeScreen(navController: NavController) {
                                     top = if (speedtestButtonPosition.startsWith("top")) speedtestOffset else 0.dp
                                 )
                                 .zIndex(if (speedtestDragState.isDragging) 3f else 2f)
+                        )
+                    }
+
+                    if (showUploadQueueButton) {
+                        val uploadQueueOffset = animatedStackOffsetFor("upload_queue", uploadQueueButtonPosition)
+                        HomeHelpFab(
+                            state = uploadQueueDragState,
+                            draggable = canDragHelpButton,
+                            containerColor = paleColor,
+                            contentColor = onPaleColor,
+                            onClick = { safeClick { navController.navigate("upload_queue") { launchSingleTop = true } } },
+                            icon = Icons.Default.CloudUpload,
+                            label = stringResource(R.string.upload_queue_title),
+                            modifier = Modifier
+                                .align(uploadQueueButtonAlignment)
+                                .padding(uploadQueueButtonPadding)
+                                .padding(
+                                    bottom = if (uploadQueueButtonPosition.startsWith("bottom")) uploadQueueOffset else 0.dp,
+                                    top = if (uploadQueueButtonPosition.startsWith("top")) uploadQueueOffset else 0.dp
+                                )
+                                .zIndex(if (uploadQueueDragState.isDragging) 3f else 2f)
                         )
                     }
 
