@@ -48,6 +48,9 @@
     <uses-feature android:name="android.hardware.nfc" android:required="false" />
     <uses-feature android:name="android.hardware.nfc.hce" android:required="false" />
     <uses-feature
+        android:name="android.hardware.screen.portrait"
+        android:required="false" />
+    <uses-feature
         android:name="android.hardware.camera"
         android:required="false" />
 
@@ -297,5 +300,10 @@
                 android:name="android.nfc.cardemulation.host_apdu_service"
                 android:resource="@xml/photo_share_hce_service" />
         </service>
+        <activity
+            android:name="com.google.mlkit.vision.codescanner.internal.GmsBarcodeScanningDelegateActivity"
+            android:exported="false"
+            tools:node="merge"
+            tools:remove="android:screenOrientation" />
     </application>
 </manifest>

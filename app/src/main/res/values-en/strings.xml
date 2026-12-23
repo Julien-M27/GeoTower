@@ -3850,4 +3850,5 @@
     <string name="photo_share_test_mode_desc">Simulates upload after local download</string>
     <string name="appstrings_release_v221_photo_share">Multi-device photo upload sharing: relay pending photos across nearby phones over Wi-Fi (QR code, NFC tap, or invite link) or without Wi-Fi via Nearby</string>
     <string name="appstrings_release_v221_histories_and_ux">Drag-to-select in history lists, clearer handling of already reported photos, and home, More menu, and first-launch improvements</string>
+    <string name="appstrings_release_v222_large_screen_qr_compat">Improved tablet and large-screen compatibility: portrait orientation marked optional and QR code scanner orientation lock removed</string>
 </resources>

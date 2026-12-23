@@ -27,10 +27,16 @@ data class ChangelogMilestone(
 object AppChangelogRepository {
     val milestones: List<ChangelogMilestone> = listOf(
         ChangelogMilestone(
-            versionName = "2.2.1",
+            versionName = "2.2.2",
             releaseDate = "2026-12-23",
             isCurrent = true,
             badge = MilestoneBadge.CURRENT,
+            summary = "Compatibilité tablettes et grands écrans : orientation portrait optionnelle et suppression du verrouillage d'orientation du scanner QR code",
+            itemResIds = listOf(R.string.appstrings_release_v222_large_screen_qr_compat)
+        ),
+        ChangelogMilestone(
+            versionName = "2.2.1",
+            releaseDate = "2026-12-23",
             summary = "Partage d'envoi de photos multi-appareils (Wi-Fi par QR/NFC/lien ou Nearby sans Wi-Fi), sélection par glissement dans les historiques et améliorations d'interface",
             itemResIds = listOf(
                 R.string.appstrings_release_v221_photo_share,

@@ -3850,4 +3850,5 @@
     <string name="photo_share_test_mode_desc">Simula o envio após transferência local</string>
     <string name="appstrings_release_v221_photo_share">Partilha de envio de fotos entre vários dispositivos: envie em paralelo por Wi-Fi (QR code, NFC ou ligação) ou sem Wi-Fi via Nearby</string>
     <string name="appstrings_release_v221_histories_and_ux">Seleção por arrasto nos históricos, gestão de fotos já denunciadas e melhorias no início, menu Mais e primeiro arranque</string>
+    <string name="appstrings_release_v222_large_screen_qr_compat">Compatibilidade melhorada com tablets e ecrãs grandes: orientação vertical opcional e bloqueio de orientação removido no leitor de QR code</string>
 </resources>
