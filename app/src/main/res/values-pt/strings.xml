@@ -159,6 +159,9 @@
     <string name="onboarding_warning_no_operator_title">Nenhuma operadora selecionada</string>
     <string name="onboarding_warning_no_operator_desc">Não escolheu uma operadora por defeito. As ferramentas de filtragem no mapa serão desativadas.\n\nTem a certeza de que pretende continuar?</string>
     <string name="onboarding_choose_operator">Escolher uma operadora</string>
+    <string name="onboarding_warning_no_database_title">Nenhuma base de dados transferida</string>
+    <string name="onboarding_warning_no_database_desc">Ainda não transferiu uma base de dados offline. A pesquisa de antenas e os dados do mapa ficarão limitados.\n\nTem a certeza de que pretende continuar?</string>
+    <string name="onboarding_download_database">Transferir base</string>
     <string name="onboarding_database_success_title">Transferência concluída!</string>
     <string name="onboarding_database_success_desc">A base de dados offline foi instalada com sucesso. A aplicação está pronta a funcionar a toda a velocidade.</string>
     <string name="onboarding_theme_desc">Escolha o estilo que mais lhe convém.</string>
@@ -380,7 +383,7 @@
     <string name="car_menu_layers">Camadas</string>
     <string name="car_menu_settings">Definições</string>
     <string name="car_menu_trips">Rotas</string>
-    <string name="car_trips_empty">Nenhuma rota guardada. Crie uma rota no telemóvel primeiro.</string>
+    <string name="car_trips_empty">Nenhuma rota guardada.</string>
     <string name="car_trip_step_progress">Etapa %1$d / %2$d</string>
     <string name="car_trip_remaining">Restante</string>
     <string name="car_trip_validate_step">Validar etapa</string>
@@ -3337,6 +3340,8 @@
     <string name="appstrings_coverage_share_source">Fonte: IGN RGE ALTI / BD TOPO · © OpenStreetMap</string>
     <string name="fh_map_no_table">Tabela FH ausente na base de dados local</string>
     <string name="appstrings_coverage_out_of_ign_area">Área fora da cobertura altimétrica IGN (França): dados de terreno indisponíveis</string>
+    <string name="appstrings_coverage_offline_required">Ligação à Internet necessária para calcular a cobertura teórica.</string>
+    <string name="appstrings_coverage_already_computed">A cobertura já foi calculada com estas definições.</string>
     <string name="fh_map_distance_over_20km">&gt; 20 km</string>
     <string name="fh_map_filter_operators">Escolher operadores FH</string>
     <string name="fh_map_subtitle_counts">%1$s / %2$s ligações • %3$d/%4$d operadores</string>
@@ -3852,4 +3857,6 @@
     <string name="appstrings_release_v221_histories_and_ux">Seleção por arrasto nos históricos, gestão de fotos já denunciadas e melhorias no início, menu Mais e primeiro arranque</string>
     <string name="appstrings_release_v222_large_screen_qr_compat">Compatibilidade melhorada com tablets e ecrãs grandes: orientação vertical opcional e bloqueio de orientação removido no leitor de QR code</string>
     <string name="appstrings_release_v223_split_maps_and_compass">Renderização mais limpa dos mapas em ecrã dividido (modo textura e recorte do painel) e seta da bússola consoante disponibilidade no mapa de alterações</string>
+    <string name="appstrings_release_v224_coverage_and_minimap">Cobertura teórica mais fiável (deteção offline e evita cálculos repetidos) e recentragem mais estável do minimapa</string>
+    <string name="appstrings_release_v224_onboarding_and_live_db">Aviso ao avançar no primeiro arranque sem base de dados local e frequência configurável do aviso da base online</string>
 </resources>

@@ -18,12 +18,33 @@ class FirstStartScreenTest {
     }
 
     @Test
-    fun quickSetupOnlyIncludesWelcomeLocationNotificationsAndDatabase() {
+    fun quickSetupIncludesWelcomePermissionsAndDatabaseOnAndroid12AndAbove() {
         val steps = buildOnboardingSteps(
             quickSetup = true,
             simpleModeEnabled = true,
             localModeEnabled = true,
             sdkInt = Build.VERSION_CODES.UPSIDE_DOWN_CAKE,
+        )
+
+        assertEquals(
+            listOf(
+                OnboardingStep.Welcome,
+                OnboardingStep.Location,
+                OnboardingStep.Notifications,
+                OnboardingStep.NearbyDevices,
+                OnboardingStep.Database,
+            ),
+            steps,
+        )
+    }
+
+    @Test
+    fun quickSetupOmitsNearbyDevicesBeforeAndroid12() {
+        val steps = buildOnboardingSteps(
+            quickSetup = true,
+            simpleModeEnabled = true,
+            localModeEnabled = true,
+            sdkInt = Build.VERSION_CODES.R,
         )
 
         assertEquals(

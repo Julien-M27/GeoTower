@@ -382,4 +382,33 @@ class RemoteFeatureFlagsTest {
         assertEquals("", insecure.mapLinks.changesMapWebUrl)
         assertEquals("", insecure.mapLinks.fhMapWebUrl)
     }
+
+    @Test
+    fun liveDatabaseUsageWarning_defaultsAndOverridesAreParsed() {
+        val defaultCfg = RemoteFeatureFlags.defaultConfig
+        assertTrue(defaultCfg.isFeatureEnabled(RemoteFeatureFlags.Features.LIVE_API_USAGE_WARNING))
+        assertEquals(
+            1,
+            defaultCfg.limitOrDefault(RemoteFeatureFlags.Limits.LIVE_API_USAGE_WARNING_REPEAT_EVERY, -1)
+        )
+
+        val overridden = RemoteFeatureFlags.parseConfig(
+            """
+            {
+              "features": {
+                "liveApi.usageWarning": false
+              },
+              "limits": {
+                "liveApiUsageWarningRepeatEvery": 10
+              }
+            }
+            """.trimIndent()
+        )
+        requireNotNull(overridden)
+        assertFalse(overridden.isFeatureEnabled(RemoteFeatureFlags.Features.LIVE_API_USAGE_WARNING))
+        assertEquals(
+            10,
+            overridden.limitOrDefault(RemoteFeatureFlags.Limits.LIVE_API_USAGE_WARNING_REPEAT_EVERY, 1)
+        )
+    }
 }

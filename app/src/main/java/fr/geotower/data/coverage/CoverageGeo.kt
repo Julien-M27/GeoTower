@@ -3,6 +3,7 @@ package fr.geotower.data.coverage
 import kotlin.math.asin
 import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -103,5 +104,23 @@ object CoverageGeo {
         val totalKm = d1Km + d2Km
         val freqGHz = frequencyMHz / 1000.0
         return 17.32 * sqrt((d1Km * d2Km) / (freqGHz * totalKm))
+    }
+
+    /**
+     * Facteur de portée relative selon la fréquence (loi d'affaiblissement en espace libre /
+     * milieu périurbain : exposant `n = 3.2`, référence `700 MHz = 1.0`).
+     *
+     * Reste dans `(0.05, 1.0]` afin que toutes les bandes réutilisent la même grille terrain
+     * déjà chargée autour du site (700 MHz = 100 %, 800 ≈ 92 %, 900 ≈ 85 %, 1800 ≈ 55 %,
+     * 2100 ≈ 50 %, 2600 ≈ 44 %, 3500 ≈ 37 %, 26 GHz ≈ 11 %).
+     */
+    fun frequencyRangeFactor(
+        frequencyMHz: Int?,
+        referenceMHz: Double = 700.0,
+        pathLossExponent: Double = 3.2
+    ): Double {
+        val freq = frequencyMHz?.takeIf { it > 0 }?.toDouble() ?: return 1.0
+        if (pathLossExponent <= 0.0 || referenceMHz <= 0.0) return 1.0
+        return (referenceMHz / freq).pow(2.0 / pathLossExponent).coerceIn(0.05, 1.0)
     }
 }

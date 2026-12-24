@@ -107,6 +107,14 @@ private data class CoverageAntennaRow(
     val omni: Boolean
 )
 
+private data class CoverageComputeKey(
+    val idAnfr: String,
+    val quality: Int,
+    val includeObstacles: Boolean,
+    val frequencyMHz: Int,
+    val tiltDeg: Int
+)
+
 /**
  * Écran-outil dédié : choisir les paramètres (qualité, obstacles, fréquence, down-tilt) puis calculer
  * et visualiser la couverture théorique d'un site sur une mini-carte. Entrée principale de la
@@ -125,6 +133,7 @@ fun TheoreticalCoverageScreen(
     SecureScreenEffect(RemoteFeatureFlags.SecureScreens.THEORETICAL_COVERAGE)
     val context = LocalContext.current
     val resources = androidx.compose.ui.platform.LocalResources.current
+    val isOnline = fr.geotower.utils.rememberNetworkAvailableState(context)
     val prefs = context.getSharedPreferences(COVERAGE_DEFAULTS_PREFS, Context.MODE_PRIVATE)
     val scope = rememberCoroutineScope()
     val safeBack = rememberSafeBackNavigation(navController, fallbackRoute = "site_detail/$idAnfr")
@@ -165,9 +174,11 @@ fun TheoreticalCoverageScreen(
     val settingsSheetState = rememberModalBottomSheetState()
 
     var coverage by remember(idAnfr) { mutableStateOf<SiteCoverage?>(null) }
+    var lastComputedKey by remember(idAnfr) { mutableStateOf<CoverageComputeKey?>(null) }
     var isLoading by remember(idAnfr) { mutableStateOf(false) }
     var progress by remember(idAnfr) { mutableStateOf<Pair<Int, Int>?>(null) }
     var computeJob by remember(idAnfr) { mutableStateOf<Job?>(null) }
+    var computeToken by remember(idAnfr) { mutableIntStateOf(0) }
 
     val overlay = remember { TheoreticalCoverageOverlay(context) }
     var mapRef by remember { mutableStateOf<MapView?>(null) }
@@ -201,45 +212,73 @@ fun TheoreticalCoverageScreen(
 
     // Seulement les fréquences réellement présentes sur le site (dérivées du band_mask).
     val frequencies = remember(site) { siteFrequencies(site?.bandMask ?: 0) }
-    val estimatedRequests = estimateRequests(quality)
+    val estimatedRequests = estimateRequests(quality, frequencyMHz)
     LaunchedEffect(frequencies) {
         if (frequencyMHz !in frequencies) {
             frequencyMHz = if (3500 in frequencies) 3500 else frequencies.lastOrNull() ?: 3500
         }
     }
 
-    fun launchCompute() {
+    fun launchCompute(overrideFrequencyMHz: Int = frequencyMHz) {
         if (site == null) return
+        if (!fr.geotower.utils.isNetworkAvailable(context)) {
+            android.widget.Toast.makeText(
+                context,
+                R.string.appstrings_coverage_offline_required,
+                android.widget.Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+        // Mode faible conso (Éco+) : force l'aperçu + coupe les obstacles → bien moins de requêtes IGN.
+        val ecoPreview = fr.geotower.utils.PowerProfile.coverageQualityPreview
+        val effectiveQuality = if (ecoPreview) 0 else quality
+        val effectiveObstacles = includeObstacles && !ecoPreview
+        val key = CoverageComputeKey(idAnfr, effectiveQuality, effectiveObstacles, overrideFrequencyMHz, tiltDeg.roundToInt())
+        if (coverage != null && lastComputedKey == key && coverage?.terrainFailedChunks == 0) {
+            android.widget.Toast.makeText(
+                context,
+                R.string.appstrings_coverage_already_computed,
+                android.widget.Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
         computeJob?.cancel()
+        val token = ++computeToken
         isLoading = true
         progress = null
         computeJob = scope.launch {
             try {
-                // Mode faible conso (Éco+) : force l'aperçu + coupe les obstacles → bien moins de requêtes IGN.
-                val ecoPreview = fr.geotower.utils.PowerProfile.coverageQualityPreview
-                val effectiveQuality = if (ecoPreview) 0 else quality
-                val effectiveObstacles = includeObstacles && !ecoPreview
-                val request = buildRequest(effectiveQuality, effectiveObstacles, frequencyMHz, tiltDeg.toDouble())
+                val request = buildRequest(effectiveQuality, effectiveObstacles, overrideFrequencyMHz, tiltDeg.toDouble())
                 val result = CoverageComputer.compute(
                     repository = repository,
                     idAnfr = idAnfr,
                     request = request,
                     maxPointsPerRequest = RemoteFeatureFlags.limitOrDefault(RemoteFeatureFlags.Limits.COVERAGE_MAX_POINTS_PER_REQUEST, 300),
                     maxConcurrentRequests = RemoteFeatureFlags.limitOrDefault(RemoteFeatureFlags.Limits.COVERAGE_MAX_CONCURRENT_REQUESTS, 4)
-                ) { done, total -> progress = done to total }
+                ) { done, total ->
+                    if (computeToken == token) progress = done to total
+                }
+                if (computeToken != token) return@launch
                 coverage = result
+                lastComputedKey = if (result != null && result.terrainFailedChunks == 0) key else null
                 overlay.setCoverage(result)
                 mapRef?.invalidate()
                 if (result != null && result.terrainValidFraction <= 0.05) {
+                    val message = if (result.terrainFailedChunks > 0) {
+                        result.terrainSampleError ?: resources.getString(R.string.appstrings_coverage_compute_error)
+                    } else {
+                        resources.getString(R.string.appstrings_coverage_out_of_ign_area)
+                    }
                     android.widget.Toast.makeText(
                         context,
-                        R.string.appstrings_coverage_out_of_ign_area,
+                        message,
                         android.widget.Toast.LENGTH_LONG
                     ).show()
                 }
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
+                if (computeToken != token) return@launch
                 AppLogger.w("TheoreticalCoverage", "compute failed", e)
                 android.widget.Toast.makeText(
                     context,
@@ -247,8 +286,10 @@ fun TheoreticalCoverageScreen(
                     android.widget.Toast.LENGTH_LONG
                 ).show()
             } finally {
-                isLoading = false
-                progress = null
+                if (computeToken == token) {
+                    isLoading = false
+                    progress = null
+                }
             }
         }
     }
@@ -278,7 +319,7 @@ fun TheoreticalCoverageScreen(
             runCatching {
                 val mapBitmap = android.graphics.Bitmap.createBitmap(mv.width, mv.height, android.graphics.Bitmap.Config.ARGB_8888)
                 mv.draw(android.graphics.Canvas(mapBitmap))
-                val (radius, angular, sample) = qualityParams(quality)
+                val (radius, angular, sample) = frequencyGridParams(quality, frequencyMHz)
                 val params = "≈ ${(radius / 1000).toInt()} km · ${angular.toInt()}° · ${sample.toInt()} m · $frequencyMHz MHz · tilt ${tiltDeg.roundToInt()}°"
                 val uri = withContext(Dispatchers.IO) {
                     val image = TheoreticalCoverageShareGenerator.create(
@@ -407,7 +448,8 @@ fun TheoreticalCoverageScreen(
                         mv.invalidate()
                     },
                     initialZoom = 12.0,
-                    allowGestures = true
+                    allowGestures = true,
+                    forceOsmDroid = true
                 )
             }
 
@@ -454,7 +496,14 @@ fun TheoreticalCoverageScreen(
                         frequencies.forEach { f ->
                             FilterChip(
                                 selected = f == frequencyMHz,
-                                onClick = { frequencyMHz = f },
+                                enabled = !isLoading,
+                                onClick = {
+                                    val changed = f != frequencyMHz
+                                    frequencyMHz = f
+                                    if (changed && coverage != null && coverage?.terrainFailedChunks == 0) {
+                                        launchCompute(overrideFrequencyMHz = f)
+                                    }
+                                },
                                 label = { Text("$f MHz") }
                             )
                         }
@@ -475,7 +524,7 @@ fun TheoreticalCoverageScreen(
 
                     Button(
                         onClick = { launchCompute() },
-                        enabled = !isLoading && site != null,
+                        enabled = !isLoading && site != null && isOnline,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(sizing.component(56.dp)),
@@ -486,6 +535,14 @@ fun TheoreticalCoverageScreen(
                         )
                     ) {
                         Text(stringResource(R.string.appstrings_coverage_compute))
+                    }
+
+                    if (!isOnline) {
+                        Text(
+                            text = stringResource(R.string.appstrings_coverage_offline_required),
+                            style = sizing.textStyle(MaterialTheme.typography.bodySmall),
+                            color = MaterialTheme.colorScheme.error
+                        )
                     }
 
                     if (isLoading) {
@@ -511,6 +568,7 @@ fun TheoreticalCoverageScreen(
                             }
                         )
                         TextButton(onClick = {
+                            computeToken++
                             computeJob?.cancel()
                             isLoading = false
                             progress = null
@@ -590,8 +648,8 @@ fun TheoreticalCoverageScreen(
     }
 }
 
-private fun estimateRequests(quality: Int): Int {
-    val (radius, angular, sample) = qualityParams(quality)
+private fun estimateRequests(quality: Int, frequencyMHz: Int): Int {
+    val (radius, angular, sample) = frequencyGridParams(quality, frequencyMHz)
     val rays = (360.0 / angular).toInt()
     val samples = (radius / sample).toInt()
     return ceil(rays.toDouble() * samples / 300.0).toInt()
@@ -605,8 +663,21 @@ private fun qualityParams(quality: Int): Triple<Double, Double, Double> = when (
     else -> Triple(6000.0, 3.0, 40.0) // max (long sur réseau)
 }
 
+/**
+ * Adapte réellement la grille de requêtes IGN/BD TOPO à la fréquence choisie :
+ * - fréquences basses (700–900 MHz) : grand rayon, pas standard ;
+ * - fréquences hautes (1800–3500 MHz, 26 GHz) : rayon plus court mais échantillonnage plus fin.
+ */
+private fun frequencyGridParams(quality: Int, frequencyMHz: Int): Triple<Double, Double, Double> {
+    val (baseRadius, angular, baseSample) = qualityParams(quality)
+    val factor = fr.geotower.data.coverage.CoverageGeo.frequencyRangeFactor(frequencyMHz)
+    val radius = (baseRadius * factor).coerceAtLeast(300.0)
+    val sample = (baseSample * factor).coerceIn(10.0, baseSample)
+    return Triple(radius, angular, sample)
+}
+
 private fun buildRequest(quality: Int, obstacles: Boolean, frequencyMHz: Int, tiltDeg: Double): CoverageRequest {
-    val (radius, angular, sample) = qualityParams(quality)
+    val (radius, angular, sample) = frequencyGridParams(quality, frequencyMHz)
     return CoverageRequest(
         maxRadiusM = radius,
         angularStepDeg = angular,

@@ -284,6 +284,9 @@
     <string name="onboarding_warning_no_operator_title">No operator selected</string>
     <string name="onboarding_warning_no_operator_desc">You have not chosen a default operator. The filtering tools on the map will be disabled.\n\nDo you really want to continue?</string>
     <string name="onboarding_choose_operator">Choose an operator</string>
+    <string name="onboarding_warning_no_database_title">No database downloaded</string>
+    <string name="onboarding_warning_no_database_desc">You have not downloaded an offline database yet. Antenna search and map data may be limited.\n\nDo you really want to continue?</string>
+    <string name="onboarding_download_database">Download a database</string>
     <string name="onboarding_database_success_title">Download finished!</string>
     <string name="onboarding_database_success_desc">The offline database has been successfully installed. The application is ready to run at full speed.</string>
     <string name="onboarding_theme_desc">Choose the style that suits you.</string>
@@ -505,7 +508,7 @@
     <string name="car_menu_layers">Layers</string>
     <string name="car_menu_settings">Settings</string>
     <string name="car_menu_trips">Trips</string>
-    <string name="car_trips_empty">No saved trips. Create a trip on your phone first.</string>
+    <string name="car_trips_empty">No saved trips.</string>
     <string name="car_trip_step_progress">Step %1$d / %2$d</string>
     <string name="car_trip_remaining">Remaining</string>
     <string name="car_trip_validate_step">Complete step</string>
@@ -3350,6 +3353,8 @@
     <string name="appstrings_coverage_share_source">Source: IGN RGE ALTI / BD TOPO · © OpenStreetMap</string>
     <string name="fh_map_no_table">Microwave links table missing from local database</string>
     <string name="appstrings_coverage_out_of_ign_area">Area outside IGN elevation coverage (France): terrain data unavailable</string>
+    <string name="appstrings_coverage_offline_required">Internet connection required to compute theoretical coverage.</string>
+    <string name="appstrings_coverage_already_computed">Coverage has already been computed with these settings.</string>
     <string name="fh_map_distance_over_20km">&gt; 20 km</string>
     <string name="fh_map_filter_operators">Filter microwave operators</string>
     <string name="fh_map_subtitle_counts">%1$s / %2$s links • %3$d/%4$d operators</string>
@@ -3865,4 +3870,6 @@
     <string name="appstrings_release_v221_histories_and_ux">Drag-to-select in history lists, clearer handling of already reported photos, and home, More menu, and first-launch improvements</string>
     <string name="appstrings_release_v222_large_screen_qr_compat">Improved tablet and large-screen compatibility: portrait orientation marked optional and QR code scanner orientation lock removed</string>
     <string name="appstrings_release_v223_split_maps_and_compass">Cleaner split-screen map rendering (texture mode and pane clipping) and compass-aware location arrow on the changes map</string>
+    <string name="appstrings_release_v224_coverage_and_minimap">More reliable theoretical coverage (offline detection and skipping duplicate runs) and steadier mini-map recentering</string>
+    <string name="appstrings_release_v224_onboarding_and_live_db">Warning when continuing first launch without a local database and configurable frequency for the live database notice</string>
 </resources>

@@ -161,7 +161,7 @@ class CoverageEngineTest {
         )
         val field = loader.load(45.0, 5.0, maxRadiusM = 1000.0, angularStepDeg = 90.0, sampleStepM = 100.0, includeObstacles = true)
         assertEquals(4, field.rays.size) // 0, 90, 180, 270
-        assertEquals(10, field.rays[0].distances.size) // 100..1000 par pas de 100
+        assertEquals(100, field.rays[0].distances.size) // 10..1000 par pas fin de 10 m (bâtiments)
         assertTrue(field.obstaclesIncluded)
         assertEquals(50.0, field.rays[0].ground[0], 1e-6) // sol surélevé par le toit
     }

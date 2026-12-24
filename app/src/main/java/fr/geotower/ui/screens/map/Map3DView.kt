@@ -1596,7 +1596,17 @@ fun Map3DView(
             }
             val currentBearing = map.cameraPosition.bearing.toFloat()
             val iconSizeExpr = if (isFlat2D) {
-                Expression.literal(1.0f)
+                if (miniMapZoomScaling) {
+                    val offset = fr.geotower.utils.MapEngineConfig.zoomOffset(context)
+                    Expression.interpolate(
+                        Expression.linear(),
+                        Expression.zoom(),
+                        Expression.stop((14.25 - offset).toFloat(), 0.5f),
+                        Expression.stop((17.5 - offset).toFloat(), 1.0f)
+                    )
+                } else {
+                    Expression.literal(1.0f)
+                }
             } else {
                 Expression.interpolate(
                     Expression.linear(),
@@ -3039,6 +3049,8 @@ fun Map3DView(
     val currentOnMeasureSegmentClick by rememberUpdatedState(onMeasureSegmentClick)
     val currentIsMeasuringMode by rememberUpdatedState(isMeasuringMode)
     val currentIsFlat2D by rememberUpdatedState(isFlat2D)
+    val currentMiniMapZoomScaling by rememberUpdatedState(miniMapZoomScaling)
+    val currentGesturesEnabled by rememberUpdatedState(gesturesEnabled)
     val latestCircleRadiusPx by rememberUpdatedState(currentCircleRadiusPx)
     val currentOnUserInteraction by rememberUpdatedState(onUserInteraction)
     val currentOnRotationGesture by rememberUpdatedState(onRotationGesture)
@@ -3104,6 +3116,30 @@ fun Map3DView(
             modifier = Modifier.fillMaxSize(),
             factory = {
                 mapView.apply {
+                    setOnTouchListener { view, event ->
+                        if (currentMiniMapZoomScaling && currentGesturesEnabled) {
+                            when (event.actionMasked) {
+                                android.view.MotionEvent.ACTION_DOWN,
+                                android.view.MotionEvent.ACTION_POINTER_DOWN,
+                                android.view.MotionEvent.ACTION_MOVE -> {
+                                    var p = view.parent
+                                    while (p != null) {
+                                        p.requestDisallowInterceptTouchEvent(true)
+                                        p = p.parent
+                                    }
+                                }
+                                android.view.MotionEvent.ACTION_UP,
+                                android.view.MotionEvent.ACTION_CANCEL -> {
+                                    var p = view.parent
+                                    while (p != null) {
+                                        p.requestDisallowInterceptTouchEvent(false)
+                                        p = p.parent
+                                    }
+                                }
+                            }
+                        }
+                        false
+                    }
                     getMapAsync { map ->
                         mapLibreMapInstance = map
                         currentOnMapLibreReady?.invoke(map)

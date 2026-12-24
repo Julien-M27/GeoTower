@@ -458,6 +458,7 @@ object RemoteFeatureFlags {
         const val LIVE_API_FR_SEARCH = "liveApi.fr.search"
         const val LIVE_API_FR_SITE_DETAIL = "liveApi.fr.siteDetail"
         const val LIVE_API_FR_STATS = "liveApi.fr.stats"
+        const val LIVE_API_USAGE_WARNING = "liveApi.usageWarning"
         const val MAP_SEARCH_NOMINATIM = "map.search.nominatim"
         const val MAP_CITY_BOUNDARIES = "map.cityBoundaries"
         const val MAP_MEASURE = "map.measure"
@@ -579,6 +580,7 @@ object RemoteFeatureFlags {
         const val LIVE_API_BBOX_MAX_LIMIT = "liveApiBboxMaxLimit"
         const val LIVE_API_BBOX_MAX_DEGREES = "liveApiBboxMaxDegrees"
         const val LIVE_API_SEARCH_MAX_LIMIT = "liveApiSearchMaxLimit"
+        const val LIVE_API_USAGE_WARNING_REPEAT_EVERY = "liveApiUsageWarningRepeatEvery"
         const val COVERAGE_MAX_RADIUS_KM = "coverageMaxRadiusKm"
         const val COVERAGE_MIN_ANGULAR_STEP_DEG = "coverageMinAngularStepDeg"
         const val COVERAGE_SAMPLE_STEP_M = "coverageSampleStepM"
@@ -655,6 +657,7 @@ object RemoteFeatureFlags {
             Features.LIVE_API_FR_SEARCH to false,
             Features.LIVE_API_FR_SITE_DETAIL to false,
             Features.LIVE_API_FR_STATS to false,
+            Features.LIVE_API_USAGE_WARNING to true,
             Features.MAP_SEARCH_NOMINATIM to true,
             Features.MAP_CITY_BOUNDARIES to true,
             Features.MAP_MEASURE to true,
@@ -771,6 +774,7 @@ object RemoteFeatureFlags {
             Limits.LIVE_API_BBOX_MAX_LIMIT to 1000,
             Limits.LIVE_API_BBOX_MAX_DEGREES to 3,
             Limits.LIVE_API_SEARCH_MAX_LIMIT to 100,
+            Limits.LIVE_API_USAGE_WARNING_REPEAT_EVERY to 1,
             Limits.COVERAGE_MAX_RADIUS_KM to 8,
             Limits.COVERAGE_MIN_ANGULAR_STEP_DEG to 2,
             Limits.COVERAGE_SAMPLE_STEP_M to 20,

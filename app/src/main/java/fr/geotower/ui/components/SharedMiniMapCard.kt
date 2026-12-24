@@ -25,8 +25,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import fr.geotower.ui.theme.LocalGeoTowerUiStyle
 import androidx.compose.ui.viewinterop.AndroidView
@@ -115,7 +117,8 @@ fun SharedMiniMapCard(
     activeOperatorKeys: Set<String>? = null,
     showAzimuths: Boolean? = null,
     showAzimuthCones: Boolean? = null,
-    showZoomControls: Boolean = true
+    showZoomControls: Boolean = true,
+    forceOsmDroid: Boolean = false
 ) {
     val sizing = LocalGeoTowerUiStyle.current.sizing
     val context = LocalContext.current
@@ -184,19 +187,23 @@ fun SharedMiniMapCard(
     val useMapLibre2D by AppConfig.useMapLibre2D
     val mapLibreUseVector by AppConfig.mapLibreUseVector
     val prefs = remember(context) { context.getSharedPreferences(fr.geotower.utils.PreferenceStores.APP, Context.MODE_PRIVATE) }
-    val useMapLibreMiniMap = useMapLibre2D &&
+    val useMapLibreMiniMap = !forceOsmDroid &&
+        useMapLibre2D &&
         fr.geotower.utils.MapEngineConfig.isMapLibre2DActive(effectiveProvider) &&
         coneOverlay == null
+    var containerSize by remember { mutableStateOf(IntSize.Zero) }
     val density = context.resources.displayMetrics.density
     val userPathViewport = if (useMapLibreMiniMap && effectiveViewMode == MiniMapViewMode.UserToAntenna && userLocation != null) {
+        val vpWidth = if (containerSize.width > 0) containerSize.width else (360f * density).toInt()
+        val vpHeight = if (containerSize.height > 0) containerSize.height else (200f * density).toInt()
         miniMapViewportForUserPath(
             antennaLat = centerLat,
             antennaLon = centerLon,
             userLat = userLocation.latitude,
             userLon = userLocation.longitude,
             fallbackZoom = initialZoom,
-            viewportWidthPx = (360f * density).toInt(),
-            viewportHeightPx = (200f * density).toInt(),
+            viewportWidthPx = vpWidth,
+            viewportHeightPx = vpHeight,
             density = density
         )
     } else {
@@ -229,7 +236,13 @@ fun SharedMiniMapCard(
         }
     }
 
-    Box(modifier = modifier.height(sizing.component(200.dp)).clip(blockShape).border(cardBorder ?: BorderStroke(0.dp, Color.Transparent), blockShape)) {
+    Box(
+        modifier = modifier
+            .height(sizing.component(200.dp))
+            .onSizeChanged { containerSize = it }
+            .clip(blockShape)
+            .border(cardBorder ?: BorderStroke(0.dp, Color.Transparent), blockShape)
+    ) {
         if (useMapLibreMiniMap) {
             val miniStyleUri = remember(effectiveProvider, ignStyle, mapLibreUseVector) {
                 fr.geotower.utils.MapEngineConfig.resolveMapLibreStyleUri(
@@ -238,9 +251,16 @@ fun SharedMiniMapCard(
                     ignStyle = ignStyle
                 )
             }
-            LaunchedEffect(effectiveViewMode, centerLat, centerLon, userLocation?.latitude, userLocation?.longitude) {
-                miniMapZoom = userPathViewport?.zoom ?: initialZoom
-                miniMapRecenterTrigger++
+            val userLatKey = if (effectiveViewMode == MiniMapViewMode.UserToAntenna) userLocation?.latitude?.roundForViewportKey() else null
+            val userLonKey = if (effectiveViewMode == MiniMapViewMode.UserToAntenna) userLocation?.longitude?.roundForViewportKey() else null
+            LaunchedEffect(effectiveViewMode, centerLat, centerLon, userLatKey, userLonKey, containerSize) {
+                if (effectiveViewMode == MiniMapViewMode.UserToAntenna && userPathViewport != null) {
+                    miniMapZoom = userPathViewport.zoom
+                    miniMapRecenterTrigger++
+                } else if (effectiveViewMode == MiniMapViewMode.AntennaCentered) {
+                    miniMapZoom = initialZoom
+                    miniMapRecenterTrigger++
+                }
             }
             val targetLat = userPathViewport?.centerLat ?: centerLat
             val targetLon = userPathViewport?.centerLon ?: centerLon

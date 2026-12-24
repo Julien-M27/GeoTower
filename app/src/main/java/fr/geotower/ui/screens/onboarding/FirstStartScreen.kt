@@ -164,6 +164,9 @@ internal fun buildOnboardingSteps(
     if (quickSetup) {
         add(OnboardingStep.Location)
         add(OnboardingStep.Notifications)
+        if (sdkInt >= Build.VERSION_CODES.S) {
+            add(OnboardingStep.NearbyDevices)
+        }
         add(OnboardingStep.Database)
     } else {
         add(OnboardingStep.ImportProfile)
@@ -334,6 +337,7 @@ fun FirstStartScreen(
     val useOneUi = AppConfig.useOneUiDesign
     var showOperatorSheet by remember { mutableStateOf(false) }
     var showWarningDialog by remember { mutableStateOf(false) } // État du pop-up d'avertissement
+    var showNoDatabaseWarningDialog by remember { mutableStateOf(false) }
     var showUnitSheet by remember { mutableStateOf(false) }
     var showDefaultCountrySheet by remember { mutableStateOf(false) }
     var showPreferenceProfilesSheet by remember { mutableStateOf(false) }
@@ -575,11 +579,30 @@ fun FirstStartScreen(
                                 }
 
                             isLastStep -> {
-                                // FIN DE L'ONBOARDING : Vérification de l'opérateur (ignorée en configuration rapide)
-                                if (!isQuickSetup && defaultOperator == "Aucun") {
-                                    showWarningDialog = true
-                                } else {
-                                    onFinished()
+                                // FIN DE L'ONBOARDING : Vérification de la base de données (ignorée si un téléchargement/génération est en cours) puis de l'opérateur
+                                coroutineScope.launch {
+                                    val (dbState, isDbTransferRunning) = withContext(Dispatchers.IO) {
+                                        val state = GeoTowerDatabaseValidator.getInstalledDatabaseStatus(context).state
+                                        val transferRunning =
+                                            workManager.getWorkInfosByTag(
+                                                fr.geotower.data.workers.DownloadNotificationCenter.DATABASE_DOWNLOADS_WORK_TAG
+                                            ).get().any { !it.state.isFinished } ||
+                                                workManager.getWorkInfosForUniqueWork(
+                                                    DatabaseBulkUpdate.UNIQUE_WORK_NAME
+                                                ).get().any { !it.state.isFinished } ||
+                                                workManager.getWorkInfosForUniqueWork(
+                                                    LocalDbBuildWorker.UNIQUE_WORK_NAME
+                                                ).get().any { !it.state.isFinished }
+                                        state to transferRunning
+                                    }
+                                    AppConfig.localDatabaseState.value = dbState
+                                    when {
+                                        dbState != GeoTowerDatabaseValidator.LocalDatabaseState.VALID && !isDbTransferRunning ->
+                                            showNoDatabaseWarningDialog = true
+                                        !isQuickSetup && defaultOperator == "Aucun" ->
+                                            showWarningDialog = true
+                                        else -> onFinished()
+                                    }
                                 }
                             }
 
@@ -718,6 +741,46 @@ fun FirstStartScreen(
                 showNearbyDevicesPermissionDialog = false
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     nearbyDevicesPermissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
+                }
+            }
+        )
+    }
+
+    if (showNoDatabaseWarningDialog) {
+        AlertDialog(
+            onDismissRequest = { showNoDatabaseWarningDialog = false },
+            title = { Text(text = stringResource(R.string.onboarding_warning_no_database_title), fontWeight = FontWeight.Bold) },
+            text = {
+                Text(stringResource(R.string.onboarding_warning_no_database_desc))
+            },
+            shape = cardShape,
+            containerColor = MaterialTheme.colorScheme.surface,
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showNoDatabaseWarningDialog = false
+                        if (!isQuickSetup && defaultOperator == "Aucun") {
+                            showWarningDialog = true
+                        } else {
+                            onFinished()
+                        }
+                    }
+                ) {
+                    Text(stringResource(R.string.common_continue_anyway), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            },
+            dismissButton = {
+                Button(
+                    onClick = {
+                        showNoDatabaseWarningDialog = false
+                        val databaseStepIndex = steps.indexOf(OnboardingStep.Database)
+                        if (databaseStepIndex >= 0 && currentStep != databaseStepIndex) {
+                            goToStep(databaseStepIndex)
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                ) {
+                    Text(stringResource(R.string.onboarding_download_database), fontWeight = FontWeight.Bold)
                 }
             }
         )

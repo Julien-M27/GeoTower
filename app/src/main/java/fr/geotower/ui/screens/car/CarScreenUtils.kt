@@ -169,7 +169,11 @@ internal fun buildContinueOnPhoneAction(
                 androidx.core.graphics.drawable.IconCompat.createWithResource(carContext, R.drawable.ic_car_phone)
             ).build()
         )
-        .setOnClickListener { openSiteOnPhoneFromCar(carContext, site) }
+        .setOnClickListener(
+            androidx.car.app.model.ParkedOnlyOnClickListener.create {
+                openSiteOnPhoneFromCar(carContext, site)
+            }
+        )
     if (!iconOnly) {
         builder.setTitle(carContext.getString(R.string.car_continue_on_phone))
     }

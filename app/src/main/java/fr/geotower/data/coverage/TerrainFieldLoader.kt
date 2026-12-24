@@ -74,10 +74,8 @@ class TerrainFieldLoader(
         val (fetch, index) = coroutineScope {
             val buildingsDeferred = if (includeObstacles) {
                 async {
-                    val latDelta = maxRadiusM / 111_320.0
-                    val lonDelta = maxRadiusM / (111_320.0 * cos(Math.toRadians(siteLat)).coerceAtLeast(1e-6))
                     val buildings = runCatching {
-                        fetchBuildings(siteLat - latDelta, siteLon - lonDelta, siteLat + latDelta, siteLon + lonDelta)
+                        fetchBuildingsWithCenterPriority(siteLat, siteLon, maxRadiusM)
                     }.getOrDefault(emptyList())
                     if (buildings.isEmpty()) null else BuildingIndex(buildings)
                 }
@@ -91,28 +89,64 @@ class TerrainFieldLoader(
         val z = fetch.z
         val validFraction = if (z.isEmpty()) 0.0 else z.count { !it.isNaN() }.toDouble() / z.size
 
-        // 5) Assemblage des rayons : sol terrain (+ toit si bâtiment couvre le point).
+        // 5) Assemblage des rayons : sol terrain (+ sous-échantillonnage fin des bâtiments BD TOPO).
+        // Entre deux points altimétriques IGN (40–80 m), un bâtiment de 15–50 m peut passer entre les
+        // mailles. Quand l'index BD TOPO est disponible, on sonde aussi tous les ~10 m (100 % CPU,
+        // zéro requête réseau) et on insère tout point surélevé par un toit.
         val siteGround = z.getOrElse(0) { Double.NaN }
         val rays = ArrayList<TerrainRay>(bearings.size)
+        val obstacleSubStepM = 10.0
         var cursor = 1
         for (bearing in bearings) {
             val n = distancesPerRay.size
-            val dist = DoubleArray(n)
-            val ground = DoubleArray(n)
-            for (i in 0 until n) {
-                val pIdx = cursor + i
-                val lon = allPoints[pIdx][0]
-                val lat = allPoints[pIdx][1]
-                val terrain = z.getOrElse(pIdx) { Double.NaN }
-                dist[i] = distancesPerRay[i]
-                ground[i] = if (terrain.isNaN() || index == null) {
-                    terrain
-                } else {
-                    index.surfaceAltitude(lon, lat, terrain)
+            if (index == null || index.isEmpty) {
+                val dist = DoubleArray(n)
+                val ground = DoubleArray(n)
+                for (i in 0 until n) {
+                    val pIdx = cursor + i
+                    dist[i] = distancesPerRay[i]
+                    ground[i] = z.getOrElse(pIdx) { Double.NaN }
                 }
+                cursor += n
+                rays.add(TerrainRay(bearing, dist, ground))
+            } else {
+                val distList = ArrayList<Double>(n * 2)
+                val groundList = ArrayList<Double>(n * 2)
+                var prevD = 0.0
+                var prevTerrain = siteGround
+                for (i in 0 until n) {
+                    val pIdx = cursor + i
+                    val d = distancesPerRay[i]
+                    val lon = allPoints[pIdx][0]
+                    val lat = allPoints[pIdx][1]
+                    val terrain = z.getOrElse(pIdx) { Double.NaN }
+
+                    // Sondage fin entre prevD et d uniquement si les deux altitudes terrain sont connues.
+                    if (!prevTerrain.isNaN() && !terrain.isNaN() && d - prevD > obstacleSubStepM) {
+                        var subD = prevD + obstacleSubStepM
+                        while (subD < d - 1e-3) {
+                            val t = (subD - prevD) / (d - prevD)
+                            val interpTerrain = prevTerrain + (terrain - prevTerrain) * t
+                            val ll = CoverageGeo.destinationPoint(siteLat, siteLon, bearing, subD)
+                            val surface = index.surfaceAltitude(ll[1], ll[0], interpTerrain)
+                            if (surface > interpTerrain) {
+                                distList.add(subD)
+                                groundList.add(surface)
+                            }
+                            subD += obstacleSubStepM
+                        }
+                    }
+
+                    distList.add(d)
+                    groundList.add(
+                        if (terrain.isNaN()) terrain else index.surfaceAltitude(lon, lat, terrain)
+                    )
+                    prevD = d
+                    prevTerrain = terrain
+                }
+                cursor += n
+                rays.add(TerrainRay(bearing, distList.toDoubleArray(), groundList.toDoubleArray()))
             }
-            cursor += n
-            rays.add(TerrainRay(bearing, dist, ground))
         }
 
         return TerrainField(
@@ -206,6 +240,36 @@ class TerrainFieldLoader(
             }
         }
         return null to lastError
+    }
+
+    /**
+     * Charge en priorité un carré proche autour de l'antenne (≤ 1200 m) afin d'éviter que le
+     * plafond WFS (5 000 bâtiments) ne masque les bâtiments juste devant le site en zone urbaine,
+     * puis complète avec les 4 quadrants si le rayon dépasse 1 200 m.
+     */
+    private suspend fun fetchBuildingsWithCenterPriority(
+        siteLat: Double,
+        siteLon: Double,
+        maxRadiusM: Double
+    ): List<BuildingObstacle> = coroutineScope {
+        val metersPerDegLon = 111_320.0 * cos(Math.toRadians(siteLat)).coerceAtLeast(1e-6)
+        val latDelta = maxRadiusM / 111_320.0
+        val lonDelta = maxRadiusM / metersPerDegLon
+        if (maxRadiusM <= 1200.0) {
+            return@coroutineScope runCatching {
+                fetchBuildings(siteLat - latDelta, siteLon - lonDelta, siteLat + latDelta, siteLon + lonDelta)
+            }.getOrDefault(emptyList())
+        }
+        val innerLat = 1200.0 / 111_320.0
+        val innerLon = 1200.0 / metersPerDegLon
+        val tasks = listOf(
+            async { runCatching { fetchBuildings(siteLat - innerLat, siteLon - innerLon, siteLat + innerLat, siteLon + innerLon) }.getOrDefault(emptyList()) },
+            async { runCatching { fetchBuildings(siteLat, siteLon - lonDelta, siteLat + latDelta, siteLon) }.getOrDefault(emptyList()) },
+            async { runCatching { fetchBuildings(siteLat, siteLon, siteLat + latDelta, siteLon + lonDelta) }.getOrDefault(emptyList()) },
+            async { runCatching { fetchBuildings(siteLat - latDelta, siteLon - lonDelta, siteLat, siteLon) }.getOrDefault(emptyList()) },
+            async { runCatching { fetchBuildings(siteLat - latDelta, siteLon, siteLat, siteLon + lonDelta) }.getOrDefault(emptyList()) }
+        )
+        tasks.awaitAll().flatten()
     }
 
     private companion object {

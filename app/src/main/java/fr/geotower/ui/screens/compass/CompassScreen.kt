@@ -206,7 +206,10 @@ fun CompassScreen(
         }
     }
 
-    LiveDatabaseUsageWarningDialog(RemoteFeatureFlags.Features.LIVE_API_FR_BBOX)
+    LiveDatabaseUsageWarningDialog(
+        liveFeatureId = RemoteFeatureFlags.Features.LIVE_API_FR_BBOX,
+        countsTowardRepeat = false
+    )
 
     // --- VARIABLES BOUSSOLE ---
     var continuousAzimuth by remember { mutableFloatStateOf(0f) }

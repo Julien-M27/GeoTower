@@ -16,9 +16,18 @@ object ViewshedSolver {
         ant: AntennaSpec,
         params: ViewshedParams
     ): SectorViewshed {
-        RustNativeEngine.solveViewshedSector(field, ant, params)?.let { return it }
-        val hTx = field.siteGroundM + ant.txHeightM
         val freq = params.frequencyMHz ?: ant.frequencyMHz
+        return RustNativeEngine.solveViewshedSector(field, ant, params)
+            ?: solveSectorKotlin(field, ant, params, freq)
+    }
+
+    private fun solveSectorKotlin(
+        field: TerrainField,
+        ant: AntennaSpec,
+        params: ViewshedParams,
+        freq: Int?
+    ): SectorViewshed {
+        val hTx = field.siteGroundM + ant.txHeightM
         val rays = ArrayList<SectorRay>()
 
         for (ray in field.rays) {
