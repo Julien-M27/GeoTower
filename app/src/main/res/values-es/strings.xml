@@ -3859,4 +3859,5 @@
     <string name="appstrings_release_v223_split_maps_and_compass">Renderizado más limpio de los mapas en pantalla dividida (modo textura y recorte del panel) y flecha de brújula según disponibilidad en el mapa de cambios</string>
     <string name="appstrings_release_v224_coverage_and_minimap">Cobertura teórica más fiable (detección sin conexión y omisión de cálculos repetidos) y centrado más estable del minimapa</string>
     <string name="appstrings_release_v224_onboarding_and_live_db">Aviso al continuar el primer inicio sin base de datos local y frecuencia configurable del aviso de base en línea</string>
+    <string name="appstrings_release_v225_car_driving_safety">Android Auto: oculta automáticamente el botón «En el móvil» en movimiento y en Android Automotive OS</string>
 </resources>

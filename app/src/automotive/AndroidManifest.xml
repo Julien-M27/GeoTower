@@ -9,6 +9,8 @@
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <uses-permission android:name="android.car.permission.CAR_SPEED" />
+
     <queries>
         <!-- Hote de templates du vehicule : sa version est tracee au demarrage du CarAppService, et
              la visibilite du paquet n'est pas acquise par la simple liaison. Pendant AAOS de

@@ -15,9 +15,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import fr.geotower.data.config.RemoteFeatureFlags
+import fr.geotower.ui.screens.car.CarDrivingState
 import fr.geotower.ui.screens.car.CarErrorScreen
 import fr.geotower.ui.screens.car.CarHomeScreen
 import fr.geotower.ui.screens.car.CarSiteDetailScreen
+import fr.geotower.ui.screens.car.CarSpeedMovingObserver
 import fr.geotower.ui.screens.car.CarTripFollowScreen
 import fr.geotower.ui.screens.car.CarUnavailableScreen
 import fr.geotower.utils.AppFileLog
@@ -34,11 +36,20 @@ object CarSessionStatus {
 
 class GeoTowerCarSession : Session() {
     private var commandJob: Job? = null
+    private var speedObserverRegistered = false
 
     init {
         lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) {
                 CarSessionStatus.setActive(true)
+                if (!speedObserverRegistered) {
+                    speedObserverRegistered = true
+                    lifecycle.addObserver(CarSpeedMovingObserver(carContext) {
+                        runCatching {
+                            carContext.getCarService(ScreenManager::class.java).top.invalidate()
+                        }
+                    })
+                }
                 startCommandListener()
             }
 
@@ -51,6 +62,7 @@ class GeoTowerCarSession : Session() {
                 commandJob?.cancel()
                 commandJob = null
                 CarSessionStatus.setActive(false)
+                CarDrivingState.reset()
                 CarPhoneSyncBridge.reset()
             }
         })

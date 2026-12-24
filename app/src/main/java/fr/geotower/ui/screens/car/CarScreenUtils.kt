@@ -158,6 +158,14 @@ internal fun formatCarOperatorName(raw: String): String {
     }
 }
 
+internal fun isAutomotiveDevice(carContext: CarContext): Boolean {
+    return carContext.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_AUTOMOTIVE)
+}
+
+internal fun shouldShowContinueOnPhone(carContext: CarContext): Boolean {
+    return !isAutomotiveDevice(carContext) && !CarDrivingState.isMoving
+}
+
 internal fun buildContinueOnPhoneAction(
     carContext: CarContext,
     site: CarSiteListItem,
@@ -181,6 +189,7 @@ internal fun buildContinueOnPhoneAction(
 }
 
 internal fun openSiteOnPhoneFromCar(carContext: CarContext, site: CarSiteListItem) {
+    if (isAutomotiveDevice(carContext)) return
     val supportId = site.supportIds.firstOrNull()?.takeIf(String::isNotBlank)
     val route = if (supportId != null) {
         "support_detail/${android.net.Uri.encode(supportId)}?operator=&fromMap=false"
@@ -201,15 +210,16 @@ internal fun openSiteOnPhoneFromCar(carContext: CarContext, site: CarSiteListIte
         }
     }
     runCatching {
-        carContext.startActivity(intent)
+        carContext.applicationContext.startActivity(intent)
+    }.onSuccess {
+        androidx.car.app.CarToast.makeText(
+            carContext,
+            carContext.getString(R.string.car_continue_on_phone_toast),
+            androidx.car.app.CarToast.LENGTH_SHORT
+        ).show()
     }.onFailure {
         AppFileLog.e(CAR_LOG_TAG, "Impossible d'ouvrir la fiche sur le téléphone", it)
     }
-    androidx.car.app.CarToast.makeText(
-        carContext,
-        carContext.getString(R.string.car_continue_on_phone_toast),
-        androidx.car.app.CarToast.LENGTH_SHORT
-    ).show()
 }
 
 internal fun LocalisationEntity.operatorSummary(context: Context): String {

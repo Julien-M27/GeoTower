@@ -23,6 +23,12 @@ class CarSiteDetailScreen(
     private val site: CarSiteListItem
 ) : Screen(carContext) {
 
+    private val speedObserver = CarSpeedMovingObserver(carContext) { invalidate() }
+
+    init {
+        lifecycle.addObserver(speedObserver)
+    }
+
     override fun onGetTemplate(): Template = carTemplateOrError(carContext, "CarSiteDetailScreen") {
         carLog("Rendu de la fiche site ${site.idAnfr}")
         CarPhoneSyncBridge.updateContext {
@@ -75,7 +81,11 @@ class CarSiteDetailScreen(
         }
         val hasOperatorsOverflow = operatorEntries.size > 2 || operatorText.length > 80
         val actionStripBuilder = ActionStrip.Builder()
-            .addAction(buildContinueOnPhoneAction(carContext, site, iconOnly = hasOperatorsOverflow))
+        var hasAction = false
+        if (shouldShowContinueOnPhone(carContext)) {
+            actionStripBuilder.addAction(buildContinueOnPhoneAction(carContext, site, iconOnly = hasOperatorsOverflow))
+            hasAction = true
+        }
         if (hasOperatorsOverflow) {
             val operatorsTitle = carContext.getString(R.string.car_technical_operators)
             actionStripBuilder.addAction(
@@ -87,12 +97,15 @@ class CarSiteDetailScreen(
                     }
                     .build()
             )
+            hasAction = true
         }
-        PaneTemplate.Builder(pane)
+        val paneTemplateBuilder = PaneTemplate.Builder(pane)
             .setTitle(screenTitle)
             .setHeaderAction(Action.BACK)
-            .setActionStrip(actionStripBuilder.build())
-            .build()
+        if (hasAction) {
+            paneTemplateBuilder.setActionStrip(actionStripBuilder.build())
+        }
+        paneTemplateBuilder.build()
     }
 
     private fun startNavigation() {

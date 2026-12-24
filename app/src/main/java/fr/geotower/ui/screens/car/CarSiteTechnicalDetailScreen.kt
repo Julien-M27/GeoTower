@@ -27,6 +27,12 @@ class CarSiteTechnicalDetailScreen(
     private val site: CarSiteListItem
 ) : Screen(carContext) {
 
+    private val speedObserver = CarSpeedMovingObserver(carContext) { invalidate() }
+
+    init {
+        lifecycle.addObserver(speedObserver)
+    }
+
     override fun onGetTemplate(): Template = carTemplateOrError(carContext, "CarSiteTechnicalDetailScreen") {
         val groupedAntennas = groupAntennasByOperator(site.antennas)
         val operatorNames = if (groupedAntennas.isNotEmpty()) {
@@ -58,16 +64,18 @@ class CarSiteTechnicalDetailScreen(
             items.addItem(row)
         }
 
-        ListTemplate.Builder()
+        val listTemplateBuilder = ListTemplate.Builder()
             .setTitle(carContext.getString(R.string.car_site_more_details))
             .setHeaderAction(carHeaderAction())
-            .setActionStrip(
+            .setSingleList(items.build())
+        if (shouldShowContinueOnPhone(carContext)) {
+            listTemplateBuilder.setActionStrip(
                 ActionStrip.Builder()
                     .addAction(buildContinueOnPhoneAction(carContext, site))
                     .build()
             )
-            .setSingleList(items.build())
-            .build()
+        }
+        listTemplateBuilder.build()
     }
 
     private fun operatorRow(operatorNames: List<String>): Row? {
