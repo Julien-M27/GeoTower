@@ -168,7 +168,7 @@ fun DatabaseViewerScreen(
 
     Scaffold(
         containerColor = uiStyle.backgroundColor,
-        contentWindowInsets = if (isSplitScreen) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             GeoTowerBackTopBar(
                 title = stringResource(R.string.database_viewer_title),
@@ -297,6 +297,12 @@ fun DatabaseViewerScreen(
                         tablePage = loadedPage,
                         onPrevious = { pageIndex = (pageIndex - 1).coerceAtLeast(0) },
                         onNext = { pageIndex += 1 },
+                        modifier = Modifier.padding(
+                            bottom = fr.geotower.ui.components.geoTowerBottomContentPadding(
+                                defaultBottomPadding = sizing.spacing(8.dp),
+                                bottomBarExtraPadding = sizing.spacing(8.dp)
+                            )
+                        )
                     )
                 }
             }
@@ -532,13 +538,14 @@ private fun DatabasePageControls(
     tablePage: DatabaseTablePage,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val firstRow = tablePage.page * tablePage.pageSize + 1
     val lastRow = (firstRow + tablePage.rows.size - 1).coerceAtLeast(0)
     val hasPrevious = tablePage.page > 0
     val hasNext = lastRow < tablePage.totalRows
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,

@@ -262,8 +262,10 @@ fun TripHistoryScreen(
                     start = sizing.spacing(16.dp),
                     top = sizing.spacing(12.dp),
                     end = sizing.spacing(16.dp),
-                    bottom = sizing.spacing(16.dp) +
-                        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                    bottom = fr.geotower.ui.components.geoTowerBottomContentPadding(
+                        defaultBottomPadding = sizing.spacing(16.dp),
+                        bottomBarExtraPadding = sizing.spacing(16.dp)
+                    )
                 ),
                 verticalArrangement = Arrangement.spacedBy(sizing.spacing(10.dp))
             ) {

@@ -1,5 +1,6 @@
 package fr.geotower.ui.components
 
+import android.os.Build
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -10,6 +11,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -25,7 +27,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.tappableElement
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -54,7 +56,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -62,6 +63,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
@@ -94,6 +96,31 @@ import fr.geotower.utils.PowerProfile
 import fr.geotower.utils.rememberLocationReadinessState
 
 val LocalGeoTowerBottomBarPadding = compositionLocalOf { 0.dp }
+
+/**
+ * Calcule l'encart inférieur à appliquer sous la barre de navigation (One UI ou Material) :
+ * - sur Android 10+ (API 29+), `WindowInsets.tappableElement.bottom > 0` distingue de manière
+ *   fiable la navigation 3 boutons / barre des tâches d'une barre gestuelle (y compris One UI),
+ *   quelle que soit sa hauteur exacte ;
+ * - sur Android 7–9, repli sur `rawBottomPadding > 24.dp`.
+ */
+@Composable
+internal fun resolveBottomNavBarInset(
+    maxGestureInset: Dp
+): Dp {
+    val rawBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val tappableBottom = WindowInsets.tappableElement.asPaddingValues().calculateBottomPadding()
+    val isTappableNavBar = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        tappableBottom > 0.dp
+    } else {
+        rawBottomPadding > 24.dp
+    }
+    return if (isTappableNavBar) {
+        rawBottomPadding
+    } else {
+        (rawBottomPadding * 0.15f).coerceAtMost(maxGestureInset)
+    }
+}
 
 /**
  * Retourne la marge inférieure à réserver au bas des contenus défilants pour éviter
@@ -201,28 +228,35 @@ private fun OneUiFloatingBottomNavBar(
     val haptic = LocalHapticFeedback.current
     val isRtl = layoutDirection == LayoutDirection.Rtl
     val systemNavBars = WindowInsets.navigationBars.asPaddingValues()
-    val rawBottomPadding = systemNavBars.calculateBottomPadding()
-
-    val bottomInset = if (rawBottomPadding > 24.dp) {
-        // Navigation système par barre (3 boutons / Android 7) : ne pas recouvrir la barre système.
-        rawBottomPadding
-    } else {
-        (rawBottomPadding * 0.15f).coerceAtMost(4.dp)
-    }
+    val bottomInset = resolveBottomNavBarInset(maxGestureInset = 4.dp)
 
     val leftInset = systemNavBars.calculateLeftPadding(layoutDirection)
     val rightInset = systemNavBars.calculateRightPadding(layoutDirection)
 
     val opacity = AppConfig.floatingUiOpacityProgress
+    val useLiquidGlass = AppConfig.bottomNavLiquidGlass.value
+    val backdrop = LocalLiquidGlassBackdrop.current
+    val hasLiveBackdrop = useLiquidGlass && backdrop != null && backdrop.isRecordingEnabled && isLiveLiquidGlassSupported()
     val effectiveBarAlpha = AppConfig.floatingUiAlpha
+    val glassAlphaScale = 0.72f + 0.28f * opacity
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val blurRadiusPx = with(density) { sizing.component(12.dp).toPx() }
 
     val floatingBarBgColor = when {
         isDark && isOled -> Color(0xFF201F23)
         isDark -> Color(0xFF28272C)
         else -> Color(0xFFF3F4F7)
     }.copy(alpha = effectiveBarAlpha)
-
     val floatingBarBorderColor = AppConfig.floatingUiBorderColor()
+
+    val barContainerBrush = liquidGlassOuterBrush(
+        isDark = isDark,
+        isOled = isOled,
+        alphaScale = glassAlphaScale,
+        hasLiveBackdrop = hasLiveBackdrop
+    )
+    val barRimBrush = liquidGlassOuterRimBrush(isDark = isDark, alphaScale = glassAlphaScale)
+    val barSheenBrush = liquidGlassInnerSheenBrush(isDark = isDark)
 
     // Géométrie concentrique exacte :
     // Hauteur totale H = 58.dp => Rayon extérieur R_outer = 29.dp.
@@ -235,6 +269,7 @@ private fun OneUiFloatingBottomNavBar(
     val itemWidth = sizing.component(72.dp)
     val targetBarWidth = itemWidth * tabs.size + uniformMargin * 2
     var dragPreviewTab by remember { mutableStateOf<BottomNavTab?>(null) }
+    var dragFraction by remember { mutableStateOf<Float?>(null) }
     var pendingTab by remember { mutableStateOf<BottomNavTab?>(null) }
     LaunchedEffect(activeTab) {
         if (pendingTab != null && activeTab == pendingTab) {
@@ -273,16 +308,52 @@ private fun OneUiFloatingBottomNavBar(
                 .widthIn(max = animatedBarWidth)
                 .fillMaxWidth()
                 .height(barHeight),
-            shape = CircleShape,
-            color = floatingBarBgColor,
-            border = BorderStroke(1.dp, floatingBarBorderColor),
-            shadowElevation = sizing.component(4.dp * opacity),
-            tonalElevation = if (opacity < 1f) 0.dp else 4.dp
+            shape = if (useLiquidGlass) androidx.compose.ui.graphics.RectangleShape else CircleShape,
+            color = if (useLiquidGlass) Color.Transparent else floatingBarBgColor,
+            border = if (useLiquidGlass) null else BorderStroke(1.dp, floatingBarBorderColor),
+            shadowElevation = if (useLiquidGlass) 0.dp else sizing.component(4.dp * opacity),
+            tonalElevation = if (useLiquidGlass || opacity < 1f) 0.dp else 4.dp
         ) {
-            BoxWithConstraints(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(uniformMargin)
+            Box(modifier = Modifier.fillMaxSize()) {
+                // Couche 1 : capsule de verre (clippée en pilule + ombre douce + flou/réfraction AGSL)
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .then(
+                            if (useLiquidGlass) {
+                                Modifier.graphicsLayer {
+                                    shadowElevation = sizing.component(10.dp * glassAlphaScale).toPx()
+                                    shape = CircleShape
+                                    clip = true
+                                }
+                            } else {
+                                Modifier.clip(CircleShape)
+                            }
+                        )
+                ) {
+                    if (hasLiveBackdrop) {
+                        LiquidGlassBackdropLayer(
+                            backdrop = backdrop,
+                            shape = CircleShape,
+                            blurRadiusPx = blurRadiusPx,
+                            modifier = Modifier.matchParentSize()
+                        )
+                    }
+                    if (useLiquidGlass) {
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .background(barContainerBrush)
+                                .background(barSheenBrush)
+                                .border(BorderStroke(1.dp, barRimBrush), CircleShape)
+                        )
+                    }
+                }
+                // Couche 2 (non clippée en mode Liquid Glass) : la goutte active peut déborder de la barre
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(uniformMargin)
                     .bottomNavDraggable(
                         tabs = tabs,
                         activeTab = activeTab,
@@ -290,6 +361,7 @@ private fun OneUiFloatingBottomNavBar(
                             if (tab != activeTab) {
                                 pendingTab = tab
                             }
+                            dragFraction = null
                             onNavigate(tab.route)
                             dragPreviewTab = null
                             onDragPreviewChange(null)
@@ -299,6 +371,9 @@ private fun OneUiFloatingBottomNavBar(
                         onDragPreview = { tab ->
                             dragPreviewTab = tab
                             onDragPreviewChange(tab)
+                        },
+                        onDragFractionChange = { fraction ->
+                            dragFraction = fraction
                         }
                     )
             ) {
@@ -311,51 +386,60 @@ private fun OneUiFloatingBottomNavBar(
                 } else {
                     Color(0xFFD6D8E2).copy(alpha = (0.60f + 0.40f * opacity).coerceAtMost(1f))
                 }
+                val pillFillBrush = liquidGlassPillBrush(isDark = isDark, alphaScale = glassAlphaScale)
+                val pillRimBrush = liquidGlassPillRimBrush(isDark = isDark)
 
-                // Animation de glissement entre chaque bouton (désactivée en mode éco +)
+                // Animation GPU fluide (translationX + déformation élastique Liquid Glass liée à la vitesse)
                 if (activeIndex >= 0) {
-                    val targetOffset = tabWidth * activeIndex
-                    val animatedOffset by animateDpAsState(
-                        targetValue = targetOffset,
-                        animationSpec = if (PowerProfile.isEcoPlus) snap() else spring(
-                            dampingRatio = 0.85f,
-                            stiffness = Spring.StiffnessMediumLow
-                        ),
-                        label = "oneui_tab_slide"
-                    )
+                    val isEcoPlus = PowerProfile.isEcoPlus
+                    val pillIndex = remember { Animatable(activeIndex.toFloat()) }
+                    val directionSign = if (isRtl) -1f else 1f
+                    var isDragging by remember { mutableStateOf(false) }
 
-                    // Animation de dézoom puis zoom lors du déplacement de la zone active
-                    val pillScale = remember { Animatable(1f) }
-                    var previousIndex by remember { mutableIntStateOf(activeIndex) }
-                    var isInitialized by remember { mutableStateOf(false) }
-
-                    LaunchedEffect(activeIndex) {
-                        if (!isInitialized) {
-                            isInitialized = true
-                            previousIndex = activeIndex
-                            return@LaunchedEffect
-                        }
-                        if (PowerProfile.isEcoPlus) {
-                            pillScale.snapTo(1f)
-                            previousIndex = activeIndex
-                            return@LaunchedEffect
-                        }
-                        if (activeIndex != previousIndex) {
-                            previousIndex = activeIndex
-                            // Phase 1 : Dézoom rapide pendant le départ et la traversée
-                            pillScale.animateTo(
-                                targetValue = 0.80f,
-                                animationSpec = tween(
-                                    durationMillis = 110,
-                                    easing = FastOutSlowInEasing
+                    LaunchedEffect(activeIndex, dragFraction, isEcoPlus, useLiquidGlass) {
+                        val dragTarget = dragFraction
+                        if (dragTarget != null) {
+                            isDragging = true
+                            val clamped = dragTarget.coerceIn(0f, (tabCount - 1).coerceAtLeast(0).toFloat())
+                            pillIndex.snapTo(clamped)
+                        } else {
+                            val target = activeIndex.toFloat()
+                            if (isEcoPlus) {
+                                pillIndex.snapTo(target)
+                            } else {
+                                pillIndex.animateTo(
+                                    targetValue = target,
+                                    animationSpec = if (useLiquidGlass) {
+                                        // Physique liquide façon iOS 26 : léger dépassement et rebond de tension de surface
+                                        spring(
+                                            dampingRatio = if (isDragging) 0.64f else 0.58f,
+                                            stiffness = if (isDragging) 360f else 310f
+                                        )
+                                    } else {
+                                        spring(
+                                            dampingRatio = if (isDragging) 0.84f else 0.82f,
+                                            stiffness = if (isDragging) 480f else 380f
+                                        )
+                                    }
                                 )
-                            )
-                            // Phase 2 : Zoom avec léger rebond élastique à l'arrivée
-                            pillScale.animateTo(
-                                targetValue = 1f,
+                            }
+                            isDragging = false
+                        }
+                    }
+
+                    val density = androidx.compose.ui.platform.LocalDensity.current
+                    val tabWidthPx = with(density) { tabWidth.toPx() }
+                    val dragMorph = remember { Animatable(0f) }
+                    LaunchedEffect(isDragging, useLiquidGlass, isEcoPlus) {
+                        val target = if (useLiquidGlass && !isEcoPlus && isDragging) 1f else 0f
+                        if (isEcoPlus) {
+                            dragMorph.snapTo(target)
+                        } else {
+                            dragMorph.animateTo(
+                                targetValue = target,
                                 animationSpec = spring(
-                                    dampingRatio = 0.68f,
-                                    stiffness = Spring.StiffnessMediumLow
+                                    dampingRatio = 0.56f,
+                                    stiffness = 380f
                                 )
                             )
                         }
@@ -363,15 +447,39 @@ private fun OneUiFloatingBottomNavBar(
 
                     Box(
                         modifier = Modifier
-                            .offset(x = animatedOffset)
                             .width(tabWidth)
                             .fillMaxHeight()
                             .graphicsLayer {
-                                scaleX = pillScale.value
-                                scaleY = pillScale.value
+                                val velocity = pillIndex.velocity
+                                val normalizedSpeed = (kotlin.math.abs(velocity) / 10f).coerceIn(0f, 1.35f)
+                                if (useLiquidGlass) {
+                                    // Goutte Liquid Glass façon Apple iOS 26 : fort étirement fluide et rebond gélatineux
+                                    val lift = dragMorph.value
+                                    val stretch = if (isEcoPlus) 0f else normalizedSpeed * 0.34f
+                                    val bulge = if (isEcoPlus) 0f else normalizedSpeed * 0.16f
+                                    translationX = pillIndex.value * tabWidthPx * directionSign
+                                    scaleX = 1f + stretch + lift * 0.24f
+                                    scaleY = 1f + bulge + lift * 0.34f
+                                    shadowElevation = (lift * 16.dp.toPx() + normalizedSpeed * 8.dp.toPx())
+                                    shape = CircleShape
+                                } else {
+                                    val stretch = if (isEcoPlus) 0f else normalizedSpeed.coerceAtMost(1f) * 0.06f
+                                    val squash = if (isEcoPlus) 0f else normalizedSpeed.coerceAtMost(1f) * 0.04f
+                                    translationX = pillIndex.value * tabWidthPx * directionSign
+                                    scaleX = 1f + stretch
+                                    scaleY = 1f - squash
+                                }
                             }
                             .clip(CircleShape)
-                            .background(activeItemBgColor)
+                            .then(
+                                if (useLiquidGlass) {
+                                    Modifier
+                                        .background(pillFillBrush)
+                                        .border(BorderStroke(0.9.dp, pillRimBrush), CircleShape)
+                                } else {
+                                    Modifier.background(activeItemBgColor)
+                                }
+                            )
                     )
                 }
 
@@ -394,9 +502,112 @@ private fun OneUiFloatingBottomNavBar(
                     }
                 }
             }
+            }
         }
     }
 }
+
+/**
+ * Styles partagés d'effet "Liquid Glass" (surface translucide, reflet spéculaire diagonal
+ * et lentille active) pour la barre flottante et le rail latéral One UI.
+ * Sur Android 12+ (flou GPU) et Android 13+ (réfraction AGSL), le fond s'éclaircit pour
+ * laisser transparaître le contenu flouté en temps réel.
+ */
+internal fun liquidGlassOuterBrush(
+    isDark: Boolean,
+    isOled: Boolean,
+    alphaScale: Float,
+    hasLiveBackdrop: Boolean = false
+): Brush {
+    val topAlpha = (if (hasLiveBackdrop) {
+        if (isDark) 0.30f else 0.42f
+    } else {
+        if (isDark) 0.58f else 0.72f
+    }) * alphaScale
+    val bottomAlpha = (if (hasLiveBackdrop) {
+        if (isDark) 0.46f else 0.58f
+    } else {
+        if (isDark) 0.78f else 0.86f
+    }) * alphaScale
+    return when {
+        isDark && isOled -> Brush.verticalGradient(
+            colors = listOf(
+                Color(0xFF282730).copy(alpha = topAlpha),
+                Color(0xFF141319).copy(alpha = bottomAlpha)
+            )
+        )
+        isDark -> Brush.verticalGradient(
+            colors = listOf(
+                Color(0xFF34333E).copy(alpha = topAlpha),
+                Color(0xFF1E1D25).copy(alpha = bottomAlpha)
+            )
+        )
+        else -> Brush.verticalGradient(
+            colors = listOf(
+                Color(0xFFFFFFFF).copy(alpha = topAlpha),
+                Color(0xFFEEF1F7).copy(alpha = bottomAlpha)
+            )
+        )
+    }
+}
+
+internal fun liquidGlassInnerSheenBrush(isDark: Boolean): Brush = Brush.verticalGradient(
+    0f to Color.White.copy(alpha = if (isDark) 0.16f else 0.55f),
+    0.42f to Color.White.copy(alpha = if (isDark) 0.03f else 0.12f),
+    1f to Color.Black.copy(alpha = if (isDark) 0.18f else 0.04f)
+)
+
+internal fun liquidGlassOuterRimBrush(isDark: Boolean, alphaScale: Float): Brush = Brush.linearGradient(
+    colors = if (isDark) {
+        listOf(
+            Color.White.copy(alpha = 0.46f * alphaScale),
+            Color.White.copy(alpha = 0.10f * alphaScale),
+            Color.White.copy(alpha = 0.08f * alphaScale),
+            Color.White.copy(alpha = 0.28f * alphaScale)
+        )
+    } else {
+        listOf(
+            Color.White.copy(alpha = 0.92f * alphaScale),
+            Color(0xFFCFD6E4).copy(alpha = 0.45f * alphaScale),
+            Color(0xFFBFC8DA).copy(alpha = 0.35f * alphaScale),
+            Color.White.copy(alpha = 0.78f * alphaScale)
+        )
+    }
+)
+
+internal fun liquidGlassPillBrush(isDark: Boolean, alphaScale: Float): Brush = if (isDark) {
+    Brush.verticalGradient(
+        colors = listOf(
+            Color.White.copy(alpha = 0.34f * alphaScale),
+            Color.White.copy(alpha = 0.18f * alphaScale),
+            Color.White.copy(alpha = 0.12f * alphaScale)
+        )
+    )
+} else {
+    Brush.verticalGradient(
+        colors = listOf(
+            Color.White.copy(alpha = 0.96f * alphaScale),
+            Color(0xFFF3F6FC).copy(alpha = 0.80f * alphaScale),
+            Color(0xFFE5EAF4).copy(alpha = 0.72f * alphaScale)
+        )
+    )
+}
+
+internal fun liquidGlassPillRimBrush(isDark: Boolean): Brush = Brush.verticalGradient(
+    colors = if (isDark) {
+        listOf(
+            Color.White.copy(alpha = 0.68f),
+            Color.White.copy(alpha = 0.16f),
+            Color.White.copy(alpha = 0.34f)
+        )
+    } else {
+        listOf(
+            Color.White.copy(alpha = 1f),
+            Color(0xFFD7DEEC).copy(alpha = 0.45f),
+            Color.White.copy(alpha = 0.84f)
+        )
+    }
+)
 
 /**
  * Bouton individuel One UI. L'arrière-plan actif est assuré par la pastille de glissement.
@@ -422,9 +633,9 @@ private fun OneUiBottomNavItem(
 
     val animatedContentColor by animateColorAsState(
         targetValue = if (isSelected) selectedContentColor else unselectedContentColor,
-        animationSpec = if (PowerProfile.isEcoPlus) snap() else spring(
-            dampingRatio = 0.85f,
-            stiffness = Spring.StiffnessMediumLow
+        animationSpec = if (PowerProfile.isEcoPlus) snap() else tween(
+            durationMillis = 180,
+            easing = FastOutSlowInEasing
         ),
         label = "oneui_tab_content"
     )
@@ -490,14 +701,7 @@ private fun StandardBottomNavBar(
     val haptic = LocalHapticFeedback.current
     val isRtl = layoutDirection == LayoutDirection.Rtl
     val systemNavBars = WindowInsets.navigationBars.asPaddingValues()
-    val rawBottomPadding = systemNavBars.calculateBottomPadding()
-
-    val bottomInset = if (rawBottomPadding > 24.dp) {
-        // Navigation système par barre (3 boutons / Android 7) : ne pas recouvrir la barre système.
-        rawBottomPadding
-    } else {
-        (rawBottomPadding * 0.15f).coerceAtMost(3.dp)
-    }
+    val bottomInset = resolveBottomNavBarInset(maxGestureInset = 3.dp)
 
     val customInsets = WindowInsets(
         left = systemNavBars.calculateLeftPadding(layoutDirection),
@@ -507,6 +711,7 @@ private fun StandardBottomNavBar(
     )
 
     var dragPreviewTab by remember { mutableStateOf<BottomNavTab?>(null) }
+    var dragFraction by remember { mutableStateOf<Float?>(null) }
     var pendingTab by remember { mutableStateOf<BottomNavTab?>(null) }
     LaunchedEffect(activeTab) {
         if (pendingTab != null && activeTab == pendingTab) {
@@ -540,6 +745,7 @@ private fun StandardBottomNavBar(
                         if (tab != activeTab) {
                             pendingTab = tab
                         }
+                        dragFraction = null
                         onNavigate(tab.route)
                         dragPreviewTab = null
                         onDragPreviewChange(null)
@@ -549,6 +755,9 @@ private fun StandardBottomNavBar(
                     onDragPreview = { tab ->
                         dragPreviewTab = tab
                         onDragPreviewChange(tab)
+                    },
+                    onDragFractionChange = { fraction ->
+                        dragFraction = fraction
                     }
                 )
         ) {
@@ -559,23 +768,53 @@ private fun StandardBottomNavBar(
             val indicatorHeight = sizing.component(28.dp)
             val indicatorTop = sizing.spacing(8.dp)
 
-            // Animation de glissement entre chaque bouton (désactivée en mode éco +)
+            // Animation GPU fluide entre chaque bouton (désactivée en mode éco +)
             if (activeIndex >= 0) {
-                val targetOffset = tabWidth * activeIndex + (tabWidth - indicatorWidth) / 2
-                val animatedOffset by animateDpAsState(
-                    targetValue = targetOffset,
-                    animationSpec = if (PowerProfile.isEcoPlus) snap() else spring(
-                        dampingRatio = 0.85f,
-                        stiffness = Spring.StiffnessMediumLow
-                    ),
-                    label = "standard_tab_slide"
-                )
+                val isEcoPlus = PowerProfile.isEcoPlus
+                val pillIndex = remember { Animatable(activeIndex.toFloat()) }
+                val directionSign = if (isRtl) -1f else 1f
+                var isDragging by remember { mutableStateOf(false) }
+
+                LaunchedEffect(activeIndex, dragFraction, isEcoPlus) {
+                    val dragTarget = dragFraction
+                    if (dragTarget != null) {
+                        isDragging = true
+                        val clamped = dragTarget.coerceIn(0f, (tabCount - 1).coerceAtLeast(0).toFloat())
+                        pillIndex.snapTo(clamped)
+                    } else {
+                        val target = activeIndex.toFloat()
+                        if (isEcoPlus) {
+                            pillIndex.snapTo(target)
+                        } else {
+                            pillIndex.animateTo(
+                                targetValue = target,
+                                animationSpec = spring(
+                                    dampingRatio = if (isDragging) 0.84f else 0.82f,
+                                    stiffness = if (isDragging) 480f else 380f
+                                )
+                            )
+                        }
+                        isDragging = false
+                    }
+                }
+
+                val density = androidx.compose.ui.platform.LocalDensity.current
+                val tabWidthPx = with(density) { tabWidth.toPx() }
+                val indicatorOffsetPx = with(density) { ((tabWidth - indicatorWidth) / 2).toPx() }
+                val indicatorTopPx = with(density) { indicatorTop.toPx() }
 
                 Box(
                     modifier = Modifier
-                        .offset(x = animatedOffset, y = indicatorTop)
                         .width(indicatorWidth)
                         .height(indicatorHeight)
+                        .graphicsLayer {
+                            val velocity = pillIndex.velocity
+                            val normalizedSpeed = (kotlin.math.abs(velocity) / 14f).coerceIn(0f, 1f)
+                            val stretch = if (isEcoPlus) 0f else normalizedSpeed * 0.14f
+                            translationX = (pillIndex.value * tabWidthPx + indicatorOffsetPx) * directionSign
+                            translationY = indicatorTopPx
+                            scaleX = 1f + stretch
+                        }
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.secondaryContainer)
                 )
@@ -617,6 +856,23 @@ private fun StandardBottomNavItem(
     modifier: Modifier = Modifier
 ) {
     val sizing = LocalGeoTowerUiStyle.current.sizing
+    val isEcoPlus = PowerProfile.isEcoPlus
+    val iconColor by animateColorAsState(
+        targetValue = if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+        animationSpec = if (isEcoPlus) snap() else tween(
+            durationMillis = 180,
+            easing = FastOutSlowInEasing
+        ),
+        label = "standard_tab_icon"
+    )
+    val labelColor by animateColorAsState(
+        targetValue = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+        animationSpec = if (isEcoPlus) snap() else tween(
+            durationMillis = 180,
+            easing = FastOutSlowInEasing
+        ),
+        label = "standard_tab_label"
+    )
 
     Column(
         modifier = modifier
@@ -644,7 +900,7 @@ private fun StandardBottomNavItem(
             Icon(
                 imageVector = tab.icon,
                 contentDescription = stringResource(tab.labelRes),
-                tint = if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = iconColor,
                 modifier = Modifier.size(sizing.component(19.dp))
             )
         }
@@ -655,7 +911,7 @@ private fun StandardBottomNavItem(
             lineHeight = sizing.text(12.sp),
             letterSpacing = (-0.3).sp,
             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-            color = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = labelColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             softWrap = false,
@@ -679,7 +935,8 @@ private fun Modifier.bottomNavDraggable(
     onCommitTab: (BottomNavTab) -> Unit,
     haptic: HapticFeedback,
     isRtl: Boolean,
-    onDragPreview: (BottomNavTab?) -> Unit = {}
+    onDragPreview: (BottomNavTab?) -> Unit = {},
+    onDragFractionChange: (Float?) -> Unit = {}
 ): Modifier {
     val currentTabs by rememberUpdatedState(tabs)
     val currentActiveTab by rememberUpdatedState(activeTab)
@@ -687,6 +944,7 @@ private fun Modifier.bottomNavDraggable(
     val currentHaptic by rememberUpdatedState(haptic)
     val currentIsRtl by rememberUpdatedState(isRtl)
     val currentOnDragPreview by rememberUpdatedState(onDragPreview)
+    val currentOnDragFractionChange by rememberUpdatedState(onDragFractionChange)
 
     return this.pointerInput(Unit) {
         awaitEachGesture {
@@ -709,6 +967,7 @@ private fun Modifier.bottomNavDraggable(
                     val pointer = event.changes.firstOrNull { it.id == down.id } ?: break
 
                     if (!pointer.pressed) {
+                        currentOnDragFractionChange(null)
                         val targetTab = if (!hasDragged) {
                             currentTabs.getOrNull(startIndex)
                         } else {
@@ -752,6 +1011,9 @@ private fun Modifier.bottomNavDraggable(
                         val liveTabCount = currentTabs.size
                         if (liveTabCount > 0) {
                             val liveWidthPx = size.width.toFloat() / liveTabCount
+                            val rawFraction = (currentX / liveWidthPx - 0.5f).coerceIn(0f, (liveTabCount - 1).toFloat())
+                            val logicalFraction = if (currentIsRtl) ((liveTabCount - 1) - rawFraction) else rawFraction
+                            currentOnDragFractionChange(logicalFraction)
                             val rawTargetIndex = kotlin.math.floor(currentX / liveWidthPx).toInt().coerceIn(0, liveTabCount - 1)
                             val targetIndex = if (currentIsRtl) (liveTabCount - 1 - rawTargetIndex) else rawTargetIndex
                             if (targetIndex != previewIndex) {
@@ -764,6 +1026,7 @@ private fun Modifier.bottomNavDraggable(
                     }
                 }
             } finally {
+                currentOnDragFractionChange(null)
                 if (!committed) {
                     currentOnDragPreview(null)
                 }

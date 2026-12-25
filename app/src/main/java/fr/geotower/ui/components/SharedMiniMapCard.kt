@@ -268,7 +268,16 @@ fun SharedMiniMapCard(
             val hasOperatorMarkerColors = remember(mappedAntennas) {
                 mappedAntennas.any { OperatorColors.keysFor(it.operateur).isNotEmpty() }
             }
-            fr.geotower.ui.screens.map.Map3DView(
+            val focusOperatorKey = remember(focusOperator) { OperatorColors.keyFor(focusOperator) }
+            val mapLibreInactiveOperatorKeys = remember(mappedAntennas, inactiveOperatorKeys, focusOperatorKey) {
+                if (focusOperatorKey != null) {
+                    val allKeys = mappedAntennas.flatMap { OperatorColors.keysFor(it.operateur) }.toSet()
+                    inactiveOperatorKeys + (allKeys - focusOperatorKey)
+                } else {
+                    inactiveOperatorKeys
+                }
+            }
+            fr.geotower.ui.screens.map.MapLibreMapView(
                 centerLat = targetLat,
                 centerLon = targetLon,
                 zoom = fr.geotower.utils.MapEngineConfig.osmZoomToMapLibre(miniMapZoom, context),
@@ -289,7 +298,7 @@ fun SharedMiniMapCard(
                 isFlat2D = true,
                 miniMapZoomScaling = true,
                 minMapZoom = fr.geotower.utils.MapEngineConfig.osmZoomToMapLibre(minAllowedOsmZoom, context),
-                inactiveOperatorKeys = inactiveOperatorKeys,
+                inactiveOperatorKeys = mapLibreInactiveOperatorKeys,
                 userToAntennaTarget = if (showUserToAntenna) centerLat to centerLon else null,
                 onMapClick = { lat, lon -> currentOnMapTap?.invoke(lat, lon) },
                 onCameraChange = { _, _, _, _ -> },

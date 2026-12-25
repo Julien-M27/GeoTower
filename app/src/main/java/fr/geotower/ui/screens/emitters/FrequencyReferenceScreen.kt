@@ -469,7 +469,7 @@ fun FrequencyReferenceScreen(
 
     Scaffold(
         containerColor = mainBgColor,
-        contentWindowInsets = if (isSplitScreen) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             Column(modifier = Modifier.background(mainBgColor)) {
                 GeoTowerBackTopBar(

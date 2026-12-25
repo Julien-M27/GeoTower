@@ -161,7 +161,7 @@ fun SpeedtestMapPickerDialog(
                     effectiveProvider = fr.geotower.utils.MapProviderRules.sanitize(mapProvider),
                     ignStyle = ignStyle
                 )
-                fr.geotower.ui.screens.map.Map3DView(
+                fr.geotower.ui.screens.map.MapLibreMapView(
                     centerLat = currentLat,
                     centerLon = currentLon,
                     zoom = fr.geotower.utils.MapEngineConfig.osmZoomToMapLibre(pickerOsmZoom, context),

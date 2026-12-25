@@ -136,7 +136,7 @@ fun DatabaseViewerInfoScreen(
 
     Scaffold(
         containerColor = uiStyle.backgroundColor,
-        contentWindowInsets = if (isSplitScreen) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             GeoTowerBackTopBar(
                 title = stringResource(R.string.database_viewer_info_title),
@@ -250,7 +250,14 @@ fun DatabaseViewerInfoScreen(
                 title = stringResource(R.string.database_viewer_info_reading_title),
                 body = stringResource(R.string.database_viewer_info_reading),
             )
-            Spacer(Modifier.height(sizing.spacing(20.dp)))
+            Spacer(
+                Modifier.height(
+                    fr.geotower.ui.components.geoTowerBottomContentPadding(
+                        defaultBottomPadding = sizing.spacing(20.dp),
+                        bottomBarExtraPadding = sizing.spacing(20.dp)
+                    )
+                )
+            )
         }
     }
 }

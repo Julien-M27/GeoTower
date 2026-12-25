@@ -177,7 +177,7 @@ fun ChangelogHistoryScreen(
     val lazyListState = rememberLazyListState()
 
     Scaffold(
-        contentWindowInsets = if (isSplitScreen) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             GeoTowerBackTopBar(
                 title = stringResource(R.string.appstrings_changelogs_history_title),
@@ -219,7 +219,6 @@ fun ChangelogHistoryScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .navigationBarsPadding()
         ) {
             LazyColumn(
                 state = lazyListState,
@@ -231,7 +230,10 @@ fun ChangelogHistoryScreen(
                     start = sizing.spacing(16.dp),
                     end = sizing.spacing(16.dp),
                     top = sizing.spacing(8.dp),
-                    bottom = sizing.spacing(80.dp)
+                    bottom = fr.geotower.ui.components.geoTowerBottomContentPadding(
+                        defaultBottomPadding = sizing.spacing(16.dp),
+                        bottomBarExtraPadding = sizing.spacing(16.dp)
+                    )
                 ),
                 verticalArrangement = Arrangement.spacedBy(sizing.spacing(12.dp))
             ) {

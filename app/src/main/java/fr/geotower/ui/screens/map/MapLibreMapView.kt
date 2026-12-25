@@ -121,6 +121,22 @@ private const val SEARCH_MASK_SOURCE_ID = "geotower-search-mask-source"
 private const val SEARCH_MASK_LAYER_ID = "geotower-search-mask-layer"
 private const val SEARCH_OUTLINE_SOURCE_ID = "geotower-search-outline-source"
 private const val SEARCH_OUTLINE_LAYER_ID = "geotower-search-outline-layer"
+private const val FOCUS_WAVE_SOURCE_ID = "geotower-focus-wave-source"
+private const val FOCUS_WAVE_GLOW_LAYER_ID = "geotower-focus-wave-glow-layer"
+private const val FOCUS_WAVE_OUTLINE_LAYER_ID = "geotower-focus-wave-outline-layer"
+private const val FOCUS_WAVE_STROKE_LAYER_ID = "geotower-focus-wave-stroke-layer"
+private const val FOCUS_WAVE_RIM_LAYER_ID = "geotower-focus-wave-rim-layer"
+
+private const val FOCUS_WAVE_COUNT = 5
+private const val FOCUS_WAVE_TOTAL_DURATION_MS = 6600L
+private const val FOCUS_WAVE_DURATION_MS = 3200L
+private const val FOCUS_WAVE_INTERVAL_MS = 850L
+private const val FOCUS_WAVE_FADE_OUT_START_MS = 5600L
+private const val FOCUS_WAVE_SEGMENTS = 64
+private const val FOCUS_WAVE_BASE_DP_2D = 21.0
+private const val FOCUS_WAVE_MAX_EXPAND_DP_2D = 68.0
+private const val FOCUS_WAVE_BASE_DP_3D = 10.0
+private const val FOCUS_WAVE_MAX_EXPAND_DP_3D = 78.0
 
 private const val TRIP_ROUTE_SOURCE_ID = "geotower-trip-route-source"
 private const val TRIP_ROUTE_CASING_LAYER_ID = "geotower-trip-route-casing-layer"
@@ -156,6 +172,87 @@ private val pylonCircleRadiusCache = android.util.LruCache<String, Float>(500)
 /**
  * Trie les clés d'opérateurs pour un azimut en priorisant l'opérateur par défaut de l'utilisateur.
  */
+private fun buildFocusWaveCollection(
+    centerLat: Double,
+    centerLon: Double,
+    baseRadiusMeters: Double,
+    maxExpandMeters: Double,
+    elapsedMs: Long,
+    colorHex: String
+): FeatureCollection {
+    val features = ArrayList<Feature>(FOCUS_WAVE_COUNT + 1)
+    val globalFadeOut = if (elapsedMs > FOCUS_WAVE_FADE_OUT_START_MS) {
+        ((FOCUS_WAVE_TOTAL_DURATION_MS - elapsedMs).toFloat() /
+            (FOCUS_WAVE_TOTAL_DURATION_MS - FOCUS_WAVE_FADE_OUT_START_MS)).coerceIn(0f, 1f)
+    } else {
+        1f
+    }
+
+    for (i in 0 until FOCUS_WAVE_COUNT) {
+        val waveStart = i * FOCUS_WAVE_INTERVAL_MS
+        val waveElapsed = elapsedMs - waveStart
+        if (waveElapsed in 0L..FOCUS_WAVE_DURATION_MS) {
+            val progress = waveElapsed.toFloat() / FOCUS_WAVE_DURATION_MS
+            val ease = kotlin.math.sin(progress * (Math.PI / 2.0)).toFloat()
+            val radiusMeters = baseRadiusMeters + ease * maxExpandMeters
+            val alphaFraction = (1f - ease) * globalFadeOut
+
+            val strokeWidth = (3.5f - ease * 1.8f).coerceAtLeast(1.4f)
+            val glowWidth = strokeWidth + 4f
+            val outlineWidth = strokeWidth + 2f
+
+            val feature = Feature.fromGeometry(
+                buildGeoCircleLineString(centerLat, centerLon, radiusMeters, FOCUS_WAVE_SEGMENTS)
+            )
+            feature.addStringProperty("kind", "wave")
+            feature.addStringProperty("color", colorHex)
+            feature.addNumberProperty("glowWidth", glowWidth)
+            feature.addNumberProperty("outlineWidth", outlineWidth)
+            feature.addNumberProperty("strokeWidth", strokeWidth)
+            feature.addNumberProperty("glowOpacity", (alphaFraction * (75f / 255f)).coerceIn(0f, 1f))
+            feature.addNumberProperty("outlineOpacity", (alphaFraction * (140f / 255f)).coerceIn(0f, 1f))
+            feature.addNumberProperty("strokeOpacity", (alphaFraction * (230f / 255f)).coerceIn(0f, 1f))
+            features.add(feature)
+        }
+    }
+
+    val rimPulse = (0.5f + 0.5f * kotlin.math.sin(elapsedMs / 380.0).toFloat()) * globalFadeOut
+    val rimOpacity = (rimPulse * (160f / 255f)).coerceIn(0f, 1f)
+    if (rimOpacity > 0.01f) {
+        val rimFeature = Feature.fromGeometry(
+            buildGeoCircleLineString(centerLat, centerLon, baseRadiusMeters, FOCUS_WAVE_SEGMENTS)
+        )
+        rimFeature.addStringProperty("kind", "rim")
+        rimFeature.addStringProperty("color", colorHex)
+        rimFeature.addNumberProperty("strokeWidth", 2.5f)
+        rimFeature.addNumberProperty("strokeOpacity", rimOpacity)
+        features.add(rimFeature)
+    }
+
+    return FeatureCollection.fromFeatures(features)
+}
+
+private fun buildGeoCircleLineString(
+    centerLat: Double,
+    centerLon: Double,
+    radiusMeters: Double,
+    segments: Int = 64
+): LineString {
+    val latRadians = Math.toRadians(centerLat)
+    val metersPerDegLat = 111_320.0
+    val metersPerDegLon = (111_320.0 * kotlin.math.cos(latRadians)).coerceAtLeast(1.0)
+    val dLat = radiusMeters / metersPerDegLat
+    val dLon = radiusMeters / metersPerDegLon
+    val points = ArrayList<Point>(segments + 1)
+    for (i in 0..segments) {
+        val angle = (2.0 * Math.PI * i) / segments
+        val lat = centerLat + dLat * kotlin.math.sin(angle)
+        val lon = centerLon + dLon * kotlin.math.cos(angle)
+        points.add(Point.fromLngLat(lon, lat))
+    }
+    return LineString.fromLngLats(points)
+}
+
 private fun sortAzimuthOperatorKeys(
     operatorKeys: Set<String>,
     defaultOperatorKey: String?
@@ -944,12 +1041,12 @@ internal fun createCustomLocationMarkerBitmap(
 }
 
 /**
- * Composant de carte 3D propulsé par MapLibre Native.
- * Fournit la perspective inclinée (pitch/tilt 55°), les bâtiments 3D extrudés et le relief,
- * avec des pylônes en treillis proportionnés et des flèches d'azimut au sommet.
+ * Composant de carte 2D/3D propulsé par MapLibre Native.
+ * Supporte le mode 2D plat (`isFlat2D = true`) et la perspective inclinée (pitch/tilt 55°),
+ * les bâtiments 3D extrudés et le relief, avec des pylônes en treillis proportionnés et des flèches d'azimut au sommet.
  */
 @Composable
-fun Map3DView(
+fun MapLibreMapView(
     centerLat: Double,
     centerLon: Double,
     zoom: Double,
@@ -993,6 +1090,8 @@ fun Map3DView(
     searchBoundaryPolygons: List<List<Pair<Double, Double>>> = emptyList(),
     frameBounds: DoubleArray? = null,
     frameBoundsTrigger: Long = 0L,
+    focusHighlightTarget: Pair<Double, Double>? = null,
+    focusHighlightTrigger: Long = 0L,
     alwaysShowFhLinks: Boolean = false,
     isMeasuringMode: Boolean = false,
     onStepClick: ((Int) -> Unit)? = null,
@@ -1023,14 +1122,18 @@ fun Map3DView(
         try {
             MapLibre.getInstance(context)
         } catch (e: Exception) {
-            AppLogger.w("Map3DView", "MapLibre.getInstance failed", e)
+            AppLogger.w("MapLibreMapView", "MapLibre.getInstance failed", e)
         }
     }
 
-    val mapView = remember(useTextureMode) {
+    val effectiveTextureMode = useTextureMode ||
+        fr.geotower.ui.components.isLiveLiquidGlassActive(
+            useOneUi = fr.geotower.ui.theme.LocalGeoTowerUiStyle.current.useOneUi
+        )
+    val mapView = remember(effectiveTextureMode) {
         val options = MapLibreMapOptions.createFromAttributes(context)
             .foregroundLoadColor(android.graphics.Color.parseColor("#F2EFE9"))
-        if (useTextureMode) {
+        if (effectiveTextureMode) {
             options.textureMode(true)
         }
         MapView(context, options).apply {
@@ -1298,6 +1401,59 @@ fun Map3DView(
             }
         )
 
+        // 2e. Ondes de mise en valeur d'un site / support (recherche ou ouverture depuis une fiche)
+        // Rendues en couches vectorielles LineLayer directement au sol : en 3D inclinée, elles
+        // restent plaquées en perspective autour du pied du pylône au lieu de flotter à l'écran.
+        style.addSource(GeoJsonSource(FOCUS_WAVE_SOURCE_ID))
+        style.addLayer(
+            LineLayer(FOCUS_WAVE_GLOW_LAYER_ID, FOCUS_WAVE_SOURCE_ID).apply {
+                setFilter(Expression.eq(Expression.get("kind"), Expression.literal("wave")))
+                setProperties(
+                    PropertyFactory.lineColor(Expression.get("color")),
+                    PropertyFactory.lineWidth(Expression.get("glowWidth")),
+                    PropertyFactory.lineOpacity(Expression.get("glowOpacity")),
+                    PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+                    PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND)
+                )
+            }
+        )
+        style.addLayer(
+            LineLayer(FOCUS_WAVE_OUTLINE_LAYER_ID, FOCUS_WAVE_SOURCE_ID).apply {
+                setFilter(Expression.eq(Expression.get("kind"), Expression.literal("wave")))
+                setProperties(
+                    PropertyFactory.lineColor(android.graphics.Color.WHITE),
+                    PropertyFactory.lineWidth(Expression.get("outlineWidth")),
+                    PropertyFactory.lineOpacity(Expression.get("outlineOpacity")),
+                    PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+                    PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND)
+                )
+            }
+        )
+        style.addLayer(
+            LineLayer(FOCUS_WAVE_STROKE_LAYER_ID, FOCUS_WAVE_SOURCE_ID).apply {
+                setFilter(Expression.eq(Expression.get("kind"), Expression.literal("wave")))
+                setProperties(
+                    PropertyFactory.lineColor(Expression.get("color")),
+                    PropertyFactory.lineWidth(Expression.get("strokeWidth")),
+                    PropertyFactory.lineOpacity(Expression.get("strokeOpacity")),
+                    PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+                    PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND)
+                )
+            }
+        )
+        style.addLayer(
+            LineLayer(FOCUS_WAVE_RIM_LAYER_ID, FOCUS_WAVE_SOURCE_ID).apply {
+                setFilter(Expression.eq(Expression.get("kind"), Expression.literal("rim")))
+                setProperties(
+                    PropertyFactory.lineColor(Expression.get("color")),
+                    PropertyFactory.lineWidth(Expression.get("strokeWidth")),
+                    PropertyFactory.lineOpacity(Expression.get("strokeOpacity")),
+                    PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+                    PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND)
+                )
+            }
+        )
+
         // 3. Source et couches de symboles pour les antennes (pylônes) et clusters
         val antennasSource = GeoJsonSource(ANTENNAS_SOURCE_ID)
         style.addSource(antennasSource)
@@ -1535,7 +1691,7 @@ fun Map3DView(
 
         isStyleLoaded = true
         styleGeneration++
-        AppLogger.d("Map3DView", "3D Map style ($styleUri) loaded")
+        AppLogger.d("MapLibreMapView", "3D Map style ($styleUri) loaded")
     }
 
     // Chargement et rechargement dynamique du style de carte 3D (clair, sombre, etc.)
@@ -1569,7 +1725,7 @@ fun Map3DView(
                 mapView.onStop()
                 mapView.onDestroy()
             } catch (e: Exception) {
-                AppLogger.w("Map3DView", "Error destroying MapView", e)
+                AppLogger.w("MapLibreMapView", "Error destroying MapView", e)
             }
         }
     }
@@ -1720,7 +1876,7 @@ fun Map3DView(
         )
     }
 
-    // Recentrage caméra (avec survol parabolique « swoop » identique à Osmdroid)
+    // Recentrage caméra natif fluide (avec survol doux en 2 temps pour les longues distances)
     LaunchedEffect(recenterTrigger) {
         val map = mapLibreMapInstance ?: return@LaunchedEffect
         if (recenterTrigger <= 0L) return@LaunchedEffect
@@ -1741,10 +1897,22 @@ fun Map3DView(
         } else {
             0f
         }
-        val shouldSwoop = startTarget != null && movedDistanceMeters > 100f
+        val rightPadding = currentRightPaddingPx()
+        val targetPos = CameraPosition.Builder()
+            .target(LatLng(centerLat, centerLon))
+            .zoom(targetZoom)
+            .tilt(targetTilt)
+            .bearing(bearing.toDouble())
+            .padding(0.0, 0.0, rightPadding, 0.0)
+            .build()
+
         val viewWidth = mapView.width
         val viewHeight = mapView.height
-        val outZoom = if (shouldSwoop && viewWidth > 0 && viewHeight > 0) {
+        val shouldArc = startTarget != null &&
+            movedDistanceMeters > 2000f &&
+            viewWidth > 0 &&
+            viewHeight > 0
+        val outZoom = if (shouldArc) {
             fr.geotower.data.trip.mapSwoopZoom(
                 fromLatitude = startTarget!!.latitude,
                 fromLongitude = startTarget.longitude,
@@ -1759,76 +1927,75 @@ fun Map3DView(
         } else {
             targetZoom
         }
+        val gentleOutZoom = if (shouldArc) {
+            maxOf(outZoom, minOf(cam.zoom, targetZoom) - 2.5).coerceIn(2.0, 20.0)
+        } else {
+            targetZoom
+        }
 
-        val startZoom = cam.zoom
-        if (!shouldSwoop || (targetZoom - outZoom < 0.1 && startZoom - outZoom < 0.1)) {
-            swoopToken++
-            isRecenterAnimating = true
+        val token = ++swoopToken
+        isRecenterAnimating = true
+        isSwoopActive = false
+        map.cancelTransitions()
+
+        if (!shouldArc || (targetZoom - gentleOutZoom < 0.8 && cam.zoom - gentleOutZoom < 0.8)) {
+            val durationMs = (500 + (movedDistanceMeters / 20f).toInt()).coerceIn(500, 900)
             map.animateCamera(
-                CameraUpdateFactory.newCameraPosition(
-                    CameraPosition.Builder()
-                        .target(LatLng(centerLat, centerLon))
-                        .zoom(targetZoom)
-                        .tilt(targetTilt)
-                        .bearing(bearing.toDouble())
-                        .padding(0.0, 0.0, currentRightPaddingPx(), 0.0)
-                        .build()
-                ),
+                CameraUpdateFactory.newCameraPosition(targetPos),
+                durationMs,
                 object : MapLibreMap.CancelableCallback {
-                    override fun onCancel() { isRecenterAnimating = false }
-                    override fun onFinish() { isRecenterAnimating = false }
+                    override fun onCancel() {
+                        if (swoopToken == token) isRecenterAnimating = false
+                    }
+                    override fun onFinish() {
+                        if (swoopToken == token) isRecenterAnimating = false
+                    }
                 }
             )
             return@LaunchedEffect
         }
 
-        val token = ++swoopToken
-        isSwoopActive = true
-        val startLat = startTarget.latitude
-        val startLon = startTarget.longitude
+        val midLat = (startTarget!!.latitude + centerLat) / 2.0
+        val midLon = (startTarget.longitude + centerLon) / 2.0
         val startBearing = cam.bearing
-        val targetBearing = bearing.toDouble()
-        val deltaBearing = ((targetBearing - startBearing + 540.0) % 360.0) - 180.0
-        val beganAtNs = withFrameNanos { it }
-        try {
-            while (true) {
-                val nowNs = withFrameNanos { it }
-                if (swoopToken != token) return@LaunchedEffect
+        val deltaBearing = ((bearing.toDouble() - startBearing + 540.0) % 360.0) - 180.0
+        val midPos = CameraPosition.Builder()
+            .target(LatLng(midLat, midLon))
+            .zoom(gentleOutZoom)
+            .tilt(targetTilt)
+            .bearing(startBearing + deltaBearing * 0.5)
+            .padding(0.0, 0.0, rightPadding, 0.0)
+            .build()
 
-                val elapsed = (nowNs - beganAtNs) / 1_000_000.0 / MAP_SWOOP_DURATION_MS
-                val progress = elapsed.coerceIn(0.0, 1.0)
-                val glide = mapSwoopEase(progress)
-                val currentZoom = if (progress <= MAP_SWOOP_OUT_FRACTION) {
-                    val phase = mapSwoopEase(progress / MAP_SWOOP_OUT_FRACTION)
-                    startZoom + (outZoom - startZoom) * phase
-                } else {
-                    val phase = mapSwoopEase(
-                        (progress - MAP_SWOOP_OUT_FRACTION) / (1.0 - MAP_SWOOP_OUT_FRACTION)
-                    )
-                    outZoom + (targetZoom - outZoom) * phase
+        isSwoopActive = true
+        map.animateCamera(
+            CameraUpdateFactory.newCameraPosition(midPos),
+            420,
+            object : MapLibreMap.CancelableCallback {
+                override fun onCancel() {
+                    if (swoopToken == token) {
+                        isSwoopActive = false
+                        isRecenterAnimating = false
+                    }
                 }
-
-                map.moveCamera(
-                    CameraUpdateFactory.newCameraPosition(
-                        CameraPosition.Builder()
-                            .target(
-                                LatLng(
-                                    startLat + (centerLat - startLat) * glide,
-                                    startLon + (centerLon - startLon) * glide
-                                )
-                            )
-                            .zoom(currentZoom)
-                            .tilt(targetTilt)
-                            .bearing(startBearing + deltaBearing * glide)
-                            .padding(0.0, 0.0, currentRightPaddingPx(), 0.0)
-                            .build()
+                override fun onFinish() {
+                    if (swoopToken != token) return
+                    isSwoopActive = false
+                    map.animateCamera(
+                        CameraUpdateFactory.newCameraPosition(targetPos),
+                        700,
+                        object : MapLibreMap.CancelableCallback {
+                            override fun onCancel() {
+                                if (swoopToken == token) isRecenterAnimating = false
+                            }
+                            override fun onFinish() {
+                                if (swoopToken == token) isRecenterAnimating = false
+                            }
+                        }
                     )
-                )
-                if (progress >= 1.0) break
+                }
             }
-        } finally {
-            if (swoopToken == token) isSwoopActive = false
-        }
+        )
     }
 
     // Position utilisateur (repère personnalisé au sol)
@@ -1895,6 +2062,9 @@ fun Map3DView(
         var lastPushedLat = Double.NaN
         var lastPushedLon = Double.NaN
         var lastPushedHeading = Float.NaN
+        var lastGeoJsonPushMs = 0L
+        var lastCameraPushMs = 0L
+        var lastCamHeading = Float.NaN
 
         while (true) {
             if (engine.isIdle(android.os.SystemClock.elapsedRealtime())) {
@@ -1907,15 +2077,21 @@ fun Map3DView(
             }
 
             withFrameNanos { }
-            val pos = engine.sample(android.os.SystemClock.elapsedRealtime()) ?: continue
+            val nowMs = android.os.SystemClock.elapsedRealtime()
+            val pos = engine.sample(nowMs) ?: continue
             val heading = currentUserHeading
-            val latChanged = lastPushedLat.isNaN() || kotlin.math.abs(pos.latitude - lastPushedLat) > 1e-7
-            val lonChanged = lastPushedLon.isNaN() || kotlin.math.abs(pos.longitude - lastPushedLon) > 1e-7
+            val latChanged = lastPushedLat.isNaN() || kotlin.math.abs(pos.latitude - lastPushedLat) > 5e-7
+            val lonChanged = lastPushedLon.isNaN() || kotlin.math.abs(pos.longitude - lastPushedLon) > 5e-7
             val headingDiff = if (lastPushedHeading.isNaN()) 180f else {
                 val raw = kotlin.math.abs(heading - lastPushedHeading) % 360f
                 if (raw > 180f) 360f - raw else raw
             }
-            if (userLocationSource != null && (latChanged || lonChanged || headingDiff >= 0.1f)) {
+            // Cadence bridée (~20 Hz) : évite de sérialiser/parser un GeoJSON à 120 Hz.
+            if (userLocationSource != null &&
+                (nowMs - lastGeoJsonPushMs >= 50L || lastGeoJsonPushMs == 0L) &&
+                (latChanged || lonChanged || headingDiff >= 0.8f)
+            ) {
+                lastGeoJsonPushMs = nowMs
                 lastPushedLat = pos.latitude
                 lastPushedLon = pos.longitude
                 lastPushedHeading = heading
@@ -1924,35 +2100,108 @@ fun Map3DView(
                 userLocationSource.setGeoJson(FeatureCollection.fromFeatures(listOf(feature)))
             }
 
+            if (nowMs - lastCameraPushMs < 66L) continue
+
             if (!isSwoopActive && !isRecenterAnimating && followUserLocation && tripMode != TRIP_MODE_FOLLOW) {
                 val cam = map.cameraPosition
                 val projected = map.projection.toScreenLocation(LatLng(pos.latitude, pos.longitude))
                 val cx = mapView.width * (1f - currentSplitRightFraction) / 2f
                 val cy = mapView.height / 2f
-                if (kotlin.math.abs(projected.x - cx) >= 1f || kotlin.math.abs(projected.y - cy) >= 1f) {
-                    map.moveCamera(
+                if (kotlin.math.abs(projected.x - cx) >= 4f || kotlin.math.abs(projected.y - cy) >= 4f) {
+                    lastCameraPushMs = nowMs
+                    map.easeCamera(
                         CameraUpdateFactory.newCameraPosition(
                             CameraPosition.Builder(cam)
                                 .target(LatLng(pos.latitude, pos.longitude))
                                 .tilt(targetTilt)
                                 .build()
-                        )
+                        ),
+                        120
                     )
                 }
             } else if (!isSwoopActive && !isRecenterAnimating && tripMode == TRIP_MODE_FOLLOW && navCameraLocked) {
                 val cam = map.cameraPosition
-                val targetZoom = if (cam.zoom < 15.0) 17.5 else cam.zoom
-                map.moveCamera(
-                    CameraUpdateFactory.newCameraPosition(
-                        CameraPosition.Builder()
-                            .target(LatLng(pos.latitude, pos.longitude))
-                            .zoom(targetZoom)
-                            .bearing(heading.toDouble())
-                            .tilt(targetTilt)
-                            .padding(0.0, 0.0, currentRightPaddingPx(), 0.0)
-                            .build()
+                val projected = map.projection.toScreenLocation(LatLng(pos.latitude, pos.longitude))
+                val cx = mapView.width * (1f - currentSplitRightFraction) / 2f
+                val cy = mapView.height / 2f
+                val camHeadingDiff = if (lastCamHeading.isNaN()) 180f else {
+                    val raw = kotlin.math.abs(heading - lastCamHeading) % 360f
+                    if (raw > 180f) 360f - raw else raw
+                }
+                if (kotlin.math.abs(projected.x - cx) >= 3f ||
+                    kotlin.math.abs(projected.y - cy) >= 3f ||
+                    camHeadingDiff >= 1.0f ||
+                    cam.zoom < 15.0
+                ) {
+                    lastCameraPushMs = nowMs
+                    lastCamHeading = heading
+                    val targetZoom = if (cam.zoom < 15.0) 17.5 else cam.zoom
+                    map.easeCamera(
+                        CameraUpdateFactory.newCameraPosition(
+                            CameraPosition.Builder()
+                                .target(LatLng(pos.latitude, pos.longitude))
+                                .zoom(targetZoom)
+                                .bearing(heading.toDouble())
+                                .tilt(targetTilt)
+                                .padding(0.0, 0.0, currentRightPaddingPx(), 0.0)
+                                .build()
+                        ),
+                        120
                     )
+                }
+            }
+        }
+    }
+
+    // Animation des ondes radar au sol autour du site ciblé (recherche ou ouverture depuis une fiche)
+    val focusWaveStartMs = remember(focusHighlightTrigger) {
+        if (focusHighlightTrigger > 0L) android.os.SystemClock.elapsedRealtime() else 0L
+    }
+    LaunchedEffect(focusHighlightTrigger, focusHighlightTarget, isStyleLoaded, styleGeneration, isFlat2D, primaryColorInt) {
+        val target = focusHighlightTarget ?: return@LaunchedEffect
+        if (focusHighlightTrigger <= 0L || focusWaveStartMs <= 0L || !isStyleLoaded) return@LaunchedEffect
+        val map = mapLibreMapInstance ?: return@LaunchedEffect
+        val style = map.style ?: return@LaunchedEffect
+        val source = style.getSourceAs<GeoJsonSource>(FOCUS_WAVE_SOURCE_ID) ?: return@LaunchedEffect
+
+        val colorHex = String.format("#%06X", 0xFFFFFF and primaryColorInt)
+        val targetLat = target.first
+        val targetLon = target.second
+        val zoomOffset = fr.geotower.utils.MapEngineConfig.zoomOffset(context)
+        val referenceZoom = (18.0 - zoomOffset).coerceIn(2.0, 20.0)
+        val metersPerPixel = (78271.51696 * kotlin.math.cos(Math.toRadians(targetLat)) / Math.pow(2.0, referenceZoom))
+            .coerceAtLeast(0.05)
+
+        val baseDp = if (isFlat2D) FOCUS_WAVE_BASE_DP_2D else FOCUS_WAVE_BASE_DP_3D
+        val maxExpandDp = if (isFlat2D) FOCUS_WAVE_MAX_EXPAND_DP_2D else FOCUS_WAVE_MAX_EXPAND_DP_3D
+        val baseRadiusMeters = baseDp * density * metersPerPixel
+        val maxExpandMeters = maxExpandDp * density * metersPerPixel
+
+        try {
+            while (true) {
+                val elapsed = android.os.SystemClock.elapsedRealtime() - focusWaveStartMs
+                if (elapsed >= FOCUS_WAVE_TOTAL_DURATION_MS) {
+                    source.setGeoJson(FeatureCollection.fromFeatures(emptyList()))
+                    break
+                }
+                val collection = buildFocusWaveCollection(
+                    centerLat = targetLat,
+                    centerLon = targetLon,
+                    baseRadiusMeters = baseRadiusMeters,
+                    maxExpandMeters = maxExpandMeters,
+                    elapsedMs = elapsed,
+                    colorHex = colorHex
                 )
+                source.setGeoJson(collection)
+                withFrameNanos { }
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } finally {
+            try {
+                map.style?.getSourceAs<GeoJsonSource>(FOCUS_WAVE_SOURCE_ID)
+                    ?.setGeoJson(FeatureCollection.fromFeatures(emptyList()))
+            } catch (_: Exception) {
             }
         }
     }
@@ -2042,7 +2291,7 @@ fun Map3DView(
             swoopToken++
             map.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds, padding), 800)
         } catch (e: Exception) {
-            AppLogger.w("Map3DView", "Failed to frame search bounds", e)
+            AppLogger.w("MapLibreMapView", "Failed to frame search bounds", e)
         }
     }
 
@@ -2062,7 +2311,7 @@ fun Map3DView(
             val padding = (64 * context.resources.displayMetrics.density).toInt()
             map.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds, padding), 1000)
         } catch (e: Exception) {
-            AppLogger.w("Map3DView", "Error framing trip plan in 3D", e)
+            AppLogger.w("MapLibreMapView", "Error framing trip plan in 3D", e)
         }
     }
 
@@ -2088,6 +2337,7 @@ fun Map3DView(
     // Alignement continu sur la boussole (appui long sur la boussole)
     LaunchedEffect(followOrientation, userHeading, tripMode, isStyleLoaded, styleGeneration, mapLibreMapInstance) {
         if (!isStyleLoaded || !followOrientation || tripMode == TRIP_MODE_FOLLOW) return@LaunchedEffect
+        if (isSwoopActive || isRecenterAnimating) return@LaunchedEffect
         val map = mapLibreMapInstance ?: return@LaunchedEffect
         val cam = map.cameraPosition
         val targetBearing = userHeading.toDouble()
@@ -2106,7 +2356,8 @@ fun Map3DView(
     // Suivi GPS continu (bouton localiser/suivi hors mode navigation)
     LaunchedEffect(userLatitude, userLongitude, followUserLocation, tripMode, isStyleLoaded, styleGeneration, mapLibreMapInstance) {
         if (!isStyleLoaded || !followUserLocation || tripMode == TRIP_MODE_FOLLOW) return@LaunchedEffect
-        if (smoothLocationEngine != null && !smoothLocationEngine.isIdle(android.os.SystemClock.elapsedRealtime())) return@LaunchedEffect
+        if (isSwoopActive || isRecenterAnimating) return@LaunchedEffect
+        if (smoothLocationEngine != null) return@LaunchedEffect
         val map = mapLibreMapInstance ?: return@LaunchedEffect
         if (userLatitude == null || userLongitude == null) return@LaunchedEffect
         val cam = map.cameraPosition
@@ -2117,14 +2368,15 @@ fun Map3DView(
                     .tilt(targetTilt)
                     .build()
             ),
-            600
+            450
         )
     }
 
     // Suivi GPS de navigation en mode 3D cockpit
     LaunchedEffect(userLatitude, userLongitude, userHeading, navCameraLocked, tripMode, isStyleLoaded, styleGeneration, mapLibreMapInstance) {
         if (!isStyleLoaded || tripMode != TRIP_MODE_FOLLOW || !navCameraLocked) return@LaunchedEffect
-        if (smoothLocationEngine != null && !smoothLocationEngine.isIdle(android.os.SystemClock.elapsedRealtime())) return@LaunchedEffect
+        if (isSwoopActive || isRecenterAnimating) return@LaunchedEffect
+        if (smoothLocationEngine != null) return@LaunchedEffect
         val map = mapLibreMapInstance ?: return@LaunchedEffect
         if (userLatitude == null || userLongitude == null) return@LaunchedEffect
         val cam = map.cameraPosition
@@ -2139,7 +2391,7 @@ fun Map3DView(
                     .padding(0.0, 0.0, currentRightPaddingPx(), 0.0)
                     .build()
             ),
-            800
+            500
         )
     }
 
@@ -2468,7 +2720,7 @@ fun Map3DView(
                             .groupBy { it.idAnfr }
                             .mapValues { (_, rows) -> rows.first() }
                     } catch (e: Exception) {
-                        AppLogger.w("Map3DView", "Failed to load support info", e)
+                        AppLogger.w("MapLibreMapView", "Failed to load support info", e)
                         emptyMap()
                     }
                 }
@@ -3369,6 +3621,7 @@ fun Map3DView(
                         })
 
                         var lastReportedMoveBearing = bearing
+                        var lastReportedMoveMs = 0L
 
                         map.addOnCameraMoveListener {
                             val cam = map.cameraPosition
@@ -3382,10 +3635,12 @@ fun Map3DView(
                                     )
                                 )
                             }
+                            val nowMs = android.os.SystemClock.elapsedRealtime()
                             val rawDiff = kotlin.math.abs(currentBearing - lastReportedMoveBearing) % 360f
                             val angularDiff = if (rawDiff > 180f) 360f - rawDiff else rawDiff
-                            if (target != null && angularDiff >= 0.5f) {
+                            if (target != null && angularDiff >= 1.5f && nowMs - lastReportedMoveMs >= 66L) {
                                 lastReportedMoveBearing = currentBearing
+                                lastReportedMoveMs = nowMs
                                 currentOnCameraChange(
                                     target.latitude,
                                     target.longitude,

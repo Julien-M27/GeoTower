@@ -176,7 +176,7 @@ fun PhotosFavoritesScreen(
 
     Scaffold(
         containerColor = uiStyle.backgroundColor,
-        contentWindowInsets = if (isSplitScreen) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             GeoTowerBackTopBar(
                 title = stringResource(R.string.photos_favorites_title),
@@ -236,10 +236,14 @@ fun PhotosFavoritesScreen(
                         .geoTowerFadingEdge(scrollState, fadeHeight = sizing.component(72.dp))
                         .pageScrollbar(PageScrollPrefs.PHOTOS_FAVORITES, scrollState)
                         .verticalScroll(scrollState)
-                        .navigationBarsPadding()
                         .padding(
-                            horizontal = sizing.spacing(18.dp),
-                            vertical = sizing.spacing(14.dp)
+                            start = sizing.spacing(18.dp),
+                            end = sizing.spacing(18.dp),
+                            top = sizing.spacing(14.dp),
+                            bottom = fr.geotower.ui.components.geoTowerBottomContentPadding(
+                                defaultBottomPadding = sizing.spacing(14.dp),
+                                bottomBarExtraPadding = sizing.spacing(16.dp)
+                            )
                         ),
                     verticalArrangement = Arrangement.spacedBy(sizing.spacing(16.dp))
                 ) {

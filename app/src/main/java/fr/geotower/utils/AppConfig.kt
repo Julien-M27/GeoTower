@@ -120,6 +120,11 @@ object AppConfig {
     const val DEFAULT_BOTTOM_NAV_OPACITY = 100
     val bottomNavOpacity = mutableIntStateOf(DEFAULT_BOTTOM_NAV_OPACITY)
 
+    // Style "Liquid Glass" optionnel pour la barre flottante et le rail latéral One UI
+    const val PREF_BOTTOM_NAV_LIQUID_GLASS = "bottom_nav_liquid_glass"
+    const val DEFAULT_BOTTOM_NAV_LIQUID_GLASS = false
+    val bottomNavLiquidGlass = mutableStateOf(DEFAULT_BOTTOM_NAV_LIQUID_GLASS)
+
     // Côté de la barre verticale sur grand écran (foldable déplié, tablette, bureau)
     const val PREF_NAV_RAIL_SIDE = "nav_rail_side"
     const val NAV_RAIL_SIDE_LEFT = 0
@@ -1029,6 +1034,11 @@ object AppConfig {
         prefs.edit().putInt(PREF_BOTTOM_NAV_OPACITY, clamped).apply()
     }
 
+    fun setBottomNavLiquidGlass(prefs: SharedPreferences, enabled: Boolean) {
+        bottomNavLiquidGlass.value = enabled
+        prefs.edit().putBoolean(PREF_BOTTOM_NAV_LIQUID_GLASS, enabled).apply()
+    }
+
     fun setNavRailSide(prefs: SharedPreferences, side: Int) {
         val normalized = if (side == NAV_RAIL_SIDE_RIGHT) NAV_RAIL_SIDE_RIGHT else NAV_RAIL_SIDE_LEFT
         navRailSide.intValue = normalized
@@ -1267,6 +1277,7 @@ object AppConfig {
         val savedNavTabs = prefs.getString(PREF_BOTTOM_NAV_TABS, DEFAULT_BOTTOM_NAV_TABS) ?: DEFAULT_BOTTOM_NAV_TABS
         bottomNavTabs.value = normalizeBottomNavTabs(savedNavTabs.split(",").filter { it.isNotBlank() })
         bottomNavOpacity.intValue = prefs.getInt(PREF_BOTTOM_NAV_OPACITY, DEFAULT_BOTTOM_NAV_OPACITY).coerceIn(0, 100)
+        bottomNavLiquidGlass.value = prefs.getBoolean(PREF_BOTTOM_NAV_LIQUID_GLASS, DEFAULT_BOTTOM_NAV_LIQUID_GLASS)
         navRailSide.intValue = if (prefs.getInt(PREF_NAV_RAIL_SIDE, NAV_RAIL_SIDE_LEFT) == NAV_RAIL_SIDE_RIGHT) {
             NAV_RAIL_SIDE_RIGHT
         } else {

@@ -72,6 +72,7 @@ class FirstStartScreenTest {
                 OnboardingStep.Welcome,
                 OnboardingStep.ImportProfile,
                 OnboardingStep.DisplayMode,
+                OnboardingStep.NavigationMode,
                 OnboardingStep.Location,
                 OnboardingStep.Notifications,
                 OnboardingStep.NearbyDevices,

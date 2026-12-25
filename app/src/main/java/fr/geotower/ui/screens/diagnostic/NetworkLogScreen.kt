@@ -180,7 +180,7 @@ fun NetworkLogScreen(
     }
 
     Scaffold(
-        contentWindowInsets = if (isSplitScreen) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             GeoTowerBackTopBar(
                 title = stringResource(R.string.network_log_screen_title),
@@ -341,11 +341,15 @@ fun NetworkLogScreen(
                     state = listState,
                     modifier = Modifier
                         .fillMaxSize()
-                        .geoTowerLazyListFadingEdge(listState)
-                        .navigationBarsPadding(),
+                        .geoTowerLazyListFadingEdge(listState),
                     contentPadding = PaddingValues(
-                        horizontal = sizing.spacing(16.dp),
-                        vertical = sizing.spacing(8.dp)
+                        start = sizing.spacing(16.dp),
+                        end = sizing.spacing(16.dp),
+                        top = sizing.spacing(8.dp),
+                        bottom = fr.geotower.ui.components.geoTowerBottomContentPadding(
+                            defaultBottomPadding = sizing.spacing(8.dp),
+                            bottomBarExtraPadding = sizing.spacing(16.dp)
+                        )
                     ),
                     verticalArrangement = Arrangement.spacedBy(sizing.spacing(8.dp))
                 ) {

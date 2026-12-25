@@ -1238,8 +1238,10 @@ fun NearEmittersScreen(
                                                 start = sizing.spacing(16.dp),
                                                 top = sizing.spacing(16.dp),
                                                 end = sizing.spacing(16.dp),
-                                                bottom = sizing.spacing(16.dp) + (if (AppConfig.isBottomNavRootTab("nearby")) sizing.component(88.dp) else 0.dp) +
-                                                    androidx.compose.foundation.layout.WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                                                bottom = fr.geotower.ui.components.geoTowerBottomContentPadding(
+                                                    defaultBottomPadding = sizing.spacing(16.dp),
+                                                    bottomBarExtraPadding = sizing.spacing(16.dp)
+                                                )
                                             ),
                                             verticalArrangement = Arrangement.spacedBy(sizing.spacing(12.dp))
                                         ) {
@@ -1297,32 +1299,12 @@ fun NearEmittersScreen(
                                             }
                                         }
 
-                                        // Pastille « haut / bas de page » : les deux boutons sont
-                                        // désormais réglables séparément (Perso. des pages).
-                                        val isBottomNavActive = AppConfig.isBottomNavRootTab("nearby")
-                                        val rawBottomNavPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-                                        val scrollButtonsBottomPadding = when {
-                                            isBottomNavActive && uiStyle.useOneUi -> {
-                                                val oneUiBottomInset = if (rawBottomNavPadding > 24.dp) {
-                                                    // Navigation système par barre (3 boutons / Android 7) : aligner sur GeoTowerBottomNavBar.
-                                                    rawBottomNavPadding
-                                                } else {
-                                                    (rawBottomNavPadding * 0.15f).coerceAtMost(4.dp)
-                                                }
-                                                sizing.component(58.dp) + sizing.spacing(28.dp) + oneUiBottomInset
-                                            }
-                                            isBottomNavActive -> {
-                                                sizing.component(64.dp) + rawBottomNavPadding + sizing.spacing(16.dp)
-                                            }
-                                            else -> {
-                                                sizing.spacing(24.dp) + rawBottomNavPadding
-                                            }
-                                        }
-
+                                        // Pastille « haut / bas de page » : s'adapte automatiquement à la
+                                        // barre de navigation (One UI / Material / 3 boutons / gestes)
+                                        // ainsi qu'au mode rail latéral via LocalGeoTowerBottomBarPadding.
                                         PageScrollEdgeButtons(
                                             page = PageScrollPrefs.NEARBY,
-                                            listState = lazyListState,
-                                            bottomPadding = scrollButtonsBottomPadding
+                                            listState = lazyListState
                                         )
                                     }
                                 }

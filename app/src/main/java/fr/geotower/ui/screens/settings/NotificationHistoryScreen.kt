@@ -505,7 +505,9 @@ fun NotificationHistoryScreen(
                 }
             }
 
-            PageScrollEdgeButtons(PageScrollPrefs.NOTIFICATION_HISTORY, listState)
+            if (!isSelectionMode) {
+                PageScrollEdgeButtons(PageScrollPrefs.NOTIFICATION_HISTORY, listState)
+            }
 
             if (isSelectionMode) {
                 Box(

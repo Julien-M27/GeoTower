@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -333,6 +334,7 @@ fun SiteSpeedtestsScreen(
 
     Scaffold(
         containerColor = mainBgColor,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             GeoTowerBackTopBar(
                 title = stringResource(R.string.appstrings_speedtests_all_title),
@@ -376,10 +378,17 @@ fun SiteSpeedtestsScreen(
                 state = listState,
                 modifier = Modifier
                     .fillMaxSize()
-                    .navigationBarsPadding()
                     .geoTowerLazyListFadingEdge(listState)
                     .pageScrollbar(PageScrollPrefs.SPEEDTESTS, listState),
-                contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 24.dp),
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    top = 12.dp,
+                    end = 16.dp,
+                    bottom = fr.geotower.ui.components.geoTowerBottomContentPadding(
+                        defaultBottomPadding = 24.dp,
+                        bottomBarExtraPadding = 24.dp
+                    )
+                ),
                 verticalArrangement = Arrangement.spacedBy(sizing.spacing(12.dp))
             ) {
             item {

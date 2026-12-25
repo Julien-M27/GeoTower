@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -122,6 +123,7 @@ fun SpeedtestDetailScreen(
     val currentEntry = entry
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             GeoTowerBackTopBar(
                 title = stringResource(R.string.speedtests_detail_title),
@@ -403,7 +405,14 @@ fun SpeedtestDetailContent(
                             },
                             onDelete = { showDeleteConfirm = true }
                         )
-                        Spacer(modifier = Modifier.height(16.dp))
+                        Spacer(
+                            modifier = Modifier.height(
+                                fr.geotower.ui.components.geoTowerBottomContentPadding(
+                                    defaultBottomPadding = 16.dp,
+                                    bottomBarExtraPadding = 16.dp
+                                )
+                            )
+                        )
                     }
                     PageScrollEdgeButtons(PageScrollPrefs.SPEEDTESTS, scrollState)
                 }
@@ -416,7 +425,15 @@ fun SpeedtestDetailContent(
                         .geoTowerFadingEdge(scrollState)
                         .pageScrollbar(PageScrollPrefs.SPEEDTESTS, scrollState)
                         .verticalScroll(scrollState)
-                        .padding(sizing.spacing(16.dp)),
+                        .padding(
+                            start = sizing.spacing(16.dp),
+                            top = sizing.spacing(16.dp),
+                            end = sizing.spacing(16.dp),
+                            bottom = fr.geotower.ui.components.geoTowerBottomContentPadding(
+                                defaultBottomPadding = sizing.spacing(16.dp),
+                                bottomBarExtraPadding = sizing.spacing(16.dp)
+                            )
+                        ),
                     verticalArrangement = Arrangement.spacedBy(sizing.spacing(12.dp))
                 ) {
                     Box(

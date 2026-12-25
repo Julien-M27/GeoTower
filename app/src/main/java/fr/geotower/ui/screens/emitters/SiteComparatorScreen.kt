@@ -5,6 +5,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -182,6 +183,7 @@ fun SiteComparatorScreen(
     }
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             GeoTowerBackTopBar(
                 title = stringResource(R.string.site_comparator_title),
@@ -230,7 +232,15 @@ fun SiteComparatorScreen(
                 .geoTowerFadingEdge(scrollState)
                 .pageScrollbar(PageScrollPrefs.SITE_COMPARATOR, scrollState)
                 .verticalScroll(scrollState)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(
+                    start = 16.dp,
+                    top = 12.dp,
+                    end = 16.dp,
+                    bottom = fr.geotower.ui.components.geoTowerBottomContentPadding(
+                        defaultBottomPadding = 12.dp,
+                        bottomBarExtraPadding = 16.dp
+                    )
+                ),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             // Sélecteurs côte à côte Site A / Site B

@@ -17,6 +17,7 @@ import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.drawable.Icon
@@ -45,6 +46,7 @@ import fr.geotower.data.community.CommunityDataPreferences
 import fr.geotower.data.db.AppDatabase
 import fr.geotower.data.db.GeoTowerDao
 import fr.geotower.data.models.LocalisationEntity
+import fr.geotower.data.models.physicalSiteKey
 import fr.geotower.data.hidden.HiddenSitesStore
 import fr.geotower.data.models.SiteHsEntity
 import fr.geotower.utils.AppLogger
@@ -349,14 +351,47 @@ class LiveTrackingService : Service() {
                     }
                 }
 
-                // En mode « aucun opérateur », on suit l'antenne la plus proche tous opérateurs
-                // confondus : l'affichage (nom, couleur, logo, photo) reflète l'opérateur réel
-                // de cette antenne. Quand un opérateur est choisi, on conserve son identité.
-                val displayOperator = if (defaultOp == "AUCUN") {
-                    OperatorColors.keyFor(closestAntenna.operateur) ?: closestAntenna.operateur ?: defaultOp
+                // En mode « aucun opérateur », on regroupe les antennes du même site physique
+                // (même physicalSiteKey ou dans un rayon de tolérance) pour éviter le biais lié
+                // à l'ordre SQLite et inclure tous les opérateurs d'une ZB / d'un pylône mutualisé.
+                // Quand un opérateur est choisi, on conserve son identité.
+                val closestSiteKey = closestAntenna.physicalSiteKey()
+                val colocatedAntennas = if (defaultOp == "AUCUN") {
+                    opAntennas.filter { ant ->
+                        if (ant.idAnfr == closestAntenna.idAnfr) {
+                            true
+                        } else if (ant.physicalSiteKey() == closestSiteKey) {
+                            true
+                        } else {
+                            val sep = FloatArray(1)
+                            Location.distanceBetween(
+                                closestAntenna.latitude,
+                                closestAntenna.longitude,
+                                ant.latitude,
+                                ant.longitude,
+                                sep
+                            )
+                            sep[0] <= COLOCATED_DISTANCE_TOLERANCE_METERS
+                        }
+                    }.ifEmpty { listOf(closestAntenna) }
                 } else {
-                    defaultOp
+                    listOf(closestAntenna)
                 }
+
+                val displayOperators = if (defaultOp == "AUCUN") {
+                    colocatedAntennas
+                        .flatMap { ant ->
+                            val parsed = OperatorColors.keysFor(ant.operateur)
+                            if (parsed.isNotEmpty()) parsed
+                            else listOfNotNull(ant.operateur?.takeIf { it.isNotBlank() })
+                        }
+                        .distinct()
+                        .sortedBy(::liveOperatorName)
+                        .ifEmpty { listOf(defaultOp) }
+                } else {
+                    listOf(defaultOp)
+                }
+                val displayOperator = displayOperators.first()
 
                 val currentId = closestAntenna.idAnfr
                 if (lockedAntennaId != currentId) {
@@ -388,7 +423,11 @@ class LiveTrackingService : Service() {
                 val distanceWithDirectionStr = "$baseDistanceStr • $directionStr ($degreeStr)"
 
                 requestLiveOutageRefreshIfNeeded()
-                val hsSuffix = liveOutageTitleSuffixFor(closestAntenna, displayOperator)
+                val hsSuffix = if (colocatedAntennas.any { liveOutageTitleSuffixFor(it, OperatorColors.keyFor(it.operateur) ?: displayOperator).isNotEmpty() }) {
+                    "$LIVE_HS_TITLE_SEPARATOR$LIVE_HS_TITLE_LABEL"
+                } else {
+                    ""
+                }
 
                 val technique = repository.getTechniqueDetails(closestAntenna.idAnfr)
                 val sitePhotoId = repository.getPhysiqueDetails(closestAntenna.idAnfr)
@@ -397,9 +436,10 @@ class LiveTrackingService : Service() {
                     ?.takeIf { it.isNotBlank() }
                     ?: closestAntenna.idAnfr
                 val fullAddress = technique?.adresse ?: ""
+                val displayOperatorsLabel = liveOperatorsTitleLabel(displayOperators)
                 val notificationText = applicationContext.getString(
                     R.string.live_tracking_antenna_distance,
-                    displayOperator,
+                    displayOperatorsLabel,
                     distanceWithDirectionStr + hsSuffix
                 )
                 val photoCacheKey = liveSitePhotoCacheKey(displayOperator, sitePhotoId, closestAntenna.idAnfr)
@@ -410,6 +450,7 @@ class LiveTrackingService : Service() {
                     userLoc = location,
                     antLoc = closestAntenna,
                     operator = displayOperator,
+                    operators = displayOperators,
                     progress = progress,
                     address = fullAddress,
                     sitePhotoBitmap = liveSitePhotoBitmap,
@@ -422,6 +463,7 @@ class LiveTrackingService : Service() {
                     siteId = sitePhotoId,
                     anfrId = closestAntenna.idAnfr,
                     operator = displayOperator,
+                    operators = displayOperators,
                     trackingOperator = defaultOp,
                     text = notificationText,
                     userLoc = location,
@@ -634,6 +676,7 @@ class LiveTrackingService : Service() {
         userLoc: Location?,
         antLoc: LocalisationEntity?,
         operator: String,
+        operators: List<String> = listOf(operator),
         progress: Int = 0,
         address: String = "",
         sitePhotoBitmap: Bitmap? = null,
@@ -645,6 +688,7 @@ class LiveTrackingService : Service() {
             userLoc = userLoc,
             antLoc = antLoc,
             operator = operator,
+            operators = operators,
             progress = progress,
             address = address,
             sitePhotoBitmap = sitePhotoBitmap,
@@ -686,6 +730,7 @@ class LiveTrackingService : Service() {
                 contentText = state.contentText,
                 progress = state.progress,
                 operator = state.operator,
+                operators = state.operators,
                 antLoc = state.antLoc,
                 address = state.address,
                 sitePhotoBitmap = state.sitePhotoBitmap,
@@ -698,6 +743,7 @@ class LiveTrackingService : Service() {
                 userLoc = state.userLoc,
                 antLoc = state.antLoc,
                 operator = state.operator,
+                operators = state.operators,
                 progress = state.progress,
                 address = state.address,
                 sitePhotoBitmap = state.sitePhotoBitmap,
@@ -712,6 +758,7 @@ class LiveTrackingService : Service() {
         siteId: String,
         anfrId: String? = null,
         operator: String,
+        operators: List<String> = listOf(operator),
         trackingOperator: String,
         text: String,
         userLoc: Location?,
@@ -742,6 +789,7 @@ class LiveTrackingService : Service() {
                         userLoc = userLoc,
                         antLoc = antLoc,
                         operator = operator,
+                        operators = operators,
                         progress = progress,
                         address = address,
                         sitePhotoBitmap = bitmap,
@@ -920,6 +968,7 @@ class LiveTrackingService : Service() {
         contentText: String,
         progress: Int,
         operator: String,
+        operators: List<String> = listOf(operator),
         antLoc: LocalisationEntity?,
         address: String,
         sitePhotoBitmap: Bitmap?,
@@ -936,17 +985,26 @@ class LiveTrackingService : Service() {
         val toggleTrackingPendingIntent = trackingTogglePendingIntent()
         val endTrackingPendingIntent = endTrackingPendingIntent()
 
+        val progressSegments = if (operators.size > 1) {
+            val baseLength = 100 / operators.size
+            val remainder = 100 % operators.size
+            operators.mapIndexed { index, op ->
+                val length = baseLength + if (index < remainder) 1 else 0
+                Notification.ProgressStyle.Segment(length).setColor(operatorColor(op))
+            }
+        } else {
+            listOf(Notification.ProgressStyle.Segment(100).setColor(operatorColor(operator)))
+        }
         val progressStyle = Notification.ProgressStyle()
             .setProgress(progress)
             .setProgressTrackerIcon(liveTrackerIcon(mirrorTrackerIcon))
-            .setProgressSegments(
-                listOf(Notification.ProgressStyle.Segment(100).setColor(operatorColor(operator)))
-            )
+            .setProgressSegments(progressSegments)
 
         val liveContentText = liveNotificationContentText(contentText, address)
         val shortCriticalText = extractShortCriticalText(contentText)
         val livePrimaryInfo = liveActivityPrimaryInfo(
             operator = operator,
+            operators = operators,
             distanceText = shortCriticalText,
             fallbackTitle = getString(R.string.live_tracking_title),
             primaryInfo = contentText,
@@ -981,10 +1039,10 @@ class LiveTrackingService : Service() {
         // Chip de la notif repliée : sur Samsung, le chip coloré rend bien le logo opérateur.
         // Sur les autres surfaces Android, la petite icône est tintée en monochrome → un logo
         // opérateur donnerait un carré plein moche, donc on garde l'icône monochrome de l'app.
-        if (DeviceProfile.isSamsungDevice) {
+        if (DeviceProfile.isSamsungDevice && operators.size <= 1) {
             OperatorLogos.drawableRes(operator)?.let { builder.setSmallIcon(it) }
         }
-        (sitePhotoBitmap ?: operatorLogoBitmap(operator))?.let { bitmap ->
+        (sitePhotoBitmap ?: operatorsLogoBitmap(operators))?.let { bitmap ->
             builder.setLargeIcon(Icon.createWithBitmap(bitmap))
         }
 
@@ -1021,6 +1079,7 @@ class LiveTrackingService : Service() {
         userLoc: Location?,
         antLoc: LocalisationEntity?,
         operator: String,
+        operators: List<String> = listOf(operator),
         progress: Int = 0,
         address: String = "",
         sitePhotoBitmap: Bitmap? = null,
@@ -1041,6 +1100,7 @@ class LiveTrackingService : Service() {
         val shortCriticalText = extractShortCriticalText(contentText)
         val notificationTitle = liveActivityPrimaryInfo(
             operator = operator,
+            operators = operators,
             distanceText = shortCriticalText,
             fallbackTitle = getString(R.string.live_tracking_title),
             primaryInfo = contentText,
@@ -1065,13 +1125,14 @@ class LiveTrackingService : Service() {
             .addAction(0, trackingToggleLabel(), toggleTrackingPendingIntent)
             .addAction(0, getString(R.string.live_tracking_stop_action), endTrackingPendingIntent)
             .setStyle(NotificationCompat.BigTextStyle().bigText(expandedText))
-        (sitePhotoBitmap ?: operatorLogoBitmap(operator))?.let(builder::setLargeIcon)
+        (sitePhotoBitmap ?: operatorsLogoBitmap(operators))?.let(builder::setLargeIcon)
         NotificationIconResources.applyTo(builder, this)
 
         return builder.build().apply {
             extras.putAll(
                 samsungOngoingActivityExtras(
                     operator = operator,
+                    operators = operators,
                     progress = progress,
                     primaryInfo = notificationTitle,
                     secondaryInfo = expandedText,
@@ -1165,6 +1226,7 @@ class LiveTrackingService : Service() {
 
     private fun samsungOngoingActivityExtras(
         operator: String,
+        operators: List<String> = listOf(operator),
         progress: Int,
         primaryInfo: String,
         secondaryInfo: String,
@@ -1178,6 +1240,7 @@ class LiveTrackingService : Service() {
         val chipText = samsungChipText(shortCriticalText, primaryInfo)
         val drawerPrimaryInfo = liveActivityPrimaryInfo(
             operator = operator,
+            operators = operators,
             distanceText = shortCriticalText,
             fallbackTitle = getString(R.string.live_tracking_title),
             primaryInfo = primaryInfo,
@@ -1188,7 +1251,7 @@ class LiveTrackingService : Service() {
             .replace(Regex("\\s+"), " ")
             .trim()
             .take(MAX_SAMSUNG_NOW_BAR_TEXT_LENGTH)
-        val operatorIcon = operatorLogoIcon(operator)
+        val operatorIcon = operatorsLogoIcon(operators)
         val expandedIcon = sitePhotoBitmap?.let { bitmap ->
             IconCompat.createWithBitmap(bitmap).toIcon(this)
         } ?: operatorIcon
@@ -1234,6 +1297,7 @@ class LiveTrackingService : Service() {
 
     private fun liveActivityPrimaryInfo(
         operator: String,
+        operators: List<String> = listOf(operator),
         distanceText: String?,
         fallbackTitle: String,
         primaryInfo: String,
@@ -1243,7 +1307,7 @@ class LiveTrackingService : Service() {
             ?: liveOrientationText(secondaryInfo)
 
         if (!distanceText.isNullOrBlank() && !orientationText.isNullOrBlank()) {
-            return listOf(liveOperatorName(operator), distanceText, orientationText)
+            return listOf(liveOperatorsTitleLabel(operators), distanceText, orientationText)
                 .joinToString(" \u2022 ")
                 .take(MAX_SAMSUNG_DRAWER_TITLE_LENGTH)
         }
@@ -1254,6 +1318,17 @@ class LiveTrackingService : Service() {
         }
 
         return fallbackTitle.take(MAX_SAMSUNG_DRAWER_TITLE_LENGTH)
+    }
+
+    private fun liveOperatorsTitleLabel(operators: List<String>): String {
+        return when (operators.size) {
+            0 -> ""
+            1 -> liveOperatorName(operators.first())
+            2 -> operators.joinToString(" / ") { op ->
+                liveOperatorName(op).replace(" Telecom", "", ignoreCase = true)
+            }
+            else -> getString(R.string.live_tracking_multiple_operators, operators.size)
+        }
     }
 
     private fun liveOperatorName(operator: String): String {
@@ -1447,8 +1522,77 @@ class LiveTrackingService : Service() {
         }
     }
 
+    private fun operatorsLogoIcon(operators: List<String>): Icon? {
+        return operatorsLogoBitmap(operators)?.let { bitmap ->
+            IconCompat.createWithBitmap(bitmap).toIcon(this)
+        }
+    }
+
     private fun operatorLogoBitmap(operator: String): Bitmap? {
         return OperatorLogos.drawableRes(operator)?.let(::roundedDrawableBitmap)
+    }
+
+    private fun operatorsLogoBitmap(operators: List<String>): Bitmap? {
+        val distinct = operators.distinct()
+        if (distinct.size <= 1) {
+            return distinct.firstOrNull()?.let(::operatorLogoBitmap)
+        }
+
+        val entries = distinct
+            .mapNotNull { op -> OperatorLogos.drawableRes(op)?.let { resId -> op to resId } }
+            .take(MAX_COMPOSITE_OPERATOR_LOGOS)
+        if (entries.isEmpty()) return null
+        if (entries.size == 1) return roundedDrawableBitmap(entries.first().second)
+
+        val size = liveSitePhotoIconSizePx()
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val half = size / 2
+        val gap = (resources.displayMetrics.density * COMPOSITE_LOGO_DIVIDER_DP).toInt().coerceAtLeast(2)
+        val halfGap = gap / 2
+
+        val rects = when (entries.size) {
+            2 -> listOf(
+                android.graphics.Rect(0, 0, half - halfGap, size),
+                android.graphics.Rect(half + (gap - halfGap), 0, size, size)
+            )
+            3 -> listOf(
+                android.graphics.Rect(0, 0, half - halfGap, half - halfGap),
+                android.graphics.Rect(half + (gap - halfGap), 0, size, half - halfGap),
+                android.graphics.Rect(0, half + (gap - halfGap), size, size)
+            )
+            else -> listOf(
+                android.graphics.Rect(0, 0, half - halfGap, half - halfGap),
+                android.graphics.Rect(half + (gap - halfGap), 0, size, half - halfGap),
+                android.graphics.Rect(0, half + (gap - halfGap), half - halfGap, size),
+                android.graphics.Rect(half + (gap - halfGap), half + (gap - halfGap), size, size)
+            )
+        }
+
+        val cellRadius = resources.displayMetrics.density * COMPOSITE_LOGO_CELL_CORNER_RADIUS_DP
+        val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val clipPath = Path()
+        entries.zip(rects).forEach { (entry, rect) ->
+            val (op, resId) = entry
+            val rectF = RectF(rect)
+            canvas.save()
+            clipPath.reset()
+            clipPath.addRoundRect(rectF, cellRadius, cellRadius, Path.Direction.CW)
+            canvas.clipPath(clipPath)
+            bgPaint.color = operatorColor(op)
+            canvas.drawRect(rectF, bgPaint)
+            val drawable = ContextCompat.getDrawable(this, resId)?.mutate()
+            if (drawable != null) {
+                val cellSize = min(rect.width(), rect.height())
+                val iconLeft = rect.left + (rect.width() - cellSize) / 2
+                val iconTop = rect.top + (rect.height() - cellSize) / 2
+                drawable.setBounds(iconLeft, iconTop, iconLeft + cellSize, iconTop + cellSize)
+                drawable.draw(canvas)
+            }
+            canvas.restore()
+        }
+
+        return bitmap
     }
 
     override fun onDestroy() {
@@ -1484,6 +1628,10 @@ class LiveTrackingService : Service() {
         private const val MIN_PROCESS_INTERVAL_MS = 30_000L
         private const val MIN_PROCESS_DISTANCE_METERS = 15f
         private const val MOVING_AWAY_DISTANCE_THRESHOLD_METERS = 5f
+        private const val COLOCATED_DISTANCE_TOLERANCE_METERS = 15f
+        private const val MAX_COMPOSITE_OPERATOR_LOGOS = 4
+        private const val COMPOSITE_LOGO_DIVIDER_DP = 2.5f
+        private const val COMPOSITE_LOGO_CELL_CORNER_RADIUS_DP = 6f
         private const val KM_PER_LATITUDE_DEGREE = 111.0
         private const val MAX_SAMSUNG_NOW_BAR_TEXT_LENGTH = 80
         private const val MAX_SAMSUNG_CHIP_TEXT_LENGTH = 24

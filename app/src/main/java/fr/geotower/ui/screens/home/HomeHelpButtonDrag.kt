@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Help
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -53,6 +54,15 @@ private const val BOTTOM_END = "bottom_end"
 
 internal val homeHelpCorners = listOf(TOP_START, TOP_END, BOTTOM_START, BOTTOM_END)
 
+/** Taille standard d'un FloatingActionButton Material 3, partagée avec les cibles du glissé. */
+private val HOME_HELP_FAB_SIZE = 56.dp
+
+/** Pas vertical entre deux boutons empilés dans un même coin (56.dp de bouton + 16.dp d'écart). */
+internal val HOME_HELP_STACK_STEP = 72.dp
+
+internal fun homeHelpStackOffset(slotIndex: Int): Dp =
+    HOME_HELP_STACK_STEP * slotIndex.coerceAtLeast(0)
+
 /**
  * Déplacement du bouton « Aides » par appui long, entre ses quatre coins.
  *
@@ -89,6 +99,7 @@ class HomeHelpDragState internal constructor() {
     private var onDropSlot: ((String, Int) -> Unit)? = null
     private var occupiedCountsProvider: () -> Map<String, Int> = { emptyMap() }
     private var ownCornerProvider: () -> String = { "" }
+    private var allowedCorners: List<String> = homeHelpCorners
 
     internal fun update(
         isRtl: Boolean,
@@ -96,7 +107,8 @@ class HomeHelpDragState internal constructor() {
         onDrop: (String) -> Unit,
         onDropSlot: ((String, Int) -> Unit)? = null,
         occupiedCountsProvider: () -> Map<String, Int> = { emptyMap() },
-        ownCornerProvider: () -> String = { "" }
+        ownCornerProvider: () -> String = { "" },
+        allowedCorners: List<String> = homeHelpCorners
     ) {
         this.isRtl = isRtl
         this.haptic = haptic
@@ -104,6 +116,7 @@ class HomeHelpDragState internal constructor() {
         this.onDropSlot = onDropSlot
         this.occupiedCountsProvider = occupiedCountsProvider
         this.ownCornerProvider = ownCornerProvider
+        this.allowedCorners = allowedCorners
     }
 
     internal fun onContentPositioned(coordinates: LayoutCoordinates) {
@@ -179,14 +192,16 @@ class HomeHelpDragState internal constructor() {
     private fun cornerFor(point: Offset): String? {
         if (contentBounds.isEmpty || !contentBounds.contains(point)) return null
         val onLeft = point.x < contentBounds.center.x
-        val onTop = point.y < contentBounds.center.y
+        val hasBottom = allowedCorners.any { it.startsWith("bottom") }
+        val onTop = if (hasBottom) point.y < contentBounds.center.y else true
         val atStart = if (isRtl) !onLeft else onLeft
-        return when {
+        val candidate = when {
             onTop && atStart -> TOP_START
             onTop -> TOP_END
             atStart -> BOTTOM_START
             else -> BOTTOM_END
         }
+        return candidate.takeIf { it in allowedCorners }
     }
 }
 
@@ -194,13 +209,14 @@ class HomeHelpDragState internal constructor() {
 fun rememberHomeHelpDragState(
     occupiedCountsProvider: () -> Map<String, Int> = { emptyMap() },
     ownCornerProvider: () -> String = { "" },
+    allowedCorners: List<String> = homeHelpCorners,
     onDropSlot: ((String, Int) -> Unit)? = null,
     onDrop: (String) -> Unit = {}
 ): HomeHelpDragState {
     val haptic = LocalHapticFeedback.current
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     return remember { HomeHelpDragState() }.also { state ->
-        state.update(isRtl, haptic, onDrop, onDropSlot, occupiedCountsProvider, ownCornerProvider)
+        state.update(isRtl, haptic, onDrop, onDropSlot, occupiedCountsProvider, ownCornerProvider, allowedCorners)
     }
 }
 
@@ -288,6 +304,7 @@ fun BoxScope.HomeHelpCornerTargets(
     occupiedCorner: String? = null,
     occupiedCornerCounts: Map<String, Int> = emptyMap(),
     ownCornerAtBottomWhenDragging: String? = null,
+    corners: List<String> = homeHelpCorners,
     bottomInset: Dp = 0.dp
 ) {
     val sizing = LocalGeoTowerUiStyle.current.sizing
@@ -298,14 +315,14 @@ fun BoxScope.HomeHelpCornerTargets(
     val activeColor = MaterialTheme.colorScheme.primary
     val activeContainer = MaterialTheme.colorScheme.primaryContainer
 
-    homeHelpCorners.forEach { corner ->
+    corners.forEach { corner ->
         val occupiedCount = occupiedCornerCounts[corner] ?: if (occupiedCorner == corner) 1 else 0
         val slotCount = (occupiedCount + 1).coerceAtLeast(1)
 
         for (slotIndex in 0 until slotCount) {
             val hovered = state.hoveredCorner == corner && state.hoveredSlotIndex == slotIndex
-            val scale by animateFloatAsState(if (hovered) 1.15f else 1f, label = "helpTarget_${corner}_$slotIndex")
-            val stackOffset = sizing.component(72.dp) * slotIndex
+            val stackOffset = homeHelpStackOffset(slotIndex)
+            val targetShape = FloatingActionButtonDefaults.shape
 
             Box(
                 modifier = Modifier
@@ -317,18 +334,16 @@ fun BoxScope.HomeHelpCornerTargets(
                     )
                     .graphicsLayer {
                         alpha = visibility
-                        scaleX = scale
-                        scaleY = scale
                     }
-                    .size(sizing.component(56.dp))
+                    .size(HOME_HELP_FAB_SIZE)
                     .background(
                         color = if (hovered) activeContainer else restingColor.copy(alpha = 0.10f),
-                        shape = CircleShape
+                        shape = targetShape
                     )
                     .border(
                         width = if (hovered) 2.dp else 1.dp,
                         color = if (hovered) activeColor else restingColor.copy(alpha = 0.35f),
-                        shape = CircleShape
+                        shape = targetShape
                     ),
                 contentAlignment = Alignment.Center
             ) {
@@ -336,7 +351,7 @@ fun BoxScope.HomeHelpCornerTargets(
                     imageVector = icon,
                     contentDescription = null,
                     tint = if (hovered) activeColor else restingColor.copy(alpha = 0.45f),
-                    modifier = Modifier.size(sizing.component(24.dp))
+                    modifier = Modifier.size(24.dp)
                 )
             }
         }

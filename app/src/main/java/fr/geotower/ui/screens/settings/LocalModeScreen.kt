@@ -64,7 +64,7 @@ fun LocalModeScreen(
 
     Scaffold(
         containerColor = uiStyle.backgroundColor,
-        contentWindowInsets = if (isSplitScreen) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             GeoTowerBackTopBar(
                 title = stringResource(R.string.local_mode_settings_title),
@@ -81,7 +81,15 @@ fun LocalModeScreen(
                 // du hublot, pas le contenu défilé (voir geoTowerFadingEdge).
                 .geoTowerFadingEdge(scrollState, fadeHeight = sizing.component(72.dp))
                 .verticalScroll(scrollState)
-                .padding(sizing.spacing(16.dp)),
+                .padding(
+                    start = sizing.spacing(16.dp),
+                    top = sizing.spacing(16.dp),
+                    end = sizing.spacing(16.dp),
+                    bottom = fr.geotower.ui.components.geoTowerBottomContentPadding(
+                        defaultBottomPadding = sizing.spacing(16.dp),
+                        bottomBarExtraPadding = sizing.spacing(16.dp)
+                    )
+                ),
             verticalArrangement = Arrangement.spacedBy(sizing.spacing(12.dp)),
         ) {
             // Cette page ne porte QUE le choix du cran. Les réglages qu'un cran déclenche vivent

@@ -681,6 +681,7 @@ fun StatisticsScreen(
 
     Scaffold(
         containerColor = mainBgColor,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             GeoTowerBackTopBar(
                 title = stringResource(R.string.appstrings_stats_title),
@@ -882,8 +883,10 @@ fun StatisticsScreen(
                 }
 
                 item(key = "bottom_space") {
-                    val bottomSpace = (if (AppConfig.isBottomNavRootTab("stats")) sizing.component(96.dp) else sizing.spacing(32.dp)) +
-                        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                    val bottomSpace = fr.geotower.ui.components.geoTowerBottomContentPadding(
+                        defaultBottomPadding = sizing.spacing(32.dp),
+                        bottomBarExtraPadding = sizing.spacing(24.dp)
+                    )
                     Spacer(modifier = Modifier.height(bottomSpace))
                 }
             }
@@ -967,6 +970,7 @@ fun FrequencyStatsDetailScreen(
 
     Scaffold(
         containerColor = mainBgColor,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             GeoTowerBackTopBar(
                 title = frequencyDetailTitle(normalizedTech),

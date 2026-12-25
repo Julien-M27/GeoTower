@@ -320,14 +320,12 @@ fun PhotoReportsScreen(
                         onSelectionChange = { selectedIds = it }
                     )
                     .verticalScroll(scrollState)
-                    .navigationBarsPadding()
                     .padding(horizontal = sizing.spacing(16.dp))
-                    .then(
-                        if (isSelectionMode) {
-                            Modifier.padding(bottom = sizing.spacing(76.dp))
-                        } else {
-                            Modifier
-                        }
+                    .padding(
+                        bottom = fr.geotower.ui.components.geoTowerBottomContentPadding(
+                            defaultBottomPadding = 0.dp,
+                            bottomBarExtraPadding = 0.dp
+                        ) + if (isSelectionMode) sizing.spacing(76.dp) else 0.dp
                     ),
                 verticalArrangement = Arrangement.spacedBy(sizing.spacing(12.dp))
             ) {
@@ -427,7 +425,9 @@ fun PhotoReportsScreen(
                 }
             }
 
-            PageScrollEdgeButtons(PageScrollPrefs.PHOTO_REPORTS, scrollState)
+            if (!isSelectionMode) {
+                PageScrollEdgeButtons(PageScrollPrefs.PHOTO_REPORTS, scrollState)
+            }
 
             if (isSelectionMode) {
                 Box(
@@ -436,8 +436,10 @@ fun PhotoReportsScreen(
                         .padding(
                             start = sizing.spacing(16.dp),
                             end = sizing.spacing(16.dp),
-                            bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() +
-                                sizing.spacing(16.dp)
+                            bottom = fr.geotower.ui.components.geoTowerBottomContentPadding(
+                                defaultBottomPadding = sizing.spacing(16.dp),
+                                bottomBarExtraPadding = sizing.spacing(16.dp)
+                            )
                         ),
                     contentAlignment = Alignment.Center
                 ) {

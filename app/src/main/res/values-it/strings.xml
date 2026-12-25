@@ -185,6 +185,17 @@
     <string name="onboarding_display_mode_menu_desc">Le altre pagine restano a portata di mano, in un menu che si tira dal bordo dello schermo.</string>
     <string name="onboarding_display_mode_reversible_title">Non si perde nulla</string>
     <string name="onboarding_display_mode_reversible_desc">Tornare alla modalità completa ripristina tutte le pagine e conserva le tue impostazioni.</string>
+    <string name="onboarding_nav_mode_title">Come vuoi navigare?</string>
+    <string name="onboarding_nav_mode_desc">Scegli l\'organizzazione principale dell\'app. Potrai cambiarla in qualsiasi momento nelle impostazioni.</string>
+    <string name="onboarding_nav_mode_standard_tagline">Menu iniziale completo</string>
+    <string name="onboarding_nav_mode_bottom_bar_tagline">Schede in basso</string>
+    <string name="onboarding_nav_mode_side_bar_tagline">Schede laterali</string>
+    <string name="onboarding_nav_mode_details_title">Cosa fa ciascuna modalità</string>
+    <string name="onboarding_nav_mode_standard_detail">Apre GeoTower sulla schermata iniziale con scorciatoie verso tutte le sezioni (Mappa, Nelle vicinanze, Viaggi, Statistiche, Impostazioni…).</string>
+    <string name="onboarding_nav_mode_bar_detail">Mostra una barra permanente per passare subito da una sezione all\'altra (%1$s). Le schede sono personalizzabili nelle impostazioni.</string>
+    <string name="onboarding_nav_mode_simple_mode_note">La modalità semplificata usa la mappa con un menu laterale. Scegliere la barra di navigazione riattiva automaticamente la modalità completa.</string>
+    <string name="onboarding_nav_mode_reversible_title">Modificabile in qualsiasi momento</string>
+    <string name="onboarding_nav_mode_reversible_desc">Puoi cambiare modalità di navigazione e riordinare le schede in qualsiasi momento dalle impostazioni.</string>
     <string name="onboarding_local_mode_desc">Dove preparare i dati di GeoTower: sul suo server o sul tuo dispositivo?</string>
     <string name="onboarding_local_mode_hint">Nel dubbio, lascia «Server»: nulla da configurare, il passaggio successivo scarica il database.</string>
     <string name="appearance_theme_system">Sistema</string>
@@ -461,6 +472,7 @@
     <string name="live_tracking_no_antenna_found_nearest">Nessuna antenna trovata nelle vicinanze.</string>
     <string name="live_tracking_antenna_distance">Antenna %1$s: %2$s</string>
     <string name="live_tracking_drawer_primary">%1$s • %2$s</string>
+    <string name="live_tracking_multiple_operators">%1$d Operatori</string>
     <string-array name="live_cardinal_directions">
         <item>N</item><item>NE</item><item>E</item><item>SE</item><item>S</item><item>SO</item><item>O</item><item>NO</item>
     </string-array>
@@ -3249,6 +3261,8 @@
     <string name="settings_bottom_nav_opacity_opaque">Opaco (100%)</string>
     <string name="settings_nav_rail_side_title">Posizione della barra laterale</string>
     <string name="settings_nav_rail_side_desc">Scegli su quale lato mostrare la barra di navigazione verticale sugli schermi grandi</string>
+    <string name="settings_bottom_nav_liquid_glass_title">Stile Liquid Glass</string>
+    <string name="settings_bottom_nav_liquid_glass_desc">Effetto vetro traslucido con riflessi speculari per la barra flottante e la barra laterale One UI</string>
     <string name="settings_nav_rail_side_left">Sinistra</string>
     <string name="settings_nav_rail_side_right">Destra</string>
 
@@ -3860,4 +3874,6 @@
     <string name="appstrings_release_v224_coverage_and_minimap">Copertura teorica più affidabile (rilevamento offline ed evita calcoli duplicati) e ricentraggio più stabile della minimappa</string>
     <string name="appstrings_release_v224_onboarding_and_live_db">Avviso se si continua il primo avvio senza database locale e frequenza configurabile dell\'avviso per il database online</string>
     <string name="appstrings_release_v225_car_driving_safety">Android Auto: nasconde automaticamente il pulsante «Sul telefono» durante la guida e su Android Automotive OS</string>
+    <string name="appstrings_release_v226_liquid_glass_and_nav">Stile Liquid Glass opzionale per la barra flottante e la barra laterale One UI e riorganizzazione più fluida di menu e schede</string>
+    <string name="appstrings_release_v226_live_tracking_and_onboarding">Visualizzazione multi-operatore migliorata nel monitoraggio live e nuovo passaggio per scegliere la modalità di navigazione al primo avvio</string>
 </resources>

@@ -10,6 +10,7 @@ internal data class LiveTrackingNotificationState(
     val userLoc: Location? = null,
     val antLoc: LocalisationEntity? = null,
     val operator: String,
+    val operators: List<String> = listOf(operator),
     val progress: Int = 0,
     val address: String = "",
     val sitePhotoBitmap: Bitmap? = null,

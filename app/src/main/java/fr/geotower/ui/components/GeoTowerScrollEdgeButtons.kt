@@ -49,12 +49,13 @@ private val DefaultBottomPadding = 24.dp
 
 @Composable
 private fun defaultScrollEdgeBottomPadding(): Dp {
+    val sizing = LocalGeoTowerUiSizing.current
     val bottomBarPadding = LocalGeoTowerBottomBarPadding.current
     val systemNavBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     return if (bottomBarPadding > 0.dp) {
-        maxOf(bottomBarPadding, systemNavBarPadding) + 16.dp
+        maxOf(bottomBarPadding, systemNavBarPadding) + sizing.spacing(16.dp)
     } else {
-        DefaultBottomPadding
+        systemNavBarPadding + sizing.spacing(DefaultBottomPadding)
     }
 }
 

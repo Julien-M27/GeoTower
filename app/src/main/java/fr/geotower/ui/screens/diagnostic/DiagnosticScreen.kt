@@ -331,7 +331,7 @@ fun DiagnosticScreen(
 
     Scaffold(
         containerColor = uiStyle.backgroundColor,
-        contentWindowInsets = if (isSplitScreen) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             GeoTowerBackTopBar(
                 title = stringResource(R.string.appstrings_diagnostic_title),

@@ -412,7 +412,8 @@ fun ChangesMapScreen(
                     effectiveZoom = effectiveZoom,
                     isSatellite = ignStyle == 2 || changesStyleUri.contains("dark"),
                     primaryColorArgb = primaryColorArgb,
-                    useTextureMode = isSplitScreen,
+                    useTextureMode = isSplitScreen ||
+                        fr.geotower.ui.components.isLiveLiquidGlassActive(useOneUi = LocalGeoTowerUiStyle.current.useOneUi),
                     onMapReady = { mapLibreMapRef = it },
                     onUserLocationChanged = { mapLibreUserLocation = it },
                     onCameraChanged = { lat, lon, osmZoom ->
@@ -781,12 +782,14 @@ fun ChangesMapScreen(
                 )
             }
 
+            val navRailStartPadding = fr.geotower.ui.components.LocalGeoTowerNavRailStartPadding.current
+            val navRailEndPadding = fr.geotower.ui.components.LocalGeoTowerNavRailEndPadding.current
             // Boutons flottants de contrôle de la carte (Zoom en HAUT, Localisation en BAS) identiques à la carte principale
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(
-                        end = sizing.spacing(16.dp),
+                        end = sizing.spacing(16.dp) + navRailEndPadding,
                         bottom = fr.geotower.ui.components.geoTowerBottomContentPadding(
                             defaultBottomPadding = sizing.spacing(24.dp),
                             bottomBarExtraPadding = sizing.spacing(12.dp)
@@ -962,7 +965,7 @@ fun ChangesMapScreen(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .padding(
-                        start = sizing.spacing(16.dp),
+                        start = sizing.spacing(16.dp) + navRailStartPadding,
                         bottom = fr.geotower.ui.components.geoTowerBottomContentPadding(
                             defaultBottomPadding = sizing.spacing(16.dp),
                             bottomBarExtraPadding = sizing.spacing(12.dp)

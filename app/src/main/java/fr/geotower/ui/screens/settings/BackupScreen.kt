@@ -289,7 +289,14 @@ fun BackupScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(sizing.spacing(24.dp)))
+            Spacer(
+                modifier = Modifier.height(
+                    fr.geotower.ui.components.geoTowerBottomContentPadding(
+                        defaultBottomPadding = sizing.spacing(24.dp),
+                        bottomBarExtraPadding = sizing.spacing(24.dp)
+                    )
+                )
+            )
         }
     }
 

@@ -219,6 +219,17 @@
     <string name="onboarding_display_mode_menu_desc">Les autres pages restent à portée, dans un menu que l\'on tire depuis le bord de l\'écran.</string>
     <string name="onboarding_display_mode_reversible_title">Rien n\'est perdu</string>
     <string name="onboarding_display_mode_reversible_desc">Repasser en mode complet rétablit toutes les pages et conserve vos réglages.</string>
+    <string name="onboarding_nav_mode_title">Comment voulez-vous naviguer ?</string>
+    <string name="onboarding_nav_mode_desc">Choisissez l\'organisation principale de l\'application. Vous pourrez en changer à tout moment dans les réglages.</string>
+    <string name="onboarding_nav_mode_standard_tagline">Menu d\'accueil complet</string>
+    <string name="onboarding_nav_mode_bottom_bar_tagline">Onglets en bas de l\'écran</string>
+    <string name="onboarding_nav_mode_side_bar_tagline">Onglets sur le côté</string>
+    <string name="onboarding_nav_mode_details_title">Ce que fait chaque mode</string>
+    <string name="onboarding_nav_mode_standard_detail">Ouvre GeoTower sur l\'écran d\'accueil avec des raccourcis vers toutes les rubriques (Carte, À proximité, Trajets, Statistiques, Réglages…).</string>
+    <string name="onboarding_nav_mode_bar_detail">Affiche une barre permanente pour passer instantanément d\'une rubrique à l\'autre (%1$s). Les onglets sont personnalisables dans les réglages.</string>
+    <string name="onboarding_nav_mode_simple_mode_note">Le mode simplifié utilise la carte avec un menu latéral. Choisir la barre de navigation réactive automatiquement le mode complet.</string>
+    <string name="onboarding_nav_mode_reversible_title">Modifiable à tout moment</string>
+    <string name="onboarding_nav_mode_reversible_desc">Vous pouvez changer de mode de navigation et réorganiser les onglets à tout moment depuis les réglages.</string>
     <string name="onboarding_local_mode_desc">Où préparer les données de GeoTower : sur son serveur, ou sur votre appareil ?</string>
     <string name="onboarding_local_mode_hint">Dans le doute, gardez « Serveur » : rien à régler, l\'étape suivante télécharge la base.</string>
     <string name="appearance_theme_system">Système</string>
@@ -495,6 +506,7 @@
     <string name="live_tracking_no_antenna_found_nearest">Aucune antenne trouvée à proximité.</string>
     <string name="live_tracking_antenna_distance">Antenne %1$s : %2$s</string>
     <string name="live_tracking_drawer_primary">%1$s • %2$s</string>
+    <string name="live_tracking_multiple_operators">%1$d Opérateurs</string>
     <string-array name="live_cardinal_directions">
         <item>N</item><item>NE</item><item>E</item><item>SE</item><item>S</item><item>SO</item><item>O</item><item>NO</item>
     </string-array>
@@ -3251,6 +3263,8 @@
     <string name="settings_bottom_nav_opacity_opaque">Opaque (100%)</string>
     <string name="settings_nav_rail_side_title">Côté de la barre latérale</string>
     <string name="settings_nav_rail_side_desc">Choisir de quel côté afficher la barre de navigation verticale sur grand écran</string>
+    <string name="settings_bottom_nav_liquid_glass_title">Style Liquid Glass</string>
+    <string name="settings_bottom_nav_liquid_glass_desc">Aspect verre translucide avec reflets spéculaires pour la barre flottante et le rail One UI</string>
     <string name="settings_nav_rail_side_left">Gauche</string>
     <string name="settings_nav_rail_side_right">Droite</string>
 
@@ -3862,4 +3876,6 @@
     <string name="appstrings_release_v224_coverage_and_minimap">Couverture théorique plus fiable (détection hors ligne et des calculs déjà effectués) et recentrage plus stable de la mini-carte</string>
     <string name="appstrings_release_v224_onboarding_and_live_db">Avertissement sans base locale au premier démarrage et fréquence configurable de l\'alerte d\'utilisation de la base en ligne</string>
     <string name="appstrings_release_v225_car_driving_safety">Android Auto : masquage automatique du bouton « Sur le tel » en conduite et sur Android Automotive OS</string>
+    <string name="appstrings_release_v226_liquid_glass_and_nav">Style Liquid Glass optionnel pour la barre flottante et le rail latéral One UI, et réorganisation plus fluide des menus et onglets</string>
+    <string name="appstrings_release_v226_live_tracking_and_onboarding">Affichage multi-opérateurs amélioré dans le suivi live et nouvelle étape de choix du mode de navigation au premier démarrage</string>
 </resources>

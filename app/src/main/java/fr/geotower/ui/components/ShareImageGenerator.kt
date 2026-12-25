@@ -820,36 +820,31 @@ fun RadioShareMenu(
                         shareOrder.forEach { blockId ->
                             val block = availableBlocks.firstOrNull { it.id == blockId } ?: return@forEach
                             key(blockId) {
-                                val isDragged = reorderState.isDragged(blockId)
-                                val dragModifier = reorderState.dragModifier(blockId)
-                                val dragOffset = reorderState.offsetFor(blockId)
-
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(itemHeight)
-                                        .zIndex(if (isDragged) 10f else 0f)
-                                        .graphicsLayer { translationY = if (isDragged) dragOffset else 0f; scaleX = if (isDragged) 1.02f else 1f; scaleY = if (isDragged) 1.02f else 1f; shadowElevation = if (isDragged) sizing.component(8.dp).toPx() else 0f }
-                                        .background(if (isDragged) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent, RoundedCornerShape(sizing.component(8.dp)))
-                                        .then(dragModifier)
-                                        .padding(start = sizing.spacing(8.dp))
-                                ) {
-                                    Icon(Icons.Default.DragHandle, contentDescription = txtMove, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(sizing.component(20.dp)))
-                                    Spacer(modifier = Modifier.width(sizing.spacing(12.dp)))
-                                    Text(block.label, modifier = Modifier.weight(1f), style = sizing.textStyle(MaterialTheme.typography.bodyLarge), color = MaterialTheme.colorScheme.onSurface)
-                                    GeoTowerSwitch(
-                                        checked = block.id in selectedBlockIds,
-                                        onCheckedChange = { checked ->
-                                            selectedBlockIds = if (checked) {
-                                                selectedBlockIds + block.id
-                                            } else {
-                                                selectedBlockIds - block.id
-                                            }
-                                        },
-                                        modifier = Modifier.scale(if (useOneUi) 0.85f else 0.8f),
-                                        useOneUi = useOneUi
-                                    )
+                                ReorderableItemSlot(state = reorderState, item = blockId) { isDragged ->
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(itemHeight)
+                                            .background(if (isDragged) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent, RoundedCornerShape(sizing.component(8.dp)))
+                                            .padding(start = sizing.spacing(8.dp))
+                                    ) {
+                                        Icon(Icons.Default.DragHandle, contentDescription = txtMove, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(sizing.component(20.dp)))
+                                        Spacer(modifier = Modifier.width(sizing.spacing(12.dp)))
+                                        Text(block.label, modifier = Modifier.weight(1f), style = sizing.textStyle(MaterialTheme.typography.bodyLarge), color = MaterialTheme.colorScheme.onSurface)
+                                        GeoTowerSwitch(
+                                            checked = block.id in selectedBlockIds,
+                                            onCheckedChange = { checked ->
+                                                selectedBlockIds = if (checked) {
+                                                    selectedBlockIds + block.id
+                                                } else {
+                                                    selectedBlockIds - block.id
+                                                }
+                                            },
+                                            modifier = Modifier.scale(if (useOneUi) 0.85f else 0.8f),
+                                            useOneUi = useOneUi
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -6394,10 +6389,6 @@ fun AntennaShareMenu(
                 Column(verticalArrangement = Arrangement.spacedBy(sizing.spacing(0.dp))) {
                     shareOrder.forEach { blockId ->
                         key(blockId) {
-                            val isDragged = reorderState.isDragged(blockId)
-                            val dragModifier = reorderState.dragModifier(blockId)
-                            val dragOffset = reorderState.offsetFor(blockId)
-
                             // Dans AntennaShareMenu -> showSelectionSheet -> shareOrder.forEach
                             val (label, checked, onChecked) = when (blockId) {
                                 // ✅ ON SUPPRIME prefs.edit() : les changements restent locaux au menu
@@ -6417,26 +6408,25 @@ fun AntennaShareMenu(
 
                             if (label.toString().isNotEmpty()) {
                                 @Suppress("UNCHECKED_CAST") val safeOnChecked = onChecked as (Boolean) -> Unit
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(itemHeight)
-                                        .zIndex(if (isDragged) 10f else 0f)
-                                        .graphicsLayer { translationY = if (isDragged) dragOffset else 0f; scaleX = if (isDragged) 1.02f else 1f; scaleY = if (isDragged) 1.02f else 1f; shadowElevation = if (isDragged) sizing.component(8.dp).toPx() else 0f }
-                                        .background(if (isDragged) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent, RoundedCornerShape(sizing.component(8.dp)))
-                                        .then(dragModifier)
-                                        .padding(start = sizing.spacing(8.dp))
-                                ) {
-                                    Icon(Icons.Default.DragHandle, contentDescription = txtMove, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(sizing.component(20.dp)))
-                                    Spacer(modifier = Modifier.width(sizing.spacing(12.dp)))
-                                    Text(label.toString(), modifier = Modifier.weight(1f), style = sizing.textStyle(MaterialTheme.typography.bodyLarge))
-                                    GeoTowerSwitch(
-                                        checked = checked as Boolean,
-                                        onCheckedChange = safeOnChecked,
-                                        modifier = Modifier.scale(if (useOneUi) 0.85f else 0.8f),
-                                        useOneUi = useOneUi
-                                    )
+                                ReorderableItemSlot(state = reorderState, item = blockId) { isDragged ->
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(itemHeight)
+                                            .background(if (isDragged) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent, RoundedCornerShape(sizing.component(8.dp)))
+                                            .padding(start = sizing.spacing(8.dp))
+                                    ) {
+                                        Icon(Icons.Default.DragHandle, contentDescription = txtMove, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(sizing.component(20.dp)))
+                                        Spacer(modifier = Modifier.width(sizing.spacing(12.dp)))
+                                        Text(label.toString(), modifier = Modifier.weight(1f), style = sizing.textStyle(MaterialTheme.typography.bodyLarge))
+                                        GeoTowerSwitch(
+                                            checked = checked as Boolean,
+                                            onCheckedChange = safeOnChecked,
+                                            modifier = Modifier.scale(if (useOneUi) 0.85f else 0.8f),
+                                            useOneUi = useOneUi
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -6826,10 +6816,6 @@ fun SupportShareMenu(
                 Column(verticalArrangement = Arrangement.spacedBy(sizing.spacing(0.dp))) {
                     shareOrder.forEach { blockId ->
                         key(blockId) {
-                            val isDragged = reorderState.isDragged(blockId)
-                            val dragModifier = reorderState.dragModifier(blockId)
-                            val dragOffset = reorderState.offsetFor(blockId)
-
                             // Dans SupportShareMenu -> showSelectionSheet -> shareOrder.forEach
                             val (label, checked, onChecked) = when (blockId) {
                                 "map" -> Triple(stringResource(R.string.appstrings_share_map_option), incMap, { it: Boolean -> incMap = it })
@@ -6842,26 +6828,25 @@ fun SupportShareMenu(
 
                             if (label.toString().isNotEmpty()) {
                                 @Suppress("UNCHECKED_CAST") val safeOnChecked = onChecked as (Boolean) -> Unit
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(itemHeight)
-                                        .zIndex(if (isDragged) 10f else 0f)
-                                        .graphicsLayer { translationY = if (isDragged) dragOffset else 0f; scaleX = if (isDragged) 1.02f else 1f; scaleY = if (isDragged) 1.02f else 1f; shadowElevation = if (isDragged) sizing.component(8.dp).toPx() else 0f }
-                                        .background(if (isDragged) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent, RoundedCornerShape(sizing.component(8.dp)))
-                                        .then(dragModifier)
-                                        .padding(start = sizing.spacing(8.dp))
-                                ) {
-                                    Icon(Icons.Default.DragHandle, contentDescription = txtMove, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(sizing.component(20.dp)))
-                                    Spacer(modifier = Modifier.width(sizing.spacing(12.dp)))
-                                    Text(label.toString(), modifier = Modifier.weight(1f), style = sizing.textStyle(MaterialTheme.typography.bodyLarge))
-                                    GeoTowerSwitch(
-                                        checked = checked as Boolean,
-                                        onCheckedChange = safeOnChecked,
-                                        modifier = Modifier.scale(if (useOneUi) 0.85f else 0.8f),
-                                        useOneUi = useOneUi
-                                    )
+                                ReorderableItemSlot(state = reorderState, item = blockId) { isDragged ->
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(itemHeight)
+                                            .background(if (isDragged) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent, RoundedCornerShape(sizing.component(8.dp)))
+                                            .padding(start = sizing.spacing(8.dp))
+                                    ) {
+                                        Icon(Icons.Default.DragHandle, contentDescription = txtMove, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(sizing.component(20.dp)))
+                                        Spacer(modifier = Modifier.width(sizing.spacing(12.dp)))
+                                        Text(label.toString(), modifier = Modifier.weight(1f), style = sizing.textStyle(MaterialTheme.typography.bodyLarge))
+                                        GeoTowerSwitch(
+                                            checked = checked as Boolean,
+                                            onCheckedChange = safeOnChecked,
+                                            modifier = Modifier.scale(if (useOneUi) 0.85f else 0.8f),
+                                            useOneUi = useOneUi
+                                        )
+                                    }
                                 }
                             }
                         }

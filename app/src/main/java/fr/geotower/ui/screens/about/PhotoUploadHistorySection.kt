@@ -435,7 +435,9 @@ fun PhotoUploadHistoryScreen(
                     }
                 }
 
-                PageScrollEdgeButtons(PageScrollPrefs.PHOTO_UPLOAD_HISTORY, listState)
+                if (!isSelectionMode) {
+                    PageScrollEdgeButtons(PageScrollPrefs.PHOTO_UPLOAD_HISTORY, listState)
+                }
 
                 if (isSelectionMode) {
                     Box(

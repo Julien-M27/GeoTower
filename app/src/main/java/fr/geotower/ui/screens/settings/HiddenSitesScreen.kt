@@ -223,10 +223,14 @@ fun HiddenSitesScreen(
                     .geoTowerFadingEdge(scrollState, fadeHeight = sizing.component(72.dp))
                     .pageScrollbar(PageScrollPrefs.HIDDEN_SITES, scrollState)
                     .verticalScroll(scrollState)
-                    .navigationBarsPadding()
                     .padding(
-                        horizontal = sizing.spacing(16.dp),
-                        vertical = sizing.spacing(8.dp)
+                        start = sizing.spacing(16.dp),
+                        end = sizing.spacing(16.dp),
+                        top = sizing.spacing(8.dp),
+                        bottom = fr.geotower.ui.components.geoTowerBottomContentPadding(
+                            defaultBottomPadding = sizing.spacing(8.dp),
+                            bottomBarExtraPadding = sizing.spacing(16.dp)
+                        )
                     ),
                 verticalArrangement = Arrangement.spacedBy(sizing.spacing(12.dp))
             ) {

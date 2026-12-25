@@ -4,12 +4,12 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -40,7 +39,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -158,7 +156,14 @@ private fun OneUiFloatingNavRail(
     val haptic = LocalHapticFeedback.current
 
     val opacity = AppConfig.floatingUiOpacityProgress
+    val useLiquidGlass = AppConfig.bottomNavLiquidGlass.value
+    val backdrop = LocalLiquidGlassBackdrop.current
+    val hasLiveBackdrop = useLiquidGlass && backdrop != null && backdrop.isRecordingEnabled && isLiveLiquidGlassSupported()
     val effectiveBarAlpha = AppConfig.floatingUiAlpha
+    val glassAlphaScale = 0.72f + 0.28f * opacity
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val blurRadiusPx = with(density) { sizing.component(12.dp).toPx() }
+
     val railContainerBg = when {
         isDark && isOled -> Color(0xFF201F23)
         isDark -> Color(0xFF28272C)
@@ -170,6 +175,17 @@ private fun OneUiFloatingNavRail(
     } else {
         Color(0xFFD6D8E2).copy(alpha = (0.60f + 0.40f * opacity).coerceAtMost(1f))
     }
+
+    val railContainerBrush = liquidGlassOuterBrush(
+        isDark = isDark,
+        isOled = isOled,
+        alphaScale = glassAlphaScale,
+        hasLiveBackdrop = hasLiveBackdrop
+    )
+    val railRimBrush = liquidGlassOuterRimBrush(isDark = isDark, alphaScale = glassAlphaScale)
+    val railSheenBrush = liquidGlassInnerSheenBrush(isDark = isDark)
+    val pillFillBrush = liquidGlassPillBrush(isDark = isDark, alphaScale = glassAlphaScale)
+    val pillRimBrush = liquidGlassPillRimBrush(isDark = isDark)
     val selectedContentColor = if (isDark) Color.White else Color(0xFF141416)
     val unselectedContentColor = if (isDark) Color(0xFFE2E2E8) else Color(0xFF28292E)
 
@@ -179,6 +195,7 @@ private fun OneUiFloatingNavRail(
     val targetRailHeight = itemHeight * tabs.size + uniformMargin * 2
 
     var dragPreviewTab by remember { mutableStateOf<BottomNavTab?>(null) }
+    var dragFraction by remember { mutableStateOf<Float?>(null) }
     var pendingTab by remember { mutableStateOf<BottomNavTab?>(null) }
     LaunchedEffect(activeTab) {
         if (pendingTab != null && activeTab == pendingTab) {
@@ -206,16 +223,53 @@ private fun OneUiFloatingNavRail(
             modifier = Modifier
                 .width(railWidth)
                 .height(targetRailHeight),
-            shape = RoundedCornerShape(railWidth / 2),
-            color = railContainerBg,
-            border = BorderStroke(1.dp, borderColor),
-            shadowElevation = sizing.component(4.dp * opacity),
-            tonalElevation = if (opacity < 1f) 0.dp else 4.dp
+            shape = if (useLiquidGlass) androidx.compose.ui.graphics.RectangleShape else RoundedCornerShape(railWidth / 2),
+            color = if (useLiquidGlass) Color.Transparent else railContainerBg,
+            border = if (useLiquidGlass) null else BorderStroke(1.dp, borderColor),
+            shadowElevation = if (useLiquidGlass) 0.dp else sizing.component(4.dp * opacity),
+            tonalElevation = if (useLiquidGlass || opacity < 1f) 0.dp else 4.dp
         ) {
-            BoxWithConstraints(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(uniformMargin)
+            val railShape = RoundedCornerShape(railWidth / 2)
+            Box(modifier = Modifier.fillMaxSize()) {
+                // Couche 1 : capsule de verre (clippée + ombre douce + flou/réfraction AGSL)
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .then(
+                            if (useLiquidGlass) {
+                                Modifier.graphicsLayer {
+                                    shadowElevation = sizing.component(10.dp * glassAlphaScale).toPx()
+                                    shape = railShape
+                                    clip = true
+                                }
+                            } else {
+                                Modifier.clip(railShape)
+                            }
+                        )
+                ) {
+                    if (hasLiveBackdrop) {
+                        LiquidGlassBackdropLayer(
+                            backdrop = backdrop,
+                            shape = railShape,
+                            blurRadiusPx = blurRadiusPx,
+                            modifier = Modifier.matchParentSize()
+                        )
+                    }
+                    if (useLiquidGlass) {
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .background(railContainerBrush)
+                                .background(railSheenBrush)
+                                .border(BorderStroke(1.dp, railRimBrush), railShape)
+                        )
+                    }
+                }
+                // Couche 2 (non clippée en mode Liquid Glass) : la goutte active peut déborder du rail
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(uniformMargin)
                     .verticalNavDraggable(
                         tabs = tabs,
                         activeTab = activeTab,
@@ -223,6 +277,7 @@ private fun OneUiFloatingNavRail(
                             if (tab != activeTab) {
                                 pendingTab = tab
                             }
+                            dragFraction = null
                             onNavigate(tab.route)
                             dragPreviewTab = null
                             onDragPreviewChange(null)
@@ -231,6 +286,9 @@ private fun OneUiFloatingNavRail(
                         onDragPreview = { tab ->
                             dragPreviewTab = tab
                             onDragPreviewChange(tab)
+                        },
+                        onDragFractionChange = { fraction ->
+                            dragFraction = fraction
                         }
                     )
             ) {
@@ -239,42 +297,54 @@ private fun OneUiFloatingNavRail(
                 val activeIndex = tabs.indexOf(displayTab)
 
                 if (activeIndex >= 0) {
-                    val targetOffset = tabHeight * activeIndex
-                    val animatedOffset by animateDpAsState(
-                        targetValue = targetOffset,
-                        animationSpec = if (PowerProfile.isEcoPlus) snap() else spring(
-                            dampingRatio = 0.85f,
-                            stiffness = Spring.StiffnessMediumLow
-                        ),
-                        label = "oneui_rail_slide"
-                    )
+                    val isEcoPlus = PowerProfile.isEcoPlus
+                    val pillIndex = remember { Animatable(activeIndex.toFloat()) }
+                    var isDragging by remember { mutableStateOf(false) }
 
-                    val pillScale = remember { Animatable(1f) }
-                    var previousIndex by remember { mutableIntStateOf(activeIndex) }
-                    var isInitialized by remember { mutableStateOf(false) }
+                    LaunchedEffect(activeIndex, dragFraction, isEcoPlus, useLiquidGlass) {
+                        val dragTarget = dragFraction
+                        if (dragTarget != null) {
+                            isDragging = true
+                            val clamped = dragTarget.coerceIn(0f, (tabCount - 1).coerceAtLeast(0).toFloat())
+                            pillIndex.snapTo(clamped)
+                        } else {
+                            val target = activeIndex.toFloat()
+                            if (isEcoPlus) {
+                                pillIndex.snapTo(target)
+                            } else {
+                                pillIndex.animateTo(
+                                    targetValue = target,
+                                    animationSpec = if (useLiquidGlass) {
+                                        // Physique liquide façon iOS 26 : léger dépassement et rebond de tension de surface
+                                        spring(
+                                            dampingRatio = if (isDragging) 0.64f else 0.58f,
+                                            stiffness = if (isDragging) 360f else 310f
+                                        )
+                                    } else {
+                                        spring(
+                                            dampingRatio = if (isDragging) 0.84f else 0.82f,
+                                            stiffness = if (isDragging) 480f else 380f
+                                        )
+                                    }
+                                )
+                            }
+                            isDragging = false
+                        }
+                    }
 
-                    LaunchedEffect(activeIndex) {
-                        if (!isInitialized) {
-                            isInitialized = true
-                            previousIndex = activeIndex
-                            return@LaunchedEffect
-                        }
-                        if (PowerProfile.isEcoPlus) {
-                            pillScale.snapTo(1f)
-                            previousIndex = activeIndex
-                            return@LaunchedEffect
-                        }
-                        if (activeIndex != previousIndex) {
-                            previousIndex = activeIndex
-                            pillScale.animateTo(
-                                targetValue = 0.84f,
-                                animationSpec = tween(durationMillis = 100, easing = FastOutSlowInEasing)
-                            )
-                            pillScale.animateTo(
-                                targetValue = 1f,
+                    val density = androidx.compose.ui.platform.LocalDensity.current
+                    val tabHeightPx = with(density) { tabHeight.toPx() }
+                    val dragMorph = remember { Animatable(0f) }
+                    LaunchedEffect(isDragging, useLiquidGlass, isEcoPlus) {
+                        val target = if (useLiquidGlass && !isEcoPlus && isDragging) 1f else 0f
+                        if (isEcoPlus) {
+                            dragMorph.snapTo(target)
+                        } else {
+                            dragMorph.animateTo(
+                                targetValue = target,
                                 animationSpec = spring(
-                                    dampingRatio = 0.72f,
-                                    stiffness = Spring.StiffnessMediumLow
+                                    dampingRatio = 0.56f,
+                                    stiffness = 380f
                                 )
                             )
                         }
@@ -282,15 +352,39 @@ private fun OneUiFloatingNavRail(
 
                     Box(
                         modifier = Modifier
-                            .offset(y = animatedOffset)
                             .fillMaxWidth()
                             .height(tabHeight)
                             .graphicsLayer {
-                                scaleX = pillScale.value
-                                scaleY = pillScale.value
+                                val velocity = pillIndex.velocity
+                                val normalizedSpeed = (kotlin.math.abs(velocity) / 10f).coerceIn(0f, 1.35f)
+                                if (useLiquidGlass) {
+                                    // Goutte Liquid Glass façon Apple iOS 26 : fort étirement fluide et rebond gélatineux
+                                    val lift = dragMorph.value
+                                    val stretch = if (isEcoPlus) 0f else normalizedSpeed * 0.34f
+                                    val bulge = if (isEcoPlus) 0f else normalizedSpeed * 0.16f
+                                    translationY = pillIndex.value * tabHeightPx
+                                    scaleX = 1f + bulge + lift * 0.34f
+                                    scaleY = 1f + stretch + lift * 0.24f
+                                    shadowElevation = (lift * 16.dp.toPx() + normalizedSpeed * 8.dp.toPx())
+                                    shape = CircleShape
+                                } else {
+                                    val stretch = if (isEcoPlus) 0f else normalizedSpeed.coerceAtMost(1f) * 0.06f
+                                    val squash = if (isEcoPlus) 0f else normalizedSpeed.coerceAtMost(1f) * 0.04f
+                                    translationY = pillIndex.value * tabHeightPx
+                                    scaleX = 1f - squash
+                                    scaleY = 1f + stretch
+                                }
                             }
                             .clip(CircleShape)
-                            .background(activeItemBgColor)
+                            .then(
+                                if (useLiquidGlass) {
+                                    Modifier
+                                        .background(pillFillBrush)
+                                        .border(BorderStroke(0.9.dp, pillRimBrush), CircleShape)
+                                } else {
+                                    Modifier.background(activeItemBgColor)
+                                }
+                            )
                     )
                 }
 
@@ -303,9 +397,9 @@ private fun OneUiFloatingNavRail(
                         val isSelected = displayTab == tab
                         val contentColor by animateColorAsState(
                             targetValue = if (isSelected) selectedContentColor else unselectedContentColor,
-                            animationSpec = if (PowerProfile.isEcoPlus) snap() else spring(
-                                dampingRatio = 0.85f,
-                                stiffness = Spring.StiffnessMediumLow
+                            animationSpec = if (PowerProfile.isEcoPlus) snap() else tween(
+                                durationMillis = 180,
+                                easing = FastOutSlowInEasing
                             ),
                             label = "oneui_rail_content"
                         )
@@ -320,6 +414,7 @@ private fun OneUiFloatingNavRail(
                         )
                     }
                 }
+            }
             }
         }
     }
@@ -342,6 +437,7 @@ private fun StandardNavRail(
     val indicatorHeight = sizing.component(28.dp)
 
     var dragPreviewTab by remember { mutableStateOf<BottomNavTab?>(null) }
+    var dragFraction by remember { mutableStateOf<Float?>(null) }
     var pendingTab by remember { mutableStateOf<BottomNavTab?>(null) }
     LaunchedEffect(activeTab) {
         if (pendingTab != null && activeTab == pendingTab) {
@@ -385,6 +481,7 @@ private fun StandardNavRail(
                                 if (tab != activeTab) {
                                     pendingTab = tab
                                 }
+                                dragFraction = null
                                 onNavigate(tab.route)
                                 dragPreviewTab = null
                                 onDragPreviewChange(null)
@@ -393,6 +490,9 @@ private fun StandardNavRail(
                             onDragPreview = { tab ->
                                 dragPreviewTab = tab
                                 onDragPreviewChange(tab)
+                            },
+                            onDragFractionChange = { fraction ->
+                                dragFraction = fraction
                             }
                         )
                 ) {
@@ -401,22 +501,50 @@ private fun StandardNavRail(
                     val activeIndex = tabs.indexOf(displayTab)
 
                     if (activeIndex >= 0) {
-                        val targetOffsetY = tabHeight * activeIndex + (tabHeight - indicatorHeight) / 2f
-                        val animatedOffsetY by animateDpAsState(
-                            targetValue = targetOffsetY,
-                            animationSpec = if (PowerProfile.isEcoPlus) snap() else spring(
-                                dampingRatio = 0.85f,
-                                stiffness = Spring.StiffnessMediumLow
-                            ),
-                            label = "standard_rail_slide"
-                        )
-                        val indicatorLeft = (maxWidth - indicatorWidth) / 2
+                        val isEcoPlus = PowerProfile.isEcoPlus
+                        val pillIndex = remember { Animatable(activeIndex.toFloat()) }
+                        var isDragging by remember { mutableStateOf(false) }
+
+                        LaunchedEffect(activeIndex, dragFraction, isEcoPlus) {
+                            val dragTarget = dragFraction
+                            if (dragTarget != null) {
+                                isDragging = true
+                                val clamped = dragTarget.coerceIn(0f, (tabCount - 1).coerceAtLeast(0).toFloat())
+                                pillIndex.snapTo(clamped)
+                            } else {
+                                val target = activeIndex.toFloat()
+                                if (isEcoPlus) {
+                                    pillIndex.snapTo(target)
+                                } else {
+                                    pillIndex.animateTo(
+                                        targetValue = target,
+                                        animationSpec = spring(
+                                            dampingRatio = if (isDragging) 0.84f else 0.82f,
+                                            stiffness = if (isDragging) 480f else 380f
+                                        )
+                                    )
+                                }
+                                isDragging = false
+                            }
+                        }
+
+                        val density = androidx.compose.ui.platform.LocalDensity.current
+                        val tabHeightPx = with(density) { tabHeight.toPx() }
+                        val indicatorTopOffsetPx = with(density) { ((tabHeight - indicatorHeight) / 2f).toPx() }
+                        val indicatorLeftPx = with(density) { ((maxWidth - indicatorWidth) / 2).toPx() }
 
                         Box(
                             modifier = Modifier
-                                .offset(x = indicatorLeft, y = animatedOffsetY)
                                 .width(indicatorWidth)
                                 .height(indicatorHeight)
+                                .graphicsLayer {
+                                    val velocity = pillIndex.velocity
+                                    val normalizedSpeed = (kotlin.math.abs(velocity) / 14f).coerceIn(0f, 1f)
+                                    val stretch = if (isEcoPlus) 0f else normalizedSpeed * 0.14f
+                                    translationX = indicatorLeftPx
+                                    translationY = pillIndex.value * tabHeightPx + indicatorTopOffsetPx
+                                    scaleY = 1f + stretch
+                                }
                                 .clip(CircleShape)
                                 .background(MaterialTheme.colorScheme.secondaryContainer)
                         )
@@ -429,11 +557,18 @@ private fun StandardNavRail(
                     ) {
                         tabs.forEach { tab ->
                             val isSelected = displayTab == tab
-                            val contentColor = if (isSelected) {
-                                MaterialTheme.colorScheme.onSecondaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            }
+                            val contentColor by animateColorAsState(
+                                targetValue = if (isSelected) {
+                                    MaterialTheme.colorScheme.onSecondaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                animationSpec = if (PowerProfile.isEcoPlus) snap() else tween(
+                                    durationMillis = 180,
+                                    easing = FastOutSlowInEasing
+                                ),
+                                label = "standard_rail_content"
+                            )
                             VerticalNavItem(
                                 tab = tab,
                                 isSelected = isSelected,
@@ -527,13 +662,15 @@ private fun Modifier.verticalNavDraggable(
     activeTab: BottomNavTab?,
     onCommitTab: (BottomNavTab) -> Unit,
     haptic: HapticFeedback,
-    onDragPreview: (BottomNavTab?) -> Unit = {}
+    onDragPreview: (BottomNavTab?) -> Unit = {},
+    onDragFractionChange: (Float?) -> Unit = {}
 ): Modifier {
     val currentTabs by rememberUpdatedState(tabs)
     val currentActiveTab by rememberUpdatedState(activeTab)
     val currentOnCommitTab by rememberUpdatedState(onCommitTab)
     val currentHaptic by rememberUpdatedState(haptic)
     val currentOnDragPreview by rememberUpdatedState(onDragPreview)
+    val currentOnDragFractionChange by rememberUpdatedState(onDragFractionChange)
 
     return this.pointerInput(Unit) {
         awaitEachGesture {
@@ -555,6 +692,7 @@ private fun Modifier.verticalNavDraggable(
                     val pointer = event.changes.firstOrNull { it.id == down.id } ?: break
 
                     if (!pointer.pressed) {
+                        currentOnDragFractionChange(null)
                         val targetTab = if (!hasDragged) {
                             currentTabs.getOrNull(startIndex)
                         } else {
@@ -596,6 +734,8 @@ private fun Modifier.verticalNavDraggable(
                         val liveTabCount = currentTabs.size
                         if (liveTabCount > 0) {
                             val liveHeightPx = size.height.toFloat() / liveTabCount
+                            val fraction = (currentY / liveHeightPx - 0.5f).coerceIn(0f, (liveTabCount - 1).toFloat())
+                            currentOnDragFractionChange(fraction)
                             val targetIndex = kotlin.math.floor(currentY / liveHeightPx).toInt().coerceIn(0, liveTabCount - 1)
                             if (targetIndex != previewIndex) {
                                 previewIndex = targetIndex
@@ -607,6 +747,7 @@ private fun Modifier.verticalNavDraggable(
                     }
                 }
             } finally {
+                currentOnDragFractionChange(null)
                 if (!committed) {
                     currentOnDragPreview(null)
                 }

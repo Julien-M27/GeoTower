@@ -27,10 +27,19 @@ data class ChangelogMilestone(
 object AppChangelogRepository {
     val milestones: List<ChangelogMilestone> = listOf(
         ChangelogMilestone(
-            versionName = "2.2.5",
-            releaseDate = "2026-12-24",
+            versionName = "2.2.6",
+            releaseDate = "2026-12-26",
             isCurrent = true,
             badge = MilestoneBadge.CURRENT,
+            summary = "Style Liquid Glass optionnel pour la barre flottante et le rail One UI, réorganisation améliorée des menus, suivi live multi-opérateurs et choix du mode de navigation au premier démarrage",
+            itemResIds = listOf(
+                R.string.appstrings_release_v226_liquid_glass_and_nav,
+                R.string.appstrings_release_v226_live_tracking_and_onboarding
+            )
+        ),
+        ChangelogMilestone(
+            versionName = "2.2.5",
+            releaseDate = "2026-12-24",
             summary = "Android Auto : masquage automatique du bouton « Sur le tel » en conduite et sur Android Automotive OS",
             itemResIds = listOf(R.string.appstrings_release_v225_car_driving_safety)
         ),

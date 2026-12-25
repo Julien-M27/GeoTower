@@ -85,7 +85,7 @@ fun TermsScreen(
 
     Scaffold(
         containerColor = uiStyle.backgroundColor,
-        contentWindowInsets = if (isSplitScreen) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             GeoTowerBackTopBar(
                 title = stringResource(R.string.appstrings_terms_title),
@@ -106,10 +106,14 @@ fun TermsScreen(
                     .geoTowerFadingEdge(scrollState, fadeHeight = uiStyle.sizing.component(72.dp))
                     .pageScrollbar(PageScrollPrefs.TERMS, scrollState)
                     .verticalScroll(scrollState)
-                    .navigationBarsPadding()
                     .padding(
-                        horizontal = uiStyle.sizing.spacing(20.dp),
-                        vertical = uiStyle.sizing.spacing(8.dp)
+                        start = uiStyle.sizing.spacing(20.dp),
+                        top = uiStyle.sizing.spacing(8.dp),
+                        end = uiStyle.sizing.spacing(20.dp),
+                        bottom = fr.geotower.ui.components.geoTowerBottomContentPadding(
+                            defaultBottomPadding = uiStyle.sizing.spacing(8.dp),
+                            bottomBarExtraPadding = uiStyle.sizing.spacing(16.dp)
+                        )
                     )
             ) {
                 blocks.forEach { block -> TermsBlockView(block) }

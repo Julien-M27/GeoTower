@@ -101,7 +101,9 @@ import fr.geotower.data.config.RemoteFeatureFlags
 import fr.geotower.data.db.GeoTowerDatabaseValidator
 import fr.geotower.data.workers.DatabaseBulkUpdate
 import fr.geotower.data.workers.LocalDbBuildWorker
+import fr.geotower.ui.adaptive.LocalGeoTowerAdaptiveInfo
 import fr.geotower.ui.components.AppLogoImage
+import fr.geotower.ui.components.BottomNavTab
 import fr.geotower.ui.components.SafeClick
 import fr.geotower.ui.components.geoTowerFadingEdge
 import fr.geotower.ui.components.rememberSafeClick
@@ -140,6 +142,7 @@ internal enum class OnboardingStep {
     Welcome,
     ImportProfile,
     DisplayMode,
+    NavigationMode,
     Location,
     Notifications,
     NearbyDevices,
@@ -173,6 +176,7 @@ internal fun buildOnboardingSteps(
         if (simpleModeEnabled) {
             add(OnboardingStep.DisplayMode)
         }
+        add(OnboardingStep.NavigationMode)
         add(OnboardingStep.Location)
         add(OnboardingStep.Notifications)
         if (sdkInt >= Build.VERSION_CODES.S) {
@@ -498,6 +502,7 @@ fun FirstStartScreen(
                                 onSafeClick = safeClick
                             )
                             OnboardingStep.DisplayMode -> StepDisplayModeDesign(useOneUi = useOneUi)
+                            OnboardingStep.NavigationMode -> StepNavigationModeDesign(useOneUi = useOneUi)
                             OnboardingStep.Location -> StepLocationPermissionDesign()
                             OnboardingStep.Notifications -> StepNotificationsPermissionDesign()
                             OnboardingStep.NearbyDevices -> StepNearbyDevicesPermissionDesign()
@@ -1426,6 +1431,162 @@ fun StepDisplayModeDesign(useOneUi: Boolean) {
                 icon = Icons.Default.Check,
                 title = stringResource(R.string.onboarding_display_mode_reversible_title),
                 description = stringResource(R.string.onboarding_display_mode_reversible_desc)
+            )
+        }
+    }
+}
+
+// ==========================================
+// --- ÉTAPE MODE DE NAVIGATION (ACCUEIL / BARRE) ---
+// ==========================================
+/**
+ * Étape « comment voulez-vous naviguer ? », posée juste après le mode d'affichage.
+ *
+ * Permet de choisir entre l'accueil classique et la barre de navigation (en bas sur téléphone,
+ * sur le côté sur grand écran), en expliquant concrètement ce que change chaque option.
+ */
+@Composable
+fun StepNavigationModeDesign(useOneUi: Boolean) {
+    val context = LocalContext.current
+    val sizing = LocalGeoTowerUiStyle.current.sizing
+    val appNavMode by AppConfig.appNavMode
+    val isBottomNav = appNavMode == AppConfig.APP_NAV_MODE_BOTTOM_BAR
+    val simpleMode by AppConfig.simpleMode
+    val bottomNavTabs by AppConfig.bottomNavTabs
+    val useSideNavLabel = LocalGeoTowerAdaptiveInfo.current.supportsSplitPane
+
+    val actualNavTabs = remember(bottomNavTabs) {
+        val configured = bottomNavTabs.mapNotNull { BottomNavTab.fromId(it) }
+        if (configured.isEmpty()) {
+            listOf(
+                BottomNavTab.NEARBY,
+                BottomNavTab.MAP,
+                BottomNavTab.TRIPS,
+                BottomNavTab.STATS,
+                BottomNavTab.MORE
+            )
+        } else {
+            configured + BottomNavTab.MORE
+        }
+    }
+    val actualNavTabLabels = actualNavTabs.map { stringResource(it.labelRes) }.joinToString(", ")
+
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+        Spacer(modifier = Modifier.height(sizing.spacing(16.dp)))
+        Icon(Icons.Default.Menu, null, modifier = Modifier.size(sizing.component(80.dp)), tint = MaterialTheme.colorScheme.primary)
+        Spacer(modifier = Modifier.height(sizing.spacing(24.dp)))
+
+        Text(
+            text = stringResource(R.string.onboarding_nav_mode_title),
+            style = sizing.textStyle(MaterialTheme.typography.headlineMedium),
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center
+        )
+        Spacer(modifier = Modifier.height(sizing.spacing(8.dp)))
+        Text(
+            text = stringResource(R.string.onboarding_nav_mode_desc),
+            textAlign = TextAlign.Center,
+            style = sizing.textStyle(MaterialTheme.typography.bodyLarge),
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        Spacer(modifier = Modifier.height(sizing.spacing(24.dp)))
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(sizing.spacing(12.dp))
+        ) {
+            DisplayModeCard(
+                modifier = Modifier.weight(1f),
+                icon = Icons.Outlined.Dashboard,
+                title = stringResource(R.string.settings_nav_mode_standard),
+                tagline = stringResource(R.string.onboarding_nav_mode_standard_tagline),
+                isSelected = !isBottomNav,
+                useOneUi = useOneUi,
+                onClick = { AppConfig.setAppNavMode(context, AppConfig.APP_NAV_MODE_STANDARD) }
+            )
+            DisplayModeCard(
+                modifier = Modifier.weight(1f),
+                icon = Icons.Outlined.ViewAgenda,
+                title = stringResource(
+                    if (useSideNavLabel) R.string.settings_nav_mode_side_bar
+                    else R.string.settings_nav_mode_bottom_bar
+                ),
+                tagline = stringResource(
+                    if (useSideNavLabel) R.string.onboarding_nav_mode_side_bar_tagline
+                    else R.string.onboarding_nav_mode_bottom_bar_tagline
+                ),
+                isSelected = isBottomNav,
+                useOneUi = useOneUi,
+                onClick = { AppConfig.setAppNavMode(context, AppConfig.APP_NAV_MODE_BOTTOM_BAR) }
+            )
+        }
+
+        Spacer(modifier = Modifier.height(sizing.spacing(16.dp)))
+
+        Text(
+            text = if (isBottomNav) {
+                stringResource(
+                    if (useSideNavLabel) R.string.settings_nav_mode_side_bar_desc_dynamic
+                    else R.string.settings_nav_mode_bottom_bar_desc_dynamic,
+                    actualNavTabs.size,
+                    actualNavTabLabels
+                )
+            } else {
+                stringResource(R.string.settings_nav_mode_standard_desc)
+            },
+            textAlign = TextAlign.Center,
+            style = sizing.textStyle(MaterialTheme.typography.bodyMedium),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        if (simpleMode) {
+            Spacer(modifier = Modifier.height(sizing.spacing(8.dp)))
+            Text(
+                text = stringResource(R.string.onboarding_nav_mode_simple_mode_note),
+                textAlign = TextAlign.Center,
+                style = sizing.textStyle(MaterialTheme.typography.bodySmall),
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+
+        Spacer(modifier = Modifier.height(sizing.spacing(24.dp)))
+
+        Text(
+            text = stringResource(R.string.onboarding_nav_mode_details_title),
+            textAlign = TextAlign.Center,
+            style = sizing.textStyle(MaterialTheme.typography.titleMedium),
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Spacer(modifier = Modifier.height(sizing.spacing(12.dp)))
+
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(sizing.spacing(12.dp))
+        ) {
+            PermissionDetailItem(
+                icon = Icons.Outlined.Dashboard,
+                title = stringResource(R.string.settings_nav_mode_standard),
+                description = stringResource(R.string.onboarding_nav_mode_standard_detail)
+            )
+            PermissionDetailItem(
+                icon = Icons.Outlined.ViewAgenda,
+                title = stringResource(
+                    if (useSideNavLabel) R.string.settings_nav_mode_side_bar
+                    else R.string.settings_nav_mode_bottom_bar
+                ),
+                description = stringResource(R.string.onboarding_nav_mode_bar_detail, actualNavTabLabels)
+            )
+            PermissionDetailItem(
+                icon = Icons.Default.Check,
+                title = stringResource(R.string.onboarding_nav_mode_reversible_title),
+                description = stringResource(R.string.onboarding_nav_mode_reversible_desc)
             )
         }
     }

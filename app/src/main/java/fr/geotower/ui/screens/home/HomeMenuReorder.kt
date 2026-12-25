@@ -1,5 +1,9 @@
 package fr.geotower.ui.screens.home
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
@@ -9,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -26,6 +31,9 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.zIndex
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 /** Grossissement de l'élément saisi : assez pour qu'on le voie décollé, pas au point de masquer ses voisins. */
 internal const val DRAG_SCALE = 1.06f
@@ -58,12 +66,20 @@ class HomeMenuReorderState internal constructor() {
     private var order: List<String> = emptyList()
     private var onReorder: (List<String>) -> Unit = {}
     private var haptic: HapticFeedback? = null
+    private var animationScope: CoroutineScope? = null
 
     /** Emplacements au repos, en coordonnées racine. */
     private val slots = mutableStateMapOf<String, Rect>()
 
+    /** Décalages visuels transitoires (glissement des voisins et retombée après relâchement). */
+    private val slideOffsets = mutableStateMapOf<String, Offset>()
+    private val slideJobs = mutableMapOf<String, Job>()
+
     var draggedId: String? by mutableStateOf(null)
         private set
+
+    /** Élément qui finit de se poser après le relâchement : il reste au-dessus des voisins. */
+    private var settlingId: String? by mutableStateOf(null)
 
     /** Distance parcourue par le doigt depuis la saisie. */
     private var dragOffset: Offset by mutableStateOf(Offset.Zero)
@@ -82,18 +98,71 @@ class HomeMenuReorderState internal constructor() {
     internal fun update(
         order: List<String>,
         haptic: HapticFeedback,
+        animationScope: CoroutineScope,
         onReorder: (List<String>) -> Unit
     ) {
         this.order = order
         this.haptic = haptic
+        this.animationScope = animationScope
         this.onReorder = onReorder
     }
 
     fun isDragged(id: String): Boolean = draggedId == id
 
+    fun isElevated(id: String): Boolean = draggedId == id || settlingId == id
+
+    fun slideOffset(id: String): Offset = slideOffsets[id] ?: Offset.Zero
+
+    private fun animateSlideToZero(id: String, startOffset: Offset, isSettle: Boolean = false) {
+        slideJobs.remove(id)?.cancel()
+        if (startOffset == Offset.Zero) {
+            slideOffsets.remove(id)
+            if (isSettle && settlingId == id) settlingId = null
+            return
+        }
+        val scope = animationScope ?: run {
+            slideOffsets.remove(id)
+            if (isSettle && settlingId == id) settlingId = null
+            return
+        }
+        slideOffsets[id] = startOffset
+        if (isSettle) settlingId = id
+        val job = scope.launch {
+            try {
+                animate(
+                    initialValue = 1f,
+                    targetValue = 0f,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        stiffness = Spring.StiffnessMediumLow
+                    )
+                ) { fraction, _ ->
+                    slideOffsets[id] = startOffset * fraction
+                }
+            } finally {
+                if (slideJobs[id] === coroutineContext[Job]) {
+                    slideOffsets.remove(id)
+                    slideJobs.remove(id)
+                    if (isSettle && settlingId == id) settlingId = null
+                }
+            }
+        }
+        slideJobs[id] = job
+    }
+
     internal fun onSlotPositioned(id: String, coordinates: LayoutCoordinates) {
         val rect = Rect(coordinates.positionInRoot(), coordinates.size.toSize())
-        if (slots[id] != rect) slots[id] = rect
+        val previous = slots[id]
+        if (previous != rect) {
+            slots[id] = rect
+            // Pendant un glissé, les voisins changent de place d'un coup dans la mise en page :
+            // on compense immédiatement le saut et on les fait glisser vers leur nouveau rang.
+            if (previous != null && !previous.isEmpty && previous.topLeft != rect.topLeft && draggedId != null && draggedId != id) {
+                val delta = previous.topLeft - rect.topLeft
+                val currentShift = slideOffsets[id] ?: Offset.Zero
+                animateSlideToZero(id, currentShift + delta)
+            }
+        }
         awaitingRelayout = false
     }
 
@@ -107,6 +176,9 @@ class HomeMenuReorderState internal constructor() {
     internal fun startDrag(id: String, position: Offset): Boolean {
         if (order.size < 2) return false
         val slot = slots[id] ?: return false
+        slideJobs.remove(id)?.cancel()
+        slideOffsets.remove(id)
+        if (settlingId == id) settlingId = null
         grabSlot = slot
         grabPoint = slot.topLeft + position
         dragOffset = Offset.Zero
@@ -145,9 +217,14 @@ class HomeMenuReorderState internal constructor() {
     }
 
     internal fun endDrag() {
+        val id = draggedId
+        val releaseOffset = if (id != null) dragTranslation(id) else Offset.Zero
         draggedId = null
         dragOffset = Offset.Zero
         awaitingRelayout = false
+        if (id != null) {
+            animateSlideToZero(id, releaseOffset, isSettle = true)
+        }
     }
 }
 
@@ -157,8 +234,9 @@ fun rememberHomeMenuReorderState(
     onReorder: (List<String>) -> Unit
 ): HomeMenuReorderState {
     val haptic = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
     return remember { HomeMenuReorderState() }.also { state ->
-        state.update(order, haptic, onReorder)
+        state.update(order, haptic, scope, onReorder)
     }
 }
 
@@ -181,21 +259,34 @@ fun HomeMenuSlot(
         return
     }
 
+    val lifted = state.isDragged(id)
+    val scale by animateFloatAsState(
+        targetValue = if (lifted) DRAG_SCALE else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "menuDragScale_$id"
+    )
+    val alpha by animateFloatAsState(
+        targetValue = if (lifted) DRAG_ALPHA else 1f,
+        label = "menuDragAlpha_$id"
+    )
+
     Box(
         modifier = modifier
-            .zIndex(if (state.isDragged(id)) 1f else 0f)
+            .zIndex(if (state.isElevated(id)) 1f else 0f)
             .onGloballyPositioned { state.onSlotPositioned(id, it) }
             .then(state.dragModifier(id))
     ) {
         Box(
             modifier = Modifier.graphicsLayer {
-                val translation = state.dragTranslation(id)
+                val translation = if (state.isDragged(id)) state.dragTranslation(id) else state.slideOffset(id)
                 translationX = translation.x
                 translationY = translation.y
-                val lifted = state.isDragged(id)
-                scaleX = if (lifted) DRAG_SCALE else 1f
-                scaleY = if (lifted) DRAG_SCALE else 1f
-                alpha = if (lifted) DRAG_ALPHA else 1f
+                scaleX = scale
+                scaleY = scale
+                this.alpha = alpha
             }
         ) {
             content()
@@ -235,10 +326,12 @@ private fun HomeMenuReorderState.dragModifier(id: String): Modifier {
 internal suspend fun PointerInputScope.detectLongPressDrag(
     onStart: (Offset) -> Boolean,
     onDrag: (Offset) -> Unit,
-    onFinish: () -> Unit
+    onFinish: () -> Unit,
+    canStart: (Offset) -> Boolean = { true }
 ) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        if (!canStart(down.position)) return@awaitEachGesture
         var longPressed = false
         try {
             withTimeout(viewConfiguration.longPressTimeoutMillis) {

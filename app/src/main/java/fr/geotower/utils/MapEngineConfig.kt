@@ -156,7 +156,7 @@ object MapEngineConfig {
                   "minzoom": 0,
                   "maxzoom": 22,
                   "paint": {
-                    "raster-fade-duration": 0
+                    "raster-fade-duration": 150
                   }
                 }
               ]

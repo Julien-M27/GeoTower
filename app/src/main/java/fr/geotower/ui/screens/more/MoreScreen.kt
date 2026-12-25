@@ -74,6 +74,7 @@ import fr.geotower.ui.screens.home.HomeQuitButton
 import fr.geotower.ui.screens.home.MenuButton
 import fr.geotower.ui.screens.home.homeHelpAlignment
 import fr.geotower.ui.screens.home.homeHelpCornerPadding
+import fr.geotower.ui.screens.home.homeHelpStackOffset
 import fr.geotower.ui.screens.home.rememberHomeHelpDragState
 import fr.geotower.ui.screens.home.rememberHomeMenuReorderState
 import fr.geotower.ui.theme.LocalGeoTowerUiStyle
@@ -185,6 +186,7 @@ fun MoreScreen(navController: NavController) {
         val normalized = (saved + listOf("help", "speedtests", "upload_queue")).distinct()
         mutableStateOf(normalized)
     }
+    var lastDroppedCornerButtonId by remember { mutableStateOf<String?>(null) }
 
     val occupiedForHelp = buildMap<String, Int> {
         if (showSpeedtestFab) put(speedtestButtonPosition, (get(speedtestButtonPosition) ?: 0) + 1)
@@ -217,6 +219,7 @@ fun MoreScreen(navController: NavController) {
             val targetSet = reorderedTarget.toSet()
             cornerStackOrder.filter { it !in targetSet } + reorderedTarget
         }
+        lastDroppedCornerButtonId = id
         cornerStackOrder = next
         prefs.edit().putString("home_corner_stack_order", next.joinToString(",")).apply()
     }
@@ -406,7 +409,10 @@ fun MoreScreen(navController: NavController) {
         modifier = Modifier
             .fillMaxSize()
             .padding(
-                bottom = maxOf(sizing.component(88.dp), fr.geotower.ui.components.geoTowerBottomContentPadding())
+                bottom = fr.geotower.ui.components.geoTowerBottomContentPadding(
+                    defaultBottomPadding = sizing.spacing(24.dp),
+                    bottomBarExtraPadding = sizing.spacing(16.dp)
+                )
             )
     ) {
         fr.geotower.ui.components.HomeStatusBanners(navController = navController)
@@ -544,18 +550,24 @@ fun MoreScreen(navController: NavController) {
                             else -> false
                         }
                     }
-                    (currentVisible.indexOf(id).coerceAtLeast(0) * 72).dp
+                    homeHelpStackOffset(currentVisible.indexOf(id))
                 } else {
                     val baseIndex = visibleInCorner.indexOf(id).coerceAtLeast(0)
                     val pushed = if (activeDragId != null && activeDragCorner == corner && baseIndex >= activeDragSlot) 1 else 0
-                    ((baseIndex + pushed) * 72).dp
+                    homeHelpStackOffset(baseIndex + pushed)
                 }
                 return androidx.compose.animation.core.animateDpAsState(
                     targetValue = targetOffsetDp,
-                    animationSpec = androidx.compose.animation.core.spring(
-                        dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy,
-                        stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow
-                    ),
+                    animationSpec = if (activeDragId == null && id == lastDroppedCornerButtonId) {
+                        // Au relâchement, les autres boutons se sont déjà écartés pendant le geste :
+                        // le bouton déposé se pose directement sur sa cible sans re-rebondir depuis son ancien rang.
+                        androidx.compose.animation.core.snap()
+                    } else {
+                        androidx.compose.animation.core.spring(
+                            dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy,
+                            stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow
+                        )
+                    },
                     label = "moreCornerRepulsion_$id"
                 ).value.coerceAtLeast(0.dp)
             }

@@ -2,6 +2,7 @@
 
 package fr.geotower
 
+import fr.geotower.ui.components.liquidGlassBackdropSource
 import android.content.Context
 import android.os.Build
 import android.os.Bundle
@@ -1305,7 +1306,14 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(isNavBarRoute) {
                     if (!isNavBarRoute) navDragPreviewTab = null
                 }
+                val rootUiStyle = LocalGeoTowerUiStyle.current
+                val liquidGlassBackdrop = fr.geotower.ui.components.rememberLiquidGlassBackdropState(
+                    enabled = fr.geotower.ui.components.isLiveLiquidGlassActive(useOneUi = rootUiStyle.useOneUi)
+                )
 
+                CompositionLocalProvider(
+                    fr.geotower.ui.components.LocalLiquidGlassBackdrop provides liquidGlassBackdrop
+                ) {
                 Scaffold(
                     modifier = Modifier.fillMaxSize(),
                     containerColor = MaterialTheme.colorScheme.background,
@@ -1414,6 +1422,9 @@ class MainActivity : ComponentActivity() {
                         NavHost(
                             navController = navController,
                             startDestination = startRoute,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .liquidGlassBackdropSource(liquidGlassBackdrop),
                             enterTransition = {
                                 if (useNavigationRail) {
                                     fadeIn(fadeSpec)
@@ -3040,6 +3051,7 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                     }
+                }
                 }
                 }
             }

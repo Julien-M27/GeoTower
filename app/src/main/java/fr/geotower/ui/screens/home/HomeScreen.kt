@@ -329,6 +329,7 @@ fun HomeScreen(navController: NavController) {
                     val normalized = (saved + listOf("help", "speedtests", "upload_queue")).distinct()
                     mutableStateOf(normalized)
                 }
+                var lastDroppedCornerButtonId by remember { mutableStateOf<String?>(null) }
 
                 val helpVisibleInCorner = showHelpButton && !(isSideBySide && isHelpButtonAtBottom)
                 val occupiedForHelp = buildMap<String, Int> {
@@ -363,13 +364,17 @@ fun HomeScreen(navController: NavController) {
                         val remaining = cornerStackOrder.filter { it !in targetSet }
                         remaining + reorderedTarget
                     }
+                    lastDroppedCornerButtonId = id
                     cornerStackOrder = next
                     prefs.edit().putString("home_corner_stack_order", next.joinToString(",")).apply()
                 }
 
+                val helpAllowedCorners = if (isSideBySide) listOf("top_start", "top_end") else homeHelpCorners
+
                 val helpDragState = rememberHomeHelpDragState(
                     occupiedCountsProvider = { occupiedForHelp },
                     ownCornerProvider = { helpButtonPosition },
+                    allowedCorners = helpAllowedCorners,
                     onDropSlot = { corner, slotIndex ->
                         moveCornerButtonToSlot("help", corner, slotIndex)
                         AppConfig.setHomeHelpPosition(prefs, corner)
@@ -394,7 +399,7 @@ fun HomeScreen(navController: NavController) {
                     }
                 )
 
-                val canDragHelpButton = AppConfig.homeLongPressReorder.value && !isSideBySide
+                val canDragHelpButton = AppConfig.homeLongPressReorder.value
 
                 Box(
                     modifier = Modifier
@@ -422,6 +427,7 @@ fun HomeScreen(navController: NavController) {
                         state = helpDragState,
                         occupiedCornerCounts = occupiedForHelp,
                         ownCornerAtBottomWhenDragging = if (isAtTopOfCorner("help", helpButtonPosition)) helpButtonPosition else null,
+                        corners = helpAllowedCorners,
                         bottomInset = navBarBottomPadding
                     )
                     HomeHelpCornerTargets(
@@ -629,18 +635,24 @@ fun HomeScreen(navController: NavController) {
                                     else -> false
                                 }
                             }
-                            (currentVisible.indexOf(id).coerceAtLeast(0) * 72).dp
+                            homeHelpStackOffset(currentVisible.indexOf(id))
                         } else {
                             val baseIndex = visibleInCorner.indexOf(id).coerceAtLeast(0)
                             val pushed = if (activeDragId != null && activeDragCorner == corner && baseIndex >= activeDragSlot) 1 else 0
-                            ((baseIndex + pushed) * 72).dp
+                            homeHelpStackOffset(baseIndex + pushed)
                         }
                         return androidx.compose.animation.core.animateDpAsState(
                             targetValue = targetOffsetDp,
-                            animationSpec = androidx.compose.animation.core.spring(
-                                dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy,
-                                stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow
-                            ),
+                            animationSpec = if (activeDragId == null && id == lastDroppedCornerButtonId) {
+                                // Au relâchement, les autres boutons se sont déjà écartés pendant le geste :
+                                // le bouton déposé se pose directement sur sa cible sans re-rebondir depuis son ancien rang.
+                                androidx.compose.animation.core.snap()
+                            } else {
+                                androidx.compose.animation.core.spring(
+                                    dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy,
+                                    stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow
+                                )
+                            },
                             label = "cornerRepulsion_$id"
                         ).value.coerceAtLeast(0.dp)
                     }

@@ -55,6 +55,7 @@ import fr.geotower.R
 import fr.geotower.data.config.RemoteFeatureFlags
 import fr.geotower.ui.components.SiteExternalLinkDefinitions
 import fr.geotower.ui.components.readSiteExternalLinkOrder
+import fr.geotower.ui.components.ReorderableItemSlot
 import fr.geotower.ui.components.rememberReorderableDragState
 import fr.geotower.ui.components.resetSiteExternalLinks
 import fr.geotower.ui.components.settingsPopupFadingEdge
@@ -144,10 +145,6 @@ fun ExternalLinksSettingsSheet(
             Column(verticalArrangement = Arrangement.spacedBy(spacing)) {
                 linksOrder.forEach { linkId ->
                     key(linkId) {
-                        val isDragged = reorderState.isDragged(linkId)
-                        val dragModifier = reorderState.dragModifier(linkId)
-                        val dragOffset = reorderState.offsetFor(linkId)
-
                         val link = siteExternalLinkById(linkId)
 
                         if (link != null) {
@@ -157,22 +154,16 @@ fun ExternalLinksSettingsSheet(
                                 prefs.edit().putBoolean(link.prefKey, isChecked).apply()
                             }
 
-                            Surface(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(itemHeight)
-                                    .zIndex(if (isDragged) 10f else 0f)
-                                    .graphicsLayer {
-                                        translationY = if (isDragged) dragOffset else 0f
-                                        scaleX = if (isDragged) 1.02f else 1f
-                                        scaleY = if (isDragged) 1.02f else 1f
-                                        shadowElevation = if (isDragged) sizing.component(8.dp).toPx() else 0f
-                                    }
-                                    .then(dragModifier),
-                                shape = cardShape,
-                                border = cardBorder,
-                                color = if (isDragged) MaterialTheme.colorScheme.surfaceVariant else bubbleColor
-                            ) {
+                            ReorderableItemSlot(state = reorderState, item = linkId) { isDragged ->
+                                Surface(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(itemHeight),
+                                    shape = cardShape,
+                                    border = cardBorder,
+                                    shadowElevation = if (isDragged) sizing.component(8.dp) else 0.dp,
+                                    color = if (isDragged) MaterialTheme.colorScheme.surfaceVariant else bubbleColor
+                                ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier.fillMaxSize().padding(horizontal = sizing.spacing(16.dp))
@@ -192,6 +183,7 @@ fun ExternalLinksSettingsSheet(
                                         useOneUi = useOneUi
                                     )
                                 }
+                            }
                             }
                         }
                     }

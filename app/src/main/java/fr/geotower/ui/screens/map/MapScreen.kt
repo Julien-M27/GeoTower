@@ -2217,6 +2217,7 @@ fun MapScreen(
      * la fin du premier relâcherait la caméra en plein milieu du second.
      */
     var mapSwoopToken by remember { mutableIntStateOf(0) }
+    var reloadOsmdroidViewport by remember { mutableStateOf<(() -> Unit)?>(null) }
 
     /**
      * Le suivi vient d'être lancé et attend sa première position pour survoler jusqu'à elle.
@@ -3349,7 +3350,12 @@ fun MapScreen(
         map.loadVisibleAntennas(viewModel)
     }
 
+    var focusHighlightTarget by remember { mutableStateOf<Pair<Double, Double>?>(null) }
+    var focusHighlightTrigger by remember { mutableLongStateOf(0L) }
+
     fun triggerSiteFocusAnimation(target: GeoPoint) {
+        focusHighlightTarget = target.latitude to target.longitude
+        focusHighlightTrigger++
         if (isMapLibreShown) {
             map3dLat = target.latitude
             map3dLon = target.longitude
@@ -3377,8 +3383,9 @@ fun MapScreen(
     }
 
     var lastAnimatedFocusTarget by remember { mutableStateOf<Pair<Double, Double>?>(null) }
-    LaunchedEffect(mapViewRef, focusLat, focusLon) {
+    LaunchedEffect(mapViewRef, isMapLibreShown, focusLat, focusLon) {
         if (focusLat == null || focusLon == null) return@LaunchedEffect
+        if (mapViewRef == null && !isMapLibreShown) return@LaunchedEffect
         val key = Pair(focusLat, focusLon)
         if (lastAnimatedFocusTarget == key) return@LaunchedEffect
         lastAnimatedFocusTarget = key
@@ -3454,7 +3461,16 @@ fun MapScreen(
         }
     }
 
-    fun centerMapForSearch(lat: Double, lon: Double, osmZoom: Double) {
+    fun centerMapForSearch(
+        lat: Double,
+        lon: Double,
+        osmZoom: Double,
+        highlightSite: Boolean = false
+    ) {
+        if (highlightSite) {
+            triggerSiteFocusAnimation(GeoPoint(lat, lon))
+            return
+        }
         if (isMapLibreShown) {
             map3dLat = lat
             map3dLon = lon
@@ -3616,21 +3632,23 @@ fun MapScreen(
             viewportHeightPixels = map.height,
             borderPixels = (TRIP_FRAME_BORDER_DP * context.resources.displayMetrics.density).toInt()
         )
-        if (targetZoom - outZoom < 0.1 && map.zoomLevelDouble - outZoom < 0.1) return false
+        val startZoom = map.zoomLevelDouble
+        val gentleOutZoom = maxOf(outZoom, minOf(startZoom, targetZoom) - 2.5)
+        if (targetZoom - gentleOutZoom < 0.1 && startZoom - gentleOutZoom < 0.1) return false
 
         mapSwoopToken++
         val token = mapSwoopToken
         mapSwoopActive = true
         map.controller.stopAnimation(false)
 
-        val startZoom = map.zoomLevelDouble
         val startLatitude = center.latitude
         val startLongitude = center.longitude
 
         // Vol piloté image par image plutôt que confié à deux `animateTo` enchaînés. Ce que fait
         // osmdroid à chaque image est exactement ce qu'on fait ici — zoom, centre, invalidation —
         // mais en le tenant soi-même, le mouvement est d'un seul tenant et l'adoucissement nous
-        // appartient.
+        // appartient. Le dézoom maximal est borné pour éviter de charger une dizaine de niveaux
+        // de tuiles en plein vol.
         scope.launch {
             val beganAtNs = withFrameNanos { it }
             while (true) {
@@ -3646,12 +3664,12 @@ fun MapScreen(
                 val glide = mapSwoopEase(progress)
                 val zoom = if (progress <= MAP_SWOOP_OUT_FRACTION) {
                     val phase = mapSwoopEase(progress / MAP_SWOOP_OUT_FRACTION)
-                    startZoom + (outZoom - startZoom) * phase
+                    startZoom + (gentleOutZoom - startZoom) * phase
                 } else {
                     val phase = mapSwoopEase(
                         (progress - MAP_SWOOP_OUT_FRACTION) / (1.0 - MAP_SWOOP_OUT_FRACTION)
                     )
-                    outZoom + (targetZoom - outZoom) * phase
+                    gentleOutZoom + (targetZoom - gentleOutZoom) * phase
                 }
 
                 map.controller.setZoom(zoom)
@@ -3666,9 +3684,15 @@ fun MapScreen(
                 map.invalidate()
                 if (progress >= 1.0) break
             }
-            // Rendre la main à la caméra ordinaire une fois posé, et pas avant : elle écraserait le
-            // vol dès l'image suivante.
-            if (mapSwoopToken == token) mapSwoopActive = false
+            // Rendre la main à la caméra ordinaire une fois posé, et déclencher immédiatement un
+            // unique rechargement du viewport final (setCenter/setZoom à l'identique ne relance
+            // pas toujours onScroll/onZoom dans osmdroid).
+            if (mapSwoopToken == token) {
+                mapSwoopActive = false
+                map.controller.setZoom(targetZoom)
+                map.controller.setCenter(GeoPoint(latitude, longitude))
+                reloadOsmdroidViewport?.invoke()
+            }
         }
         return true
     }
@@ -3679,6 +3703,7 @@ fun MapScreen(
         mapSwoopToken++
         mapSwoopActive = false
         mapViewRef?.controller?.stopAnimation(false)
+        reloadOsmdroidViewport?.invoke()
     }
 
     /**
@@ -6316,6 +6341,35 @@ fun MapScreen(
 
                     var lastRadius = 250
                     var lastLoadedViewport: MapViewportSnapshot? = null
+                    fun performViewportReload() {
+                        val snapshot = visibleViewportSnapshot()
+                        currentZoom = snapshot.zoom
+                        currentLat = snapshot.centerLat
+
+                        val targetRadius = MapClusterStrengthProfile.nearbyRadiusPx(
+                            zoom = snapshot.zoom,
+                            strength = AppConfig.mapClusterStrength.intValue
+                        )
+                        if (targetRadius != lastRadius) {
+                            lastRadius = targetRadius
+                            markersOverlay.setRadius(targetRadius)
+                            markersOverlay.invalidate()
+                            mapViewRef?.invalidate()
+                        }
+
+                        if (lastLoadedViewport?.isCloseTo(snapshot) == true) {
+                            return
+                        }
+                        lastLoadedViewport = snapshot
+                        this@apply.loadVisibleAntennas(viewModel)
+                        this@apply.loadVisibleSignalQuestCoverage(viewModel, canUseSignalQuestCoverage)
+                    }
+                    reloadOsmdroidViewport = {
+                        if (!latestIsMapLibreShown) {
+                            searchJob?.cancel()
+                            performViewportReload()
+                        }
+                    }
                     addMapListener(object : MapListener {
                         override fun onScroll(event: ScrollEvent?): Boolean {
                             mapViewportTick++
@@ -6337,36 +6391,16 @@ fun MapScreen(
                             return true
                         }
                         private fun updateInfo(isZoom: Boolean = false) {
+                            // Ne pas relancer de rechargement d'antennes pendant un survol caméra
+                            // ni quand la vue osmdroid est masquée derrière MapLibre.
+                            if (mapSwoopActive || latestIsMapLibreShown) return
                             // ✅ 1. MISE À JOUR INSTANTANÉE POUR L'ÉCHELLE (Avant le delay !)
                             // ✅ 2. LE RESTE DU CALCUL AVEC SON PETIT DÉLAI ANTI-LAG
                             searchJob?.cancel()
                             searchJob = scope.launch {
                                 val debounceMs = if (isZoom) 240L.coerceAtLeast(PowerProfile.mapReloadDebounceMs) else PowerProfile.mapReloadDebounceMs
                                 delay(debounceMs)
-
-                                val snapshot = visibleViewportSnapshot()
-                                currentZoom = snapshot.zoom
-                                currentLat = snapshot.centerLat
-
-                                val z = snapshot.zoom
-
-                                val targetRadius = MapClusterStrengthProfile.nearbyRadiusPx(
-                                    zoom = z,
-                                    strength = AppConfig.mapClusterStrength.intValue
-                                )
-                                if (targetRadius != lastRadius) {
-                                    lastRadius = targetRadius
-                                    markersOverlay.setRadius(targetRadius)
-                                    markersOverlay.invalidate()
-                                    mapViewRef?.invalidate()
-                                }
-
-                                if (lastLoadedViewport?.isCloseTo(snapshot) == true) {
-                                    return@launch
-                                }
-                                lastLoadedViewport = snapshot
-                                this@apply.loadVisibleAntennas(viewModel)
-                                this@apply.loadVisibleSignalQuestCoverage(viewModel, canUseSignalQuestCoverage)
+                                performViewportReload()
                             }
                         }
                     })
@@ -6512,7 +6546,7 @@ fun MapScreen(
         if (isMapLibreShown) {
             val userLoc = myCurrentLoc ?: locationOverlayRef?.myLocation
             val showUserOnMap = showLocationMarker || tripMode == TRIP_MODE_FOLLOW
-            Map3DView(
+            MapLibreMapView(
                 centerLat = map3dLat,
                 centerLon = map3dLon,
                 zoom = map3dZoom,
@@ -6551,6 +6585,8 @@ fun MapScreen(
                 },
                 frameBounds = map3dFrameBounds,
                 frameBoundsTrigger = map3dFrameBoundsTrigger,
+                focusHighlightTarget = focusHighlightTarget,
+                focusHighlightTrigger = focusHighlightTrigger,
                 isMeasuringMode = isMeasuringMode,
                 measureSegments = buildMeasure3DSegments(
                     isMeasuringMode = isMeasuringMode,
@@ -6903,7 +6939,7 @@ fun MapScreen(
                 val foundSite = antennas.find { it.idAnfr == idSearchQuery }
                 if (foundSite != null) {
                     releaseLocationFollowForSearch()
-                    centerMapForSearch(foundSite.latitude, foundSite.longitude, 18.0)
+                    centerMapForSearch(foundSite.latitude, foundSite.longitude, 18.0, highlightSite = true)
                     return
                 }
 
@@ -6914,12 +6950,12 @@ fun MapScreen(
                     if (globalSite != null) {
                         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                             releaseLocationFollowForSearch()
-                            centerMapForSearch(globalSite.latitude, globalSite.longitude, 18.0)
+                            centerMapForSearch(globalSite.latitude, globalSite.longitude, 18.0, highlightSite = true)
                         }
                     } else if (radioSite != null) {
                         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                             releaseLocationFollowForSearch()
-                            centerMapForSearch(radioSite.latitude, radioSite.longitude, 18.0)
+                            centerMapForSearch(radioSite.latitude, radioSite.longitude, 18.0, highlightSite = true)
                         }
                     } else {
                         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
@@ -6941,7 +6977,7 @@ fun MapScreen(
             val foundSite = antennas.find { it.idAnfr == cleanQuery }
             if (foundSite != null) {
                 releaseLocationFollowForSearch()
-                centerMapForSearch(foundSite.latitude, foundSite.longitude, 18.0)
+                centerMapForSearch(foundSite.latitude, foundSite.longitude, 18.0, highlightSite = true)
                 return
             }
 
@@ -6974,7 +7010,7 @@ fun MapScreen(
                         // On a trouvé le site mobile ! On déplace la caméra.
                         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                             releaseLocationFollowForSearch()
-                            centerMapForSearch(globalSite.latitude, globalSite.longitude, 18.0)
+                            centerMapForSearch(globalSite.latitude, globalSite.longitude, 18.0, highlightSite = true)
                         }
                         return@launch // On arrête ici, pas besoin de chercher une ville
 
@@ -6982,7 +7018,7 @@ fun MapScreen(
                         // On a trouvé le site radio annexe ! On déplace la caméra.
                         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                             releaseLocationFollowForSearch()
-                            centerMapForSearch(radioSite.latitude, radioSite.longitude, 18.0)
+                            centerMapForSearch(radioSite.latitude, radioSite.longitude, 18.0, highlightSite = true)
                         }
                         return@launch
 
@@ -7037,7 +7073,7 @@ fun MapScreen(
                     submit(suggestion.site.idAnfr)
                     restoreOperatorSearchSelection()
                     releaseLocationFollowForSearch()
-                    centerMapForSearch(suggestion.site.latitude, suggestion.site.longitude, 18.0)
+                    centerMapForSearch(suggestion.site.latitude, suggestion.site.longitude, 18.0, highlightSite = true)
                 }
 
                 is MapSearchSuggestion.RadioSite -> {
@@ -7046,7 +7082,7 @@ fun MapScreen(
                         ?: suggestion.marker.supportId)
                     restoreOperatorSearchSelection()
                     releaseLocationFollowForSearch()
-                    centerMapForSearch(suggestion.marker.latitude, suggestion.marker.longitude, 18.0)
+                    centerMapForSearch(suggestion.marker.latitude, suggestion.marker.longitude, 18.0, highlightSite = true)
                 }
 
                 is MapSearchSuggestion.AdminArea -> {
@@ -12924,6 +12960,7 @@ private fun SmoothLocationMarkerOverlay(
         val target = GeoPoint(0.0, 0.0)
         var lastX = Int.MIN_VALUE
         var lastY = Int.MIN_VALUE
+        var lastCameraUpdateMs = 0L
 
         while (true) {
             val map = mapViewRef
@@ -12943,23 +12980,30 @@ private fun SmoothLocationMarkerOverlay(
             map.projectedPointToScreen(projected)
 
             if (mapSwoopActive) {
-            } else if (tripMode == TRIP_MODE_FOLLOW && navCameraLocked) {
-                val anchorY = navAnchorInMapOrNull(map.height)
-                    ?: (map.height * (0.5 + NAV_CAMERA_AHEAD_FRACTION)).toInt()
-                val centerX = map.width / 2
-                applyNavigationCamera(
-                    map,
-                    position.latitude,
-                    position.longitude,
-                    false,
-                    abs(projected.x - centerX) >= 1 ||
-                        abs(projected.y - anchorY) >= 1
-                )
-            } else if (isTrackingActive) {
-                val centerX = map.width / 2
-                val centerY = map.height / 2
-                if (abs(projected.x - centerX) >= 1 || abs(projected.y - centerY) >= 1) {
-                    map.controller.setCenter(GeoPoint(position.latitude, position.longitude))
+            } else if (now - lastCameraUpdateMs >= 66L) {
+                if (tripMode == TRIP_MODE_FOLLOW && navCameraLocked) {
+                    val anchorY = navAnchorInMapOrNull(map.height)
+                        ?: (map.height * (0.5 + NAV_CAMERA_AHEAD_FRACTION)).toInt()
+                    val centerX = map.width / 2
+                    val needsRecenter = abs(projected.x - centerX) >= 4 ||
+                        abs(projected.y - anchorY) >= 4
+                    if (needsRecenter) {
+                        lastCameraUpdateMs = now
+                    }
+                    applyNavigationCamera(
+                        map,
+                        position.latitude,
+                        position.longitude,
+                        false,
+                        needsRecenter
+                    )
+                } else if (isTrackingActive) {
+                    val centerX = map.width / 2
+                    val centerY = map.height / 2
+                    if (abs(projected.x - centerX) >= 4 || abs(projected.y - centerY) >= 4) {
+                        lastCameraUpdateMs = now
+                        map.controller.setCenter(GeoPoint(position.latitude, position.longitude))
+                    }
                 }
             }
 

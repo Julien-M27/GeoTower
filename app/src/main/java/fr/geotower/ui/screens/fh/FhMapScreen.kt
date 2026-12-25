@@ -424,7 +424,7 @@ fun FhMapScreen(
                     }
                     visible
                 }
-                fr.geotower.ui.screens.map.Map3DView(
+                fr.geotower.ui.screens.map.MapLibreMapView(
                     centerLat = fhMapLat,
                     centerLon = fhMapLon,
                     zoom = fr.geotower.utils.MapEngineConfig.osmZoomToMapLibre(fhMapOsmZoom, context),
@@ -866,41 +866,24 @@ fun FhMapScreen(
             }
 
             // Boutons flottants de contrôle de la carte (Zoom en HAUT, Localisation en BAS) identiques à la carte principale
-            val uiStyle = LocalGeoTowerUiStyle.current
-            val isBottomNavActive = AppConfig.isBottomNavActive()
-            val systemNavBars = WindowInsets.navigationBars.asPaddingValues()
-            val rawBottomNavPadding = systemNavBars.calculateBottomPadding()
-            val bottomControlsPadding = when {
-                isBottomNavActive && uiStyle.useOneUi -> {
-                    val oneUiBottomInset = if (rawBottomNavPadding > 24.dp) {
-                        // Navigation système par barre (3 boutons / Android 7) : aligner sur GeoTowerBottomNavBar.
-                        rawBottomNavPadding
-                    } else {
-                        (rawBottomNavPadding * 0.15f).coerceAtMost(4.dp)
-                    }
-                    sizing.component(58.dp) + sizing.spacing(28.dp) + oneUiBottomInset
-                }
-                isBottomNavActive -> {
-                    val standardBottomInset = if (rawBottomNavPadding > 24.dp) {
-                        // Navigation système par barre (3 boutons / Android 7) : aligner sur GeoTowerBottomNavBar.
-                        rawBottomNavPadding
-                    } else {
-                        (rawBottomNavPadding * 0.15f).coerceAtMost(3.dp)
-                    }
-                    sizing.component(64.dp) + standardBottomInset + sizing.spacing(12.dp)
-                }
-                else -> sizing.spacing(16.dp)
-            }
-            val bottomNavModifier = if (!isBottomNavActive) Modifier.navigationBarsPadding() else Modifier
+            val navRailStartPadding = fr.geotower.ui.components.LocalGeoTowerNavRailStartPadding.current
+            val navRailEndPadding = fr.geotower.ui.components.LocalGeoTowerNavRailEndPadding.current
+            val bottomControlsPadding = fr.geotower.ui.components.geoTowerBottomContentPadding(
+                defaultBottomPadding = sizing.spacing(24.dp),
+                bottomBarExtraPadding = sizing.spacing(12.dp)
+            )
+            val bottomControlsBadgePadding = fr.geotower.ui.components.geoTowerBottomContentPadding(
+                defaultBottomPadding = sizing.spacing(16.dp),
+                bottomBarExtraPadding = sizing.spacing(12.dp)
+            )
 
             val mapControlButtonDiameter = sizing.component(52.dp)
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .then(bottomNavModifier)
                     .padding(
-                        end = sizing.spacing(16.dp),
-                        bottom = if (isBottomNavActive) bottomControlsPadding else sizing.spacing(24.dp)
+                        end = sizing.spacing(16.dp) + navRailEndPadding,
+                        bottom = bottomControlsPadding
                     ),
                 horizontalAlignment = Alignment.End,
                 verticalArrangement = Arrangement.spacedBy(sizing.spacing(12.dp))
@@ -1061,8 +1044,10 @@ fun FhMapScreen(
                 showAttribution = showAttribution,
                 modifier = Modifier
                     .align(Alignment.BottomStart)
-                    .then(bottomNavModifier)
-                    .padding(start = sizing.spacing(16.dp), bottom = bottomControlsPadding)
+                    .padding(
+                        start = sizing.spacing(16.dp) + navRailStartPadding,
+                        bottom = bottomControlsBadgePadding
+                    )
             )
 
             // Fiche du trait FH sélectionné
@@ -1081,11 +1066,10 @@ fun FhMapScreen(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .then(bottomNavModifier)
                         .padding(
-                            start = sizing.spacing(12.dp),
-                            end = sizing.spacing(72.dp),
-                            bottom = if (isBottomNavActive) bottomControlsPadding else sizing.spacing(24.dp)
+                            start = sizing.spacing(12.dp) + navRailStartPadding,
+                            end = sizing.spacing(72.dp) + navRailEndPadding,
+                            bottom = bottomControlsPadding
                         ),
                     shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),

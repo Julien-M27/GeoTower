@@ -907,7 +907,6 @@ fun SettingsScreen(
     }
 
     val logoResId by AppIconManager.currentIconRes
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     fun updateSharedPhotosVisibility(visible: Boolean) {
         pageSupportPhotos = visible
@@ -2115,7 +2114,7 @@ fun SettingsScreen(
                 onDismiss = { showIconSheet = false },
                 currentIconRes = logoResId,
                 onToggle = { choix -> AppIconManager.setIcon(context, choix) },
-                sheetState = sheetState,
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 useOneUi = useOneUi,
                 safeClick = safeClick
             )
@@ -2131,7 +2130,7 @@ fun SettingsScreen(
                     AppConfig.appLogoDrawingChoice.value = normalized
                     prefs.edit().putString(AppLogoDrawingResources.PREF_KEY, normalized).apply()
                 },
-                sheetState = sheetState,
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 useOneUi = useOneUi,
                 bubbleColor = bubbleBaseColor,
                 safeClick = safeClick
@@ -2150,7 +2149,7 @@ fun SettingsScreen(
                     }
                 },
                 { showOperatorSheet = false },
-                sheetState = sheetState,
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 useOneUi = useOneUi,
                 bubbleColor = bubbleBaseColor
             )
@@ -2163,7 +2162,7 @@ fun SettingsScreen(
                     AppLocale.setUserSelectedLanguage(activity ?: context, nouvelleLangue)
                 },
                 onDismiss = { showLanguageSheet = false },
-                sheetState = sheetState,
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 useOneUi = useOneUi,
                 bubbleColor = bubbleBaseColor
             )
@@ -2173,7 +2172,7 @@ fun SettingsScreen(
         if (showCoverageDefaultsSheet) {
             CoverageSettingsSheet(
                 onDismiss = { showCoverageDefaultsSheet = false },
-                sheetState = sheetState,
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 useOneUi = useOneUi,
                 onBack = { safeClick { showCoverageDefaultsSheet = false } }
             )
@@ -2182,7 +2181,7 @@ fun SettingsScreen(
         if (showElevationDefaultsSheet) {
             ElevationProfileSettingsSheet(
                 onDismiss = { showElevationDefaultsSheet = false },
-                sheetState = sheetState,
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 useOneUi = useOneUi,
                 onBack = { safeClick { showElevationDefaultsSheet = false } }
             )
@@ -2191,7 +2190,7 @@ fun SettingsScreen(
         if (showMapFiltersDefaultsSheet) {
             MapFiltersDefaultsSheet(
                 onDismiss = { showMapFiltersDefaultsSheet = false },
-                sheetState = sheetState,
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 onBack = { safeClick { showMapFiltersDefaultsSheet = false; showMapSettingsSheet = true } }
             )
         }
@@ -2200,7 +2199,7 @@ fun SettingsScreen(
         if (showPreferenceProfilesSheet) {
             PreferenceProfilesSheet(
                 onDismiss = { showPreferenceProfilesSheet = false },
-                sheetState = sheetState,
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 useOneUi = useOneUi,
                 initialProfileData = initialProfileData
             )
@@ -2209,7 +2208,7 @@ fun SettingsScreen(
         if (showUnitSheet) {
             fr.geotower.ui.components.UnitSettingsSheet(
                 onDismiss = { showUnitSheet = false },
-                sheetState = sheetState,
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 useOneUi = useOneUi,
                 bubbleColor = bubbleBaseColor
             )
@@ -2218,7 +2217,7 @@ fun SettingsScreen(
         if (showDefaultCountrySheet) {
             fr.geotower.ui.components.DefaultCountrySettingsSheet(
                 onDismiss = { showDefaultCountrySheet = false },
-                sheetState = sheetState,
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 useOneUi = useOneUi,
                 bubbleColor = bubbleBaseColor
             )
@@ -2365,7 +2364,7 @@ fun SettingsScreen(
                 },
                 onDismiss = { showStartupPageSheet = false },
                 onBack = { safeClick { showStartupPageSheet = false } },
-                sheetState = sheetState,
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 useOneUi = useOneUi,
                 bubbleColor = bubbleBaseColor
             )
@@ -2420,7 +2419,7 @@ fun SettingsScreen(
                 },
                 onDismiss = { showThroughputCalculatorSettingsSheet = false },
                 onBack = { safeClick { showThroughputCalculatorSettingsSheet = false } },
-                sheetState = sheetState,
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 useOneUi = useOneUi,
                 bubbleColor = bubbleBaseColor
             )
@@ -2435,7 +2434,7 @@ fun SettingsScreen(
                         showThroughputCalculatorSettingsSheet = true
                     }
                 },
-                sheetState = sheetState,
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 useOneUi = useOneUi,
                 bubbleColor = bubbleBaseColor
             )
@@ -2465,7 +2464,7 @@ fun SettingsScreen(
                 },
                 onDismiss = { showHomeSettingsSheet = false },
                 onBack = { safeClick { showHomeSettingsSheet = false } },
-                sheetState = sheetState,
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 useOneUi = useOneUi,
                 bubbleColor = bubbleBaseColor
             )
@@ -2477,7 +2476,7 @@ fun SettingsScreen(
                 onOrderChange = { newOrder -> AppConfig.setMoreOrder(prefs, newOrder) },
                 onDismiss = { showMoreSettingsSheet = false },
                 onBack = { safeClick { showMoreSettingsSheet = false } },
-                sheetState = sheetState,
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 useOneUi = useOneUi,
                 bubbleColor = bubbleBaseColor
             )
@@ -2489,7 +2488,7 @@ fun SettingsScreen(
                 onTabsChange = { newTabs -> AppConfig.setBottomNavTabs(prefs, newTabs) },
                 onDismiss = { showBottomNavSettingsSheet = false },
                 onBack = { safeClick { showBottomNavSettingsSheet = false } },
-                sheetState = sheetState,
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 useOneUi = useOneUi,
                 bubbleColor = bubbleBaseColor
             )
@@ -2501,7 +2500,7 @@ fun SettingsScreen(
                 onOrderChange = { newOrder -> AppConfig.setSimpleDrawerOrder(prefs, newOrder) },
                 onDismiss = { showSimpleDrawerSettingsSheet = false },
                 onBack = { safeClick { showSimpleDrawerSettingsSheet = false } },
-                sheetState = sheetState,
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 useOneUi = useOneUi,
                 bubbleColor = bubbleBaseColor
             )
@@ -2528,7 +2527,7 @@ fun SettingsScreen(
                 },
                 onDismiss = { showNearbySettingsSheet = false },
                 onBack = { safeClick { showNearbySettingsSheet = false } },
-                sheetState = sheetState,
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 useOneUi = useOneUi,
                 bubbleColor = bubbleBaseColor
             )
@@ -2613,7 +2612,7 @@ fun SettingsScreen(
                 onDismiss = { showMapSettingsSheet = false },
                 onBack = { safeClick { showMapSettingsSheet = false } },
                 onFiltersClick = { safeClick { showMapSettingsSheet = false; showMapFiltersDefaultsSheet = true } },
-                sheetState = sheetState,
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 useOneUi = useOneUi,
                 bubbleColor = bubbleBaseColor
             )
@@ -2642,7 +2641,7 @@ fun SettingsScreen(
                 },
                 onDismiss = { showCompassSettingsSheet = false },
                 onBack = { safeClick { showCompassSettingsSheet = false } },
-                sheetState = sheetState,
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 useOneUi = useOneUi,
                 bubbleColor = bubbleBaseColor
             )
@@ -2652,7 +2651,7 @@ fun SettingsScreen(
             StatsSettingsSheet(
                 onDismiss = { showStatsSettingsSheet = false },
                 onBack = { safeClick { showStatsSettingsSheet = false } },
-                sheetState = sheetState,
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 useOneUi = useOneUi,
                 bubbleColor = bubbleBaseColor
             )
@@ -2662,7 +2661,7 @@ fun SettingsScreen(
             DepartmentStatsSettingsSheet(
                 onDismiss = { showDepartmentStatsSettingsSheet = false },
                 onBack = { safeClick { showDepartmentStatsSettingsSheet = false } },
-                sheetState = sheetState,
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 useOneUi = useOneUi,
                 bubbleColor = bubbleBaseColor
             )
@@ -2673,7 +2672,7 @@ fun SettingsScreen(
             AboutPageSettingsSheet(
                 onDismiss = { showAboutPageSettingsSheet = false },
                 onBack = { safeClick { showAboutPageSettingsSheet = false } },
-                sheetState = sheetState,
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 useOneUi = useOneUi,
                 bubbleColor = bubbleBaseColor
             )
@@ -2684,7 +2683,7 @@ fun SettingsScreen(
             ChangelogPageSettingsSheet(
                 onDismiss = { showChangelogSettingsSheet = false },
                 onBack = { safeClick { showChangelogSettingsSheet = false } },
-                sheetState = sheetState,
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 useOneUi = useOneUi,
                 bubbleColor = bubbleBaseColor
             )
@@ -2711,7 +2710,7 @@ fun SettingsScreen(
                 },
                 onDismiss = { showSupportSettingsSheet = false },
                 onBack = { safeClick { showSupportSettingsSheet = false } },
-                sheetState = sheetState,
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 useOneUi = useOneUi,
                 bubbleColor = bubbleBaseColor
             )
@@ -2724,7 +2723,7 @@ fun SettingsScreen(
             EmbeddedSiteBlocksSettingsSheet(
                 onDismiss = { showSiteSettingsSheet = false },
                 onBack = { safeClick { showSiteSettingsSheet = false } },
-                sheetState = sheetState,
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 useOneUi = useOneUi,
                 bubbleColor = bubbleBaseColor
             )
@@ -2779,7 +2778,7 @@ fun SettingsScreen(
                 },
                 onDismiss = { showSiteSettingsSheet = false },
                 onBack = { safeClick { showSiteSettingsSheet = false } },
-                sheetState = sheetState,
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 useOneUi = useOneUi,
                 bubbleColor = bubbleBaseColor
             )
@@ -2813,7 +2812,7 @@ fun SettingsScreen(
                 },
                 onDismiss = { showFrequencyReferenceSettingsSheet = false },
                 onBack = { safeClick { showFrequencyReferenceSettingsSheet = false } },
-                sheetState = sheetState,
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 useOneUi = useOneUi,
                 bubbleColor = bubbleBaseColor
             )
@@ -2836,7 +2835,7 @@ fun SettingsScreen(
                     showSiteStatusSettingsSheet = false
                     showSiteSettingsSheet = true
                 },
-                sheetState = sheetState,
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 useOneUi = useOneUi,
                 bubbleColor = bubbleBaseColor
             )
@@ -2893,7 +2892,7 @@ fun SettingsScreen(
                 onReset = ::resetSpeedtestsSettings,
                 onDismiss = { showSpeedtestsSettingsSheet = false },
                 onBack = { safeClick { showSpeedtestsSettingsSheet = false } },
-                sheetState = sheetState,
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 useOneUi = useOneUi,
                 bubbleColor = bubbleBaseColor
             )
@@ -2913,7 +2912,7 @@ fun SettingsScreen(
                         showSupportSettingsSheet = true
                     }
                 },
-                sheetState = sheetState,
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 useOneUi = useOneUi,
                 bubbleColor = bubbleBaseColor
             )
@@ -2933,7 +2932,7 @@ fun SettingsScreen(
                         showSiteSettingsSheet = true
                     }
                 },
-                sheetState = sheetState,
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 useOneUi = useOneUi,
                 bubbleColor = bubbleBaseColor
             )
@@ -2947,7 +2946,7 @@ fun SettingsScreen(
             val shareSelectorScrollState = rememberScrollState()
             ModalBottomSheet(
                 onDismissRequest = { showShareSelectorSheet = false },
-                sheetState = sheetState,
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 containerColor = sheetBgColor2
             ) {
                 Column(
@@ -3047,7 +3046,7 @@ fun SettingsScreen(
                         showSupportSharePrefsSheet = false; showShareSelectorSheet = true
                     }
                 },
-                sheetState = sheetState,
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 useOneUi = useOneUi,
                 bubbleColor = bubbleBaseColor
             )
@@ -3064,7 +3063,7 @@ fun SettingsScreen(
                         "site" -> showSiteSettingsSheet = true
                     }
                 },
-                sheetState = sheetState,
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 useOneUi = useOneUi,
                 featureId = communityDataSettingsFeatureId
             )
@@ -3072,7 +3071,7 @@ fun SettingsScreen(
         if (showExternalLinksSheet && featureFlags.isMenuEnabled(RemoteFeatureFlags.Menus.EXTERNAL_LINKS_SETTINGS)) {
             ExternalLinksSettingsSheet(
                 onDismiss = { showExternalLinksSheet = false },
-                sheetState = sheetState,
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 useOneUi = useOneUi
             )
         }
@@ -3149,7 +3148,7 @@ fun SettingsScreen(
                         showSharePrefsSheet = false; showShareSelectorSheet = true
                     }
                 },
-                sheetState = sheetState,
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 useOneUi = useOneUi,
                 bubbleColor = bubbleBaseColor
             )
@@ -3198,7 +3197,7 @@ fun SettingsScreen(
                     showMapSharePrefsSheet = false; showShareSelectorSheet = true
                 }
             },
-            sheetState = sheetState,
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             useOneUi = useOneUi,
             bubbleColor = bubbleBaseColor
         )

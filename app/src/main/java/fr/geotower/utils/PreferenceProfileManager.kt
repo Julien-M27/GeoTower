@@ -193,6 +193,7 @@ object PreferenceProfileManager {
         AppConfig.PREF_LOW_POWER_FOLLOW_SYSTEM,
         AppConfig.PREF_APP_NAV_MODE,
         AppConfig.PREF_BOTTOM_NAV_OPACITY,
+        AppConfig.PREF_BOTTOM_NAV_LIQUID_GLASS,
         AppConfig.PREF_BOTTOM_NAV_TABS,
         AppConfig.PREF_NAV_RAIL_SIDE,
         AppConfig.PREF_SIMPLE_MODE,
@@ -852,6 +853,7 @@ object PreferenceProfileManager {
         "home_logo_choice" to "hlg",
         AppConfig.PREF_APP_NAV_MODE to "anm",
         AppConfig.PREF_BOTTOM_NAV_OPACITY to "bno",
+        AppConfig.PREF_BOTTOM_NAV_LIQUID_GLASS to "bnlg",
         AppConfig.PREF_BOTTOM_NAV_TABS to "bnt",
         AppConfig.PREF_NAV_RAIL_SIDE to "nrs",
         AppConfig.PREF_SIMPLE_MODE to "smp",
@@ -1510,6 +1512,7 @@ object PreferenceProfileManager {
             AppConfig.PREF_MOBILE_TECHNOLOGY_ONLY -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, MobileTechnologyOnly.NONE.preferenceValue)
             AppConfig.PREF_APP_NAV_MODE -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, AppConfig.APP_NAV_MODE_STANDARD)
             AppConfig.PREF_BOTTOM_NAV_OPACITY -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, AppConfig.DEFAULT_BOTTOM_NAV_OPACITY)
+            AppConfig.PREF_BOTTOM_NAV_LIQUID_GLASS -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, AppConfig.DEFAULT_BOTTOM_NAV_LIQUID_GLASS)
             AppConfig.PREF_BOTTOM_NAV_TABS -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, AppConfig.DEFAULT_BOTTOM_NAV_TABS)
             AppConfig.PREF_NAV_RAIL_SIDE -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, AppConfig.NAV_RAIL_SIDE_LEFT)
             AppConfig.PREF_MORE_ORDER -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, AppConfig.DEFAULT_MORE_ORDER)

@@ -1181,7 +1181,7 @@ fun SignalQuestUploadScreen(
                                     effectiveProvider = effectiveProvider,
                                     ignStyle = ignStyle
                                 )
-                                fr.geotower.ui.screens.map.Map3DView(
+                                fr.geotower.ui.screens.map.MapLibreMapView(
                                     centerLat = lat,
                                     centerLon = lon,
                                     zoom = fr.geotower.utils.MapEngineConfig.osmZoomToMapLibre(17.5, context),
