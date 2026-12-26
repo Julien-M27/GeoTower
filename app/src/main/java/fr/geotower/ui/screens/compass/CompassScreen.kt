@@ -1,4 +1,5 @@
 package fr.geotower.ui.screens.compass
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 import android.Manifest
 import android.content.Context
@@ -148,7 +149,7 @@ fun CompassScreen(
     val activity = LocalActivity.current
     val configuration = LocalConfiguration.current
     val screenRotation = currentDisplayRotation(context)
-    val prefs = context.getSharedPreferences("GeoTowerPrefs", Context.MODE_PRIVATE)
+    val prefs = context.getSharedPreferences(fr.geotower.utils.PreferenceStores.APP, Context.MODE_PRIVATE)
     val uiStyle = LocalGeoTowerUiStyle.current
     val sizing = uiStyle.sizing
 
@@ -170,9 +171,9 @@ fun CompassScreen(
     }
     var isArMode by rememberSaveable { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
-    val rawAntennasList by viewModel.antennas.collectAsState()
-    val isCompassLoading by viewModel.isLoading.collectAsState()
-    val hiddenSites by HiddenSitesStore.flow(context).collectAsState()
+    val rawAntennasList by viewModel.antennas.collectAsStateWithLifecycle()
+    val isCompassLoading by viewModel.isLoading.collectAsStateWithLifecycle()
+    val hiddenSites by HiddenSitesStore.flow(context).collectAsStateWithLifecycle()
     val antennasList = remember(rawAntennasList, hiddenSites) {
         HiddenSitesStore.filter(context, rawAntennasList)
     }
@@ -272,6 +273,7 @@ fun CompassScreen(
         val rotMatrix = FloatArray(9)
         val inclMatrix = FloatArray(9)
         val orientationAngles = FloatArray(3)
+        var lastCompassUiUpdateMs = 0L
 
         var lastIntAzimuth = -1
 
@@ -310,6 +312,13 @@ fun CompassScreen(
                 var delta = trueAzimuth - (continuousAzimuth % 360f)
                 if (delta < -180f) delta += 360f
                 else if (delta > 180f) delta -= 360f
+
+                // Limite les recompositions UI à ~30 Hz (sauf variation angulaire notable)
+                val nowMs = android.os.SystemClock.elapsedRealtime()
+                if (nowMs - lastCompassUiUpdateMs < 33L && kotlin.math.abs(delta) < 0.75f) {
+                    return
+                }
+                lastCompassUiUpdateMs = nowMs
 
                 continuousAzimuth += delta
                 val currentIntAzimuth = ((continuousAzimuth % 360) + 360).toInt() % 360
@@ -703,14 +712,14 @@ fun CompassScreen(
             )
             Text(
                 text = "$countryPrefix · $sourceLabel",
-                style = MaterialTheme.typography.labelMedium,
+                style = sizing.textStyle(MaterialTheme.typography.labelMedium),
                 fontWeight = FontWeight.Bold,
                 color = if (isCompassUsingOnlineDb) {
                     MaterialTheme.colorScheme.onTertiaryContainer
                 } else {
                     MaterialTheme.colorScheme.onSecondaryContainer
                 },
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                modifier = Modifier.padding(horizontal = sizing.spacing(10.dp), vertical = sizing.spacing(4.dp))
             )
         }
         val adaptiveInfo = LocalGeoTowerAdaptiveInfo.current
@@ -1380,18 +1389,19 @@ fun CompassDialView(
     compact: Boolean = false
 ) {
     val density = LocalDensity.current
-    val textPaint = remember(compassTextGray, compact) {
+    val sizing = LocalGeoTowerUiStyle.current.sizing
+    val textPaint = remember(compassTextGray, compact, sizing.textScale) {
         Paint().apply {
             textAlign = Paint.Align.CENTER
-            textSize = with(density) { if (compact) 11.sp.toPx() else 14.sp.toPx() }
+            textSize = with(density) { sizing.text(if (compact) 11.sp else 14.sp).toPx() }
             color = compassTextGray.toArgb()
             typeface = Typeface.DEFAULT_BOLD
         }
     }
-    val cardinalPaint = remember(oncompassBg, compact) {
+    val cardinalPaint = remember(oncompassBg, compact, sizing.textScale) {
         Paint().apply {
             textAlign = Paint.Align.CENTER
-            textSize = with(density) { if (compact) 15.sp.toPx() else 18.sp.toPx() }
+            textSize = with(density) { sizing.text(if (compact) 15.sp else 18.sp).toPx() }
             color = oncompassBg.toArgb()
             typeface = Typeface.DEFAULT_BOLD
         }
@@ -1559,20 +1569,21 @@ fun RadarSitesOverlay(
     onClusterClick: (List<RadarSite>) -> Unit
 ) {
     val density = LocalDensity.current
+    val sizing = LocalGeoTowerUiStyle.current.sizing
 
-    val distancePaint = remember(isDark, oncompassBg) {
+    val distancePaint = remember(isDark, oncompassBg, sizing.textScale) {
         Paint().apply {
             textAlign = Paint.Align.CENTER
-            textSize = with(density) { 11.sp.toPx() }
+            textSize = with(density) { sizing.text(11.sp).toPx() }
             color = oncompassBg.toArgb()
             setShadowLayer(4f, 0f, 0f, if (isDark) android.graphics.Color.BLACK else android.graphics.Color.WHITE)
         }
     }
 
-    val clusterCountPaint = remember {
+    val clusterCountPaint = remember(sizing.textScale) {
         Paint().apply {
             textAlign = Paint.Align.CENTER
-            textSize = with(density) { 14.sp.toPx() }
+            textSize = with(density) { sizing.text(14.sp).toPx() }
             color = android.graphics.Color.WHITE
             typeface = Typeface.DEFAULT_BOLD
         }

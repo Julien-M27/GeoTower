@@ -188,7 +188,7 @@ fun HomeScreen(navController: NavController) {
     var hasHomeBannerFromComponent by remember { mutableStateOf(false) }
 
     // ---> 1. LECTURE DU CHOIX DU LOGO D'ACCUEIL <---
-    val prefs = context.getSharedPreferences("GeoTowerPrefs", Context.MODE_PRIVATE)
+    val prefs = context.getSharedPreferences(fr.geotower.utils.PreferenceStores.APP, Context.MODE_PRIVATE)
     val homeLogoChoice = prefs.getString("home_logo_choice", "app") ?: "app"
     val featureFlags by RemoteFeatureFlags.config
 
@@ -854,7 +854,7 @@ fun MenuButtonsList(
 ) {
     val sizing = LocalGeoTowerUiSizing.current
     val context = LocalContext.current
-    val prefs = context.getSharedPreferences("GeoTowerPrefs", Context.MODE_PRIVATE)
+    val prefs = context.getSharedPreferences(fr.geotower.utils.PreferenceStores.APP, Context.MODE_PRIVATE)
     val showLogo = prefs.getBoolean("show_home_logo", true)
     val featureFlags by RemoteFeatureFlags.config
 

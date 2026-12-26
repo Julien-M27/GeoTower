@@ -244,6 +244,10 @@ object GarminCompanionManager {
     }
 
     fun init(context: Context, anfrRepo: AnfrRepository) {
+        init(context) { anfrRepo }
+    }
+
+    fun init(context: Context, anfrRepoProvider: () -> AnfrRepository) {
         val appCtx = context.applicationContext
         appContext = appCtx
         if (!isGarminConnectInstalled(appCtx)) {
@@ -253,7 +257,7 @@ object GarminCompanionManager {
             return
         }
         if (connectIQ != null) return
-        repository = anfrRepo
+        repository = anfrRepoProvider()
 
         val prefs = appCtx.getSharedPreferences("geotower_prefs", Context.MODE_PRIVATE)
         val savedPreferredId = if (prefs.contains(PREF_GARMIN_PREFERRED_WATCH_ID)) {

@@ -678,7 +678,7 @@ pub fn run_build_canada(req: &BuildRequest, sink: &mut dyn ProgressSink) -> BRes
         tx.execute("INSERT INTO ref_statut (id, libelle) VALUES (1, 'En service')", [])?;
 
         {
-            let mut loc_s = tx.prepare_cached("INSERT INTO localisation VALUES (?1, ?2, ?3, ?4, ?5, NULL, NULL, ?6, ?7, NULL, 0)")?;
+            let mut loc_s = tx.prepare_cached("INSERT INTO localisation VALUES (?1, ?2, ?3, ?4, ?5, ?6, NULL, ?7, ?8, NULL, 0)")?;
             let mut tech_s = tx.prepare_cached("INSERT INTO technique VALUES (?1, NULL, 1, NULL, NULL, ?2, ?3, ?4, 1, ?5)")?;
             let mut sup_s = tx.prepare_cached("INSERT INTO support VALUES (?1, ?2, ?3, NULL, ?4)")?;
             let mut ant_s = tx.prepare_cached("INSERT INTO antenne VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0)")?;
@@ -709,12 +709,18 @@ pub fn run_build_canada(req: &BuildRequest, sink: &mut dyn ProgressSink) -> BRes
                     Some(az_freq_lines.join(";"))
                 };
 
+                let prov_code = if site.province_code.is_empty() {
+                    None
+                } else {
+                    Some(site.province_code.as_str())
+                };
                 loc_s.execute(params![
                     &site.id_anfr,
                     site.operateur_id,
                     site.latitude,
                     site.longitude,
                     az_str,
+                    prov_code,
                     site.tech_mask,
                     site.band_mask
                 ])?;

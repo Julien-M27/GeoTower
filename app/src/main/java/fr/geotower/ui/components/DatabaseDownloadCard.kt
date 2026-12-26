@@ -1,4 +1,5 @@
 package fr.geotower.ui.components
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 import android.database.sqlite.SQLiteDatabase
 import androidx.compose.foundation.BorderStroke
@@ -63,7 +64,7 @@ fun DatabaseDownloadCard(
     val effectiveCountry = country ?: activeCountryState
     val showCountrySelector = country == null
     val expectedCountryTag = DatabaseDownloadWorker.countryTag(effectiveCountry)
-    val workInfos by workManager.getWorkInfosByTagFlow(DatabaseDownloadWorker.WORK_TAG).collectAsState(initial = emptyList())
+    val workInfos by workManager.getWorkInfosByTagFlow(DatabaseDownloadWorker.WORK_TAG).collectAsStateWithLifecycle(initialValue = emptyList())
     val activeMobileWorks = workInfos.filter { workInfo ->
         workInfo.state == androidx.work.WorkInfo.State.RUNNING ||
             workInfo.state == androidx.work.WorkInfo.State.ENQUEUED ||
@@ -500,7 +501,7 @@ fun DatabaseDownloadCard(
                             safeClick("database_cancel_download") {
                                 OperationPauseStore.clear(context, OperationPauseStore.MOBILE_DB_DOWNLOAD)
                                 pauseStateVersion++
-                                currentWork?.id?.let(workManager::cancelWorkById)
+                                workManager.cancelWorkById(currentWork.id)
                             }
                         },
                         modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = sizing.component(50.dp)),

@@ -1,4 +1,5 @@
 package fr.geotower.ui.components
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
@@ -81,7 +82,7 @@ fun RadioDatabaseDownloadCard(
     val workManager = remember { androidx.work.WorkManager.getInstance(context) }
     val safeClick = onSafeClick ?: rememberSafeClick()
     val featureFlags by RemoteFeatureFlags.config
-    val workInfos by workManager.getWorkInfosByTagFlow(RadioDatabaseDownloadWorker.WORK_TAG).collectAsState(initial = emptyList())
+    val workInfos by workManager.getWorkInfosByTagFlow(RadioDatabaseDownloadWorker.WORK_TAG).collectAsStateWithLifecycle(initialValue = emptyList())
     val currentWork = workInfos.firstOrNull { workInfo ->
         workInfo.state == androidx.work.WorkInfo.State.RUNNING ||
             workInfo.state == androidx.work.WorkInfo.State.ENQUEUED ||

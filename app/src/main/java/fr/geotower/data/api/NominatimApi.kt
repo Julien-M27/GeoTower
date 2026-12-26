@@ -65,6 +65,7 @@ object NominatimApi {
      * mais coûteux à transporter puis à redessiner à chaque image.
      */
     private const val ADMIN_AREA_POLYGON_THRESHOLD = 0.004
+    private const val CANADA_PROVINCE_POLYGON_THRESHOLD = 0.02
 
     private val userAgent = "GeoTower/${BuildConfig.VERSION_NAME} (Android)"
 
@@ -76,26 +77,41 @@ object NominatimApi {
     }
 
     /**
-     * Contour d'un département ou d'une région, pour l'habillage de la carte.
+     * Contour d'un département, d'une région ou d'une province canadienne, pour l'habillage de la
+     * carte.
      *
-     * La requête est **structurée** (`state` pour une région, `county` pour un département, les
-     * niveaux OSM correspondants) : un `q` libre ferait tomber « Nord » sur un quartier portant ce
-     * nom. Repli sur la recherche libre pour les collectivités que ce découpage ne couvre pas.
+     * La requête est **structurée** (`state` pour une région/province, `county` pour un
+     * département, les niveaux OSM correspondants) : un `q` libre ferait tomber « Nord » sur un
+     * quartier portant ce nom. Repli sur la recherche libre pour les collectivités que ce
+     * découpage ne couvre pas.
      */
-    fun searchAdminAreaOutline(name: String, isRegion: Boolean): NominatimArea? {
+    fun searchAdminAreaOutline(
+        name: String,
+        isRegion: Boolean,
+        countryName: String = "France",
+        countryCode: String? = null
+    ): NominatimArea? {
         val trimmedName = name.trim()
         if (trimmedName.isBlank()) return null
 
-        val structured = execute(ADMIN_AREA_POLYGON_THRESHOLD) { builder ->
+        val threshold = if (countryCode.equals("CA", ignoreCase = true)) {
+            CANADA_PROVINCE_POLYGON_THRESHOLD
+        } else {
+            ADMIN_AREA_POLYGON_THRESHOLD
+        }
+        val structured = execute(threshold, countryCode = countryCode) { builder ->
             builder.addQueryParameter(if (isRegion) "state" else "county", trimmedName)
         }
         if (structured != null && structured.polygons.isNotEmpty()) return structured
 
-        return searchArea("$trimmedName, France", polygonThreshold = ADMIN_AREA_POLYGON_THRESHOLD)
+        return execute(threshold, countryCode = countryCode) { builder ->
+            builder.addQueryParameter("q", "$trimmedName, $countryName")
+        }
     }
 
     private fun execute(
         polygonThreshold: Double?,
+        countryCode: String? = null,
         applyQuery: (okhttp3.HttpUrl.Builder) -> Unit
     ): NominatimArea? {
         if (
@@ -110,7 +126,11 @@ object NominatimApi {
         urlBuilder
             .addQueryParameter("format", "json")
             .addQueryParameter("polygon_geojson", "1")
-            .addQueryParameter("countrycodes", GeoTowerDataCoverage.nominatimCountryCodes)
+            .addQueryParameter(
+                "countrycodes",
+                countryCode?.trim()?.lowercase(Locale.US)?.takeIf { it.isNotEmpty() }
+                    ?: GeoTowerDataCoverage.nominatimCountryCodes
+            )
             .addQueryParameter("limit", "10")
         if (polygonThreshold != null) {
             urlBuilder.addQueryParameter(

@@ -108,7 +108,7 @@ fun ShareRouterScreen(
         ) {
             Text(
                 text = pluralStringResource(R.plurals.share_router_subtitle, uris.size, uris.size),
-                style = MaterialTheme.typography.titleMedium,
+                style = sizing.textStyle(MaterialTheme.typography.titleMedium),
                 color = MaterialTheme.colorScheme.onSurface
             )
 
@@ -117,8 +117,8 @@ fun ShareRouterScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(200.dp)
-                        .clip(RoundedCornerShape(16.dp))
+                        .height(sizing.component(200.dp))
+                        .clip(RoundedCornerShape(sizing.component(16.dp)))
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                     contentAlignment = Alignment.Center
                 ) {
@@ -132,16 +132,16 @@ fun ShareRouterScreen(
             } else if (uris.isNotEmpty()) {
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(sizing.spacing(10.dp)),
-                    contentPadding = PaddingValues(vertical = 4.dp)
+                    contentPadding = PaddingValues(vertical = sizing.spacing(4.dp))
                 ) {
-                    items(uris) { uri ->
+                    items(items = uris, key = { it.toString() }) { uri ->
                         AsyncImage(
                             model = uri,
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
-                                .size(130.dp)
-                                .clip(RoundedCornerShape(14.dp))
+                                .size(sizing.component(130.dp))
+                                .clip(RoundedCornerShape(sizing.component(14.dp)))
                                 .background(MaterialTheme.colorScheme.surfaceVariant)
                         )
                     }
@@ -182,7 +182,7 @@ fun ShareRouterScreen(
                 onClick = handleCancel,
                 enabled = !isImporting,
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp)
+                shape = RoundedCornerShape(sizing.component(14.dp))
             ) {
                 Text(text = stringResource(R.string.common_cancel))
             }
@@ -203,7 +203,7 @@ private fun ShareDestinationCard(
     Card(
         onClick = onClick,
         enabled = enabled,
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(sizing.component(18.dp)),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
         ),
@@ -217,21 +217,22 @@ private fun ShareDestinationCard(
         ) {
             Box(
                 modifier = Modifier
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .size(sizing.component(48.dp))
+                    .clip(RoundedCornerShape(sizing.component(12.dp)))
                     .background(MaterialTheme.colorScheme.primaryContainer),
                 contentAlignment = Alignment.Center
             ) {
                 if (isLoading) {
                     CircularProgressIndicator(
-                        modifier = Modifier.size(24.dp),
-                        strokeWidth = 2.5.dp
+                        modifier = Modifier.size(sizing.component(24.dp)),
+                        strokeWidth = sizing.component(2.5.dp)
                     )
                 } else {
                     Icon(
                         imageVector = icon,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(sizing.component(24.dp))
                     )
                 }
             }
@@ -239,14 +240,14 @@ private fun ShareDestinationCard(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = sizing.textStyle(MaterialTheme.typography.titleMedium),
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(modifier = Modifier.height(sizing.spacing(2.dp)))
                 Text(
                     text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = sizing.textStyle(MaterialTheme.typography.bodySmall),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }

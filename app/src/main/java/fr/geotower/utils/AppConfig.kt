@@ -68,6 +68,7 @@ object AppConfig {
     const val PREF_SHOW_SIGNALQUEST_COVERAGE_POINTS = "show_signalquest_coverage_points"
     const val PREF_SHOW_SPEEDTEST_MAP_MARKERS = "show_speedtest_map_markers"
     const val PREF_SHOW_SITE_PHOTO_MAP_MARKERS = "show_site_photo_map_markers"
+    const val PREF_PHOTO_CAROUSEL_INFINITE_LOOP = "photo_carousel_infinite_loop"
     const val PREF_SIGNALQUEST_COVERAGE_OPERATOR_KEYS = "signalquest_coverage_operator_keys"
     const val PREF_HIDE_UNDERGROUND_SITES = "hide_underground_sites"
     const val PREF_SHOW_ONLY_ZB_SITES = "show_only_zb_sites"
@@ -661,6 +662,7 @@ object AppConfig {
     var siteShowSignalQuestPhotos = mutableStateOf(true)
     var siteShowSchemes = mutableStateOf(true)
     var siteShowPhotoExif = mutableStateOf(true)
+    var photoCarouselInfiniteLoop = mutableStateOf(false)
 
     fun loadMapDisplayPreferences(prefs: SharedPreferences) {
         defaultOperator.value = MapDisplayPrefs.defaultOperator.read(prefs)
@@ -1448,6 +1450,7 @@ object AppConfig {
         siteShowSignalQuestPhotos.value = prefs.getBoolean("site_show_signalquest_photos", true)
         siteShowSchemes.value = prefs.getBoolean("site_show_schemes", true)
         siteShowPhotoExif.value = prefs.getBoolean("site_show_photo_exif", true)
+        photoCarouselInfiniteLoop.value = prefs.getBoolean(PREF_PHOTO_CAROUSEL_INFINITE_LOOP, false)
 
         // --- CHARGEMENT DE L'ORDRE DES TECHNOLOGIES ET FRÉQUENCES ---
         val globalOrderStr = prefs.getString(ScreenPageTarget.GLOBAL.prefKey, TechFrequencyOrder.DESCENDING.id)

@@ -1,4 +1,5 @@
 package fr.geotower.ui.components
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
@@ -91,7 +92,7 @@ fun EnbDatabaseDownloadCard(
     val featureFlags by RemoteFeatureFlags.config
     val workInfos by workManager
         .getWorkInfosByTagFlow(EnbDatabaseDownloadWorker.WORK_TAG)
-        .collectAsState(initial = emptyList())
+        .collectAsStateWithLifecycle(initialValue = emptyList())
     val currentWork = workInfos.firstOrNull { workInfo ->
         workInfo.state == androidx.work.WorkInfo.State.RUNNING ||
             workInfo.state == androidx.work.WorkInfo.State.ENQUEUED ||
@@ -331,7 +332,7 @@ fun EnbDatabaseDownloadCard(
                             safeClick("enb_database_cancel_download") {
                                 OperationPauseStore.clear(context, OperationPauseStore.ENB_DB_DOWNLOAD)
                                 pauseStateVersion++
-                                currentWork?.id?.let(workManager::cancelWorkById)
+                                workManager.cancelWorkById(currentWork.id)
                             }
                         },
                         modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = sizing.component(50.dp)),
@@ -438,7 +439,7 @@ fun EnbDatabaseDownloadCard(
                 label = stringResource(R.string.enb_database_source_attribution),
                 includeRncMobile = true,
                 horizontalArrangement = Arrangement.Center,
-                textStyle = MaterialTheme.typography.bodySmall.copy(fontSize = sizing.text(11.sp))
+                textStyle = sizing.textStyle(MaterialTheme.typography.bodySmall).copy(fontSize = sizing.text(11.sp))
             )
 
             if (!isSyncing && localVersion != txtNoDb && localVersion != txtUnknown && localVersion != txtInvalidDb) {

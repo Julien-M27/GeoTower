@@ -297,7 +297,7 @@ object ExternalPhotoUploadHistoryStore {
                 inPreferredConfig = Bitmap.Config.RGB_565
             }
             decoded = BitmapFactory.decodeFile(sourceFile.absolutePath, options) ?: return@runCatching null
-            val orientedBitmap = applyOrientation(sourceFile, userRotationDegrees, decoded!!)
+            val orientedBitmap = applyOrientation(sourceFile, userRotationDegrees, decoded)
             if (orientedBitmap !== decoded) {
                 oriented = orientedBitmap
             }
@@ -305,7 +305,7 @@ object ExternalPhotoUploadHistoryStore {
 
             val targetFile = File(thumbnailDir(context).apply { mkdirs() }, "$id.jpg")
             FileOutputStream(targetFile).use { output ->
-                scaled!!.compress(Bitmap.CompressFormat.JPEG, THUMB_QUALITY, output)
+                scaled.compress(Bitmap.CompressFormat.JPEG, THUMB_QUALITY, output)
             }
             targetFile.absolutePath
         }.getOrNull().also {

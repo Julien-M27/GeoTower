@@ -1,8 +1,7 @@
 package fr.geotower.data.community
 
 import android.content.Context
-import com.google.gson.Gson
-import java.io.File
+import fr.geotower.data.storage.JsonHistoryFileStore
 import java.util.UUID
 
 /**
@@ -40,12 +39,18 @@ object PhotoReportHistoryStore {
     private const val HISTORY_FILE_NAME = "photo_report_history.json"
     private const val MAX_ENTRIES = 200
 
-    private val gson = Gson()
+    private val store = JsonHistoryFileStore(
+        fileName = HISTORY_FILE_NAME,
+        maxEntries = MAX_ENTRIES,
+        arrayClass = Array<PhotoReportHistoryEntry>::class.java,
+        timestampOf = { it.createdAtMillis },
+        keyOf = { it.photoId }
+    )
 
     @Synchronized
     fun hasReported(context: Context, photoId: String): Boolean {
         if (photoId.isBlank()) return false
-        return readInternal(context).any { it.photoId == photoId }
+        return store.readRaw(context).any { it.photoId == photoId }
     }
 
     @Synchronized
@@ -74,10 +79,7 @@ object PhotoReportHistoryStore {
 
         // Un re-signalement de la même photo remplace le précédent : côté SignalQuest aussi, un
         // client API n'a qu'un signalement par photo.
-        val nextEntries = (readInternal(context).filterNot { it.photoId == photoId } + entry)
-            .sortedByDescending { it.createdAtMillis }
-            .take(MAX_ENTRIES)
-        saveInternal(context, nextEntries)
+        store.appendAndTrim(context, entry, replaceMatchingKey = true)
         return id
     }
 
@@ -87,7 +89,7 @@ object PhotoReportHistoryStore {
         context: Context,
         nowMillis: Long = System.currentTimeMillis()
     ): List<PhotoReportHistoryEntry> {
-        return readInternal(context).filter { entry ->
+        return store.readRaw(context).filter { entry ->
             entry.status == STATUS_SENT &&
                 entry.siteId.isNotBlank() &&
                 nowMillis - entry.createdAtMillis <= FOLLOW_UP_WINDOW_MILLIS
@@ -96,7 +98,7 @@ object PhotoReportHistoryStore {
 
     @Synchronized
     fun markRemoved(context: Context, entryId: String, nowMillis: Long = System.currentTimeMillis()) {
-        val nextEntries = readInternal(context).map { entry ->
+        val nextEntries = store.readRaw(context).map { entry ->
             if (entry.id == entryId) {
                 entry.copy(
                     status = STATUS_REMOVED,
@@ -108,84 +110,35 @@ object PhotoReportHistoryStore {
                 entry
             }
         }
-        saveInternal(context, nextEntries)
+        store.save(context, nextEntries)
     }
 
     @Synchronized
     fun recordCheck(context: Context, entryId: String, nowMillis: Long = System.currentTimeMillis()) {
-        val nextEntries = readInternal(context).map { entry ->
+        val nextEntries = store.readRaw(context).map { entry ->
             if (entry.id == entryId) {
                 entry.copy(lastCheckAtMillis = nowMillis, checkCount = entry.checkCount + 1)
             } else {
                 entry
             }
         }
-        saveInternal(context, nextEntries)
+        store.save(context, nextEntries)
     }
 
     @Synchronized
-    fun read(context: Context): List<PhotoReportHistoryEntry> {
-        return readInternal(context).sortedByDescending { it.createdAtMillis }
-    }
-
-    /**
-     * Ajoute les signalements d'une sauvegarde qui manquent ici. La clé est la **photo** et non
-     * l'identifiant d'entrée : côté SignalQuest, un client API n'a qu'un signalement par photo (voir
-     * [add]), donc deux appareils qui signalent la même photo décrivent le même signalement.
-     *
-     * Un signalement déjà connu n'est jamais réécrit : son statut est le fruit du suivi mené par cet
-     * appareil-ci, la sauvegarde n'en sait pas plus que lui. Rend le nombre d'entrées réellement
-     * conservées après application du plafond [MAX_ENTRIES].
-     */
-    @Synchronized
-    fun mergeEntries(context: Context, entries: List<PhotoReportHistoryEntry>): Int {
-        if (entries.isEmpty()) return 0
-
-        val existing = readInternal(context)
-        val knownPhotoIds = existing.mapTo(HashSet()) { it.photoId }
-        val incoming = entries.filter { it.photoId.isNotBlank() && knownPhotoIds.add(it.photoId) }
-        if (incoming.isEmpty()) return 0
-
-        val nextEntries = (existing + incoming)
-            .sortedByDescending { it.createdAtMillis }
-            .take(MAX_ENTRIES)
-        saveInternal(context, nextEntries)
-
-        val keptPhotoIds = nextEntries.mapTo(HashSet()) { it.photoId }
-        return incoming.count { it.photoId in keptPhotoIds }
-    }
+    fun read(context: Context): List<PhotoReportHistoryEntry> = store.readSorted(context)
 
     @Synchronized
-    fun remove(context: Context, entryIds: Collection<String>) {
-        val ids = entryIds.filter { it.isNotBlank() }.toSet()
-        if (ids.isEmpty()) return
-        saveInternal(context, readInternal(context).filterNot { it.id in ids })
-    }
+    fun mergeEntries(context: Context, entries: List<PhotoReportHistoryEntry>): Int =
+        store.mergeEntries(context, entries)
 
     @Synchronized
-    fun clear(context: Context) {
-        historyFile(context).delete()
-    }
+    fun remove(context: Context, entryIds: Collection<String>) =
+        store.removeByIds(context, entryIds) { it.id }
 
-    fun estimatedFreedBytes(entries: List<PhotoReportHistoryEntry>): Long {
-        if (entries.isEmpty()) return 0L
-        return entries.sumOf { gson.toJson(it).toByteArray().size.toLong() }
-    }
+    @Synchronized
+    fun clear(context: Context) = store.clear(context)
 
-    private fun readInternal(context: Context): List<PhotoReportHistoryEntry> {
-        val file = historyFile(context)
-        if (!file.isFile) return emptyList()
-        return runCatching {
-            gson.fromJson(file.readText(), Array<PhotoReportHistoryEntry>::class.java)
-                ?.toList()
-                .orEmpty()
-        }.getOrDefault(emptyList())
-    }
-
-    private fun saveInternal(context: Context, entries: List<PhotoReportHistoryEntry>) {
-        historyFile(context).writeText(gson.toJson(entries))
-    }
-
-    private fun historyFile(context: Context): File =
-        File(context.applicationContext.filesDir, HISTORY_FILE_NAME)
+    fun estimatedFreedBytes(entries: List<PhotoReportHistoryEntry>): Long =
+        store.estimatedFreedBytes(entries)
 }

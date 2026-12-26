@@ -1,5 +1,6 @@
 @file:OptIn(ExperimentalMaterial3Api::class)
 package fr.geotower.ui.screens.emitters
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 import fr.geotower.data.api.getAllSitePhotos
 import android.Manifest
@@ -315,7 +316,7 @@ fun SiteDetailScreen(
         isReady = false
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             try {
-                val prefs = context.getSharedPreferences("GeoTowerPrefs", Context.MODE_PRIVATE)
+                val prefs = context.getSharedPreferences(fr.geotower.utils.PreferenceStores.APP, Context.MODE_PRIVATE)
                 val savedLat = prefs.getFloat("clicked_lat", 0f).toDouble()
                 val savedLon = prefs.getFloat("clicked_lon", 0f).toDouble()
 
@@ -471,7 +472,7 @@ fun SiteDetailScreen(
 
     val workInfos by remember(currentUploadSiteId) {
         WorkManager.getInstance(context).getWorkInfosByTagFlow("sq_upload_$currentUploadSiteId")
-    }.collectAsState(initial = emptyList())
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
 
     LaunchedEffect(workInfos) {
         var needsRefresh = false
@@ -567,7 +568,7 @@ fun SiteDetailScreen(
         }
     }
 
-    val prefs = context.getSharedPreferences("GeoTowerPrefs", Context.MODE_PRIVATE)
+    val prefs = context.getSharedPreferences(fr.geotower.utils.PreferenceStores.APP, Context.MODE_PRIVATE)
     val featureFlags by RemoteFeatureFlags.config
     val canUseSitePhotos = featureFlags.isFeatureEnabled(RemoteFeatureFlags.Features.SITE_PHOTOS)
     val canUploadSitePhotos =
@@ -2644,7 +2645,7 @@ fun RadioSiteDetailScreen(
     val distanceMeters = locationData.third
 
     fun openMapAt(site: RadioMapMarker) {
-        context.getSharedPreferences("GeoTowerPrefs", Context.MODE_PRIVATE)
+        context.getSharedPreferences(fr.geotower.utils.PreferenceStores.APP, Context.MODE_PRIVATE)
             .edit()
             .putFloat("clicked_lat", site.latitude.toFloat())
             .putFloat("clicked_lon", site.longitude.toFloat())

@@ -91,13 +91,15 @@ class RawSourceDownloader(private val client: OkHttpClient = defaultClient()) {
          * Client aux timeouts genereux (sources ANFR volumineuses). **HTTP/1.1 force** : les gros
          * telechargements ANFR/CDN provoquent des « stream was reset: PROTOCOL_ERROR » en HTTP/2.
          */
-        private fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
-            .protocols(listOf(Protocol.HTTP_1_1))
-            .retryOnConnectionFailure(true)
-            .callTimeout(30, TimeUnit.MINUTES)
-            .connectTimeout(30, TimeUnit.SECONDS)
-            .readTimeout(5, TimeUnit.MINUTES)
-            .build()
+        private fun defaultClient(): OkHttpClient =
+            fr.geotower.data.api.RetrofitClient.currentClient.newBuilder()
+                .protocols(listOf(Protocol.HTTP_1_1))
+                .retryOnConnectionFailure(true)
+                .callTimeout(30, TimeUnit.MINUTES)
+                .connectTimeout(30, TimeUnit.SECONDS)
+                .readTimeout(5, TimeUnit.MINUTES)
+                .cache(null)
+                .build()
 
         private val OPERATOR_ALIASES = listOf("nom_op", "op_name", "operator", "operator_name")
         private val NIDT_ALIASES = listOf("num_site", "op_site_id", "nidt")

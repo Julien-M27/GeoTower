@@ -15,6 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -185,6 +186,24 @@ fun TechOrderSettingsSheet(
                 }
             }
 
+            Spacer(Modifier.height(sizing.spacing(24.dp)))
+            TextButton(
+                onClick = {
+                    AppConfig.setGlobalTechOrder(context, TechFrequencyOrder.DESCENDING)
+                    pageTargets.forEach { target ->
+                        AppConfig.setScreenTechOrder(context, target, "global")
+                    }
+                },
+                modifier = Modifier.align(Alignment.CenterHorizontally)
+            ) {
+                Icon(Icons.Default.Refresh, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.width(sizing.spacing(8.dp)))
+                Text(
+                    text = stringResource(R.string.appstrings_reset_to_default),
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
             Spacer(Modifier.height(sizing.spacing(16.dp)))
         }
     }

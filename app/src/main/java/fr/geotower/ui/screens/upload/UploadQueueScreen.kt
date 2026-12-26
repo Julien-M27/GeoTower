@@ -1,4 +1,5 @@
 package fr.geotower.ui.screens.upload
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Spring
@@ -128,7 +129,7 @@ fun UploadQueueScreen(
     var showShareDialog by remember { mutableStateOf(false) }
     var showSharePane by remember { mutableStateOf(true) }
     var refreshTick by remember { mutableIntStateOf(0) }
-    val pendingInvite by PhotoShareRelayClient.pendingInvite.collectAsState()
+    val pendingInvite by PhotoShareRelayClient.pendingInvite.collectAsStateWithLifecycle()
 
     LaunchedEffect(pendingInvite, isSplitPane) {
         if (!pendingInvite.isNullOrBlank() && !isSplitPane) {
@@ -138,7 +139,7 @@ fun UploadQueueScreen(
 
     val workInfos by remember(appContext) {
         WorkManager.getInstance(appContext).getWorkInfosByTagFlow(SignalQuestUploadScheduler.GLOBAL_TAG)
-    }.collectAsState(initial = emptyList())
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
 
     val activeWorks = remember(workInfos) {
         workInfos.filter { !it.state.isFinished }

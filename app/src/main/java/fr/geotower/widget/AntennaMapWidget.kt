@@ -96,7 +96,12 @@ class AntennaMapWidget : GlanceAppWidget() {
                     firstExistingPath(wideImagePath, wideExpandedImagePath, squareImagePath, squareExpandedImagePath)
                 }
             }
-            val mapBitmap = mapImagePath?.let { BitmapFactory.decodeFile(it) }
+            val mapBitmap = mapImagePath?.let {
+                val opts = BitmapFactory.Options().apply {
+                    inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
+                }
+                BitmapFactory.decodeFile(it, opts)
+            }
 
             GlanceTheme {
                 val mainBgColor = if (isOled) {

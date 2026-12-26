@@ -34,6 +34,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import fr.geotower.R
+import fr.geotower.ui.theme.LocalGeoTowerUiSizing
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -46,6 +47,7 @@ fun CompassCalibrationDialog(
     onManualOffsetChange: (Float) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val sizing = LocalGeoTowerUiSizing.current
     val (accuracyText, accuracyColor) = when (sensorAccuracy) {
         SensorManager.SENSOR_STATUS_ACCURACY_HIGH ->
             stringResource(R.string.compass_calibrate_accuracy_high) to Color(0xFF2E7D32)
@@ -67,18 +69,18 @@ fun CompassCalibrationDialog(
         },
         text = {
             Column(
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(sizing.spacing(12.dp)),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 FigureEightAnimation(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(92.dp)
+                        .height(sizing.component(92.dp))
                 )
 
                 Text(
                     text = stringResource(R.string.compass_calibrate_desc),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = sizing.textStyle(MaterialTheme.typography.bodyMedium),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
@@ -89,9 +91,9 @@ fun CompassCalibrationDialog(
                     Text(
                         text = stringResource(R.string.compass_calibrate_accuracy_label, accuracyText),
                         color = accuracyColor,
-                        style = MaterialTheme.typography.labelLarge,
+                        style = sizing.textStyle(MaterialTheme.typography.labelLarge),
                         fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        modifier = Modifier.padding(horizontal = sizing.spacing(12.dp), vertical = sizing.spacing(6.dp))
                     )
                 }
 
@@ -108,7 +110,7 @@ fun CompassCalibrationDialog(
                     ) {
                         Text(
                             text = stringResource(R.string.compass_calibrate_offset_label, offsetLabel),
-                            style = MaterialTheme.typography.labelLarge,
+                            style = sizing.textStyle(MaterialTheme.typography.labelLarge),
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         if (roundedOffset != 0) {

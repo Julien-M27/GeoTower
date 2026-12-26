@@ -66,8 +66,11 @@ object SpeedtestRepository {
                     longitude = meta.longitude,
                     ocrRawText = meta.rawOcrText
                 )
-                dao.upsert(entity)
                 imported.add(entity)
+            }
+
+            if (imported.isNotEmpty()) {
+                dao.upsertAll(imported)
             }
 
             imported

@@ -130,6 +130,25 @@ class MapViewModel(
     private val _radioMarkers = MutableStateFlow<List<RadioMapMarker>>(SharedMapAntennaCacheHolder.getRadioMarkers())
     val radioMarkers = _radioMarkers.asStateFlow()
 
+    init {
+        if (_antennas.value.isEmpty() && _radioMarkers.value.isEmpty()) {
+            viewModelScope.launch {
+                SharedMapAntennaCacheHolder.diskLoadedVersion.collect { version ->
+                    if (version > 0L) {
+                        if (_antennas.value.isEmpty()) {
+                            val cached = SharedMapAntennaCacheHolder.getAntennas()
+                            if (cached.isNotEmpty()) _antennas.value = cached
+                        }
+                        if (_radioMarkers.value.isEmpty()) {
+                            val cachedRadio = SharedMapAntennaCacheHolder.getRadioMarkers()
+                            if (cachedRadio.isNotEmpty()) _radioMarkers.value = cachedRadio
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     private val _fhLinks = MutableStateFlow<List<fr.geotower.data.models.FhLinkItem>>(emptyList())
     val fhLinks = _fhLinks.asStateFlow()
 
@@ -179,7 +198,7 @@ class MapViewModel(
     private var adminAreaOutlineJob: Job? = null
     private var adminAreaStatsJob: Job? = null
     private var sitePhotoMarkersJob: Job? = null
-    private val sitePhotoThumbnailCache = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private val sitePhotoThumbnailCache = android.util.LruCache<String, String>(512)
     private var loadedAdminAreaStatsKey: String? = null
     private var adminAreaFilter: AdminAreaFilter? = null
     private var signalQuestCoverageJob: Job? = null
@@ -188,7 +207,7 @@ class MapViewModel(
     private var cityStatsReferenceJob: Job? = null
     private var cityStatsReferenceCode: String? = null
     private var loadedCityStatsTechniqueIds: Set<String> = emptySet()
-    private val mapAzimuthTechniqueCache = mutableMapOf<String, TechniqueEntity>()
+    private val mapAzimuthTechniqueCache = android.util.LruCache<String, TechniqueEntity>(512)
     private var cityPolygons: List<List<GeoPoint>>? = null
     private var isCityLocked = false
 
@@ -852,7 +871,7 @@ class MapViewModel(
         }
 
         val appContext = context.applicationContext
-        val prefs = appContext.getSharedPreferences("GeoTowerPrefs", android.content.Context.MODE_PRIVATE)
+        val prefs = appContext.getSharedPreferences(fr.geotower.utils.PreferenceStores.APP, android.content.Context.MODE_PRIVATE)
         fun cacheKeyFor(physicalKey: String, siteAntennas: List<LocalisationEntity>): String {
             val canCf = allowCellularFr && siteAntennas.any {
                 fr.geotower.data.community.CommunityDataPreferences.isCellularFrPhotosEnabled(prefs, it.operateur)
@@ -865,7 +884,7 @@ class MapViewModel(
         }
 
         val uncachedEntries = groupedSites.entries
-            .filterNot { sitePhotoThumbnailCache.containsKey(cacheKeyFor(it.key, it.value)) }
+            .filterNot { sitePhotoThumbnailCache.get(cacheKeyFor(it.key, it.value)) != null }
             .take(SITE_PHOTO_MAX_BATCH_SITES)
         if (uncachedEntries.isEmpty()) return
 
@@ -975,9 +994,9 @@ class MapViewModel(
                                 }
 
                                 if (resolvedUrl != null) {
-                                    sitePhotoThumbnailCache[cacheKey] = resolvedUrl
+                                    sitePhotoThumbnailCache.put(cacheKey, resolvedUrl)
                                 } else if (hadNetworkSuccess || (sqSiteIds.isEmpty() && (!canQueryCellularFr || frSupportIds.isEmpty()))) {
-                                    sitePhotoThumbnailCache[cacheKey] = ""
+                                    sitePhotoThumbnailCache.put(cacheKey, "")
                                 }
                             }
                         }
@@ -1000,7 +1019,7 @@ class MapViewModel(
         cacheKeyProvider: (String, List<LocalisationEntity>) -> String
     ): List<SitePhotoMapMarker> {
         return groupedSites.mapNotNull { (physicalKey, siteAntennas) ->
-            val thumbnailUrl = sitePhotoThumbnailCache[cacheKeyProvider(physicalKey, siteAntennas)]
+            val thumbnailUrl = sitePhotoThumbnailCache.get(cacheKeyProvider(physicalKey, siteAntennas))
                 ?.takeIf { it.isNotBlank() }
                 ?: return@mapNotNull null
             val rep = siteAntennas.firstOrNull() ?: return@mapNotNull null
@@ -1110,7 +1129,7 @@ class MapViewModel(
         }
     }
 
-    /** Charge le référentiel public d'un département ou d'une région pour les ratios de la fiche. */
+    /** Charge le référentiel public d'un département, d'une région ou d'une province pour les ratios. */
     fun loadAdminAreaStatsReference(area: FrenchAdminAreas.Area) {
         val normalizedCode = area.code.trim().uppercase()
         if (normalizedCode.isBlank()) return
@@ -1119,6 +1138,10 @@ class MapViewModel(
 
         cityStatsReferenceCode = referenceKey
         cityStatsReferenceJob?.cancel()
+        if (area.kind == FrenchAdminAreas.Kind.PROVINCE) {
+            _cityStatsReference.value = fr.geotower.utils.CanadaAdminAreas.referenceFor(normalizedCode)
+            return
+        }
         _cityStatsReference.value = null
         cityStatsReferenceJob = viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             val reference = AdministrativeAreaReferenceApi.get(area)
@@ -1149,17 +1172,19 @@ class MapViewModel(
                 .distinct()
             if (requestedIds.isEmpty()) return@withContext emptyMap()
 
-            val missingIds = requestedIds.filterNot { mapAzimuthTechniqueCache.containsKey(it) }
+            val missingIds = requestedIds.filterNot { mapAzimuthTechniqueCache.get(it) != null }
             if (missingIds.isNotEmpty()) {
                 missingIds
                     .chunked(MAP_AZIMUTH_TECHNIQUE_BATCH_SIZE)
                     .forEach { chunk ->
-                        mapAzimuthTechniqueCache += repository.getTechniqueDetailsByIds(chunk)
+                        repository.getTechniqueDetailsByIds(chunk).forEach { (id, technique) ->
+                            mapAzimuthTechniqueCache.put(id, technique)
+                        }
                     }
             }
 
             requestedIds.mapNotNull { id ->
-                mapAzimuthTechniqueCache[id]?.let { technique -> id to technique }
+                mapAzimuthTechniqueCache.get(id)?.let { technique -> id to technique }
             }.toMap()
         }
     }
@@ -1308,14 +1333,25 @@ class MapViewModel(
      * non dans l'état sauvegardé : un contour départemental, même simplifié, dépasse ce qu'on peut
      * raisonnablement mettre dans un Bundle.
      */
-    fun loadAdminAreaOutline(areaCode: String, areaName: String, isRegion: Boolean) {
+    fun loadAdminAreaOutline(
+        areaCode: String,
+        areaName: String,
+        isRegion: Boolean,
+        countryName: String = "France",
+        countryCode: String? = null
+    ) {
         if (_adminAreaOutline.value?.areaCode == areaCode) return
 
         adminAreaOutlineJob?.cancel()
         _adminAreaOutline.value = null
         adminAreaOutlineJob = viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             try {
-                val area = NominatimApi.searchAdminAreaOutline(areaName, isRegion)
+                val area = NominatimApi.searchAdminAreaOutline(
+                    name = areaName,
+                    isRegion = isRegion,
+                    countryName = countryName,
+                    countryCode = countryCode
+                )
                 val polygons = area?.polygons
                     ?.map { ring -> ring.map { GeoPoint(it.latitude, it.longitude) } }
                     ?.filter { it.size >= 3 }

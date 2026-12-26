@@ -1848,6 +1848,7 @@ fun MoreSettingsSheet(
                     AppConfig.setMoreShowMap(prefs, true)
                     AppConfig.setMoreShowTrips(prefs, true)
                     AppConfig.setMoreShowFhMap(prefs, true)
+                    AppConfig.setMoreShowSpeedtests(prefs, true)
                     AppConfig.setMoreShowStats(prefs, true)
                     AppConfig.setMoreLongPressReorder(prefs, true)
                     AppConfig.setHomeHelpPosition(prefs, AppConfig.DEFAULT_HOME_HELP_POSITION)
@@ -3883,6 +3884,19 @@ fun ThroughputCalculationDefaultsSheet(
                     .remove(ThroughputPrefs.BAND_OVERRIDES)
                     .remove(ThroughputPrefs.MAX_LTE_CA_COMPONENTS)
                     .remove(ThroughputPrefs.MAX_NR_CA_COMPONENTS)
+                    .remove(ThroughputPrefs.CUSTOM_LTE_RSRP)
+                    .remove(ThroughputPrefs.CUSTOM_LTE_SINR)
+                    .remove(ThroughputPrefs.CUSTOM_NR_RSRP)
+                    .remove(ThroughputPrefs.CUSTOM_NR_SINR)
+                    .remove(ThroughputPrefs.CUSTOM_ENVIRONMENT)
+                    .remove(ThroughputPrefs.CUSTOM_POSITION)
+                    .remove(ThroughputPrefs.CUSTOM_NETWORK_LOAD)
+                    .remove(ThroughputPrefs.CUSTOM_BACKHAUL)
+                    .remove(ThroughputPrefs.CUSTOM_LTE_AGGREGATION)
+                    .remove(ThroughputPrefs.CUSTOM_DEVICE)
+                    .remove(ThroughputPrefs.CUSTOM_SELECTED_LAT)
+                    .remove(ThroughputPrefs.CUSTOM_SELECTED_LON)
+                    .remove(ThroughputPrefs.CUSTOM_RECEIVER_HEIGHT)
                     .putInt(ThroughputPrefs.CUSTOM_LTE_DOWN, 3)
                     .putInt(ThroughputPrefs.CUSTOM_LTE_UP, 2)
                     .putInt(ThroughputPrefs.CUSTOM_NR_DOWN, 3)
@@ -4512,6 +4526,26 @@ fun CoverageSettingsSheet(
                 onValueChangeFinished = { prefs.edit().putInt(COVERAGE_PREF_TILT, tilt).apply() }
             )
             ScrollAidSwitchRows(PageScrollPrefs.COVERAGE, prefs, useOneUi)
+            TextButton(
+                onClick = {
+                    quality = 1
+                    obstacles = true
+                    tilt = 5
+                    prefs.edit()
+                        .putInt(COVERAGE_PREF_QUALITY, 1)
+                        .putBoolean(COVERAGE_PREF_OBSTACLES, true)
+                        .putInt(COVERAGE_PREF_TILT, 5)
+                        .apply()
+                    PageScrollPrefs.Aid.entries.forEach { aid ->
+                        PageScrollPrefs.set(prefs, aid, PageScrollPrefs.COVERAGE, PageScrollPrefs.defaultEnabled(aid, PageScrollPrefs.COVERAGE))
+                    }
+                },
+                modifier = Modifier.align(Alignment.CenterHorizontally)
+            ) {
+                Icon(Icons.Default.Refresh, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.width(sizing.spacing(8.dp)))
+                Text(stringResource(R.string.appstrings_reset_to_default), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            }
         }
     }
 }
@@ -4573,6 +4607,20 @@ fun ElevationProfileSettingsSheet(
                 context.getSharedPreferences(PreferenceStores.APP, Context.MODE_PRIVATE)
             }
             ScrollAidSwitchRows(PageScrollPrefs.ELEVATION_PROFILE, scrollAidPrefs, useOneUi)
+            TextButton(
+                onClick = {
+                    obstacles = false
+                    saveElevationProfileIncludeObstacles(context, false)
+                    PageScrollPrefs.Aid.entries.forEach { aid ->
+                        PageScrollPrefs.set(scrollAidPrefs, aid, PageScrollPrefs.ELEVATION_PROFILE, PageScrollPrefs.defaultEnabled(aid, PageScrollPrefs.ELEVATION_PROFILE))
+                    }
+                },
+                modifier = Modifier.align(Alignment.CenterHorizontally)
+            ) {
+                Icon(Icons.Default.Refresh, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.width(sizing.spacing(8.dp)))
+                Text(stringResource(R.string.appstrings_reset_to_default), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            }
         }
     }
 }
@@ -5898,6 +5946,7 @@ fun SiteFreqFiltersSheet(
                     saveBool("site_show_spectrum_band", AppConfig.siteShowBandwidthPerRange, true)
                     saveBool("site_show_spectrum_total", AppConfig.siteShowBandwidthTotal, true)
                     saveBool("site_show_spectrum_ranges", AppConfig.siteShowSpectrumRanges, true)
+                    saveBool("site_freq_grid_display", AppConfig.siteFreqGridDisplay, true)
                 },
                 modifier = Modifier.align(Alignment.CenterHorizontally)
             ) {
@@ -6015,6 +6064,23 @@ fun SitePhotosSettingsSheet(
                                 )
                             }
 
+                            Row(modifier = Modifier.fillMaxWidth().padding(vertical = sizing.spacing(4.dp)), verticalAlignment = Alignment.CenterVertically) {
+                                Text(stringResource(R.string.appstrings_photo_carousel_infinite_loop_label), modifier = Modifier.weight(1f), style = sizing.textStyle(MaterialTheme.typography.bodyMedium))
+                                fr.geotower.ui.components.GeoTowerSwitch(
+                                    checked = AppConfig.photoCarouselInfiniteLoop.value,
+                                    onCheckedChange = { saveBool(AppConfig.PREF_PHOTO_CAROUSEL_INFINITE_LOOP, AppConfig.photoCarouselInfiniteLoop, it) },
+                                    modifier = Modifier.scale(if (useOneUi) 0.85f else 0.8f),
+                                    useOneUi = useOneUi,
+                                    checkedColor = switchColor
+                                )
+                            }
+                            Text(
+                                text = stringResource(R.string.appstrings_photo_carousel_infinite_loop_desc),
+                                style = sizing.textStyle(MaterialTheme.typography.bodySmall),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = sizing.spacing(2.dp), bottom = sizing.spacing(4.dp))
+                            )
+
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(vertical = sizing.spacing(4.dp)),
                                 verticalAlignment = Alignment.CenterVertically
@@ -6085,6 +6151,7 @@ fun SitePhotosSettingsSheet(
                     onPhotosVisibilityChange(true)
                     saveBool("site_show_schemes", AppConfig.siteShowSchemes, true)
                     saveBool("site_show_photo_exif", AppConfig.siteShowPhotoExif, true)
+                    saveBool(AppConfig.PREF_PHOTO_CAROUSEL_INFINITE_LOOP, AppConfig.photoCarouselInfiniteLoop, false)
                     hideDuplicatePhotos = true
                     CommunityDataPreferences.setHideDuplicatePhotos(prefs, true)
                 },

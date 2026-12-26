@@ -122,7 +122,7 @@ fun ApiServerModeDialog(
             Column(verticalArrangement = Arrangement.spacedBy(sizing.spacing(4.dp))) {
                 Text(
                     text = stringResource(R.string.appstrings_diagnostic_api_dialog_desc),
-                    style = MaterialTheme.typography.bodyMedium
+                    style = sizing.textStyle(MaterialTheme.typography.bodyMedium)
                 )
                 Spacer(modifier = Modifier.height(sizing.spacing(8.dp)))
                 ApiServerMode.entries.forEach { mode ->
@@ -138,11 +138,11 @@ fun ApiServerModeDialog(
                         Column {
                             Text(
                                 text = stringResource(apiServerModeLabelRes(mode)),
-                                style = MaterialTheme.typography.bodyLarge
+                                style = sizing.textStyle(MaterialTheme.typography.bodyLarge)
                             )
                             Text(
                                 text = apiServerModeHosts(mode),
-                                style = MaterialTheme.typography.bodySmall,
+                                style = sizing.textStyle(MaterialTheme.typography.bodySmall),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -333,13 +333,13 @@ fun ApiServerPingDialog(
             ) {
                 Text(
                     text = stringResource(R.string.appstrings_diagnostic_ping_dialog_desc),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = sizing.textStyle(MaterialTheme.typography.bodySmall),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(modifier = Modifier.height(sizing.spacing(4.dp)))
                 Text(
                     text = stringResource(R.string.appstrings_diagnostic_ping_server_label),
-                    style = MaterialTheme.typography.labelLarge,
+                    style = sizing.textStyle(MaterialTheme.typography.labelLarge),
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -360,7 +360,7 @@ fun ApiServerPingDialog(
                         Column {
                             Text(
                                 text = server.host,
-                                style = MaterialTheme.typography.bodyMedium,
+                                style = sizing.textStyle(MaterialTheme.typography.bodyMedium),
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                                 color = if (isSelected) {
                                     MaterialTheme.colorScheme.onSurface
@@ -373,7 +373,7 @@ fun ApiServerPingDialog(
                 }
                 Text(
                     text = stringResource(R.string.appstrings_diagnostic_ping_passes_label),
-                    style = MaterialTheme.typography.labelLarge,
+                    style = sizing.textStyle(MaterialTheme.typography.labelLarge),
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -395,7 +395,7 @@ fun ApiServerPingDialog(
                         Spacer(modifier = Modifier.width(sizing.spacing(8.dp)))
                         Text(
                             text = stringResource(R.string.appstrings_diagnostic_ping_passes_option, passes),
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = sizing.textStyle(MaterialTheme.typography.bodyMedium),
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                             color = if (isSelected) {
                                 MaterialTheme.colorScheme.onSurface
@@ -519,8 +519,9 @@ fun ApiPingTerminal(
     selectedServer: ApiServer,
     selectedPasses: Int
 ) {
-    val terminalTextStyle = MaterialTheme.typography.bodySmall
-    val terminalPanelShape = RoundedCornerShape(14.dp)
+    val sizing = LocalGeoTowerUiSizing.current
+    val terminalTextStyle = sizing.textStyle(MaterialTheme.typography.bodySmall)
+    val terminalPanelShape = RoundedCornerShape(sizing.component(14.dp))
     val terminalBackground = MaterialTheme.colorScheme.surfaceContainerHigh
     val terminalText = MaterialTheme.colorScheme.onSurface
     val terminalMuted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -702,16 +703,18 @@ fun TerminalPrompt(
     text: String,
     color: Color = MaterialTheme.colorScheme.onSurfaceVariant
 ) {
+    val sizing = LocalGeoTowerUiSizing.current
     Text(
         text = "> $text",
-        style = MaterialTheme.typography.bodySmall,
+        style = sizing.textStyle(MaterialTheme.typography.bodySmall),
         color = color
     )
 }
 
 @Composable
 fun ApiPingTerminalLine(sample: ServerPingSample) {
-    val textStyle = MaterialTheme.typography.bodySmall
+    val sizing = LocalGeoTowerUiSizing.current
+    val textStyle = sizing.textStyle(MaterialTheme.typography.bodySmall)
     val (text, color) = if (sample.latencyMs != null) {
         stringResource(
             R.string.appstrings_diagnostic_ping_terminal_reply,

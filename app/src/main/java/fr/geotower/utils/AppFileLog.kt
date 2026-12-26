@@ -32,6 +32,9 @@ object AppFileLog {
     const val MIME_TYPE = "text/plain"
 
     private val lock = Any()
+    private val ioExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "geotower-file-log").apply { isDaemon = true }
+    }
 
     // SimpleDateFormat n'est pas thread-safe : toutes les écritures passent par `lock`.
     private val stampFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS Z", Locale.US)
@@ -114,12 +117,31 @@ object AppFileLog {
 
     private fun write(level: String, tag: String, message: String, throwable: Throwable?) {
         val context = appContext ?: return
+        val timestamp = Date()
+        ioExecutor.execute {
+            writeInternal(context, timestamp, level, tag, message, throwable)
+        }
+    }
+
+    private fun writeSync(level: String, tag: String, message: String, throwable: Throwable?) {
+        val context = appContext ?: return
+        writeInternal(context, Date(), level, tag, message, throwable)
+    }
+
+    private fun writeInternal(
+        context: Context,
+        timestamp: Date,
+        level: String,
+        tag: String,
+        message: String,
+        throwable: Throwable?
+    ) {
         synchronized(lock) {
             runCatching {
                 val target = file(context)
                 truncateIfTooLarge(target)
                 val stack = throwable?.let { "\n" + it.stackTraceToString() }.orEmpty()
-                target.appendText("${stampFormat.format(Date())} $level/$tag: $message$stack\n", Charsets.UTF_8)
+                target.appendText("${stampFormat.format(timestamp)} $level/$tag: $message$stack\n", Charsets.UTF_8)
             }
         }
     }
@@ -140,7 +162,7 @@ object AppFileLog {
         private val previous: Thread.UncaughtExceptionHandler?
     ) : Thread.UncaughtExceptionHandler {
         override fun uncaughtException(thread: Thread, error: Throwable) {
-            runCatching { e("Crash", "Exception non capturée sur le thread « ${thread.name} »", error) }
+            runCatching { writeSync("E", "Crash", "Exception non capturée sur le thread « ${thread.name} »", error) }
             previous?.uncaughtException(thread, error)
         }
     }

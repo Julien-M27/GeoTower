@@ -67,17 +67,21 @@ data class CaIsedSectorDetail(
 
 object CaIsedSiteDetailsRepository {
     private val gson = Gson()
-    private val liveCache = java.util.concurrent.ConcurrentHashMap<String, CaIsedSiteDetails>()
+    private val liveCache = android.util.LruCache<String, CaIsedSiteDetails>(256)
+
+    fun clearMemoryCache() {
+        liveCache.evictAll()
+    }
 
     fun cacheLiveDetails(idAnfr: String, details: CaIsedSiteDetails?) {
         if (idAnfr.startsWith("CA-", ignoreCase = true) && details != null) {
-            liveCache[idAnfr] = details
+            liveCache.put(idAnfr, details)
         }
     }
 
     fun loadForSite(context: Context, idAnfr: String): CaIsedSiteDetails? {
         if (!idAnfr.startsWith("CA-", ignoreCase = true)) return null
-        liveCache[idAnfr]?.let { return it }
+        liveCache.get(idAnfr)?.let { return it }
         return try {
             val db = AppDatabase.getDatabase(context, fr.geotower.data.db.DatabaseCountry.CA).openHelper.readableDatabase
             val hasTable = db.query(

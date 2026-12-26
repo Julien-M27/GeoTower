@@ -41,7 +41,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -86,6 +90,7 @@ fun BackupScreen(
     val uiStyle = LocalGeoTowerUiStyle.current
     val sizing = uiStyle.sizing
     val scrollState = rememberScrollState()
+    val coroutineScope = rememberCoroutineScope()
     val safeBackNavigation = rememberSafeBackNavigation(navController, fallbackRoute = "settings")
 
     var sizes by remember { mutableStateOf<List<BackupSectionSize>>(emptyList()) }
@@ -113,14 +118,19 @@ fun BackupScreen(
         val json = pendingExportJson
         pendingExportJson = null
         if (uri == null || json == null) return@rememberLauncherForActivityResult
-        runCatching {
-            context.contentResolver.openOutputStream(uri)?.use { stream ->
-                stream.write(json.toByteArray(Charsets.UTF_8))
-            } ?: error("flux indisponible")
-        }.onSuccess {
-            Toast.makeText(context, R.string.backup_export_saved, Toast.LENGTH_SHORT).show()
-        }.onFailure {
-            Toast.makeText(context, R.string.backup_export_failed, Toast.LENGTH_SHORT).show()
+        coroutineScope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openOutputStream(uri)?.use { stream ->
+                        stream.write(json.toByteArray(Charsets.UTF_8))
+                    } ?: error("flux indisponible")
+                }
+            }
+            saved.onSuccess {
+                Toast.makeText(context, R.string.backup_export_saved, Toast.LENGTH_SHORT).show()
+            }.onFailure {
+                Toast.makeText(context, R.string.backup_export_failed, Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
@@ -128,16 +138,21 @@ fun BackupScreen(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
-        runCatching {
-            val text = context.contentResolver.openInputStream(uri)?.use { stream ->
-                stream.readBytes().toString(Charsets.UTF_8)
-            } ?: error("fichier illisible")
-            AppBackupManager.preview(context, text)
-        }.onSuccess { preview ->
-            importPreview = preview
-            importSections = preview.sections.filter { it.hasChanges }.map { it.section }.toSet()
-        }.onFailure {
-            importError = resources.getString(R.string.backup_import_failed)
+        coroutineScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val text = context.contentResolver.openInputStream(uri)?.use { stream ->
+                        stream.readBytes().toString(Charsets.UTF_8)
+                    } ?: error("fichier illisible")
+                    AppBackupManager.preview(context, text)
+                }
+            }
+            result.onSuccess { preview ->
+                importPreview = preview
+                importSections = preview.sections.filter { it.hasChanges }.map { it.section }.toSet()
+            }.onFailure {
+                importError = resources.getString(R.string.backup_import_failed)
+            }
         }
     }
 
@@ -219,12 +234,14 @@ fun BackupScreen(
                     Button(
                         enabled = exportable,
                         onClick = {
-                            pendingExportJson = AppBackupManager.buildBackup(
-                                context = context,
-                                sections = filledSections,
-                                includeThumbnails = includeThumbnails
-                            )
-                            saveLauncher.launch(AppBackupManager.suggestedFileName())
+                            coroutineScope.launch {
+                                pendingExportJson = AppBackupManager.buildBackup(
+                                    context = context,
+                                    sections = filledSections,
+                                    includeThumbnails = includeThumbnails
+                                )
+                                saveLauncher.launch(AppBackupManager.suggestedFileName())
+                            }
                         },
                         modifier = Modifier.weight(1f)
                     ) {
@@ -239,20 +256,22 @@ fun BackupScreen(
                     OutlinedButton(
                         enabled = exportable,
                         onClick = {
-                            val json = AppBackupManager.buildBackup(
-                                context = context,
-                                sections = filledSections,
-                                includeThumbnails = includeThumbnails
-                            )
-                            runCatching {
-                                AppBackupManager.shareBackup(
+                            coroutineScope.launch {
+                                val json = AppBackupManager.buildBackup(
                                     context = context,
-                                    json = json,
-                                    fileName = AppBackupManager.suggestedFileName(),
-                                    chooserTitle = resources.getString(R.string.backup_title)
+                                    sections = filledSections,
+                                    includeThumbnails = includeThumbnails
                                 )
-                            }.onFailure {
-                                Toast.makeText(context, R.string.backup_export_failed, Toast.LENGTH_SHORT).show()
+                                runCatching {
+                                    AppBackupManager.shareBackup(
+                                        context = context,
+                                        json = json,
+                                        fileName = AppBackupManager.suggestedFileName(),
+                                        chooserTitle = resources.getString(R.string.backup_title)
+                                    )
+                                }.onFailure {
+                                    Toast.makeText(context, R.string.backup_export_failed, Toast.LENGTH_SHORT).show()
+                                }
                             }
                         },
                         modifier = Modifier.weight(1f)
@@ -310,9 +329,12 @@ fun BackupScreen(
             },
             onDismiss = { importPreview = null },
             onConfirm = {
-                importResult = AppBackupManager.importBackup(context, preview, importSections)
+                val selected = importSections
                 importPreview = null
-                reloadTick++
+                coroutineScope.launch {
+                    importResult = AppBackupManager.importBackup(context, preview, selected)
+                    reloadTick++
+                }
             }
         )
     }

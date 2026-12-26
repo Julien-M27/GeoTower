@@ -406,6 +406,7 @@ fun CompassArViewfinder(
             .fillMaxSize()
             .background(Color.Black)
     ) {
+        val sizing = LocalGeoTowerUiStyle.current.sizing
         val useLiveArGlass = isLiveLiquidGlassActive(useOneUi = LocalGeoTowerUiStyle.current.useOneUi)
         val arBackdrop = rememberLiquidGlassBackdropState(enabled = useLiveArGlass)
         Box(
@@ -432,7 +433,7 @@ fun CompassArViewfinder(
                 Text(
                     text = stringResource(R.string.compass_ar_camera_unavailable),
                     color = Color.White.copy(alpha = 0.8f),
-                    style = MaterialTheme.typography.bodyMedium
+                    style = sizing.textStyle(MaterialTheme.typography.bodyMedium)
                 )
             }
         }
@@ -588,7 +589,7 @@ fun CompassArViewfinder(
                                     text = formatCompassDistance(target.site.distance, isMi),
                                     color = onSurfaceColor,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 13.sp
+                                    fontSize = sizing.text(13.sp)
                                 )
                                 if (turnRight) {
                                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = primaryColor)
@@ -651,9 +652,9 @@ fun CompassArViewfinder(
                             Text(
                                 text = stringResource(R.string.compass_ar_no_sites),
                                 color = onSurfaceColor,
-                                fontSize = 12.sp,
+                                fontSize = sizing.text(12.sp),
                                 fontWeight = FontWeight.Medium,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                modifier = Modifier.padding(horizontal = sizing.spacing(12.dp), vertical = sizing.spacing(6.dp))
                             )
                         }
                         }
@@ -671,6 +672,7 @@ private fun ArSitePinCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val sizing = LocalGeoTowerUiStyle.current.sizing
     val isMi = AppConfig.distanceUnit.intValue == 1
     val distText = formatCompassDistance(site.distance, isMi)
     val borderColor = if (isAimed) {
@@ -742,7 +744,7 @@ private fun ArSitePinCard(
                 Text(
                     text = distText,
                     color = titleColor,
-                    fontSize = 11.sp,
+                    fontSize = sizing.text(11.sp),
                     fontWeight = FontWeight.Bold,
                     maxLines = 1
                 )
@@ -754,7 +756,7 @@ private fun ArSitePinCard(
             Text(
                 text = meta,
                 color = metaColor,
-                fontSize = 10.sp,
+                fontSize = sizing.text(10.sp),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -767,6 +769,7 @@ private fun ArAimedSiteBanner(
     site: ArSiteItem,
     onClick: () -> Unit
 ) {
+    val sizing = LocalGeoTowerUiStyle.current.sizing
     val isMi = AppConfig.distanceUnit.intValue == 1
     val opsLabel = site.operateurs.joinToString(", ") { op ->
         OperatorColors.specForKey(op)?.label ?: op.lowercase().replaceFirstChar { it.titlecase() }
@@ -797,7 +800,7 @@ private fun ArAimedSiteBanner(
                     text = "${stringResource(R.string.compass_ar_aimed_site)} · $opsLabel",
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
+                    fontSize = sizing.text(14.sp),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -808,7 +811,7 @@ private fun ArAimedSiteBanner(
                 Text(
                     text = "${formatCompassDistance(site.distance, isMi)} · ${site.bearing.roundToInt()}° · $techStr · $statusLabel",
                     color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.82f),
-                    fontSize = 12.sp,
+                    fontSize = sizing.text(12.sp),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -828,6 +831,7 @@ private fun ArCompassTape(
     hfovDeg: Float,
     modifier: Modifier = Modifier
 ) {
+    val sizing = LocalGeoTowerUiStyle.current.sizing
     val roundedAz = normalizeAngleDegrees(azimuthDeg).roundToInt() % 360
     val cardinal = when (roundedAz) {
         in 338..360, in 0..22 -> "N"
@@ -860,7 +864,7 @@ private fun ArCompassTape(
                 text = "$roundedAz° $cardinal",
                 color = primaryColor,
                 fontWeight = FontWeight.Bold,
-                fontSize = 15.sp
+                fontSize = sizing.text(15.sp)
             )
             Spacer(modifier = Modifier.height(4.dp))
             Canvas(
@@ -914,31 +918,32 @@ private fun ArCameraPermissionPrompt(
     onBackToCompass: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val sizing = LocalGeoTowerUiStyle.current.sizing
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .padding(24.dp),
+            .padding(sizing.spacing(24.dp)),
         contentAlignment = Alignment.Center
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(sizing.spacing(14.dp))
         ) {
             Icon(
                 imageVector = Icons.Default.CameraAlt,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(56.dp)
+                modifier = Modifier.size(sizing.component(56.dp))
             )
             Text(
                 text = stringResource(R.string.compass_ar_permission_title),
-                style = MaterialTheme.typography.titleLarge,
+                style = sizing.textStyle(MaterialTheme.typography.titleLarge),
                 fontWeight = FontWeight.Bold
             )
             Text(
                 text = stringResource(R.string.compass_ar_permission_desc),
-                style = MaterialTheme.typography.bodyMedium,
+                style = sizing.textStyle(MaterialTheme.typography.bodyMedium),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Button(onClick = onRequestPermission) {

@@ -1,4 +1,5 @@
 package fr.geotower.ui.screens.settings
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
@@ -85,7 +86,7 @@ fun HiddenSitesScreen(
     val scrollState = rememberScrollState()
     val safeClick = rememberSafeClick()
     val safeBackNavigation = rememberSafeBackNavigation(navController, fallbackRoute = "settings")
-    val records by HiddenSitesStore.flow(context).collectAsState()
+    val records by HiddenSitesStore.flow(context).collectAsStateWithLifecycle()
     var showSettingsSheet by remember { mutableStateOf(false) }
     val settingsSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var addressesBySite by remember { mutableStateOf<Map<String, String>>(emptyMap()) }

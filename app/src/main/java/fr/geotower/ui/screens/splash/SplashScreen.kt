@@ -80,8 +80,8 @@ fun SplashScreen(
     LaunchedEffect(Unit) {
         if (logoResId == 0) AppIconManager.getLogoResId(context)
 
-        // Temps d'affichage pour laisser le LoadingIndicator s'animer (raccourci en mode faible conso).
-        delay(if (fr.geotower.utils.PowerProfile.richAnimations) 2200L else 600L)
+        // Transition courte pour laisser le LoadingIndicator s'afficher sans bloquer le démarrage.
+        delay(if (fr.geotower.utils.PowerProfile.richAnimations) 350L else 0L)
 
         runCatching {
             navController.navigate(nextDestination) {

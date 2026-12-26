@@ -95,6 +95,9 @@ import fr.geotower.ui.navigation.rememberSafeBackNavigation
 import fr.geotower.ui.screens.emitters.CommunityPhoto
 import fr.geotower.ui.screens.emitters.PhotoExifDialog
 import fr.geotower.ui.screens.emitters.PhotoViewerActionButton
+import fr.geotower.ui.screens.emitters.photoCarouselInitialPage
+import fr.geotower.ui.screens.emitters.photoCarouselPageCount
+import fr.geotower.ui.screens.emitters.photoCarouselRealIndex
 import fr.geotower.ui.screens.emitters.signalQuestPhotoIdOrNull
 import fr.geotower.ui.components.PhotoReportDialog
 import fr.geotower.data.community.SignalQuestPhotoReporter
@@ -492,8 +495,12 @@ private fun FavoritePhotoViewer(
     if (photos.isEmpty()) return
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val infiniteLoop = AppConfig.photoCarouselInfiniteLoop.value && photos.size > 1
     val startIndex = initialIndex.coerceIn(0, photos.lastIndex)
-    val pagerState = rememberPagerState(initialPage = startIndex, pageCount = { photos.size })
+    val pagerPageCount = photoCarouselPageCount(photos.size, infiniteLoop)
+    val initialPagerPage = photoCarouselInitialPage(startIndex, photos.size, infiniteLoop)
+    val pagerState = rememberPagerState(initialPage = initialPagerPage, pageCount = { pagerPageCount })
+    val currentPhotoIndex = photoCarouselRealIndex(pagerState.currentPage, photos.size, infiniteLoop)
 
     var scale by remember { mutableFloatStateOf(VIEWER_MIN_SCALE) }
     var offset by remember { mutableStateOf(Offset.Zero) }
@@ -506,7 +513,7 @@ private fun FavoritePhotoViewer(
         offset = Offset.Zero
     }
 
-    val currentPhoto = photos[pagerState.currentPage.coerceIn(0, photos.lastIndex)]
+    val currentPhoto = photos[currentPhotoIndex]
     val overlayButtonBg = Color.Black.copy(alpha = 0.45f)
     val overlayContent = Color.White
 
@@ -556,7 +563,7 @@ private fun FavoritePhotoViewer(
                         )
                 ) {
                     PhotoAsyncImage(
-                        model = photos[page].url,
+                        model = photos[photoCarouselRealIndex(page, photos.size, infiniteLoop)].url,
                         contentDescription = stringResource(R.string.appstrings_full_screen_photo_desc),
                         contentScale = ContentScale.Fit,
                         containerColor = Color.Transparent,
@@ -661,9 +668,9 @@ private fun FavoritePhotoViewer(
             }
 
             // Flèche précédente.
-            if (pagerState.currentPage > 0 && scale <= VIEWER_ZOOM_THRESHOLD) {
+            if ((infiniteLoop || pagerState.currentPage > 0) && scale <= VIEWER_ZOOM_THRESHOLD) {
                 IconButton(
-                    onClick = { scope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) } },
+                    onClick = { scope.launch { pagerState.animateScrollToPage((pagerState.currentPage - 1).coerceAtLeast(0)) } },
                     modifier = Modifier
                         .align(Alignment.CenterStart)
                         .padding(start = sizing.spacing(8.dp))
@@ -674,9 +681,9 @@ private fun FavoritePhotoViewer(
                 }
             }
             // Flèche suivante.
-            if (pagerState.currentPage < photos.lastIndex && scale <= VIEWER_ZOOM_THRESHOLD) {
+            if ((infiniteLoop || pagerState.currentPage < pagerPageCount - 1) && scale <= VIEWER_ZOOM_THRESHOLD) {
                 IconButton(
-                    onClick = { scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) } },
+                    onClick = { scope.launch { pagerState.animateScrollToPage((pagerState.currentPage + 1).coerceAtMost(pagerPageCount - 1)) } },
                     modifier = Modifier
                         .align(Alignment.CenterEnd)
                         .padding(end = sizing.spacing(8.dp))
@@ -723,7 +730,7 @@ private fun FavoritePhotoViewer(
                 if (photos.size > 1) {
                     Spacer(Modifier.height(sizing.spacing(6.dp)))
                     Text(
-                        text = "${pagerState.currentPage + 1} / ${photos.size}",
+                        text = "${currentPhotoIndex + 1} / ${photos.size}",
                         color = overlayContent.copy(alpha = 0.7f),
                         style = sizing.textStyle(MaterialTheme.typography.labelSmall)
                     )

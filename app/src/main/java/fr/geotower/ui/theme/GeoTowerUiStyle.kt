@@ -92,8 +92,32 @@ data class GeoTowerUiSizing(
     fun text(value: TextUnit): TextUnit =
         if (value == TextUnit.Unspecified) value else (value.value * textScale).sp
 
-    fun textStyle(value: TextStyle): TextStyle =
-        if (value.fontSize == TextUnit.Unspecified) value else value.copy(fontSize = text(value.fontSize))
+    fun textStyle(value: TextStyle): TextStyle {
+        val scaledFontSize = if (value.fontSize == TextUnit.Unspecified) value.fontSize else text(value.fontSize)
+        val scaledLineHeight = if (value.lineHeight == TextUnit.Unspecified || !value.lineHeight.isSp) {
+            value.lineHeight
+        } else {
+            text(value.lineHeight)
+        }
+        val scaledLetterSpacing = if (value.letterSpacing == TextUnit.Unspecified || !value.letterSpacing.isSp) {
+            value.letterSpacing
+        } else {
+            text(value.letterSpacing)
+        }
+        return if (
+            scaledFontSize == value.fontSize &&
+            scaledLineHeight == value.lineHeight &&
+            scaledLetterSpacing == value.letterSpacing
+        ) {
+            value
+        } else {
+            value.copy(
+                fontSize = scaledFontSize,
+                lineHeight = scaledLineHeight,
+                letterSpacing = scaledLetterSpacing
+            )
+        }
+    }
 }
 
 @Immutable

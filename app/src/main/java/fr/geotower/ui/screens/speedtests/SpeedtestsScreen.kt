@@ -1,4 +1,5 @@
 package fr.geotower.ui.screens.speedtests
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 import android.Manifest
 import android.content.pm.PackageManager
@@ -130,7 +131,7 @@ fun SpeedtestsScreen(
     var showSettingsSheet by remember { mutableStateOf(false) }
 
     val entries by remember { SpeedtestRepository.observeAll(context) }
-        .collectAsState(initial = emptyList())
+        .collectAsStateWithLifecycle(initialValue = emptyList())
 
     var isImporting by remember { mutableStateOf(false) }
     var showStats by remember { mutableStateOf(false) }
@@ -407,23 +408,23 @@ fun SpeedtestsScreen(
                 ) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(sizing.spacing(12.dp))
                     ) {
                         Icon(
                             imageVector = Icons.Default.Speed,
                             contentDescription = null,
-                            modifier = Modifier.size(56.dp),
+                            modifier = Modifier.size(sizing.component(56.dp)),
                             tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
                         )
                         Text(
                             text = stringResource(R.string.speedtests_empty_title),
-                            style = MaterialTheme.typography.titleMedium,
+                            style = sizing.textStyle(MaterialTheme.typography.titleMedium),
                             fontWeight = FontWeight.SemiBold,
                             textAlign = TextAlign.Center
                         )
                         Text(
                             text = stringResource(R.string.speedtests_empty_desc),
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = sizing.textStyle(MaterialTheme.typography.bodyMedium),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center
                         )
@@ -438,7 +439,7 @@ fun SpeedtestsScreen(
                 ) {
                     Text(
                         text = stringResource(R.string.speedtests_no_filter_match),
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = sizing.textStyle(MaterialTheme.typography.bodyLarge),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center
                     )
@@ -721,23 +722,23 @@ private fun SpeedtestTimelineRow(
                 // Date à gauche
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.width(60.dp)
+                    modifier = Modifier.width(sizing.component(60.dp))
                 ) {
                     Text(
                         text = dayMonth,
-                        style = MaterialTheme.typography.labelLarge,
+                        style = sizing.textStyle(MaterialTheme.typography.labelLarge),
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary,
                         textAlign = TextAlign.Center
                     )
                     Text(
                         text = timeText,
-                        style = MaterialTheme.typography.labelSmall,
+                        style = sizing.textStyle(MaterialTheme.typography.labelSmall),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
                         text = yearText,
-                        style = MaterialTheme.typography.labelSmall,
+                        style = sizing.textStyle(MaterialTheme.typography.labelSmall),
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                     )
                 }
@@ -750,9 +751,9 @@ private fun SpeedtestTimelineRow(
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
-                        .width(56.dp)
-                        .height(80.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .width(sizing.component(56.dp))
+                        .height(sizing.component(80.dp))
+                        .clip(RoundedCornerShape(sizing.component(10.dp)))
                         .background(MaterialTheme.colorScheme.surfaceVariant)
                 )
 
@@ -761,7 +762,7 @@ private fun SpeedtestTimelineRow(
                 // Valeurs extraites / métadonnées
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    verticalArrangement = Arrangement.spacedBy(sizing.spacing(4.dp))
                 ) {
                     val metricParts = remember(entry) {
                         buildList {
@@ -772,14 +773,14 @@ private fun SpeedtestTimelineRow(
                     }
                     if (metricParts.isNotEmpty()) {
                         FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                            horizontalArrangement = Arrangement.spacedBy(sizing.spacing(8.dp)),
+                            verticalArrangement = Arrangement.spacedBy(sizing.spacing(2.dp))
                         ) {
                             metricParts.forEachIndexed { idx, part ->
                                 val text = if (idx < metricParts.lastIndex) "$part •" else part
                                 Text(
                                     text = text,
-                                    style = MaterialTheme.typography.titleSmall,
+                                    style = sizing.textStyle(MaterialTheme.typography.titleSmall),
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1
@@ -789,7 +790,7 @@ private fun SpeedtestTimelineRow(
                     } else {
                         Text(
                             text = stringResource(R.string.speedtests_no_metrics),
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = sizing.textStyle(MaterialTheme.typography.bodyMedium),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -805,21 +806,21 @@ private fun SpeedtestTimelineRow(
                     )
                     if (metaBadges.isNotEmpty()) {
                         FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                            horizontalArrangement = Arrangement.spacedBy(sizing.spacing(6.dp)),
+                            verticalArrangement = Arrangement.spacedBy(sizing.spacing(4.dp))
                         ) {
                             metaBadges.forEach { badge ->
                                 Surface(
-                                    shape = RoundedCornerShape(6.dp),
+                                    shape = RoundedCornerShape(sizing.component(6.dp)),
                                     color = MaterialTheme.colorScheme.secondaryContainer
                                 ) {
                                     Text(
                                         text = badge,
-                                        style = MaterialTheme.typography.labelSmall,
+                                        style = sizing.textStyle(MaterialTheme.typography.labelSmall),
                                         color = MaterialTheme.colorScheme.onSecondaryContainer,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        modifier = Modifier.padding(horizontal = sizing.spacing(6.dp), vertical = sizing.spacing(2.dp))
                                     )
                                 }
                             }
@@ -831,7 +832,7 @@ private fun SpeedtestTimelineRow(
                     if (subLine != null) {
                         Text(
                             text = subLine,
-                            style = MaterialTheme.typography.bodySmall,
+                            style = sizing.textStyle(MaterialTheme.typography.bodySmall),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -840,12 +841,12 @@ private fun SpeedtestTimelineRow(
                 }
 
                 if (isSelectionMode) {
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(sizing.spacing(8.dp)))
                     Icon(
                         imageVector = Icons.Default.CheckCircle,
                         contentDescription = null,
                         tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                        modifier = Modifier.size(22.dp)
+                        modifier = Modifier.size(sizing.component(22.dp))
                     )
                 }
             }
@@ -929,25 +930,26 @@ private fun StatChip(
     value: String,
     onClick: (() -> Unit)? = null
 ) {
+    val sizing = LocalGeoTowerUiStyle.current.sizing
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(sizing.component(10.dp)))
             .then(
                 if (onClick != null) Modifier.clickable(onClick = onClick)
                 else Modifier
             )
-            .padding(horizontal = 6.dp, vertical = 4.dp)
+            .padding(horizontal = sizing.spacing(6.dp), vertical = sizing.spacing(4.dp))
     ) {
         Text(
             text = value,
-            style = MaterialTheme.typography.labelLarge,
+            style = sizing.textStyle(MaterialTheme.typography.labelLarge),
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary
         )
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall,
+            style = sizing.textStyle(MaterialTheme.typography.labelSmall),
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }

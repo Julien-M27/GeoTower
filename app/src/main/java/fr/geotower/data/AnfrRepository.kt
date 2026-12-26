@@ -57,6 +57,7 @@ import fr.geotower.data.outages.OutageProgressCallback
 import fr.geotower.data.outages.OutageServerInfo
 import fr.geotower.data.outages.HTTP_TOO_MANY_REQUESTS
 import fr.geotower.data.outages.ServerOutageCache
+import fr.geotower.utils.MobileFrequencyRanges
 import fr.geotower.data.outages.ServerOutageRebuildStatus
 import fr.geotower.data.outages.parseServerDetail
 import fr.geotower.data.outages.parseSitesHsRebuildBody
@@ -117,8 +118,7 @@ private data class ActiveRadioKeys(
     val bandKeys: Set<String>
 )
 
-private val activeStatsFrequencyRangeRegex =
-    Regex("""(\d+(?:[.,]\d+)?)\s*-\s*(\d+(?:[.,]\d+)?)\s*(kHz|MHz|GHz|Hz)?""", RegexOption.IGNORE_CASE)
+private val digitsRegex = Regex("\\d+")
 
 private const val DETAIL_BACKED_5G_BANDS =
     RadioFilterMasks.BAND_5G_1400 or RadioFilterMasks.BAND_5G_4200 or RadioFilterMasks.BAND_5G_26000
@@ -226,8 +226,8 @@ private fun frequencyKeysFromRawDetails(rawFrequency: String): Set<String> {
     val techKey = rawFrequencyToTechKey(rawFrequency) ?: return emptySet()
     val gen = techKey.removeSuffix("G").toIntOrNull() ?: return emptySet()
     val systemName = rawFrequency.substringBefore(":").trim().uppercase(Locale.ROOT)
-    val knownValues = mobileFrequencyValuesForGeneration(gen)
-    val systemNumbers = Regex("\\d+").findAll(systemName)
+    val knownValues = MobileFrequencyRanges.valuesForGeneration(gen)
+    val systemNumbers = digitsRegex.findAll(systemName)
         .mapNotNull { it.value.toIntOrNull() }
         .toList()
     val systemValue = systemNumbers
@@ -238,88 +238,7 @@ private fun frequencyKeysFromRawDetails(rawFrequency: String): Set<String> {
     if (systemValue != null) return setOf("$techKey|$systemValue")
 
     val preciseFrequencies = rawFrequency.substringAfter(":", "")
-    return mobileFrequencyValuesFromRanges(gen, preciseFrequencies).map { "$techKey|$it" }.toSet()
-}
-
-private fun mobileFrequencyValuesForGeneration(gen: Int): Set<Int> = when (gen) {
-    5 -> setOf(600, 700, 850, 1400, 1900, 2000, 2100, 2600, 3500, 3800, 4200, 26000)
-    4 -> setOf(600, 700, 800, 850, 900, 1800, 1900, 2100, 2300, 2600, 3500)
-    3 -> setOf(850, 900, 1900, 2100)
-    2 -> setOf(850, 900, 1800, 1900)
-    else -> emptySet()
-}
-
-private fun mobileFrequencyValuesFromRanges(gen: Int, rawRanges: String): Set<Int> {
-    return activeStatsFrequencyRangeRegex.findAll(rawRanges)
-        .flatMap { match ->
-            val start = normalizeFrequencyToMhz(match.groupValues[1], match.groupValues[3])
-            val end = normalizeFrequencyToMhz(match.groupValues[2], match.groupValues[3])
-            frequencyValuesForRange(gen, start, end).asSequence()
-        }
-        .toSet()
-}
-
-private fun normalizeFrequencyToMhz(value: String, unit: String): Double? {
-    val number = value.replace(',', '.').toDoubleOrNull() ?: return null
-    val normalizedUnit = unit.lowercase(Locale.ROOT)
-    return when {
-        normalizedUnit.contains("ghz") -> number * 1000.0
-        normalizedUnit.contains("khz") -> number / 1000.0
-        normalizedUnit.contains("hz") && !normalizedUnit.contains("mhz") -> number / 1_000_000.0
-        else -> number
-    }
-}
-
-private fun frequencyValuesForRange(gen: Int, start: Double?, end: Double?): Set<Int> {
-    if (start == null || end == null) return emptySet()
-    return when (gen) {
-        5 -> buildSet {
-            if (frequencyRangeOverlaps(start, end, 600.0, 699.0)) add(600)
-            if (frequencyRangeOverlaps(start, end, 700.0, 790.0)) add(700)
-            if (frequencyRangeOverlaps(start, end, 824.0, 894.0)) add(850)
-            if (frequencyRangeOverlaps(start, end, 1427.0, 1518.0)) add(1400)
-            if (frequencyRangeOverlaps(start, end, 1850.0, 1919.0)) add(1900)
-            if (frequencyRangeOverlaps(start, end, 2000.0, 2020.0)) add(2000)
-            if (frequencyRangeOverlaps(start, end, 1920.0, 2180.0)) add(2100)
-            if (frequencyRangeOverlaps(start, end, 2500.0, 2690.0)) add(2600)
-            if (frequencyRangeOverlaps(start, end, 3300.0, 3700.0)) add(3500)
-            if (frequencyRangeOverlaps(start, end, 3700.1, 3980.0)) add(3800)
-            if (frequencyRangeOverlaps(start, end, 3980.1, 4200.0)) add(4200)
-            if (frequencyRangeOverlaps(start, end, 24000.0, 27500.0)) add(26000)
-        }
-        4 -> buildSet {
-            if (frequencyRangeOverlaps(start, end, 600.0, 699.0)) add(600)
-            if (frequencyRangeOverlaps(start, end, 700.0, 790.0)) add(700)
-            if (frequencyRangeOverlaps(start, end, 791.0, 862.0)) add(800)
-            if (frequencyRangeOverlaps(start, end, 824.0, 894.0)) add(850)
-            if (frequencyRangeOverlaps(start, end, 880.0, 960.0)) add(900)
-            if (frequencyRangeOverlaps(start, end, 1710.0, 1880.0)) add(1800)
-            if (frequencyRangeOverlaps(start, end, 1850.0, 1919.0)) add(1900)
-            if (frequencyRangeOverlaps(start, end, 1920.0, 2170.0)) add(2100)
-            if (frequencyRangeOverlaps(start, end, 2300.0, 2400.0)) add(2300)
-            if (frequencyRangeOverlaps(start, end, 2500.0, 2690.0)) add(2600)
-            if (frequencyRangeOverlaps(start, end, 3400.0, 3700.0)) add(3500)
-        }
-        3 -> buildSet {
-            if (frequencyRangeOverlaps(start, end, 824.0, 894.0)) add(850)
-            if (frequencyRangeOverlaps(start, end, 880.0, 960.0)) add(900)
-            if (frequencyRangeOverlaps(start, end, 1850.0, 1919.0)) add(1900)
-            if (frequencyRangeOverlaps(start, end, 1920.0, 2170.0)) add(2100)
-        }
-        2 -> buildSet {
-            if (frequencyRangeOverlaps(start, end, 824.0, 894.0)) add(850)
-            if (frequencyRangeOverlaps(start, end, 880.0, 960.0)) add(900)
-            if (frequencyRangeOverlaps(start, end, 1710.0, 1880.0)) add(1800)
-            if (frequencyRangeOverlaps(start, end, 1850.0, 1990.0)) add(1900)
-        }
-        else -> emptySet()
-    }
-}
-
-private fun frequencyRangeOverlaps(start: Double, end: Double, low: Double, high: Double): Boolean {
-    val min = minOf(start, end)
-    val max = maxOf(start, end)
-    return min <= high && max >= low
+    return MobileFrequencyRanges.valuesFromRanges(gen, preciseFrequencies).map { "$techKey|$it" }.toSet()
 }
 
 private fun techKeysFromMask(mask: Int): Set<String> = buildSet {
@@ -2634,6 +2553,7 @@ class AnfrRepository(
      */
     suspend fun getDepartmentCodeNear(latitude: Double, longitude: Double): String? {
         val longitudeScale = cos(Math.toRadians(latitude)).coerceAtLeast(MIN_LONGITUDE_SCALE)
+        val isCanada = fr.geotower.data.db.DatabaseCountryStore.activeCountryState.value == fr.geotower.data.db.DatabaseCountry.CA
         val codes = queryLocalDatabase(emptyList<String>()) {
             getNearestCodesInsee(
                 lat = latitude,
@@ -2645,7 +2565,13 @@ class AnfrRepository(
                 maxLon = longitude + NEAREST_DEPARTMENT_DEGREES,
                 limit = NEAREST_DEPARTMENT_SAMPLE
             )
-        }.mapNotNull { DepartmentCodes.fromInsee(it) }
+        }.mapNotNull { raw ->
+            if (isCanada) {
+                raw.trim().uppercase().takeIf { fr.geotower.utils.CanadaAdminAreas.isProvinceCode(it) }
+            } else {
+                DepartmentCodes.fromInsee(raw)
+            }
+        }
 
         if (codes.isEmpty()) return null
         val counts = codes.groupingBy { it }.eachCount()
@@ -2978,6 +2904,10 @@ class AnfrRepository(
 
         @Volatile
         private var sitesHsCache: CachedSitesHs? = null
+
+        fun clearMemoryCaches() {
+            sitesHsCache = null
+        }
 
         /** Demi-côté de la boîte de recherche du département courant, en degrés (~25 km). */
         const val NEAREST_DEPARTMENT_DEGREES = 0.25

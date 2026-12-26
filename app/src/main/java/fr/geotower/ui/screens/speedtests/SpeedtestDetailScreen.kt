@@ -1,11 +1,16 @@
 package fr.geotower.ui.screens.speedtests
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.pm.PackageManager
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.rememberTransformableState
+import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.WindowInsets
@@ -51,6 +56,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
@@ -75,9 +81,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -102,6 +110,7 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import kotlin.math.abs
 
 private val TECH_OPTIONS = listOf("5G SA", "5G NSA", "5G", "4G+", "4G", "3G", "Wi-Fi")
 
@@ -118,7 +127,7 @@ fun SpeedtestDetailScreen(
     var showSettingsSheet by remember { mutableStateOf(false) }
 
     val entry by remember(entryId) { SpeedtestRepository.observeById(context, entryId) }
-        .collectAsState(initial = null)
+        .collectAsStateWithLifecycle(initialValue = null)
 
     val currentEntry = entry
 
@@ -194,7 +203,7 @@ fun SpeedtestDetailContent(
     val scrollState = rememberScrollState()
 
     val entry by remember(entryId) { SpeedtestRepository.observeById(context, entryId) }
-        .collectAsState(initial = null)
+        .collectAsStateWithLifecycle(initialValue = null)
 
     var showFullscreenImage by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
@@ -884,6 +893,7 @@ private fun SpeedtestDetailFormFields(
         }
 
         if (!rawOcr.isNullOrBlank()) {
+            val ocrSizing = LocalGeoTowerUiStyle.current.sizing
             var showRawOcr by remember { mutableStateOf(false) }
             TextButton(
                 onClick = { showRawOcr = !showRawOcr },
@@ -893,7 +903,7 @@ private fun SpeedtestDetailFormFields(
                     text = stringResource(
                         if (showRawOcr) R.string.speedtests_hide_raw_ocr else R.string.speedtests_show_raw_ocr
                     ),
-                    style = MaterialTheme.typography.labelMedium
+                    style = ocrSizing.textStyle(MaterialTheme.typography.labelMedium)
                 )
             }
             if (showRawOcr) {
@@ -901,11 +911,11 @@ private fun SpeedtestDetailFormFields(
                 val clipboardManager = androidx.compose.ui.platform.LocalClipboardManager.current
                 val copiedMessage = stringResource(R.string.speedtests_ocr_copied)
                 androidx.compose.material3.Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(ocrSizing.component(12.dp)),
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
+                    Column(modifier = Modifier.padding(ocrSizing.spacing(12.dp))) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.End
@@ -923,15 +933,15 @@ private fun SpeedtestDetailFormFields(
                                 Icon(
                                     imageVector = Icons.Default.ContentCopy,
                                     contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
+                                    modifier = Modifier.size(ocrSizing.component(16.dp))
                                 )
-                                Spacer(modifier = Modifier.width(6.dp))
+                                Spacer(modifier = Modifier.width(ocrSizing.spacing(6.dp)))
                                 Text(stringResource(R.string.speedtests_copy_ocr))
                             }
                         }
                         Text(
                             text = rawOcr,
-                            style = MaterialTheme.typography.bodySmall,
+                            style = ocrSizing.textStyle(MaterialTheme.typography.bodySmall),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -1044,64 +1054,226 @@ private fun SpeedtestTimePickerDialog(
     )
 }
 
+private const val SPEEDTEST_VIEWER_MIN_SCALE = 1f
+private const val SPEEDTEST_VIEWER_MAX_SCALE = 5f
+private const val SPEEDTEST_VIEWER_DOUBLE_TAP_SCALE = 2.6f
+private const val SPEEDTEST_VIEWER_ZOOMED_THRESHOLD = 1.01f
+private const val SPEEDTEST_VIEWER_RESET_THRESHOLD = 1.03f
+private const val SPEEDTEST_VIEWER_DISMISS_THRESHOLD_PX = 250f
+
+private fun clampedSpeedtestPhotoOffset(
+    offset: Offset,
+    scale: Float,
+    containerSize: IntSize,
+    sourceSize: IntSize?
+): Offset {
+    if (
+        scale <= SPEEDTEST_VIEWER_ZOOMED_THRESHOLD ||
+        containerSize.width <= 0 ||
+        containerSize.height <= 0
+    ) {
+        return Offset.Zero
+    }
+
+    val containerWidth = containerSize.width.toFloat()
+    val containerHeight = containerSize.height.toFloat()
+    val fittedWidth: Float
+    val fittedHeight: Float
+    if (sourceSize == null || sourceSize.width <= 0 || sourceSize.height <= 0) {
+        fittedWidth = containerWidth
+        fittedHeight = containerHeight
+    } else {
+        val containerRatio = containerWidth / containerHeight
+        val sourceRatio = sourceSize.width.toFloat() / sourceSize.height.toFloat()
+        if (sourceRatio > containerRatio) {
+            fittedWidth = containerWidth
+            fittedHeight = containerWidth / sourceRatio
+        } else {
+            fittedHeight = containerHeight
+            fittedWidth = containerHeight * sourceRatio
+        }
+    }
+
+    val maxX = maxOf(0f, (fittedWidth * scale - containerWidth) / 2f)
+    val maxY = maxOf(0f, (fittedHeight * scale - containerHeight) / 2f)
+    return Offset(
+        x = offset.x.coerceIn(-maxX, maxX),
+        y = offset.y.coerceIn(-maxY, maxY)
+    )
+}
+
 @Composable
 private fun FullscreenZoomImageDialog(
     model: Any,
     onDismiss: () -> Unit
 ) {
-    var scale by remember { mutableFloatStateOf(1f) }
+    var scale by remember { mutableFloatStateOf(SPEEDTEST_VIEWER_MIN_SCALE) }
     var offset by remember { mutableStateOf(Offset.Zero) }
+    var containerSize by remember { mutableStateOf(IntSize.Zero) }
+    var sourceSize by remember(model) { mutableStateOf<IntSize?>(null) }
+    val dismissOffset = remember { Animatable(0f) }
+    val coroutineScope = rememberCoroutineScope()
+    val isZoomed = scale > SPEEDTEST_VIEWER_ZOOMED_THRESHOLD
+
+    fun setZoomState(nextScale: Float, nextOffset: Offset) {
+        scale = nextScale
+        offset = if (nextScale > SPEEDTEST_VIEWER_ZOOMED_THRESHOLD) {
+            clampedSpeedtestPhotoOffset(nextOffset, nextScale, containerSize, sourceSize)
+        } else {
+            Offset.Zero
+        }
+    }
+
+    LaunchedEffect(containerSize, sourceSize) {
+        if (isZoomed) {
+            setZoomState(scale, offset)
+        }
+    }
+
+    LaunchedEffect(isZoomed) {
+        if (isZoomed && dismissOffset.value != 0f) {
+            dismissOffset.animateTo(0f)
+        }
+    }
+
+    val transformState = rememberTransformableState { centroid, zoomChange, panChange, _ ->
+        val previousScale = scale
+        val rawScale = (previousScale * zoomChange).coerceIn(
+            SPEEDTEST_VIEWER_MIN_SCALE,
+            SPEEDTEST_VIEWER_MAX_SCALE
+        )
+        val nextScale = if (rawScale < SPEEDTEST_VIEWER_RESET_THRESHOLD) {
+            SPEEDTEST_VIEWER_MIN_SCALE
+        } else {
+            rawScale
+        }
+
+        if (nextScale <= SPEEDTEST_VIEWER_ZOOMED_THRESHOLD) {
+            setZoomState(SPEEDTEST_VIEWER_MIN_SCALE, Offset.Zero)
+        } else {
+            val scaleRatio = nextScale / previousScale.coerceAtLeast(SPEEDTEST_VIEWER_MIN_SCALE)
+            val center = Offset(containerSize.width / 2f, containerSize.height / 2f)
+            val centroidFromCenter = if (centroid == Offset.Unspecified) {
+                Offset.Zero
+            } else {
+                centroid - center
+            }
+            val transformedOffset =
+                offset * scaleRatio + centroidFromCenter * (1f - scaleRatio) + panChange
+            setZoomState(nextScale, transformedOffset)
+        }
+    }
 
     Dialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = {
+            coroutineScope.launch { dismissOffset.snapTo(0f) }
+            onDismiss()
+        },
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
             decorFitsSystemWindows = false
         )
     ) {
         FullScreenDialogWindow()
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
-                .pointerInput(Unit) {
-                    detectTransformGestures { _, pan, zoom, _ ->
-                        val newScale = (scale * zoom).coerceIn(1f, 5f)
-                        scale = newScale
-                        offset = if (newScale > 1f) offset + pan else Offset.Zero
-                    }
-                }
+        val bgAlpha = (1f - (abs(dismissOffset.value) / 800f)).coerceIn(0f, 1f)
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background.copy(alpha = bgAlpha)
         ) {
-            AsyncImage(
-                model = model,
-                contentDescription = null,
-                contentScale = ContentScale.Fit,
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .systemBarsPadding()
-                    .graphicsLayer(
-                        scaleX = scale,
-                        scaleY = scale,
-                        translationX = offset.x,
-                        translationY = offset.y
-                    )
-            )
-            IconButton(
-                onClick = onDismiss,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .statusBarsPadding()
-                    .padding(16.dp)
-                    .background(
-                        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f),
-                        RoundedCornerShape(50)
-                    )
+                    .graphicsLayer { translationY = dismissOffset.value }
             ) {
-                Icon(
-                    Icons.Default.Close,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurface
-                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .onSizeChanged { containerSize = it }
+                        .pointerInput(Unit) {
+                            detectTapGestures(
+                                onDoubleTap = { tapOffset ->
+                                    if (scale > SPEEDTEST_VIEWER_ZOOMED_THRESHOLD) {
+                                        setZoomState(SPEEDTEST_VIEWER_MIN_SCALE, Offset.Zero)
+                                    } else {
+                                        val center = Offset(containerSize.width / 2f, containerSize.height / 2f)
+                                        val tapFromCenter = tapOffset - center
+                                        val focusedOffset = tapFromCenter * (1f - SPEEDTEST_VIEWER_DOUBLE_TAP_SCALE)
+                                        setZoomState(SPEEDTEST_VIEWER_DOUBLE_TAP_SCALE, focusedOffset)
+                                    }
+                                }
+                            )
+                        }
+                        .pointerInput(isZoomed) {
+                            if (!isZoomed) {
+                                detectVerticalDragGestures(
+                                    onDragEnd = {
+                                        if (dismissOffset.value > SPEEDTEST_VIEWER_DISMISS_THRESHOLD_PX) {
+                                            coroutineScope.launch { dismissOffset.snapTo(0f) }
+                                            onDismiss()
+                                        } else {
+                                            coroutineScope.launch { dismissOffset.animateTo(0f) }
+                                        }
+                                    },
+                                    onDragCancel = {
+                                        coroutineScope.launch { dismissOffset.animateTo(0f) }
+                                    },
+                                    onVerticalDrag = { change, dragAmount ->
+                                        change.consume()
+                                        coroutineScope.launch {
+                                            val newOffset = (dismissOffset.value + dragAmount).coerceAtLeast(0f)
+                                            dismissOffset.snapTo(newOffset)
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                        .transformable(
+                            state = transformState,
+                            canPan = { scale > SPEEDTEST_VIEWER_ZOOMED_THRESHOLD },
+                            lockRotationOnZoomPan = true
+                        )
+                ) {
+                    AsyncImage(
+                        model = model,
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        onSuccess = { state ->
+                            val drawable = state.result.drawable
+                            if (drawable.intrinsicWidth > 0 && drawable.intrinsicHeight > 0) {
+                                sourceSize = IntSize(drawable.intrinsicWidth, drawable.intrinsicHeight)
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .systemBarsPadding()
+                            .graphicsLayer(
+                                scaleX = scale,
+                                scaleY = scale,
+                                translationX = offset.x,
+                                translationY = offset.y
+                            )
+                    )
+                }
+                IconButton(
+                    onClick = {
+                        coroutineScope.launch { dismissOffset.snapTo(0f) }
+                        onDismiss()
+                    },
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .statusBarsPadding()
+                        .padding(16.dp)
+                        .background(
+                            MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f),
+                            RoundedCornerShape(50)
+                        )
+                ) {
+                    Icon(
+                        Icons.Default.Close,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurface
+                    )
+                }
             }
         }
     }

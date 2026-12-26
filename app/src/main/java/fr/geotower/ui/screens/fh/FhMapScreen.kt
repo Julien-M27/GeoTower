@@ -902,9 +902,9 @@ fun FhMapScreen(
                         useLiveBackdrop = true
                     ) {
                         Column(
-                            modifier = Modifier.padding(20.dp),
+                            modifier = Modifier.padding(sizing.spacing(20.dp)),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            verticalArrangement = Arrangement.spacedBy(sizing.spacing(8.dp))
                         ) {
                             Text(
                                 text = when {
@@ -913,7 +913,7 @@ fun FhMapScreen(
                                     isViewportScoped -> stringResource(R.string.fh_map_live_zoom_title)
                                     else -> stringResource(R.string.fh_map_empty_area)
                                 },
-                                style = MaterialTheme.typography.titleMedium,
+                                style = sizing.textStyle(MaterialTheme.typography.titleMedium),
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
@@ -922,11 +922,11 @@ fun FhMapScreen(
                                     isViewportScoped -> stringResource(R.string.fh_map_live_zoom_desc)
                                     else -> stringResource(R.string.fh_map_empty_area_hint)
                                 },
-                                style = MaterialTheme.typography.bodyMedium,
+                                style = sizing.textStyle(MaterialTheme.typography.bodyMedium),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             if (!hasFhTable) {
-                                Spacer(modifier = Modifier.height(4.dp))
+                                Spacer(modifier = Modifier.height(sizing.spacing(4.dp)))
                                 Button(onClick = { navController.navigate("settings?section=db_mobile_fr") }) {
                                     Text(text = stringResource(R.string.database_download_antennas))
                                 }
@@ -1302,13 +1302,13 @@ fun FhMapScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .padding(bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .padding(horizontal = sizing.spacing(16.dp))
+                    .padding(bottom = sizing.spacing(24.dp)),
+                verticalArrangement = Arrangement.spacedBy(sizing.spacing(10.dp))
             ) {
                 Text(
                     text = stringResource(R.string.fh_map_filter_operators),
-                    style = MaterialTheme.typography.titleLarge,
+                    style = sizing.textStyle(MaterialTheme.typography.titleLarge),
                     fontWeight = FontWeight.Bold
                 )
                 Text(
@@ -1317,7 +1317,7 @@ fun FhMapScreen(
                         numberFormat.format(filteredLinks.size),
                         numberFormat.format(preparedLinks.size)
                     ),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = sizing.textStyle(MaterialTheme.typography.bodySmall),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
@@ -1410,25 +1410,25 @@ fun FhMapScreen(
                                     updateExcludedOperators(next)
                                 }
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
+                            Spacer(modifier = Modifier.width(sizing.spacing(6.dp)))
                             Box(
                                 modifier = Modifier
-                                    .size(14.dp)
+                                    .size(sizing.component(14.dp))
                                     .clip(CircleShape)
                                     .background(Color(bucket.colorInt))
                             )
-                            Spacer(modifier = Modifier.width(10.dp))
+                            Spacer(modifier = Modifier.width(sizing.spacing(10.dp)))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = if (bucket.id == FhOperatorResolver.OTHER_OPERATOR_ID) stringResource(R.string.fh_map_other_operators) else bucket.label,
-                                    style = MaterialTheme.typography.bodyLarge,
+                                    style = sizing.textStyle(MaterialTheme.typography.bodyLarge),
                                     fontWeight = FontWeight.Medium,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     text = stringResource(R.string.fh_map_links_count, numberFormat.format(bucket.count)),
-                                    style = MaterialTheme.typography.bodySmall,
+                                    style = sizing.textStyle(MaterialTheme.typography.bodySmall),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }

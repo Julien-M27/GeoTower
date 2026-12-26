@@ -136,14 +136,28 @@ private fun formatRatio(value: Double?, decimals: Int): String =
 
 private fun DepartmentStatRow.displayName(): String = deptName?.takeIf { it.isNotBlank() } ?: deptCode
 
+internal fun adminAreaRouteArg(
+    country: fr.geotower.data.db.DatabaseCountry,
+    deptCode: String
+): String = if (country == fr.geotower.data.db.DatabaseCountry.CA) "P:$deptCode" else "D:$deptCode"
+
 private fun canOpenDepartmentOnMap(
     country: fr.geotower.data.db.DatabaseCountry,
     deptCode: String
-): Boolean = country == fr.geotower.data.db.DatabaseCountry.FR &&
-    fr.geotower.utils.FrenchAdminAreas.match("dept:$deptCode") != null
+): Boolean = when (country) {
+    fr.geotower.data.db.DatabaseCountry.FR ->
+        fr.geotower.utils.FrenchAdminAreas.match("dept:$deptCode") != null
+    fr.geotower.data.db.DatabaseCountry.CA ->
+        fr.geotower.utils.CanadaAdminAreas.isProvinceCode(deptCode)
+}
 
-private fun openDepartmentOnMap(navController: NavController, deptCode: String) {
-    navController.navigate("map?adminArea=${android.net.Uri.encode("D:$deptCode")}") {
+private fun openDepartmentOnMap(
+    navController: NavController,
+    country: fr.geotower.data.db.DatabaseCountry,
+    deptCode: String
+) {
+    val encoded = android.net.Uri.encode(adminAreaRouteArg(country, deptCode))
+    navController.navigate("map?adminArea=$encoded") {
         launchSingleTop = true
     }
 }
@@ -503,7 +517,7 @@ fun DepartmentStatsScreen(
                                                 if (onOpenDepartmentMap != null) {
                                                     onOpenDepartmentMap(currentDepartment.deptCode)
                                                 } else {
-                                                    openDepartmentOnMap(navController, currentDepartment.deptCode)
+                                                    openDepartmentOnMap(navController, selectedCountry, currentDepartment.deptCode)
                                                 }
                                             }
                                         }
@@ -547,7 +561,7 @@ fun DepartmentStatsScreen(
                                                 if (onOpenDepartmentMap != null) {
                                                     onOpenDepartmentMap(row.deptCode)
                                                 } else {
-                                                    openDepartmentOnMap(navController, row.deptCode)
+                                                    openDepartmentOnMap(navController, selectedCountry, row.deptCode)
                                                 }
                                             }
                                         }
@@ -845,7 +859,7 @@ fun DepartmentStatDetailScreen(
                                     if (onOpenDepartmentMap != null) {
                                         onOpenDepartmentMap(deptCode)
                                     } else {
-                                        openDepartmentOnMap(navController, deptCode)
+                                        openDepartmentOnMap(navController, selectedCountry, deptCode)
                                     }
                                 },
                                 modifier = Modifier.fillMaxWidth()

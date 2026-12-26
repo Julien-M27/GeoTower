@@ -18,7 +18,7 @@ import java.util.Locale
  */
 object FrenchAdminAreas {
 
-    enum class Kind { DEPARTMENT, REGION }
+    enum class Kind { DEPARTMENT, REGION, PROVINCE }
 
     /**
      * Une zone recherchable. [departmentCodes] tient le découpage réel :

@@ -82,6 +82,28 @@ object SpeedtestImageAnalyzer {
             if (!copied || !targetFile.exists() || targetFile.length() == 0L) {
                 runCatching { targetFile.delete() }
                 null
+            } else if (ext.equals("png", ignoreCase = true) && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                // Re-encodage WebP 100 % lossless des captures PNG (sans perte de qualité, ~40 % plus léger)
+                val webpFileName = fileName.substringBeforeLast('.') + ".webp"
+                val webpFile = imageFile(appContext, webpFileName)
+                val converted = runCatching {
+                    val bmp = BitmapFactory.decodeFile(targetFile.absolutePath) ?: return@runCatching false
+                    try {
+                        webpFile.outputStream().use { out ->
+                            bmp.compress(Bitmap.CompressFormat.WEBP_LOSSLESS, 100, out)
+                        }
+                    } finally {
+                        if (!bmp.isRecycled) bmp.recycle()
+                    }
+                    webpFile.exists() && webpFile.length() in 1L until targetFile.length()
+                }.getOrDefault(false)
+                if (converted) {
+                    runCatching { targetFile.delete() }
+                    webpFileName
+                } else {
+                    runCatching { webpFile.delete() }
+                    fileName
+                }
             } else {
                 fileName
             }
@@ -121,11 +143,22 @@ object SpeedtestImageAnalyzer {
 
             runCatching {
                 val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+                var bitmap: Bitmap? = null
                 try {
+                    val boundsOptions = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    BitmapFactory.decodeFile(imageFile.absolutePath, boundsOptions)
+                    var sampleSize = 1
+                    val maxOcrDimension = 2400
+                    while (boundsOptions.outWidth / sampleSize > maxOcrDimension ||
+                        boundsOptions.outHeight / sampleSize > maxOcrDimension
+                    ) {
+                        sampleSize *= 2
+                    }
                     val options = BitmapFactory.Options().apply {
                         inPreferredConfig = Bitmap.Config.ARGB_8888
+                        inSampleSize = sampleSize
                     }
-                    val bitmap = BitmapFactory.decodeFile(imageFile.absolutePath, options)
+                    bitmap = BitmapFactory.decodeFile(imageFile.absolutePath, options)
                     val inputImage = if (bitmap != null) {
                         InputImage.fromBitmap(bitmap, rotationDegrees)
                     } else {
@@ -191,6 +224,7 @@ object SpeedtestImageAnalyzer {
                         }
                     }
                 } finally {
+                    if (bitmap != null && !bitmap.isRecycled) bitmap.recycle()
                     recognizer.close()
                 }
             }.onFailure { error ->

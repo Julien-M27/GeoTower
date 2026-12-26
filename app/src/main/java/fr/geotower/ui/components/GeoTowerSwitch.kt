@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
+import fr.geotower.ui.theme.LocalGeoTowerUiSizing
 import fr.geotower.utils.AppConfig
 import kotlin.math.PI
 import kotlin.math.sin
@@ -112,19 +113,20 @@ private fun GeoTowerMaterialSwitch(
         progress
     )
 
-    val trackWidth = 52.dp
-    val trackHeight = 32.dp
-    val checkedThumbSize = 24.dp
-    val uncheckedThumbSize = 16.dp
+    val sizing = LocalGeoTowerUiSizing.current
+    val trackWidth = sizing.component(52.dp)
+    val trackHeight = sizing.component(32.dp)
+    val checkedThumbSize = sizing.component(24.dp)
+    val uncheckedThumbSize = sizing.component(16.dp)
     val checkedPadding = (trackHeight - checkedThumbSize) / 2
     val uncheckedPadding = (trackHeight - uncheckedThumbSize) / 2
 
-    val borderWidth = lerp(2.dp, 0.dp, progress)
+    val borderWidth = lerp(sizing.component(2.dp), 0.dp, progress)
     val thumbHeight = lerp(uncheckedThumbSize, checkedThumbSize, progress)
     val thumbElevation = lerp(0.dp, 1.dp, progress)
     // Etirement en pilule au milieu du trajet, nul aux deux extremites : c'est ce qui
     // donne la sensation de glissement plutot que de saut.
-    val stretch = 3.dp * sin(progress * PI).toFloat()
+    val stretch = sizing.component(3.dp) * sin(progress * PI).toFloat()
     val thumbOffset = lerp(
         uncheckedPadding,
         trackWidth - checkedThumbSize - checkedPadding,
@@ -177,9 +179,10 @@ private fun GeoTowerOneUiSwitch(
         label = "trackColor"
     )
 
-    val trackWidth = 52.dp
-    val trackHeight = 32.dp
-    val thumbSize = 24.dp
+    val sizing = LocalGeoTowerUiSizing.current
+    val trackWidth = sizing.component(52.dp)
+    val trackHeight = sizing.component(32.dp)
+    val thumbSize = sizing.component(24.dp)
     val padding = (trackHeight - thumbSize) / 2
     val thumbOffset by animateDpAsState(
         targetValue = if (checked) trackWidth - thumbSize - padding else padding,

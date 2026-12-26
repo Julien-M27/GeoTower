@@ -61,7 +61,7 @@ private fun radioBandKeysFromRawDetails(rawFrequency: String): Set<RadioBandKey>
     }
     if (gen !in 2..5) return emptySet()
 
-    val knownValues = mobileFrequencyValuesForGeneration(gen)
+    val knownValues = MobileFrequencyRanges.valuesForGeneration(gen)
     val systemNumbers = numberRegex.findAll(systemName)
         .mapNotNull { it.value.toIntOrNull() }
         .toList()
@@ -72,7 +72,7 @@ private fun radioBandKeysFromRawDetails(rawFrequency: String): Set<RadioBandKey>
 
     if (systemValue != null) return setOf(RadioBandKey(gen, systemValue))
 
-    return mobileFrequencyValuesFromRanges(gen, rawFrequency.substringAfter(":", ""))
+    return MobileFrequencyRanges.valuesFromRanges(gen, rawFrequency.substringAfter(":", ""))
         .map { value -> RadioBandKey(gen, value) }
         .toSet()
 }
@@ -105,91 +105,8 @@ private fun normalizeAzimuth(rawValue: String?): Int? {
     return if (value == 360) 0 else value
 }
 
-private fun mobileFrequencyValuesForGeneration(gen: Int): Set<Int> = when (gen) {
-    5 -> setOf(600, 700, 850, 1400, 1900, 2000, 2100, 2600, 3500, 3800, 4200, 26000)
-    4 -> setOf(600, 700, 800, 850, 900, 1800, 1900, 2100, 2300, 2600, 3500)
-    3 -> setOf(850, 900, 1900, 2100)
-    2 -> setOf(850, 900, 1800, 1900)
-    else -> emptySet()
-}
-
-private fun mobileFrequencyValuesFromRanges(gen: Int, rawRanges: String): Set<Int> {
-    return frequencyRangeRegex.findAll(rawRanges)
-        .flatMap { match ->
-            val start = normalizeFrequencyToMhz(match.groupValues[1], match.groupValues[3])
-            val end = normalizeFrequencyToMhz(match.groupValues[2], match.groupValues[3])
-            frequencyValuesForRange(gen, start, end).asSequence()
-        }
-        .toSet()
-}
-
-private fun normalizeFrequencyToMhz(value: String, unit: String): Double? {
-    val number = value.replace(',', '.').toDoubleOrNull() ?: return null
-    val normalizedUnit = unit.lowercase(Locale.ROOT)
-    return when {
-        normalizedUnit.contains("ghz") -> number * 1000.0
-        normalizedUnit.contains("khz") -> number / 1000.0
-        normalizedUnit.contains("hz") && !normalizedUnit.contains("mhz") -> number / 1_000_000.0
-        else -> number
-    }
-}
-
-private fun frequencyValuesForRange(gen: Int, start: Double?, end: Double?): Set<Int> {
-    if (start == null || end == null) return emptySet()
-    return when (gen) {
-        5 -> buildSet {
-            if (frequencyRangeOverlaps(start, end, 600.0, 699.0)) add(600)
-            if (frequencyRangeOverlaps(start, end, 700.0, 790.0)) add(700)
-            if (frequencyRangeOverlaps(start, end, 824.0, 894.0)) add(850)
-            if (frequencyRangeOverlaps(start, end, 1427.0, 1518.0)) add(1400)
-            if (frequencyRangeOverlaps(start, end, 1850.0, 1919.0)) add(1900)
-            if (frequencyRangeOverlaps(start, end, 2000.0, 2020.0)) add(2000)
-            if (frequencyRangeOverlaps(start, end, 1920.0, 2180.0)) add(2100)
-            if (frequencyRangeOverlaps(start, end, 2500.0, 2690.0)) add(2600)
-            if (frequencyRangeOverlaps(start, end, 3300.0, 3700.0)) add(3500)
-            if (frequencyRangeOverlaps(start, end, 3700.1, 3980.0)) add(3800)
-            if (frequencyRangeOverlaps(start, end, 3980.1, 4200.0)) add(4200)
-            if (frequencyRangeOverlaps(start, end, 24000.0, 27500.0)) add(26000)
-        }
-        4 -> buildSet {
-            if (frequencyRangeOverlaps(start, end, 600.0, 699.0)) add(600)
-            if (frequencyRangeOverlaps(start, end, 700.0, 790.0)) add(700)
-            if (frequencyRangeOverlaps(start, end, 791.0, 862.0)) add(800)
-            if (frequencyRangeOverlaps(start, end, 824.0, 894.0)) add(850)
-            if (frequencyRangeOverlaps(start, end, 880.0, 960.0)) add(900)
-            if (frequencyRangeOverlaps(start, end, 1710.0, 1880.0)) add(1800)
-            if (frequencyRangeOverlaps(start, end, 1850.0, 1919.0)) add(1900)
-            if (frequencyRangeOverlaps(start, end, 1920.0, 2170.0)) add(2100)
-            if (frequencyRangeOverlaps(start, end, 2300.0, 2400.0)) add(2300)
-            if (frequencyRangeOverlaps(start, end, 2500.0, 2690.0)) add(2600)
-            if (frequencyRangeOverlaps(start, end, 3400.0, 3700.0)) add(3500)
-        }
-        3 -> buildSet {
-            if (frequencyRangeOverlaps(start, end, 824.0, 894.0)) add(850)
-            if (frequencyRangeOverlaps(start, end, 880.0, 960.0)) add(900)
-            if (frequencyRangeOverlaps(start, end, 1850.0, 1919.0)) add(1900)
-            if (frequencyRangeOverlaps(start, end, 1920.0, 2170.0)) add(2100)
-        }
-        2 -> buildSet {
-            if (frequencyRangeOverlaps(start, end, 824.0, 894.0)) add(850)
-            if (frequencyRangeOverlaps(start, end, 880.0, 960.0)) add(900)
-            if (frequencyRangeOverlaps(start, end, 1710.0, 1880.0)) add(1800)
-            if (frequencyRangeOverlaps(start, end, 1850.0, 1990.0)) add(1900)
-        }
-        else -> emptySet()
-    }
-}
-
-private fun frequencyRangeOverlaps(start: Double, end: Double, low: Double, high: Double): Boolean {
-    val min = minOf(start, end)
-    val max = maxOf(start, end)
-    return min <= high && max >= low
-}
-
 private val numberRegex = Regex("""[0-9]+(?:[.,][0-9]+)?""")
 private val azimuthWithUnitRegex = Regex(
     "([0-9]{1,3}(?:[.,][0-9]+)?)\\s*(?:\\u00B0|\\u00C2\\u00B0|deg(?:res|ree|rees)?|degrees?)",
     RegexOption.IGNORE_CASE
 )
-private val frequencyRangeRegex =
-    Regex("""([0-9]+(?:[.,][0-9]+)?)\s*-\s*([0-9]+(?:[.,][0-9]+)?)\s*([a-zA-Z]*Hz)?""", RegexOption.IGNORE_CASE)

@@ -26,7 +26,7 @@ import fr.geotower.utils.PreferenceProfileImportResolution
 import fr.geotower.utils.PreferenceProfileManager
 import fr.geotower.utils.PreferenceStores
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -76,9 +76,9 @@ object AppBackupManager {
      * et non un nombre d'éléments : la rubrique tient en une ligne, et ce qui intéresse
      * l'utilisateur est le total de photos qu'il emporte, pas le fait qu'il y ait une valeur.
      */
-    fun deviceSizes(context: Context): List<BackupSectionSize> {
+    suspend fun deviceSizes(context: Context): List<BackupSectionSize> = withContext(Dispatchers.IO) {
         val prefs = prefs(context)
-        return listOf(
+        listOf(
             BackupSectionSize(BackupSection.SHARE_HISTORY, ShareHistoryStore.read(context).size),
             BackupSectionSize(BackupSection.NOTIFICATION_HISTORY, NotificationHistoryStore.read(context).size),
             BackupSectionSize(BackupSection.PHOTO_UPLOADS, ExternalPhotoUploadHistoryStore.read(context).size),
@@ -94,9 +94,7 @@ object AppBackupManager {
             BackupSectionSize(
                 BackupSection.SPEEDTESTS,
                 runCatching {
-                    runBlocking(Dispatchers.IO) {
-                        SpeedtestDatabase.getDatabase(context).speedtestDao().getAllOnce().size
-                    }
+                    SpeedtestDatabase.getDatabase(context).speedtestDao().getAllOnce().size
                 }.getOrDefault(0)
             )
         )
@@ -109,12 +107,12 @@ object AppBackupManager {
      * est absente du fichier, elle n'y figure pas vide — c'est ce qui permet à l'import de
      * distinguer « rien à apporter » de « non sauvegardé ».
      */
-    fun buildBackup(
+    suspend fun buildBackup(
         context: Context,
         sections: Set<String>,
         includeThumbnails: Boolean = true,
         exportedAtMillis: Long = System.currentTimeMillis()
-    ): String {
+    ): String = withContext(Dispatchers.IO) {
         val prefs = prefs(context)
         val sectionsJson = JSONObject()
 
@@ -203,9 +201,7 @@ object AppBackupManager {
             )
         }
         if (BackupSection.SPEEDTESTS in sections) {
-            val speedtests = runBlocking(Dispatchers.IO) {
-                SpeedtestDatabase.getDatabase(context).speedtestDao().getAllOnce()
-            }
+            val speedtests = SpeedtestDatabase.getDatabase(context).speedtestDao().getAllOnce()
             sectionsJson.put(
                 BackupSection.SPEEDTESTS,
                 entriesSection(
@@ -219,7 +215,7 @@ object AppBackupManager {
             )
         }
 
-        return JSONObject()
+        JSONObject()
             .put("format", FORMAT)
             .put("schemaVersion", SCHEMA_VERSION)
             .put("exportedAtMillis", exportedAtMillis)
@@ -261,7 +257,7 @@ object AppBackupManager {
      *
      * @throws BackupFormatException si le document n'est pas une sauvegarde GeoTower.
      */
-    fun preview(context: Context, text: String): BackupImportPreview {
+    suspend fun preview(context: Context, text: String): BackupImportPreview = withContext(Dispatchers.IO) {
         val root = runCatching { JSONObject(text) }.getOrElse {
             throw BackupFormatException("document illisible")
         }
@@ -281,7 +277,7 @@ object AppBackupManager {
             previews += previewSection(context, section, sectionJson)
         }
 
-        return BackupImportPreview(
+        BackupImportPreview(
             schemaVersion = root.optInt("schemaVersion", 1),
             exportedAtMillis = root.optLong("exportedAtMillis"),
             appVersionName = root.optString("appVersionName"),
@@ -292,7 +288,7 @@ object AppBackupManager {
         )
     }
 
-    private fun previewSection(context: Context, section: String, json: JSONObject): BackupSectionPreview {
+    private suspend fun previewSection(context: Context, section: String, json: JSONObject): BackupSectionPreview {
         val entries = json.objects("entries")
         return when (section) {
             BackupSection.SHARE_HISTORY -> {
@@ -369,9 +365,8 @@ object AppBackupManager {
             }
             BackupSection.SPEEDTESTS -> {
                 val incoming = entries.mapNotNull(AppBackupCodec::speedtestFromJson).map { it.id }
-                val known = runBlocking(Dispatchers.IO) {
-                    SpeedtestDatabase.getDatabase(context).speedtestDao().getAllOnce()
-                }.mapTo(HashSet()) { it.id }
+                val known = SpeedtestDatabase.getDatabase(context).speedtestDao().getAllOnce()
+                    .mapTo(HashSet()) { it.id }
                 countByKey(section, incoming, known)
             }
             else -> BackupSectionPreview(section, entries.size, 0)
@@ -393,12 +388,12 @@ object AppBackupManager {
      * Applique les rubriques retenues. Chacune est indépendante : une rubrique qui échoue laisse les
      * autres passer, plutôt que d'abandonner un import à moitié fait sans le dire.
      */
-    fun importBackup(
+    suspend fun importBackup(
         context: Context,
         preview: BackupImportPreview,
         sections: Set<String>,
         autoApplyActiveProfile: Boolean = true
-    ): BackupImportResult {
+    ): BackupImportResult = withContext(Dispatchers.IO) {
         val root = runCatching { JSONObject(preview.rawJson) }.getOrElse {
             throw BackupFormatException("document illisible")
         }
@@ -410,10 +405,10 @@ object AppBackupManager {
             runCatching { importSection(context, section, sectionJson, autoApplyActiveProfile) }
                 .getOrDefault(BackupSectionOutcome(section, 0))
         }
-        return BackupImportResult(outcomes)
+        BackupImportResult(outcomes)
     }
 
-    private fun importSection(
+    private suspend fun importSection(
         context: Context,
         section: String,
         json: JSONObject,
@@ -586,6 +581,7 @@ object AppBackupManager {
         val garminObj = JSONObject()
         listOf(
             "garmin_background_service_enabled",
+            "garmin_background_duration_ms",
             "garmin_preferred_watch_id"
         ).forEach { key ->
             if (garminPrefs.contains(key)) {
@@ -730,9 +726,9 @@ object AppBackupManager {
         return runCatching { Base64.encodeToString(file.readBytes(), Base64.NO_WRAP) }.getOrNull()
     }
 
-    private fun importSpeedtests(context: Context, entries: List<JSONObject>): Int {
+    private suspend fun importSpeedtests(context: Context, entries: List<JSONObject>): Int {
         val dao = SpeedtestDatabase.getDatabase(context).speedtestDao()
-        val known = runBlocking(Dispatchers.IO) { dao.getAllOnce() }.mapTo(HashSet()) { it.id }
+        val known = dao.getAllOnce().mapTo(HashSet()) { it.id }
         val toAdd = mutableListOf<SpeedtestEntryEntity>()
         entries.forEach { json ->
             val entry = AppBackupCodec.speedtestFromJson(json) ?: return@forEach
@@ -750,7 +746,7 @@ object AppBackupManager {
             toAdd.add(entry)
         }
         if (toAdd.isNotEmpty()) {
-            runBlocking(Dispatchers.IO) { dao.upsertAll(toAdd) }
+            dao.upsertAll(toAdd)
         }
         return toAdd.size
     }

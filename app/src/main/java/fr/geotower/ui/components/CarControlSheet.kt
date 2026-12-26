@@ -53,6 +53,7 @@ import fr.geotower.ui.screens.car.CAR_THEME_AUTO
 import fr.geotower.ui.screens.car.CAR_THEME_DARK
 import fr.geotower.ui.screens.car.CAR_THEME_LIGHT
 import fr.geotower.ui.screens.car.formatCarDistance
+import fr.geotower.ui.theme.LocalGeoTowerUiSizing
 import fr.geotower.utils.AppConfig
 import fr.geotower.utils.MapProviderRules
 import fr.geotower.utils.PreferenceStores
@@ -107,6 +108,7 @@ internal fun CarControlSheet(
     liveContext: CarLiveContext,
     onDismiss: () -> Unit
 ) {
+    val sizing = LocalGeoTowerUiSizing.current
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences(PreferenceStores.APP, Context.MODE_PRIVATE) }
     var currentProvider by remember { mutableIntStateOf(MapProviderRules.sanitize(AppConfig.mapProvider.intValue)) }
@@ -120,26 +122,27 @@ internal fun CarControlSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(horizontal = sizing.spacing(20.dp))
+                .padding(bottom = sizing.spacing(28.dp)),
+            verticalArrangement = Arrangement.spacedBy(sizing.spacing(12.dp))
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     imageVector = Icons.Default.DirectionsCar,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(sizing.component(24.dp))
                 )
-                Spacer(modifier = Modifier.width(10.dp))
+                Spacer(modifier = Modifier.width(sizing.spacing(10.dp)))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = stringResource(R.string.car_control_sheet_title),
-                        style = MaterialTheme.typography.titleMedium,
+                        style = sizing.textStyle(MaterialTheme.typography.titleMedium),
                         fontWeight = FontWeight.Bold
                     )
                     Text(
                         text = formatCarLiveSubtitle(context, liveContext),
-                        style = MaterialTheme.typography.bodySmall,
+                        style = sizing.textStyle(MaterialTheme.typography.bodySmall),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -155,7 +158,7 @@ internal fun CarControlSheet(
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(sizing.spacing(8.dp))
                 ) {
                     Button(
                         onClick = {
@@ -164,8 +167,8 @@ internal fun CarControlSheet(
                         },
                         modifier = Modifier.weight(1f)
                     ) {
-                        Icon(Icons.Default.Map, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
+                        Icon(Icons.Default.Map, contentDescription = null, modifier = Modifier.size(sizing.component(18.dp)))
+                        Spacer(modifier = Modifier.width(sizing.spacing(6.dp)))
                         Text(stringResource(R.string.car_control_open_site))
                     }
                     OutlinedButton(
@@ -175,8 +178,8 @@ internal fun CarControlSheet(
                         },
                         modifier = Modifier.weight(1f)
                     ) {
-                        Icon(Icons.Default.PhotoCamera, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
+                        Icon(Icons.Default.PhotoCamera, contentDescription = null, modifier = Modifier.size(sizing.component(18.dp)))
+                        Spacer(modifier = Modifier.width(sizing.spacing(6.dp)))
                         Text(stringResource(R.string.car_control_add_photo))
                     }
                 }
@@ -191,8 +194,8 @@ internal fun CarControlSheet(
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Icon(Icons.Default.Route, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Icon(Icons.Default.Route, contentDescription = null, modifier = Modifier.size(sizing.component(18.dp)))
+                    Spacer(modifier = Modifier.width(sizing.spacing(8.dp)))
                     Text(stringResource(R.string.car_control_follow_trip_phone))
                 }
             }
@@ -206,7 +209,7 @@ internal fun CarControlSheet(
             ) {
                 Text(
                     text = stringResource(R.string.car_control_track_nearest),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = sizing.textStyle(MaterialTheme.typography.bodyMedium),
                     fontWeight = FontWeight.Medium
                 )
                 Switch(
@@ -219,7 +222,7 @@ internal fun CarControlSheet(
 
             Text(
                 text = stringResource(R.string.car_control_map_layer),
-                style = MaterialTheme.typography.labelLarge,
+                style = sizing.textStyle(MaterialTheme.typography.labelLarge),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             val layers = listOf(
@@ -231,8 +234,8 @@ internal fun CarControlSheet(
                 Triple(R.string.car_layer_offline, MapProviderRules.OFFLINE, 0)
             )
             FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                horizontalArrangement = Arrangement.spacedBy(sizing.spacing(8.dp)),
+                verticalArrangement = Arrangement.spacedBy(sizing.spacing(4.dp))
             ) {
                 layers.forEach { (labelRes, provider, ignStyle) ->
                     val selected = if (provider == MapProviderRules.IGN || provider == MapProviderRules.OSM) {
@@ -267,7 +270,7 @@ internal fun CarControlSheet(
 
             Text(
                 text = stringResource(R.string.car_control_car_theme),
-                style = MaterialTheme.typography.labelLarge,
+                style = sizing.textStyle(MaterialTheme.typography.labelLarge),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             val themes = listOf(
@@ -275,7 +278,7 @@ internal fun CarControlSheet(
                 CAR_THEME_LIGHT to R.string.car_layer_theme_light,
                 CAR_THEME_DARK to R.string.car_layer_theme_dark
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(sizing.spacing(8.dp))) {
                 themes.forEach { (mode, labelRes) ->
                     FilterChip(
                         selected = carThemeMode == mode,
@@ -289,13 +292,13 @@ internal fun CarControlSheet(
                 }
             }
 
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(sizing.spacing(4.dp)))
             OutlinedButton(
                 onClick = { CarPhoneSyncBridge.sendCommand(CarCommand.RefreshCar) },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(8.dp))
+                Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(sizing.component(18.dp)))
+                Spacer(modifier = Modifier.width(sizing.spacing(8.dp)))
                 Text(stringResource(R.string.car_control_refresh_car))
             }
         }

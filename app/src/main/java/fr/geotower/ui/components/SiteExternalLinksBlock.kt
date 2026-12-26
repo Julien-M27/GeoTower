@@ -63,7 +63,9 @@ fun SiteExternalLinksBlock(
     val context = LocalContext.current
     val txtExternalLinks = stringResource(R.string.appstrings_external_links)
     val txtOpenApp = stringResource(R.string.appstrings_open)
-    val prefs = context.getSharedPreferences("GeoTowerPrefs", Context.MODE_PRIVATE)
+    val prefs = remember(context) {
+        context.getSharedPreferences(fr.geotower.utils.PreferenceStores.APP, Context.MODE_PRIVATE)
+    }
     val featureFlags by RemoteFeatureFlags.config
 
     val safeClick = rememberSafeClick()

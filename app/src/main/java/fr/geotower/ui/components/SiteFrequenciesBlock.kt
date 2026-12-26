@@ -277,7 +277,7 @@ fun SiteFrequenciesBlock(
                                                 fontWeight = FontWeight.SemiBold,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 fontSize = sizing.text(12.sp),
-                                                lineHeight = 14.sp,
+                                                lineHeight = sizing.text(14.sp),
                                                 maxLines = 1
                                             )
                                         }
@@ -333,7 +333,7 @@ fun SiteFrequenciesBlock(
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             fontSize = sizing.text(12.sp),
                                             fontWeight = FontWeight.Medium,
-                                            lineHeight = 16.sp
+                                            lineHeight = sizing.text(16.sp)
                                         )
                                     }
 
@@ -349,7 +349,7 @@ fun SiteFrequenciesBlock(
                                             text = stringResource(R.string.appstrings_bandwidth_total_warning),
                                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
                                             fontSize = sizing.text(11.sp),
-                                            lineHeight = 13.sp
+                                            lineHeight = sizing.text(13.sp)
                                         )
                                     }
 
@@ -388,7 +388,7 @@ fun SiteFrequenciesBlock(
                                             text = stringResource(R.string.appstrings_bands_announced_not_published),
                                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
                                             fontSize = sizing.text(11.sp),
-                                            lineHeight = 13.sp
+                                            lineHeight = sizing.text(13.sp)
                                         )
                                     }
                                 }
@@ -777,7 +777,7 @@ fun FrequenciesGridView(
                     ),
                     modifier = Modifier.fillMaxWidth().padding(sizing.spacing(8.dp)),
                     fontSize = sizing.text(11.sp),
-                    lineHeight = 14.sp,
+                    lineHeight = sizing.text(14.sp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
                 )
@@ -1003,7 +1003,7 @@ fun FrequenciesGridView(
                                         fontSize = sizing.text(9.sp),
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         textAlign = TextAlign.Center,
-                                        lineHeight = 10.sp
+                                        lineHeight = sizing.text(10.sp)
                                     )
                                     Text(
                                         text = panelIds.joinToString("\n"),
@@ -1011,7 +1011,7 @@ fun FrequenciesGridView(
                                         fontWeight = FontWeight.Medium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         textAlign = TextAlign.Center,
-                                        lineHeight = 10.sp
+                                        lineHeight = sizing.text(10.sp)
                                     )
                                 }
                             }
@@ -1070,7 +1070,7 @@ fun FrequenciesGridView(
                                                             fontWeight = FontWeight.Medium,
                                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                             textAlign = TextAlign.Center,
-                                                            lineHeight = 12.sp
+                                                            lineHeight = sizing.text(12.sp)
                                                         )
                                                     }
                                                     rowItem.markerColor?.let { markerColor ->
@@ -1091,7 +1091,7 @@ fun FrequenciesGridView(
                                                         fontSize = sizing.text(11.sp),
                                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                         textAlign = TextAlign.Center,
-                                                        lineHeight = 16.sp
+                                                        lineHeight = sizing.text(16.sp)
                                                     )
                                                 }
                                             }
@@ -1348,7 +1348,7 @@ private fun AntennaTypeGridTable(
                                                 fontSize = sizing.text(11.sp),
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 textAlign = TextAlign.Center,
-                                                lineHeight = 14.sp
+                                                lineHeight = sizing.text(14.sp)
                                             )
                                             IconButton(
                                                 onClick = {

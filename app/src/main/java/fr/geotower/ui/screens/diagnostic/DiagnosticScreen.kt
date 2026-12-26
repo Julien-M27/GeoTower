@@ -491,7 +491,7 @@ fun DiagnosticScreen(
                             R.string.appstrings_diagnostic_log_size,
                             formatBytes(context, logSize)
                         ),
-                        style = MaterialTheme.typography.bodySmall,
+                        style = sizing.textStyle(MaterialTheme.typography.bodySmall),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Button(
@@ -556,7 +556,7 @@ fun DiagnosticScreen(
                             R.string.appstrings_diagnostic_log_size,
                             formatBytes(context, networkLogStats.totalSizeBytes)
                         ) + if (networkLogStats.totalCount > 0) " · " + stringResource(R.string.network_log_requests_count, networkLogStats.totalCount) else "",
-                        style = MaterialTheme.typography.bodySmall,
+                        style = sizing.textStyle(MaterialTheme.typography.bodySmall),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
@@ -2055,7 +2055,7 @@ private fun DiagnosticLogViewerDialog(
                     ) {
                         Text(
                             text = stringResource(R.string.appstrings_diagnostic_log_empty),
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = sizing.textStyle(MaterialTheme.typography.bodyMedium),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -2065,9 +2065,9 @@ private fun DiagnosticLogViewerDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(sizing.spacing(8.dp)),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                        verticalArrangement = Arrangement.spacedBy(sizing.spacing(2.dp))
                     ) {
-                        items(lines.size) { index ->
+                        items(count = lines.size, key = { index -> index }) { index ->
                             val line = lines[index]
                             val lineColor = when {
                                 line.contains(" E/") || line.contains("Crash") -> MaterialTheme.colorScheme.error
@@ -2078,8 +2078,8 @@ private fun DiagnosticLogViewerDialog(
                             Text(
                                 text = line,
                                 fontFamily = FontFamily.Monospace,
-                                fontSize = 11.sp,
-                                lineHeight = 15.sp,
+                                fontSize = sizing.text(11.sp),
+                                lineHeight = sizing.text(15.sp),
                                 color = lineColor
                             )
                         }

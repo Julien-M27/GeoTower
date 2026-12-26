@@ -1,4 +1,5 @@
 package fr.geotower.ui.components
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 import android.content.Context
 import androidx.compose.foundation.background
@@ -60,7 +61,7 @@ fun GlobalUploadOverlay(
 ) {
     val sizing = LocalGeoTowerUiStyle.current.sizing
     val context = LocalContext.current
-    val prefs = context.getSharedPreferences("GeoTowerPrefs", Context.MODE_PRIVATE)
+    val prefs = context.getSharedPreferences(fr.geotower.utils.PreferenceStores.APP, Context.MODE_PRIVATE)
 
     // Thème dynamique
     val themeMode by AppConfig.themeMode
@@ -73,7 +74,7 @@ fun GlobalUploadOverlay(
     // Écoute TOUS les envois ayant le tag "sq_upload_global"
     val workInfos by remember {
         WorkManager.getInstance(context).getWorkInfosByTagFlow(SignalQuestUploadScheduler.GLOBAL_TAG)
-    }.collectAsState(initial = emptyList())
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
 
     var isUploadPopupHidden by remember { mutableStateOf(true) }
     var hasInitializedWorkInfos by remember { mutableStateOf(false) }

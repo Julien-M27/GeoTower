@@ -69,7 +69,7 @@ fun StatisticsWrapperScreen(
         0.5f
     }
     val context = LocalContext.current
-    val prefs = remember(context) { context.getSharedPreferences("GeoTowerPrefs", Context.MODE_PRIVATE) }
+    val prefs = remember(context) { context.getSharedPreferences(fr.geotower.utils.PreferenceStores.APP, Context.MODE_PRIVATE) }
     var isChangesMapSplitOpen by rememberSaveable { mutableStateOf(false) }
     var activeStatsFilterId by rememberSaveable { mutableStateOf<String?>(null) }
     var isDepartmentStatsOpen by rememberSaveable { mutableStateOf(false) }
@@ -144,7 +144,7 @@ fun StatisticsWrapperScreen(
                         navController = navController,
                         repository = repository,
                         deptCode = selectedDeptCode!!,
-                        onOpenDepartmentMap = { code -> activeDeptAdminArea = "D:$code" },
+                        onOpenDepartmentMap = { code -> activeDeptAdminArea = adminAreaRouteArg(fr.geotower.data.db.DatabaseCountryStore.activeCountryState.value, code) },
                         onBackOverride = {
                             activeDeptAdminArea = null
                             selectedDeptCode = null
@@ -162,7 +162,7 @@ fun StatisticsWrapperScreen(
                         },
                         onOpenDepartmentMap = { code ->
                             selectedDeptCode = null
-                            activeDeptAdminArea = "D:$code"
+                            activeDeptAdminArea = adminAreaRouteArg(fr.geotower.data.db.DatabaseCountryStore.activeCountryState.value, code)
                         },
                         onBackOverride = { closeDeptSplit() }
                     )
@@ -178,7 +178,7 @@ fun StatisticsWrapperScreen(
                         },
                         onOpenDepartmentMap = { code ->
                             selectedDeptCode = code
-                            activeDeptAdminArea = "D:$code"
+                            activeDeptAdminArea = adminAreaRouteArg(fr.geotower.data.db.DatabaseCountryStore.activeCountryState.value, code)
                         },
                         onBackOverride = { closeDeptSplit() }
                     )
@@ -272,7 +272,7 @@ fun StatisticsWrapperScreen(
                     },
                     onOpenDepartmentMap = { code ->
                         selectedDeptCode = null
-                        activeDeptAdminArea = "D:$code"
+                        activeDeptAdminArea = adminAreaRouteArg(fr.geotower.data.db.DatabaseCountryStore.activeCountryState.value, code)
                     },
                     onBackOverride = { isDepartmentStatsOpen = false }
                 )
@@ -295,7 +295,7 @@ fun StatisticsWrapperScreen(
                         navController = navController,
                         repository = repository,
                         deptCode = deptCode,
-                        onOpenDepartmentMap = { code -> activeDeptAdminArea = "D:$code" },
+                        onOpenDepartmentMap = { code -> activeDeptAdminArea = adminAreaRouteArg(fr.geotower.data.db.DatabaseCountryStore.activeCountryState.value, code) },
                         onBackOverride = { selectedDeptCode = null }
                     )
                 }
@@ -362,7 +362,7 @@ private fun StatsSplitPaneHost(
 ) {
     val splitDisplay = splitDisplayEnabled()
     val context = LocalContext.current
-    val prefs = remember(context) { context.getSharedPreferences("GeoTowerPrefs", Context.MODE_PRIVATE) }
+    val prefs = remember(context) { context.getSharedPreferences(fr.geotower.utils.PreferenceStores.APP, Context.MODE_PRIVATE) }
     var isChangesMapSplitOpen by rememberSaveable { mutableStateOf(false) }
     var activeStatsFilterId by rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -529,7 +529,7 @@ fun DepartmentStatsWrapperScreen(
                 onOpenDepartmentMap = if (splitDisplay) {
                     { deptCode ->
                         selectedDeptCode = deptCode
-                        activeAdminArea = "D:$deptCode"
+                        activeAdminArea = adminAreaRouteArg(fr.geotower.data.db.DatabaseCountryStore.activeCountryState.value, deptCode)
                     }
                 } else {
                     null
@@ -554,7 +554,7 @@ fun DepartmentStatsWrapperScreen(
                         repository = repository,
                         deptCode = deptCode,
                         onOpenDepartmentMap = { code ->
-                            activeAdminArea = "D:$code"
+                            activeAdminArea = adminAreaRouteArg(fr.geotower.data.db.DatabaseCountryStore.activeCountryState.value, code)
                         },
                         onBackOverride = {
                             selectedDeptCode = null
@@ -632,7 +632,7 @@ fun DepartmentStatDetailWrapperScreen(
                 deptCode = deptCode,
                 onOpenDepartmentMap = if (splitDisplay) {
                     { code ->
-                        activeAdminArea = "D:$code"
+                        activeAdminArea = adminAreaRouteArg(fr.geotower.data.db.DatabaseCountryStore.activeCountryState.value, code)
                     }
                 } else {
                     null

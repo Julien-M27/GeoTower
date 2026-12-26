@@ -165,9 +165,24 @@ private data class TripRenderData(
     val stepImages: Map<String, Bitmap>
 )
 
-private val croppedMarkerCache = android.util.LruCache<String, Bitmap>(300)
-private val pylonMarkerCache = android.util.LruCache<String, Bitmap>(500)
+private const val CROPPED_MARKER_CACHE_MAX_KB = 8 * 1024
+private const val PYLON_MARKER_CACHE_MAX_KB = 12 * 1024
+
+private val croppedMarkerCache = object : android.util.LruCache<String, Bitmap>(CROPPED_MARKER_CACHE_MAX_KB) {
+    override fun sizeOf(key: String, value: Bitmap): Int =
+        (value.allocationByteCount / 1024).coerceAtLeast(1)
+}
+private val pylonMarkerCache = object : android.util.LruCache<String, Bitmap>(PYLON_MARKER_CACHE_MAX_KB) {
+    override fun sizeOf(key: String, value: Bitmap): Int =
+        (value.allocationByteCount / 1024).coerceAtLeast(1)
+}
 private val pylonCircleRadiusCache = android.util.LruCache<String, Float>(500)
+
+internal fun clearMapLibreMemoryCaches() {
+    croppedMarkerCache.evictAll()
+    pylonMarkerCache.evictAll()
+    pylonCircleRadiusCache.evictAll()
+}
 
 /**
  * Trie les clés d'opérateurs pour un azimut en priorisant l'opérateur par défaut de l'utilisateur.
@@ -1914,7 +1929,7 @@ fun MapLibreMapView(
             viewHeight > 0
         val outZoom = if (shouldArc) {
             fr.geotower.data.trip.mapSwoopZoom(
-                fromLatitude = startTarget!!.latitude,
+                fromLatitude = startTarget.latitude,
                 fromLongitude = startTarget.longitude,
                 toLatitude = centerLat,
                 toLongitude = centerLon,
@@ -1955,7 +1970,7 @@ fun MapLibreMapView(
             return@LaunchedEffect
         }
 
-        val midLat = (startTarget!!.latitude + centerLat) / 2.0
+        val midLat = (startTarget.latitude + centerLat) / 2.0
         val midLon = (startTarget.longitude + centerLon) / 2.0
         val startBearing = cam.bearing
         val deltaBearing = ((bearing.toDouble() - startBearing + 540.0) % 360.0) - 180.0
@@ -3329,38 +3344,60 @@ fun MapLibreMapView(
         }
     }
 
+    val activeMeasureLabelCount = remember { intArrayOf(0) }
     LaunchedEffect(isStyleLoaded, styleGeneration, measureSegments, measurePoints) {
         val map = mapLibreMapInstance ?: return@LaunchedEffect
         val style = map.style ?: return@LaunchedEffect
         if (!isStyleLoaded) return@LaunchedEffect
 
-        val lineFeatures = measureSegments.mapNotNull { seg ->
-            if (seg.points.size < 2) return@mapNotNull null
-            val line = LineString.fromLngLats(seg.points.map { (lat, lon) -> Point.fromLngLat(lon, lat) })
-            Feature.fromGeometry(line)
-        }
-        style.getSourceAs<GeoJsonSource>(MEASURE_LINES_SOURCE_ID)
-            ?.setGeoJson(FeatureCollection.fromFeatures(lineFeatures))
-
-        val pointFeatures = measurePoints.map { pt ->
-            Feature.fromGeometry(Point.fromLngLat(pt.longitude, pt.latitude)).apply {
-                addStringProperty("iconId", if (pt.isAnchor) MEASURE_ANCHOR_ICON_ID else MEASURE_POINT_ICON_ID)
-                addNumberProperty("pointIndex", pt.index)
+        val prepared = withContext(Dispatchers.Default) {
+            val lineFeatures = measureSegments.mapNotNull { seg ->
+                if (seg.points.size < 2) return@mapNotNull null
+                val line = LineString.fromLngLats(seg.points.map { (lat, lon) -> Point.fromLngLat(lon, lat) })
+                Feature.fromGeometry(line)
             }
-        }
-        style.getSourceAs<GeoJsonSource>(MEASURE_POINTS_SOURCE_ID)
-            ?.setGeoJson(FeatureCollection.fromFeatures(pointFeatures))
-
-        val labelFeatures = measureSegments.mapIndexed { idx, seg ->
-            val iconId = "geotower-measure-label-$idx"
-            style.addImage(iconId, createMeasure3DLabelBitmap(context, seg.label))
-            Feature.fromGeometry(Point.fromLngLat(seg.labelLon, seg.labelLat)).apply {
-                addStringProperty("iconId", iconId)
-                addNumberProperty("toIndex", seg.toIndex)
+            val pointFeatures = measurePoints.map { pt ->
+                Feature.fromGeometry(Point.fromLngLat(pt.longitude, pt.latitude)).apply {
+                    addStringProperty("iconId", if (pt.isAnchor) MEASURE_ANCHOR_ICON_ID else MEASURE_POINT_ICON_ID)
+                    addNumberProperty("pointIndex", pt.index)
+                }
             }
+            val labelBitmaps = ArrayList<Pair<String, Bitmap>>(measureSegments.size)
+            val labelFeatures = measureSegments.mapIndexed { idx, seg ->
+                val iconId = "geotower-measure-label-$idx"
+                labelBitmaps.add(iconId to createMeasure3DLabelBitmap(context, seg.label))
+                Feature.fromGeometry(Point.fromLngLat(seg.labelLon, seg.labelLat)).apply {
+                    addStringProperty("iconId", iconId)
+                    addNumberProperty("toIndex", seg.toIndex)
+                }
+            }
+            Triple(
+                FeatureCollection.fromFeatures(lineFeatures),
+                FeatureCollection.fromFeatures(pointFeatures),
+                labelBitmaps to FeatureCollection.fromFeatures(labelFeatures)
+            )
         }
-        style.getSourceAs<GeoJsonSource>(MEASURE_LABELS_SOURCE_ID)
-            ?.setGeoJson(FeatureCollection.fromFeatures(labelFeatures))
+
+        val currentStyle = map.style ?: return@LaunchedEffect
+        val prevCount = activeMeasureLabelCount[0]
+        val newCount = measureSegments.size
+        for (staleIdx in newCount until prevCount) {
+            runCatching { currentStyle.removeImage("geotower-measure-label-$staleIdx") }
+        }
+        activeMeasureLabelCount[0] = newCount
+
+        currentStyle.getSourceAs<GeoJsonSource>(MEASURE_LINES_SOURCE_ID)
+            ?.setGeoJson(prepared.first)
+        currentStyle.getSourceAs<GeoJsonSource>(MEASURE_POINTS_SOURCE_ID)
+            ?.setGeoJson(prepared.second)
+
+        val (labelBitmaps, labelCollection) = prepared.third
+        labelBitmaps.forEach { (iconId, bmp) ->
+            currentStyle.addImage(iconId, bmp)
+            if (!bmp.isRecycled) bmp.recycle()
+        }
+        currentStyle.getSourceAs<GeoJsonSource>(MEASURE_LABELS_SOURCE_ID)
+            ?.setGeoJson(labelCollection)
     }
 
     Box(modifier = modifier.fillMaxSize()) {

@@ -214,7 +214,7 @@
     <string name="appearance_logo_material_waves_desc">Die ausgewählte Material-Design-Farbe für den farbigen Akzent der GeoTower-, GeoRadio- und Fun-Logos verwenden</string>
     <string name="appearance_splash_screen_title">Startbildschirm</string>
     <string name="appearance_splash_screen_desc">Den GeoTower-Ladebildschirm mit Logo und Animation beim Start anzeigen</string>
-    <string name="appearance_menu_size_title">Größe des Hauptmenüs</string>
+    <string name="appearance_menu_size_title">Oberflächengröße</string>
     <string name="appearance_menu_size_small">Klein</string>
     <string name="appearance_menu_size_normal">Normal</string>
     <string name="appearance_menu_size_large">Groß</string>
@@ -365,6 +365,7 @@
     <string name="map_site_not_in_area">Standort %1$s liegt nicht im angezeigten Bereich. Verschiebe die Karte zuerst zu seiner Stadt.</string>
     <string name="map_search_suggestion_department">Departement</string>
     <string name="map_search_suggestion_region">Region</string>
+    <string name="map_search_suggestion_province">Provinz / Territorium</string>
     <string name="map_search_suggestion_operator">Nur diesen Betreiber anzeigen</string>
     <string name="track_operator_active">%1$s-Tracking aktiv...</string>
     <string name="signalquest_invalid_site">Ungültiger SignalQuest-Standort.</string>
@@ -1098,6 +1099,8 @@
     <!-- CellularFR masqué — voir CellularFrApi.ENABLED -->
     <!-- <string name="appstrings_show_cellular_fr_photos_label">CellularFR-Fotos anzeigen</string> -->
     <string name="appstrings_show_exif_label">EXIF anzeigen</string>
+    <string name="appstrings_photo_carousel_infinite_loop_label">Endlosschleife im Fotokarussell</string>
+    <string name="appstrings_photo_carousel_infinite_loop_desc">Im Vollbildmodus springt das Weiterwischen nach dem letzten Foto zurück zum ersten (und umgekehrt).</string>
     <string name="appstrings_show_schemes_label">Supportdiagramme anzeigen</string>
     <string name="appstrings_show_speedometer">Tachometer</string>
     <string name="appstrings_show_speedtest_label">Besten Speedtest anzeigen</string>
@@ -3257,10 +3260,10 @@
     <string name="appstrings_bottom_nav_add_tab">Tab hinzufügen</string>
     <string name="appstrings_bottom_nav_max_reached">Maximal 4 Tabs erreicht</string>
     <string name="appstrings_more_long_press_reorder">Durch langes Drücken neu anordnen</string>
-    <string name="settings_bottom_nav_opacity_title">Transparenz schwebender Elemente</string>
-    <string name="settings_bottom_nav_opacity_desc">Passt Deckkraft, Rahmen und Schatten der Navigationsleiste und schwebenden Schaltflächen an (Karten, Kompass, Scrollen)</string>
-    <string name="settings_bottom_nav_opacity_transparent">Transparent (0%)</string>
-    <string name="settings_bottom_nav_opacity_opaque">Deckend (100%)</string>
+    <string name="settings_bottom_nav_opacity_title">Deckkraft schwebender Elemente</string>
+    <string name="settings_bottom_nav_opacity_desc">Legt fest, wie deckend die Navigationsleiste und schwebenden Schaltflächen dargestellt werden. 100 % ist vollständig deckend, 0 % vollständig transparent.</string>
+    <string name="settings_bottom_nav_opacity_transparent">0 % · Transparent</string>
+    <string name="settings_bottom_nav_opacity_opaque">100 % · Deckend</string>
     <string name="settings_nav_rail_side_title">Position der Seitenleiste</string>
     <string name="settings_nav_rail_side_desc">Wähle die Seite der vertikalen Navigationsleiste auf großen Bildschirmen</string>
     <string name="settings_bottom_nav_liquid_glass_title">Liquid-Glass-Stil</string>
@@ -3889,4 +3892,6 @@
     <string name="appstrings_release_v227_splash_and_ui">Option zum Ausblenden des Startbildschirms (Datenbankprüfung läuft weiterhin im Hintergrund), flüssigere Neuanordnung und synchronisierter System-Nachtmodus</string>
     <string name="appstrings_release_v228_glass_and_splash_polish">Schlankere Ausblendungs- und Glaseffekte in Navigationsleisten und Pfadleiste sowie angepasster Kontrast des Startbildschirm-Logos</string>
     <string name="appstrings_release_v229_ar_oled_and_diag">AR-Kompass: blendet verdeckte ferne Marker hinter näheren Standorten aus; tieferes OLED-/Liquid-Glass-Design; interaktive Diagnose-Abzeichen und korrigierte Berechtigungsprüfung</string>
+    <string name="appstrings_release_v2210_size_and_perf">Große Größen- und Leistungsoptimierung: WebP-Bilder, Entfernen ungenutzter Kartenthemen, Compose-Stabilität und ProfileInstaller</string>
+    <string name="appstrings_release_v2210_canada_carousel_ui">Suchvorschläge für Provinzen/Territorien in Kanada, optionale Endlosschleife im Vollbild-Fotokarussell und klarere Beschriftungen</string>
 </resources>

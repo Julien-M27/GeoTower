@@ -1,4 +1,5 @@
 package fr.geotower.ui.screens.map
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 import android.Manifest
 import android.content.Context
@@ -429,18 +430,11 @@ private const val NAV_ORIENTATION_EASING = 0.12f
 /** En deçà, on laisse la carte tranquille : redresser un dixième de degré ne se voit pas. */
 private const val NAV_ORIENTATION_DEAD_ZONE_DEG = 0.2f
 
-internal const val HS_OPERATOR_WILDCARD = "*"
-private const val MOUSE_WHEEL_ZOOM_STEP = 1.0
-private const val MOUSE_WHEEL_ZOOM_ANIMATION_MS = 80L
-private const val WEB_MERCATOR_WORLD_TILE_SIZE_PX = 256.0
 private const val MAP_AZIMUTH_DETAIL_LIMIT = 6000
 private const val RADIO_MAP_MARKER_LIMIT = 4500
 private const val MAP_RELOAD_DEBOUNCE_MS = 180L
-private const val MAP_RELOAD_MIN_ZOOM_DELTA = 0.08
-private const val MAP_RELOAD_MIN_VIEWPORT_SHIFT_RATIO = 0.10
 private const val MAP_MARKER_REDRAW_DEBOUNCE_MS = 40L
 private const val MAP_COMPASS_UPDATE_INTERVAL_MS = 80L
-private const val MAP_ACTIVE_FILTER_LIST_LIMIT = 3
 /**
  * Distance parcourue au-delà de laquelle le suivi du site le plus proche relit son voisinage en
  * base. Le plus petit palier de lecture couvre déjà ~1,5 km : on ne redemande donc rien tant qu'on
@@ -482,716 +476,6 @@ private const val MAP_ROTATION_GESTURE_THRESHOLD_DEG = 18f
 
 private val hsBadgeDrawableCache = android.util.LruCache<Int, BitmapDrawable>(4)
 private val hsMarkerIconCache = android.util.LruCache<String, BitmapDrawable>(500)
-
-private data class DeclaredSiteStats(
-    val activeCount: Int,
-    val totalCount: Int
-)
-
-private data class MapViewportSnapshot(
-    val zoom: Double,
-    val latNorth: Double,
-    val lonEast: Double,
-    val latSouth: Double,
-    val lonWest: Double,
-    val centerLat: Double,
-    val centerLon: Double
-)
-
-private data class SearchAreaBounds(
-    val latNorth: Double,
-    val lonEast: Double,
-    val latSouth: Double,
-    val lonWest: Double
-)
-
-private fun declaredSiteStats(antennas: List<LocalisationEntity>): DeclaredSiteStats {
-    val siteGroups = antennas
-        .asSequence()
-        .filter { !it.idAnfr.startsWith("CLUSTER_") }
-        .groupBy { it.physicalSiteKey() }
-
-    return DeclaredSiteStats(
-        activeCount = siteGroups.values.count { siteAntennas -> siteAntennas.any { it.isDeclaredActive() } },
-        totalCount = siteGroups.size
-    )
-}
-
-private fun hasSavedMapPosition(prefs: SharedPreferences): Boolean {
-    if (!prefs.contains("last_map_lat") || !prefs.contains("last_map_lon") || !prefs.contains("last_map_zoom")) {
-        return false
-    }
-
-    val lat = prefs.getFloat("last_map_lat", Float.NaN).toDouble()
-    val lon = prefs.getFloat("last_map_lon", Float.NaN).toDouble()
-    val zoom = prefs.getFloat("last_map_zoom", Float.NaN).toDouble()
-
-    return lat in -90.0..90.0 &&
-        lon in -180.0..180.0 &&
-        zoom in 0.0..25.0
-}
-
-/**
- * Niveau de zoom du recentrage sur la position : réglable dans Réglages > Cartographie
- * (AppConfig.PREF_MAP_LOCATION_ZOOM). Il sert aussi bien au bouton de localisation qu'au tout
- * premier centrage automatique, qui sont le même geste vu par l'utilisateur.
- */
-private fun preferredLocationZoom(): Double = AppConfig.mapLocationZoom.intValue
-    .coerceIn(AppConfig.MIN_MAP_LOCATION_ZOOM, AppConfig.MAX_MAP_LOCATION_ZOOM)
-    .toDouble()
-
-private fun MapView.enableMouseWheelZoom(onUserZoom: () -> Unit = {}) {
-    setOnGenericMotionListener { _, event ->
-        if (event.action != MotionEvent.ACTION_SCROLL) return@setOnGenericMotionListener false
-
-        val scrollY = event.getAxisValue(MotionEvent.AXIS_VSCROLL)
-        if (scrollY == 0f) return@setOnGenericMotionListener false
-
-        // À la molette comme aux boutons, zoomer soi-même rend la main à l'utilisateur.
-        onUserZoom()
-
-        val zoomDirection = if (scrollY > 0f) 1.0 else -1.0
-        val targetZoom = (zoomLevelDouble + zoomDirection * MOUSE_WHEEL_ZOOM_STEP)
-            .coerceIn(minZoomLevel, maxZoomLevel)
-
-        controller.stopAnimation(false)
-        controller.zoomToFixing(
-            targetZoom,
-            event.x.roundToInt(),
-            event.y.roundToInt(),
-            MOUSE_WHEEL_ZOOM_ANIMATION_MS
-        )
-        true
-    }
-}
-
-private fun MapView.applyWorldMapBounds() {
-    if (isHorizontalMapRepetitionEnabled()) setHorizontalMapRepetitionEnabled(false)
-    if (isVerticalMapRepetitionEnabled()) setVerticalMapRepetitionEnabled(false)
-
-    val tileSystem = MapView.getTileSystem()
-    setScrollableAreaLimitLatitude(tileSystem.maxLatitude, tileSystem.minLatitude, 0)
-    setScrollableAreaLimitLongitude(tileSystem.minLongitude, tileSystem.maxLongitude, 0)
-
-    val mapWidthPx = width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
-    val mapHeightPx = height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels
-    val minZoom = log2((maxOf(mapWidthPx, mapHeightPx).toDouble() / WEB_MERCATOR_WORLD_TILE_SIZE_PX).coerceAtLeast(1.0))
-    setMinZoomLevel(minZoom)
-    if (zoomLevelDouble < minZoom) {
-        controller.stopAnimation(false)
-        controller.setZoom(minZoom)
-    }
-}
-
-/** Écart signé le plus court entre deux caps, ramené dans ]-180°, 180°]. */
-private fun shortestAngleDelta(from: Float, to: Float): Float {
-    var delta = (to - from) % 360f
-    if (delta <= -180f) delta += 360f
-    else if (delta > 180f) delta -= 360f
-    return delta
-}
-
-/** Orientation ramenée dans [0°, 360°[, pour ne pas laisser filer l'angle au fil des gestes. */
-private fun normalizeMapOrientation(degrees: Float): Float {
-    val normalized = degrees % 360f
-    return if (normalized < 0f) normalized + 360f else normalized
-}
-
-/**
- * Tourne la carte sans passer par le setter d'osmdroid.
- *
- * `mapOrientation = x` appelle `requestLayout()`, qui ne sert qu'à replacer les vues ancrées à une
- * position (les bulles d'info) : sans enfant, il ne fait que renvoyer TOUTE la hiérarchie Compose
- * dans une passe de mesure à chaque pas de rotation. C'est le principal responsable des à-coups —
- * la projection, elle, est reconstruite à chaque dessin, un simple `invalidate()` suffit donc.
- */
-private fun MapView.applyOrientation(degrees: Float) {
-    setMapOrientation(degrees, false)
-    if (childCount > 0) requestLayout()
-    invalidate()
-}
-
-/**
- * Angle auquel un cap géographique apparaît à l'écran, carte tournée comprise : plein nord n'est
- * en haut que tant que l'orientation vaut zéro.
- */
-private fun MapView.screenAngleOf(bearingDegrees: Float): Float = bearingDegrees + mapOrientation
-
-/**
- * Passe un point de la projection osmdroid (repère « carte au nord », celui que rend `toPixels`)
- * aux coordonnées réellement affichées.
- *
- * osmdroid tourne lui-même le canevas avant de dessiner ses calques : la conversion n'est utile
- * qu'aux dessins posés PAR-DESSUS la MapView (couche fluide du repère, capture de partage), qui
- * n'héritent d'aucune matrice.
- */
-private fun MapView.projectedPointToScreen(point: android.graphics.Point) {
-    val orientation = mapOrientation
-    if (orientation % 360f == 0f) return
-    val centerX = width / 2f
-    val centerY = height / 2f
-    val radians = Math.toRadians(orientation.toDouble())
-    val cosAngle = cos(radians).toFloat()
-    val sinAngle = sin(radians).toFloat()
-    val dx = point.x - centerX
-    val dy = point.y - centerY
-    point.x = (centerX + dx * cosAngle - dy * sinAngle).roundToInt()
-    point.y = (centerY + dx * sinAngle + dy * cosAngle).roundToInt()
-}
-
-private fun MapView.visibleLongitudeBounds(): Pair<Double, Double> {
-    val worldWidthPx = WEB_MERCATOR_WORLD_TILE_SIZE_PX * Math.pow(2.0, zoomLevelDouble)
-    return if (width > 0 && width.toDouble() >= worldWidthPx) {
-        -180.0 to 180.0
-    } else {
-        boundingBox.lonWest to boundingBox.lonEast
-    }
-}
-
-private fun MapView.visibleViewportSnapshot(): MapViewportSnapshot {
-    val box = boundingBox
-    val (lonWest, lonEast) = visibleLongitudeBounds()
-    return MapViewportSnapshot(
-        zoom = zoomLevelDouble,
-        latNorth = box.latNorth,
-        lonEast = lonEast,
-        latSouth = box.latSouth,
-        lonWest = lonWest,
-        centerLat = mapCenter.latitude,
-        centerLon = mapCenter.longitude
-    )
-}
-
-private fun longitudeDeltaDegrees(a: Double, b: Double): Double {
-    return abs(((a - b + 540.0) % 360.0) - 180.0)
-}
-
-private fun longitudeSpanDegrees(lonEast: Double, lonWest: Double): Double {
-    val rawSpan = lonEast - lonWest
-    return if (rawSpan < 0.0) rawSpan + 360.0 else rawSpan
-}
-
-private fun MapViewportSnapshot.isCloseTo(other: MapViewportSnapshot): Boolean {
-    if (abs(zoom - other.zoom) >= MAP_RELOAD_MIN_ZOOM_DELTA) return false
-
-    val latSpan = abs(latNorth - latSouth).coerceAtLeast(0.001)
-    val lonSpan = longitudeSpanDegrees(lonEast, lonWest).coerceAtLeast(0.001)
-    val maxLatShift = latSpan * MAP_RELOAD_MIN_VIEWPORT_SHIFT_RATIO
-    val maxLonShift = lonSpan * MAP_RELOAD_MIN_VIEWPORT_SHIFT_RATIO
-
-    return abs(centerLat - other.centerLat) < maxLatShift &&
-        longitudeDeltaDegrees(centerLon, other.centerLon) < maxLonShift
-}
-
-private fun MapView.loadVisibleAntennas(viewModel: MapViewModel) {
-    val snapshot = visibleViewportSnapshot()
-    viewModel.loadAntennasInBox(
-        snapshot.zoom,
-        snapshot.latNorth,
-        snapshot.lonEast,
-        snapshot.latSouth,
-        snapshot.lonWest
-    )
-}
-
-private fun MapView.loadVisibleSignalQuestCoverage(viewModel: MapViewModel, enabled: Boolean) {
-    if (!enabled) {
-        viewModel.clearSignalQuestCoveragePoints()
-        return
-    }
-
-    val snapshot = visibleViewportSnapshot()
-    viewModel.loadSignalQuestCoveragePointsInBox(
-        snapshot.zoom,
-        snapshot.latNorth,
-        snapshot.lonEast,
-        snapshot.latSouth,
-        snapshot.lonWest
-    )
-}
-
-private fun MapView.clearCityFilterAndReloadVisible(viewModel: MapViewModel) {
-    val box = boundingBox
-    val (lonWest, lonEast) = visibleLongitudeBounds()
-    viewModel.clearCityFilterAndReload(zoomLevelDouble, box.latNorth, lonEast, box.latSouth, lonWest)
-}
-
-private fun buildMeasure3DSegments(
-    isMeasuringMode: Boolean,
-    measuredVertices: List<MeasureVertex>,
-    measuredLinkedToPrev: List<Boolean>,
-    measuredLoopClosed: Boolean,
-    measuredSites: Map<String, LocalisationEntity>,
-    myLoc: GeoPoint?,
-    profile: String?,
-    routeOpt: String,
-    measureRoutes: Map<String, MeasureRoute>
-): List<Measure3DSegment> {
-    if (!isMeasuringMode || (measuredVertices.size < 2 && measuredSites.isEmpty())) return emptyList()
-
-    fun toSegment3D(seg: MeasureSegment, toIndex: Int): Measure3DSegment {
-        val route = measureRouteAlignedOnSegment(
-            seg,
-            profile?.let { p -> measureRoutes[measureRouteCacheKey(seg, p, routeOpt)] } as? MeasureRoute.Ready
-        )
-        val pts: List<GeoPoint>
-        val distMeters: Double
-        if (route != null && route.points.size >= 2) {
-            pts = buildList {
-                add(seg.start)
-                addAll(route.points)
-                add(seg.end)
-            }
-            distMeters = route.distanceMeters
-        } else {
-            pts = listOf(seg.start, seg.end)
-            distMeters = seg.start.distanceToAsDouble(seg.end)
-        }
-        val mid = pts[pts.size / 2]
-        return Measure3DSegment(
-            toIndex = toIndex,
-            points = pts.map { it.latitude to it.longitude },
-            label = formatMeasureDistance(distMeters),
-            labelLat = mid.latitude,
-            labelLon = mid.longitude
-        )
-    }
-
-    val chainSegments = if (measuredVertices.size >= 2) {
-        measureSegments(measuredVertices, measuredLinkedToPrev, measuredLoopClosed, myLoc).map { seg ->
-            toSegment3D(seg, seg.toIndex)
-        }
-    } else {
-        emptyList()
-    }
-    val siteSegments = if (myLoc != null && measuredSites.isNotEmpty()) {
-        measuredSites.values.mapIndexed { idx, antenna ->
-            val antLoc = GeoPoint(antenna.latitude, antenna.longitude)
-            val seg = MeasureSegment(
-                startVertex = MeasureVertex.CurrentLocation,
-                endVertex = MeasureVertex.Fixed(antLoc),
-                start = myLoc,
-                end = antLoc,
-                toIndex = -2 - idx
-            )
-            toSegment3D(seg, -2 - idx)
-        }
-    } else {
-        emptyList()
-    }
-    return chainSegments + siteSegments
-}
-
-private fun buildMeasure3DPoints(
-    isMeasuringMode: Boolean,
-    measuredVertices: List<MeasureVertex>,
-    myLoc: GeoPoint?,
-    anchorReady: Boolean
-): List<Measure3DPoint> {
-    if (!isMeasuringMode) return emptyList()
-    return measuredVertices.mapIndexedNotNull { index, vertex ->
-        val geo = when (vertex) {
-            is MeasureVertex.Fixed -> vertex.point
-            MeasureVertex.CurrentLocation -> myLoc
-        } ?: return@mapIndexedNotNull null
-        Measure3DPoint(
-            index = index,
-            latitude = geo.latitude,
-            longitude = geo.longitude,
-            isAnchor = index == 0 && anchorReady
-        )
-    }
-}
-
-private fun encodeGeoPointPolygons(polygons: List<List<GeoPoint>>?): String? {
-    return polygons?.takeIf { it.isNotEmpty() }?.joinToString("|") { polygon ->
-        polygon.joinToString(";") { point -> "${point.latitude},${point.longitude}" }
-    }
-}
-
-private fun decodeGeoPointPolygons(encoded: String?): List<List<GeoPoint>>? {
-    if (encoded.isNullOrBlank()) return null
-    return encoded.split("|")
-        .mapNotNull { polygonText ->
-            val points = polygonText.split(";").mapNotNull { pointText ->
-                val parts = pointText.split(",", limit = 2)
-                val latitude = parts.getOrNull(0)?.toDoubleOrNull()
-                val longitude = parts.getOrNull(1)?.toDoubleOrNull()
-                if (latitude != null && longitude != null) GeoPoint(latitude, longitude) else null
-            }
-            points.takeIf { it.isNotEmpty() }
-        }
-        .takeIf { it.isNotEmpty() }
-}
-
-private fun encodeSearchAreaBounds(bounds: SearchAreaBounds?): String? {
-    return bounds?.let { "${it.latNorth},${it.lonEast},${it.latSouth},${it.lonWest}" }
-}
-
-private fun decodeSearchAreaBounds(encoded: String?): SearchAreaBounds? {
-    if (encoded.isNullOrBlank()) return null
-    val parts = encoded.split(",", limit = 4)
-    if (parts.size != 4) return null
-
-    val latNorth = parts[0].toDoubleOrNull()
-    val lonEast = parts[1].toDoubleOrNull()
-    val latSouth = parts[2].toDoubleOrNull()
-    val lonWest = parts[3].toDoubleOrNull()
-
-    return if (latNorth != null && lonEast != null && latSouth != null && lonWest != null) {
-        SearchAreaBounds(latNorth, lonEast, latSouth, lonWest)
-    } else {
-        null
-    }
-}
-
-/** `D:35`, `R:53` — le nom et les départements couverts se relisent dans [FrenchAdminAreas]. */
-private fun encodeAdminArea(area: FrenchAdminAreas.Area): String {
-    val kind = if (area.kind == FrenchAdminAreas.Kind.REGION) "R" else "D"
-    return "$kind:${area.code}"
-}
-
-private fun decodeAdminArea(encoded: String?): FrenchAdminAreas.Area? {
-    if (encoded.isNullOrBlank()) return null
-    val parts = encoded.split(":", limit = 2)
-    if (parts.size != 2) return null
-
-    val prefix = if (parts[0] == "R") "region" else "dept"
-    return FrenchAdminAreas.match("$prefix:${parts[1]}")
-}
-
-private fun encodeBooleanList(values: List<Boolean>): String? {
-    return values.takeIf { it.isNotEmpty() }
-        ?.joinToString(",") { value -> if (value) "1" else "0" }
-}
-
-private fun decodeBooleanList(encoded: String?): List<Boolean> {
-    if (encoded.isNullOrBlank()) return emptyList()
-    return encoded.split(",").map { value -> value == "1" }
-}
-
-/**
- * Un sommet de la chaîne de mesure : soit un point fixe posé sur la carte (ou une antenne),
- * soit la position courante de l'utilisateur (« ma position »), qui se recalcule en direct.
- */
-sealed class MeasureVertex {
-    data class Fixed(val point: GeoPoint) : MeasureVertex()
-    object CurrentLocation : MeasureVertex()
-}
-
-private fun encodeMeasureVertices(vertices: List<MeasureVertex>): String? {
-    return vertices.takeIf { it.isNotEmpty() }?.joinToString(";") { vertex ->
-        when (vertex) {
-            is MeasureVertex.CurrentLocation -> "L"
-            is MeasureVertex.Fixed -> "${vertex.point.latitude},${vertex.point.longitude}"
-        }
-    }
-}
-
-private fun decodeMeasureVertices(encoded: String?): List<MeasureVertex> {
-    if (encoded.isNullOrBlank()) return emptyList()
-    return encoded.split(";").mapNotNull { token ->
-        if (token == "L") {
-            MeasureVertex.CurrentLocation
-        } else {
-            val parts = token.split(",", limit = 2)
-            val latitude = parts.getOrNull(0)?.toDoubleOrNull()
-            val longitude = parts.getOrNull(1)?.toDoubleOrNull()
-            if (latitude != null && longitude != null) {
-                MeasureVertex.Fixed(GeoPoint(latitude, longitude))
-            } else {
-                null
-            }
-        }
-    }
-}
-
-/**
- * Un trait de la chaîne de mesure, une fois ses sommets résolus en coordonnées : de quoi le
- * dessiner, en calculer la longueur et lui demander un itinéraire, sans retoucher la chaîne.
- */
-private data class MeasureSegment(
-    val startVertex: MeasureVertex,
-    val endVertex: MeasureVertex,
-    val start: GeoPoint,
-    val end: GeoPoint,
-    /** Index du sommet d'arrivée dans la chaîne ; -1 pour le trait de fermeture de la boucle. */
-    val toIndex: Int
-)
-
-/**
- * La chaîne peut être refermée en boucle si c'est un chemin ouvert unique d'au moins 3 sommets
- * (tous reliés de proche en proche, sans trou).
- */
-private fun isMeasureChainClosable(vertices: List<MeasureVertex>, linkedToPrev: List<Boolean>): Boolean =
-    vertices.size >= 3 && (1 until vertices.size).all { linkedToPrev.getOrNull(it) == true }
-
-/**
- * Les traits de la chaîne, dans l'ordre : d'abord les segments reliant deux sommets consécutifs,
- * puis le trait de fermeture si la boucle est fermée. Un sommet « ma position » encore inconnu
- * (GPS pas prêt) fait simplement disparaître les traits qui le touchent.
- */
-private fun formatMeasureDistance(dist: Double): String {
-    val isMi = AppConfig.distanceUnit.intValue == 1
-    return if (isMi) {
-        val distMiles = dist / 1609.34
-        if (distMiles < 0.1) {
-            "${(dist * 3.28084).toInt()} ft"
-        } else {
-            String.format(java.util.Locale.US, "%.2f mi", distMiles)
-        }
-    } else {
-        if (dist >= 1000) {
-            String.format(java.util.Locale.US, "%.3f km", dist / 1000)
-        } else {
-            "${dist.toInt()} m"
-        }
-    }
-}
-
-private fun measureSegments(
-    vertices: List<MeasureVertex>,
-    linkedToPrev: List<Boolean>,
-    loopClosed: Boolean,
-    myLocation: GeoPoint?
-): List<MeasureSegment> {
-    fun resolve(vertex: MeasureVertex): GeoPoint? = when (vertex) {
-        is MeasureVertex.Fixed -> vertex.point
-        MeasureVertex.CurrentLocation -> myLocation
-    }
-
-    val segments = mutableListOf<MeasureSegment>()
-    for (index in 1 until vertices.size) {
-        if (linkedToPrev.getOrNull(index) != true) continue
-        val startVertex = vertices[index - 1]
-        val endVertex = vertices[index]
-        val start = resolve(startVertex) ?: continue
-        val end = resolve(endVertex) ?: continue
-        segments += MeasureSegment(startVertex, endVertex, start, end, toIndex = index)
-    }
-
-    if (loopClosed && isMeasureChainClosable(vertices, linkedToPrev)) {
-        val startVertex = vertices.last()
-        val endVertex = vertices.first()
-        val start = resolve(startVertex)
-        val end = resolve(endVertex)
-        if (start != null && end != null) {
-            segments += MeasureSegment(startVertex, endVertex, start, end, toIndex = -1)
-        }
-    }
-    return segments
-}
-
-/**
- * Un itinéraire demandé pour un trait de mesure. Absent du cache = pas encore calculé (le trait
- * reste direct en attendant) ; [Unavailable] = calcul impossible, le trait direct est définitif.
- */
-private sealed interface MeasureRoute {
-    object Unavailable : MeasureRoute
-    data class Ready(val points: List<GeoPoint>, val distanceMeters: Double) : MeasureRoute
-}
-
-/**
- * Deux clés, deux rôles.
- *
- * Celle-ci identifie le **trait** : les points posés à pleine précision (deux taps voisins doivent
- * donner deux itinéraires distincts), et « ma position » réduite à un simple marqueur, sans
- * coordonnées. C'est le casier du *dernier itinéraire connu* pour ce trait, et on ne le vide jamais :
- * un recalcul qui échoue — réseau perdu en route, ce qui est la règle sur le terrain — laisse donc le
- * tracé en place au lieu de rendre le trait à la ligne droite. [measureRouteAlignedOnSegment] le
- * recale sur la position du moment.
- */
-private fun measureRouteCacheKey(segment: MeasureSegment, profile: String, optimization: String): String {
-    fun vertexKey(vertex: MeasureVertex, point: GeoPoint): String = when (vertex) {
-        is MeasureVertex.Fixed -> String.format(Locale.US, "%.6f,%.6f", point.latitude, point.longitude)
-        MeasureVertex.CurrentLocation -> "L"
-    }
-    // L'optimisation fait partie de la clé : basculer « le plus rapide / le plus court » demande de
-    // nouveaux itinéraires sans jeter les précédents, et revenir en arrière les retrouve tels quels.
-    return "$profile/$optimization|" +
-        "${vertexKey(segment.startVertex, segment.start)}>${vertexKey(segment.endVertex, segment.end)}"
-}
-
-/**
- * L'autre clé : la précédente plus « ma position » ramenée sur une grille d'environ 110 m. Elle ne
- * dit pas ce qu'on affiche mais ce qu'on a **déjà demandé** — c'est la cadence de rafraîchissement.
- * Sans cet arrondi, chaque point GPS relancerait une requête.
- */
-private fun measureRouteRequestKey(segment: MeasureSegment, profile: String, optimization: String): String {
-    fun gridKey(vertex: MeasureVertex, point: GeoPoint): String = when (vertex) {
-        is MeasureVertex.Fixed -> ""
-        MeasureVertex.CurrentLocation -> String.format(Locale.US, "@%.3f,%.3f", point.latitude, point.longitude)
-    }
-    return measureRouteCacheKey(segment, profile, optimization) +
-        gridKey(segment.startVertex, segment.start) +
-        gridKey(segment.endVertex, segment.end)
-}
-
-/**
- * Nombre de points au-delà duquel un tracé est dessiné en plusieurs morceaux. Confortablement bas :
- * le coût d'un calque de plus est négligeable devant un trait qui manque.
- */
-private const val MEASURE_MAX_POINTS_PER_LINE = 2_000
-
-/**
- * Découpe un tracé en morceaux dessinables. Chaque morceau **reprend le dernier point du précédent**,
- * sans quoi il resterait un vide à chaque jonction.
- */
-private fun measurePathChunks(path: List<GeoPoint>): List<List<GeoPoint>> {
-    if (path.size <= MEASURE_MAX_POINTS_PER_LINE) return listOf(path)
-    val chunks = mutableListOf<List<GeoPoint>>()
-    var start = 0
-    while (start < path.size - 1) {
-        val end = minOf(start + MEASURE_MAX_POINTS_PER_LINE - 1, path.size - 1)
-        chunks += path.subList(start, end + 1)
-        start = end
-    }
-    return chunks
-}
-
-/** Longueur réelle d'une suite de points, segment par segment. */
-private fun measurePathLengthMeters(path: List<GeoPoint>): Double {
-    var total = 0.0
-    for (index in 1 until path.size) total += path[index - 1].distanceToAsDouble(path[index])
-    return total
-}
-
-/**
- * Où une position tombe sur un tracé : [index] = arête concernée (`points[index]` → `points[index+1]`),
- * [point] = la projection sur cette arête, [gapMeters] = la distance qui les sépare.
- */
-private data class MeasureRouteAnchor(val index: Int, val point: GeoPoint, val gapMeters: Double)
-
-/**
- * Projette [target] sur le tracé, en ne considérant que les arêtes à partir de [fromIndex].
- *
- * On projette sur l'arête, et non sur le sommet le plus proche : un sommet fait partir le raccord de
- * biais — un coude net dès que les sommets sont espacés, ce qu'ils sont sur une ligne droite de
- * plusieurs centaines de mètres — et fait avancer la distance restante par paliers d'un sommet.
- */
-private fun measureProjectOnRoute(
-    points: List<GeoPoint>,
-    target: GeoPoint,
-    fromIndex: Int
-): MeasureRouteAnchor {
-    var best = MeasureRouteAnchor(fromIndex, points[fromIndex], Double.MAX_VALUE)
-    // Repère local en degrés, un degré de longitude valant cos(latitude) degré de latitude : de quoi
-    // projeter juste sur quelques dizaines de mètres, sans trigonométrie par arête.
-    val longitudeScale = cos(Math.toRadians(target.latitude))
-    for (index in fromIndex until points.size - 1) {
-        val from = points[index]
-        val to = points[index + 1]
-        val fromX = (from.longitude - target.longitude) * longitudeScale
-        val fromY = from.latitude - target.latitude
-        val deltaX = (to.longitude - from.longitude) * longitudeScale
-        val deltaY = to.latitude - from.latitude
-        val lengthSquared = deltaX * deltaX + deltaY * deltaY
-        val ratio = if (lengthSquared <= 0.0) {
-            0.0
-        } else {
-            (-(fromX * deltaX + fromY * deltaY) / lengthSquared).coerceIn(0.0, 1.0)
-        }
-        val projected = GeoPoint(
-            from.latitude + (to.latitude - from.latitude) * ratio,
-            from.longitude + (to.longitude - from.longitude) * ratio
-        )
-        val gap = projected.distanceToAsDouble(target)
-        if (gap < best.gapMeters) best = MeasureRouteAnchor(index, projected, gap)
-    }
-    return best
-}
-
-/**
- * Au-delà, l'itinéraire gardé en mémoire ne décrit plus le trajet en cours : on a roulé loin sans
- * qu'aucun recalcul n'aboutisse, ou on a changé de route pour de bon. Le trait direct est alors plus
- * honnête qu'un tracé d'ailleurs raccordé par une longue barre.
- */
-private const val MEASURE_ROUTE_REUSE_MAX_GAP_METERS = 20_000.0
-
-/**
- * Recale un itinéraire du cache sur les extrémités **vivantes** du trait.
- *
- * Le tracé en cache a été calculé depuis une position d'il y a jusqu'à 110 m ([measureRouteRequestKey]),
- * et bien davantage si le réseau est tombé depuis. Rendu tel quel, ça se voit deux fois : le trait
- * repart en arrière vers le point de départ, et la distance affichée reste celle du calcul précédent,
- * figée par paliers au lieu de décompter. On coupe donc la part déjà parcourue — la projection de la
- * position sur le tracé devient la nouvelle amorce — et la distance est recalculée sur ce qui reste,
- * raccords aux deux pastilles compris. Le décompte repart ainsi à chaque point GPS, sans une requête
- * de plus, et sans réseau.
- *
- * Sans sommet mouvant il n'y a rien à recaler : tracé et distance du service sont rendus tels quels.
- */
-private fun measureRouteAlignedOnSegment(
-    segment: MeasureSegment,
-    route: MeasureRoute.Ready?
-): MeasureRoute.Ready? {
-    if (route == null) return null
-    val liveStart = segment.startVertex == MeasureVertex.CurrentLocation
-    val liveEnd = segment.endVertex == MeasureVertex.CurrentLocation
-    if (!liveStart && !liveEnd) return route
-    val points = route.points
-    if (points.size < 2) return route
-
-    val head = if (liveStart) measureProjectOnRoute(points, segment.start, 0) else null
-    // L'arrivée se cherche après le départ : sur un tracé qui repasse près de soi (aller-retour,
-    // boucle), prendre le plus proche dans l'absolu retournerait le trait.
-    val tail = if (liveEnd) measureProjectOnRoute(points, segment.end, head?.index ?: 0) else null
-    if (maxOf(head?.gapMeters ?: 0.0, tail?.gapMeters ?: 0.0) > MEASURE_ROUTE_REUSE_MAX_GAP_METERS) {
-        return null
-    }
-
-    // Sommets conservés entre les deux projections, celles-ci prises en pinces.
-    val firstKept = head?.let { it.index + 1 } ?: 0
-    val lastKept = tail?.index ?: points.lastIndex
-    val kept = buildList {
-        head?.let { add(it.point) }
-        if (firstKept <= lastKept) addAll(points.subList(firstKept, lastKept + 1))
-        tail?.let { add(it.point) }
-    }
-    if (kept.size < 2) return null
-
-    val path = buildList {
-        add(segment.start)
-        addAll(kept)
-        add(segment.end)
-    }
-    return MeasureRoute.Ready(points = kept, distanceMeters = measurePathLengthMeters(path))
-}
-
-/**
- * Point situé à mi-longueur du tracé : c'est là que se pose l'étiquette de distance. Sur un trait
- * direct cela revient au milieu géométrique ; sur un itinéraire, au milieu du parcours réel (et non
- * au milieu de la liste de points, qui se densifie dans les virages).
- */
-private fun measureLabelPosition(path: List<GeoPoint>): GeoPoint {
-    if (path.size < 2) return path.first()
-    val lengths = DoubleArray(path.size - 1) { path[it].distanceToAsDouble(path[it + 1]) }
-    val half = lengths.sum() / 2.0
-    var walked = 0.0
-    for (index in lengths.indices) {
-        val length = lengths[index]
-        if (walked + length >= half) {
-            val ratio = if (length <= 0.0) 0.0 else (half - walked) / length
-            val from = path[index]
-            val to = path[index + 1]
-            return GeoPoint(
-                from.latitude + (to.latitude - from.latitude) * ratio,
-                from.longitude + (to.longitude - from.longitude) * ratio
-            )
-        }
-        walked += length
-    }
-    return path[path.size / 2]
-}
-
-internal fun normalizedAnfrId(value: String): String {
-    val trimmed = value.trim()
-    return trimmed.toLongOrNull()?.toString() ?: trimmed
-}
-
-internal fun extractOperatorKeys(value: String?): List<String> {
-    return OperatorColors.keysFor(value)
-}
 
 // Tailles de reference (a 100 %) des controles flottants de la carte.
 private val MapControlButtonDiameter = 54.dp
@@ -1291,10 +575,11 @@ private suspend fun buildMapSearchSuggestions(
 
     val exactOperators = matchOperatorSuggestions(query, exactOnly = true)
         .map(MapSearchSuggestion::Operator)
-    val adminAreas = if (fr.geotower.data.db.DatabaseCountryStore.activeCountryState.value == fr.geotower.data.db.DatabaseCountry.FR) {
-        FrenchAdminAreas.suggest(query, limit = 2).map(MapSearchSuggestion::AdminArea)
-    } else {
-        emptyList()
+    val adminAreas = when (fr.geotower.data.db.DatabaseCountryStore.activeCountryState.value) {
+        fr.geotower.data.db.DatabaseCountry.FR ->
+            FrenchAdminAreas.suggest(query, limit = 2).map(MapSearchSuggestion::AdminArea)
+        fr.geotower.data.db.DatabaseCountry.CA ->
+            fr.geotower.utils.CanadaAdminAreas.suggest(query, limit = 2).map(MapSearchSuggestion::AdminArea)
     }
 
     // Même garde que la recherche d'identifiant à la validation : sans chiffre, aucune station ne
@@ -1339,389 +624,6 @@ private fun toCommuneSuggestion(row: CommuneNameRow): MapSearchSuggestion.Commun
         departmentName = departmentCode?.let(FrenchAdminAreas::departmentName)
     )
 }
-
-internal fun buildHsOperatorMap(sitesHs: List<SiteHsEntity>): Map<String, Set<String>> {
-    val result = mutableMapOf<String, MutableSet<String>>()
-
-    sitesHs.forEach { hs ->
-        val id = normalizedAnfrId(hs.idAnfr)
-        if (id.isBlank()) return@forEach
-
-        val parsedOperators = extractOperatorKeys(hs.operateur)
-        val operators = if (parsedOperators.isEmpty()) listOf(HS_OPERATOR_WILDCARD) else parsedOperators
-        result.getOrPut(id) { mutableSetOf() }.addAll(operators)
-    }
-
-    return result
-}
-
-internal fun isOperatorSelected(
-    operatorKey: String,
-    selectedOperatorKeys: Set<String>
-): Boolean {
-    return operatorKey in selectedOperatorKeys
-}
-
-internal fun isOperatorDeclaredHs(
-    antenna: LocalisationEntity,
-    operatorKey: String,
-    hsOperatorMap: Map<String, Set<String>>
-): Boolean {
-    val hsOperators = hsOperatorMap[normalizedAnfrId(antenna.idAnfr)] ?: return false
-    return HS_OPERATOR_WILDCARD in hsOperators || operatorKey in hsOperators
-}
-
-internal fun visibleOperatorKeysForAntenna(
-    antenna: LocalisationEntity,
-    hsOperatorMap: Map<String, Set<String>>,
-    showSitesInService: Boolean,
-    showSitesOutOfService: Boolean,
-    showProjectSites: Boolean,
-    selectedOperatorKeys: Set<String>
-): List<String> {
-    // Un site sans aucune émission en service relève du statut « En projet », pas de
-    // « En service » : les trois statuts sont exclusifs.
-    val isProjectSite = !antenna.isDeclaredActive()
-    return extractOperatorKeys(antenna.operateur).filter { operatorKey ->
-        if (!isOperatorSelected(operatorKey, selectedOperatorKeys)) {
-            false
-        } else if (isProjectSite) {
-            showProjectSites
-        } else if (isOperatorDeclaredHs(antenna, operatorKey, hsOperatorMap)) {
-            showSitesOutOfService
-        } else {
-            showSitesInService
-        }
-    }
-}
-
-/**
- * Retourne les opérateurs sélectionnés d'un cluster (`CLUSTER_*`).
- *
- * Les clusters générés après filtrage (pannes seules, projets seuls, slider temporel) sont déjà
- * restreints aux statuts demandés ; leur `idAnfr` synthétique ne figure jamais dans la carte des
- * pannes et porte `hasActive = 1`. Leur appliquer [visibleOperatorKeysForAntenna] les faisait
- * disparaître dès que « En service » était décoché.
- */
-internal fun visibleOperatorKeysForCluster(
-    antenna: LocalisationEntity,
-    selectedOperatorKeys: Set<String>
-): List<String> = extractOperatorKeys(antenna.operateur).filter { operatorKey ->
-    isOperatorSelected(operatorKey, selectedOperatorKeys)
-}
-
-/**
- * Filtres d'affichage d'un site réel : opérateurs visibles, sous-sol, zone blanche, technologies.
- *
- * Volontairement muet sur les regroupements, l'emprise d'une commune et le slider temporel, qui
- * disent ce qu'on regarde et non ce qui existe. Partagé par la liste de la carte et par le suivi du
- * site le plus proche, qui doit retenir exactement les mêmes sites — mais autour de la position.
- */
-private fun passesSiteDisplayFilters(
-    antenna: LocalisationEntity,
-    hsOperatorMap: Map<String, Set<String>>,
-    selectedOperatorKeys: Set<String>,
-    showSitesInService: Boolean,
-    showSitesOutOfService: Boolean,
-    showProjectSites: Boolean,
-    hideUndergroundSites: Boolean,
-    showOnlyZbSites: Boolean,
-    frequencyFilter: FrequencyFilterSelection
-): Boolean {
-    val visibleOperators = visibleOperatorKeysForAntenna(
-        antenna = antenna,
-        hsOperatorMap = hsOperatorMap,
-        showSitesInService = showSitesInService,
-        showSitesOutOfService = showSitesOutOfService,
-        showProjectSites = showProjectSites,
-        selectedOperatorKeys = selectedOperatorKeys
-    )
-    if (visibleOperators.isEmpty()) return false
-    if (hideUndergroundSites && antenna.hasUndergroundSupport == 1) return false
-    if (showOnlyZbSites && antenna.isZb != 1) return false
-    return frequencyFilter.matchesAntenna(antenna)
-}
-
-internal fun hasVisibleHsOperator(
-    antenna: LocalisationEntity,
-    hsOperatorMap: Map<String, Set<String>>
-): Boolean {
-    val operators = extractOperatorKeys(antenna.operateur)
-    return operators.any { operatorKey -> isOperatorDeclaredHs(antenna, operatorKey, hsOperatorMap) }
-}
-
-private fun compactActiveFilterValues(
-    values: List<String>,
-    moreLabel: (Int) -> String
-): String {
-    val cleanedValues = values.filter { it.isNotBlank() }
-    if (cleanedValues.size <= MAP_ACTIVE_FILTER_LIST_LIMIT) {
-        return cleanedValues.joinToString(", ")
-    }
-
-    return (cleanedValues.take(MAP_ACTIVE_FILTER_LIST_LIMIT) +
-        moreLabel(cleanedValues.size - MAP_ACTIVE_FILTER_LIST_LIMIT))
-        .joinToString(", ")
-}
-
-private fun summarizedActiveFilterSelection(
-    selectedValues: List<String>,
-    hiddenValues: List<String>,
-    noneLabel: String,
-    exceptLabel: (String) -> String,
-    moreLabel: (Int) -> String
-): String {
-    if (selectedValues.isEmpty()) return noneLabel
-
-    return if (hiddenValues.isNotEmpty() && hiddenValues.size < selectedValues.size) {
-        exceptLabel(compactActiveFilterValues(hiddenValues, moreLabel))
-    } else {
-        compactActiveFilterValues(selectedValues, moreLabel)
-    }
-}
-
-internal fun buildActiveMapFilterSummary(
-    selectedOperatorKeys: Set<String>,
-    frequencyFilter: FrequencyFilterSelection,
-    reference: MapFilterDefaults.Reference,
-    showSitesInService: Boolean,
-    showSitesOutOfService: Boolean,
-    showProjectSites: Boolean,
-    hideUndergroundSites: Boolean,
-    showOnlyZbSites: Boolean,
-    showRadioTv: Boolean,
-    showRadioBroadcast: Boolean,
-    showRadioPrivateMobile: Boolean,
-    showRadioFh: Boolean,
-    showRadioOther: Boolean,
-    showSignalQuestCoveragePoints: Boolean,
-    selectedSignalQuestCoverageOperatorKeys: Set<String>,
-    operatorsLabel: String,
-    technologiesLabel: String,
-    frequenciesLabel: String,
-    siteDisplayLabel: String,
-    radioLabel: String,
-    signalQuestCoverageLabel: String,
-    technologyOnlyLabel: String,
-    technologyOnlyValueLabel: (MobileTechnologyOnly) -> String,
-    inServiceLabel: String,
-    outOfServiceLabel: String,
-    projectLabel: String,
-    hideUndergroundLabel: String,
-    onlyZbLabel: String,
-    radioTvLabel: String,
-    radioBroadcastLabel: String,
-    radioPrivateMobileLabel: String,
-    radioFhLabel: String,
-    radioOtherLabel: String,
-    noneLabel: String,
-    exceptLabel: (String) -> String,
-    moreLabel: (Int) -> String,
-    techOrder: fr.geotower.utils.TechFrequencyOrder = AppConfig.resolveOrderForScreen(fr.geotower.utils.ScreenPageTarget.MAP)
-): String? {
-    val activeFilters = mutableListOf<String>()
-
-    if (selectedOperatorKeys != reference.operatorKeys) {
-        val selectedOperators = OperatorColors.all
-            .filter { it.key in selectedOperatorKeys }
-            .map { it.label }
-        val hiddenOperators = OperatorColors.all
-            .filter { it.key !in selectedOperatorKeys }
-            .map { it.label }
-
-        activeFilters += "$operatorsLabel: " + summarizedActiveFilterSelection(
-            selectedValues = selectedOperators,
-            hiddenValues = hiddenOperators,
-            noneLabel = noneLabel,
-            exceptLabel = exceptLabel,
-            moreLabel = moreLabel
-        )
-    }
-
-    if (frequencyFilter != reference.frequency) {
-        val descending = techOrder == fr.geotower.utils.TechFrequencyOrder.DESCENDING
-        val techFlags = mapOf(
-            "2G" to (frequencyFilter.show2G to reference.frequency.show2G),
-            "3G" to (frequencyFilter.show3G to reference.frequency.show3G),
-            "4G" to (frequencyFilter.show4G to reference.frequency.show4G),
-            "5G" to (frequencyFilter.show5G to reference.frequency.show5G),
-            "FH" to (frequencyFilter.showFh to reference.frequency.showFh)
-        )
-        val orderedTechKeys = fr.geotower.utils.TechFrequencyOrderHelper.technologiesOrder(techOrder)
-        val technologyFilters = orderedTechKeys.mapNotNull { key ->
-            techFlags[key]?.let { (selected, _) -> key to selected }
-        }
-        val selectedTechnologies = technologyFilters.filter { it.second }.map { it.first }
-        val hiddenTechnologies = technologyFilters.filterNot { it.second }.map { it.first }
-        val referenceTechnologies = orderedTechKeys.mapNotNull { key ->
-            techFlags[key]?.second
-        }
-        if (technologyFilters.map { it.second } != referenceTechnologies) {
-            activeFilters += "$technologiesLabel: " + summarizedActiveFilterSelection(
-                selectedValues = selectedTechnologies,
-                hiddenValues = hiddenTechnologies,
-                noneLabel = noneLabel,
-                exceptLabel = exceptLabel,
-                moreLabel = moreLabel
-            )
-        }
-
-        if (frequencyFilter.mobileTechnologyOnly != reference.frequency.mobileTechnologyOnly) {
-            activeFilters += "$technologyOnlyLabel: " +
-                technologyOnlyValueLabel(frequencyFilter.mobileTechnologyOnly)
-        }
-
-        val frequencyBandFilters = mutableListOf<Pair<String, Boolean>>()
-        var bandsDifferFromDefault = false
-        fun addBands(showTechnology: Boolean, technology: String, bands: List<Triple<String, Boolean, Boolean>>) {
-            if (showTechnology) {
-                val orderedBands = if (descending) bands.reversed() else bands
-                orderedBands.forEach { (label, isSelected, referenceSelected) ->
-                    frequencyBandFilters += "$technology $label" to isSelected
-                    if (isSelected != referenceSelected) bandsDifferFromDefault = true
-                }
-            }
-        }
-
-        val bandSpecsByTech = mapOf(
-            "2G" to Triple(
-                frequencyFilter.show2G,
-                "2G",
-                listOf(
-                    Triple("900 MHz", frequencyFilter.f2G900, reference.frequency.f2G900),
-                    Triple("1800 MHz", frequencyFilter.f2G1800, reference.frequency.f2G1800)
-                )
-            ),
-            "3G" to Triple(
-                frequencyFilter.show3G,
-                "3G",
-                listOf(
-                    Triple("900 MHz", frequencyFilter.f3G900, reference.frequency.f3G900),
-                    Triple("1900 MHz", frequencyFilter.f3G1900, reference.frequency.f3G1900),
-                    Triple("2100 MHz", frequencyFilter.f3G2100, reference.frequency.f3G2100)
-                )
-            ),
-            "4G" to Triple(
-                frequencyFilter.show4G,
-                "4G",
-                listOf(
-                    Triple("600 MHz", frequencyFilter.f4G600, reference.frequency.f4G600),
-                    Triple("700 MHz", frequencyFilter.f4G700, reference.frequency.f4G700),
-                    Triple("800 MHz", frequencyFilter.f4G800, reference.frequency.f4G800),
-                    Triple("900 MHz", frequencyFilter.f4G900, reference.frequency.f4G900),
-                    Triple("1800 MHz", frequencyFilter.f4G1800, reference.frequency.f4G1800),
-                    Triple("2100 MHz", frequencyFilter.f4G2100, reference.frequency.f4G2100),
-                    Triple("2300 MHz", frequencyFilter.f4G2300, reference.frequency.f4G2300),
-                    Triple("2600 MHz", frequencyFilter.f4G2600, reference.frequency.f4G2600),
-                    Triple("3500 MHz", frequencyFilter.f4G3500, reference.frequency.f4G3500)
-                )
-            ),
-            "5G" to Triple(
-                frequencyFilter.show5G,
-                "5G",
-                listOf(
-                    Triple("600 MHz", frequencyFilter.f5G600, reference.frequency.f5G600),
-                    Triple("700 MHz", frequencyFilter.f5G700, reference.frequency.f5G700),
-                    Triple("850 MHz", frequencyFilter.f5G850, reference.frequency.f5G850),
-                    Triple("1400 MHz", frequencyFilter.f5G1400, reference.frequency.f5G1400),
-                    Triple("1900 MHz", frequencyFilter.f5G1900, reference.frequency.f5G1900),
-                    Triple("2000 MHz", frequencyFilter.f5G2000, reference.frequency.f5G2000),
-                    Triple("2100 MHz", frequencyFilter.f5G2100, reference.frequency.f5G2100),
-                    Triple("2600 MHz", frequencyFilter.f5G2600, reference.frequency.f5G2600),
-                    Triple("3500 MHz", frequencyFilter.f5G3500, reference.frequency.f5G3500),
-                    Triple("3800 MHz", frequencyFilter.f5G3800, reference.frequency.f5G3800),
-                    Triple("4200 MHz", frequencyFilter.f5G4200, reference.frequency.f5G4200),
-                    Triple("26 GHz", frequencyFilter.f5G26000, reference.frequency.f5G26000)
-                )
-            )
-        )
-        orderedTechKeys.forEach { key ->
-            bandSpecsByTech[key]?.let { (showTech, techLabel, bands) ->
-                addBands(showTech, techLabel, bands)
-            }
-        }
-
-        val selectedBands = frequencyBandFilters.filter { it.second }.map { it.first }
-        val hiddenBands = frequencyBandFilters.filterNot { it.second }.map { it.first }
-        if (frequencyBandFilters.isNotEmpty() && bandsDifferFromDefault) {
-            activeFilters += "$frequenciesLabel: " + summarizedActiveFilterSelection(
-                selectedValues = selectedBands,
-                hiddenValues = hiddenBands,
-                noneLabel = noneLabel,
-                exceptLabel = exceptLabel,
-                moreLabel = moreLabel
-            )
-        }
-    }
-
-    val radioFilters = listOfNotNull(
-        radioTvLabel.takeIf { showRadioTv },
-        radioBroadcastLabel.takeIf { showRadioBroadcast },
-        radioPrivateMobileLabel.takeIf { showRadioPrivateMobile },
-        radioFhLabel.takeIf { showRadioFh },
-        radioOtherLabel.takeIf { showRadioOther }
-    )
-    val radioDiffersFromDefault = showRadioTv != reference.showRadioTv ||
-        showRadioBroadcast != reference.showRadioBroadcast ||
-        showRadioPrivateMobile != reference.showRadioPrivateMobile ||
-        showRadioFh != reference.showRadioFh ||
-        showRadioOther != reference.showRadioOther
-    if (radioFilters.isNotEmpty() && radioDiffersFromDefault) {
-        activeFilters += "$radioLabel: ${compactActiveFilterValues(radioFilters, moreLabel)}"
-    }
-
-    if (showSignalQuestCoveragePoints &&
-        (!reference.showSignalQuestCoveragePoints ||
-            selectedSignalQuestCoverageOperatorKeys != reference.signalQuestCoverageOperatorKeys)) {
-        val coverageOperators = (OperatorColors.metro + OperatorColors.canada)
-            .filter { it.key in AppConfig.signalQuestCoverageOperatorKeys }
-        val selectedCoverageOperators = coverageOperators
-            .filter { it.key in selectedSignalQuestCoverageOperatorKeys }
-            .map { it.label }
-        val hiddenCoverageOperators = coverageOperators
-            .filter { it.key !in selectedSignalQuestCoverageOperatorKeys }
-            .map { it.label }
-
-        activeFilters += "$signalQuestCoverageLabel: " + summarizedActiveFilterSelection(
-            selectedValues = selectedCoverageOperators,
-            hiddenValues = hiddenCoverageOperators,
-            noneLabel = noneLabel,
-            exceptLabel = exceptLabel,
-            moreLabel = moreLabel
-        )
-    }
-
-    val siteFilters = mutableListOf<String>()
-    if (showSitesInService != reference.showSitesInService ||
-        showSitesOutOfService != reference.showSitesOutOfService ||
-        showProjectSites != reference.showProjectSites) {
-        val selectedStatuses = listOfNotNull(
-            inServiceLabel.takeIf { showSitesInService },
-            outOfServiceLabel.takeIf { showSitesOutOfService },
-            projectLabel.takeIf { showProjectSites }
-        )
-        val hiddenStatuses = listOfNotNull(
-            inServiceLabel.takeIf { !showSitesInService },
-            outOfServiceLabel.takeIf { !showSitesOutOfService },
-            projectLabel.takeIf { !showProjectSites }
-        )
-        siteFilters += summarizedActiveFilterSelection(
-            selectedValues = selectedStatuses,
-            hiddenValues = hiddenStatuses,
-            noneLabel = noneLabel,
-            exceptLabel = exceptLabel,
-            moreLabel = moreLabel
-        )
-    }
-    if (showOnlyZbSites && !reference.showOnlyZbSites) siteFilters += onlyZbLabel
-    if (hideUndergroundSites && !reference.hideUndergroundSites) siteFilters += hideUndergroundLabel
-    if (siteFilters.isNotEmpty()) {
-        activeFilters += "$siteDisplayLabel: ${compactActiveFilterValues(siteFilters, moreLabel)}"
-    }
-
-    return activeFilters.takeIf { it.isNotEmpty() }?.joinToString(" | ")
-}
-
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -1771,20 +673,20 @@ fun MapScreen(
     val hiddenSitesOpenSettings = stringResource(R.string.hidden_sites_open_settings)
     val uriHandler = LocalUriHandler.current
     val density = LocalDensity.current
-    val antennas by viewModel.antennas.collectAsState()
-    val hiddenSites by HiddenSitesStore.flow(context).collectAsState()
-    val oldestServiceDate by viewModel.oldestServiceDate.collectAsState()
-    val radioMarkers by viewModel.radioMarkers.collectAsState()
-    val signalQuestCoveragePoints by viewModel.signalQuestCoveragePoints.collectAsState()
-    val isSignalQuestCoverageLoading by viewModel.isSignalQuestCoverageLoading.collectAsState()
-    val isLoading by viewModel.isLoading.collectAsState()
-    val sitesHs by viewModel.sitesHs.collectAsState()
-    val cityStatsTechniques by viewModel.cityStatsTechniques.collectAsState()
-    val isCityStatsTechniquesLoading by viewModel.isCityStatsTechniquesLoading.collectAsState()
-    val cityStatsReference by viewModel.cityStatsReference.collectAsState()
-    val adminAreaOutline by viewModel.adminAreaOutline.collectAsState()
-    val adminAreaStatsAntennas by viewModel.adminAreaStatsAntennas.collectAsState()
-    val isAdminAreaStatsLoading by viewModel.isAdminAreaStatsLoading.collectAsState()
+    val antennas by viewModel.antennas.collectAsStateWithLifecycle()
+    val hiddenSites by HiddenSitesStore.flow(context).collectAsStateWithLifecycle()
+    val oldestServiceDate by viewModel.oldestServiceDate.collectAsStateWithLifecycle()
+    val radioMarkers by viewModel.radioMarkers.collectAsStateWithLifecycle()
+    val signalQuestCoveragePoints by viewModel.signalQuestCoveragePoints.collectAsStateWithLifecycle()
+    val isSignalQuestCoverageLoading by viewModel.isSignalQuestCoverageLoading.collectAsStateWithLifecycle()
+    val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
+    val sitesHs by viewModel.sitesHs.collectAsStateWithLifecycle()
+    val cityStatsTechniques by viewModel.cityStatsTechniques.collectAsStateWithLifecycle()
+    val isCityStatsTechniquesLoading by viewModel.isCityStatsTechniquesLoading.collectAsStateWithLifecycle()
+    val cityStatsReference by viewModel.cityStatsReference.collectAsStateWithLifecycle()
+    val adminAreaOutline by viewModel.adminAreaOutline.collectAsStateWithLifecycle()
+    val adminAreaStatsAntennas by viewModel.adminAreaStatsAntennas.collectAsStateWithLifecycle()
+    val isAdminAreaStatsLoading by viewModel.isAdminAreaStatsLoading.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
     val featureFlags by RemoteFeatureFlags.config
     val canUseSignalQuestCoverage by androidx.compose.runtime.rememberUpdatedState(
@@ -1885,7 +787,7 @@ fun MapScreen(
         return true
     }
 
-    val prefs = context.getSharedPreferences("GeoTowerPrefs", Context.MODE_PRIVATE)
+    val prefs = context.getSharedPreferences(fr.geotower.utils.PreferenceStores.APP, Context.MODE_PRIVATE)
     val uiStyle = LocalGeoTowerUiStyle.current
     val sizing = uiStyle.sizing
     val pendingSharedPhotoDraftId = photoDraftId?.takeIf { it.isNotBlank() }
@@ -2578,7 +1480,7 @@ fun MapScreen(
     val macroOverlay = remember { FolderOverlay() }
     val fhLinksOverlay = remember { FolderOverlay() }
     val fhUnclusteredOverlay = remember { FolderOverlay() }
-    val fhLinks by viewModel.fhLinks.collectAsState()
+    val fhLinks by viewModel.fhLinks.collectAsStateWithLifecycle()
     val fhLinkedSiteIds = remember(fhLinks, AppConfig.showTechnoFH.value, AppConfig.showFhLinks.value) {
         if (!AppConfig.showTechnoFH.value || !AppConfig.showFhLinks.value || fhLinks.isEmpty()) {
             emptySet<String>()
@@ -2730,9 +1632,9 @@ fun MapScreen(
     val showSpeedtestMapMarkers by AppConfig.showSpeedtestMapMarkers
     val sitePhotoOverlay = remember { SitePhotoMapOverlay() }
     val showSitePhotoMapMarkers by AppConfig.showSitePhotoMapMarkers
-    val sitePhotoMarkers by viewModel.sitePhotoMapMarkers.collectAsState()
+    val sitePhotoMarkers by viewModel.sitePhotoMapMarkers.collectAsStateWithLifecycle()
     val speedtestEntries by remember { fr.geotower.data.speedtest.SpeedtestRepository.observeAll(context) }
-        .collectAsState(initial = emptyList())
+        .collectAsStateWithLifecycle(initialValue = emptyList())
     var selectedCoveragePoint by remember { mutableStateOf<SignalQuestCoveragePoint?>(null) }
     signalQuestCoverageOverlay.onPointClick = { selectedCoveragePoint = it }
     selectedCoveragePoint?.let { coveragePoint ->
@@ -4240,7 +3142,7 @@ fun MapScreen(
             // En mode trajet (consultation, édition ou suivi), la caméra suit la tournée et ne
             // doit pas écraser la dernière position libre de l'onglet Carte.
             if (!plannedTripId.isNullOrBlank()) return
-            val targetPrefs = context.getSharedPreferences("GeoTowerPrefs", Context.MODE_PRIVATE)
+            val targetPrefs = context.getSharedPreferences(fr.geotower.utils.PreferenceStores.APP, Context.MODE_PRIVATE)
             if (latestIsMapLibreShown) {
                 val osmZoom = map3dZoom + mapLibreZoomOffset
                 targetPrefs.edit()
@@ -4356,6 +3258,7 @@ fun MapScreen(
     // ✅ 1. On déclare la liste filtrée comme une variable d'état
     var filteredAntennas by remember { mutableStateOf<List<LocalisationEntity>>(emptyList()) }
     var filteredAdminAreaAntennas by remember { mutableStateOf<List<LocalisationEntity>>(emptyList()) }
+    val effectiveZoomFilterKey = if (isTimeSliderVisible) currentZoom else -1.0
 
     // ✅ 2. LaunchedEffect pour calculer en arrière-plan
     LaunchedEffect(
@@ -4368,7 +3271,7 @@ fun MapScreen(
         AppConfig.showSitesInService.value, AppConfig.showSitesOutOfService.value, AppConfig.hideUndergroundSites.value, AppConfig.showOnlyZbSites.value,
         AppConfig.showProjectSites.value, sitesHs, currentCityPolygons,
         isTimeSliderVisible, timeSliderThreshold, adminAreaStatsAntennas, hiddenSites,
-        currentZoom, clusterStrength, fhLinkedSiteIds
+        effectiveZoomFilterKey, clusterStrength, fhLinkedSiteIds
     ) {
         val computed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
             val selectedOperators = AppConfig.selectedOperatorKeys.value
@@ -5678,10 +4581,13 @@ fun MapScreen(
         if (area == null || areaCode == null) {
             viewModel.clearAdminAreaOutline()
         } else {
+            val isCanada = area.kind == FrenchAdminAreas.Kind.PROVINCE
             viewModel.loadAdminAreaOutline(
                 areaCode = areaCode,
                 areaName = area.name,
-                isRegion = area.kind == FrenchAdminAreas.Kind.REGION
+                isRegion = area.kind != FrenchAdminAreas.Kind.DEPARTMENT,
+                countryName = if (isCanada) "Canada" else "France",
+                countryCode = if (isCanada) "CA" else "FR"
             )
         }
     }
@@ -6199,7 +5105,7 @@ fun MapScreen(
                         }
                     }
                     zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
-                    val prefs = ctx.getSharedPreferences("GeoTowerPrefs", Context.MODE_PRIVATE)
+                    val prefs = ctx.getSharedPreferences(fr.geotower.utils.PreferenceStores.APP, Context.MODE_PRIVATE)
                     val hasSavedPosition = hasSavedMapPosition(prefs)
 
                     if (focusLat != null && focusLon != null) {
@@ -6578,7 +5484,9 @@ fun MapScreen(
                 fhLinks = fhLinks,
                 signalQuestCoveragePoints = signalQuestCoveragePoints,
                 speedtestEntries = if (showSpeedtestMapMarkers) speedtestEntries else emptyList(),
-                sitePhotoMarkers = visibleSitePhotoMarkersForMap(featureFlags, showSitePhotoMapMarkers, filteredAntennas, sitePhotoMarkers),
+                sitePhotoMarkers = remember(featureFlags, showSitePhotoMapMarkers, filteredAntennas, sitePhotoMarkers) {
+                    visibleSitePhotoMarkersForMap(featureFlags, showSitePhotoMapMarkers, filteredAntennas, sitePhotoMarkers)
+                },
                 recenterTrigger = map3dRecenterTrigger,
                 panTrigger = map3dPanTrigger,
                 viewportReloadTrigger = map3dViewportReloadTrigger,
@@ -6603,23 +5511,40 @@ fun MapScreen(
                 focusHighlightTarget = focusHighlightTarget,
                 focusHighlightTrigger = focusHighlightTrigger,
                 isMeasuringMode = isMeasuringMode,
-                measureSegments = buildMeasure3DSegments(
-                    isMeasuringMode = isMeasuringMode,
-                    measuredVertices = measuredVertices,
-                    measuredLinkedToPrev = measuredLinkedToPrev,
-                    measuredLoopClosed = measuredLoopClosed,
-                    measuredSites = measuredSites,
-                    myLoc = myCurrentLoc ?: locationOverlayRef?.myLocation,
-                    profile = measureRouteProfile(),
-                    routeOpt = AppConfig.routeOptimization(),
-                    measureRoutes = measureRoutes
-                ),
-                measurePoints = buildMeasure3DPoints(
-                    isMeasuringMode = isMeasuringMode,
-                    measuredVertices = measuredVertices,
-                    myLoc = myCurrentLoc ?: locationOverlayRef?.myLocation,
-                    anchorReady = !measuredLoopClosed && isMeasureLoopClosable()
-                ),
+                measureSegments = remember(
+                    isMeasuringMode,
+                    measuredVertices,
+                    measuredLinkedToPrev,
+                    measuredLoopClosed,
+                    measuredSites,
+                    myCurrentLoc,
+                    measureRoutes
+                ) {
+                    buildMeasure3DSegments(
+                        isMeasuringMode = isMeasuringMode,
+                        measuredVertices = measuredVertices,
+                        measuredLinkedToPrev = measuredLinkedToPrev,
+                        measuredLoopClosed = measuredLoopClosed,
+                        measuredSites = measuredSites,
+                        myLoc = myCurrentLoc ?: locationOverlayRef?.myLocation,
+                        profile = measureRouteProfile(),
+                        routeOpt = AppConfig.routeOptimization(),
+                        measureRoutes = measureRoutes
+                    )
+                },
+                measurePoints = remember(
+                    isMeasuringMode,
+                    measuredVertices,
+                    myCurrentLoc,
+                    measuredLoopClosed
+                ) {
+                    buildMeasure3DPoints(
+                        isMeasuringMode = isMeasuringMode,
+                        measuredVertices = measuredVertices,
+                        myLoc = myCurrentLoc ?: locationOverlayRef?.myLocation,
+                        anchorReady = !measuredLoopClosed && isMeasureLoopClosable()
+                    )
+                },
                 onMeasurePointClick = { index ->
                     if (index == 0 && !measuredLoopClosed && isMeasureLoopClosable()) {
                         toggleMeasureLoop()
@@ -7001,10 +5926,15 @@ fun MapScreen(
             }
 
             scope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                // 2. Département / région (« 35 », « Ille-et-Vilaine », « region:Occitanie ») :
+                // 2. Département / région / province (« 35 », « Ille-et-Vilaine », « region:Occitanie », « QC ») :
                 // avant la recherche d'ID, sinon un code d'outre-mer comme « 974 » partirait en
                 // « id_anfr LIKE %974% » et tomberait sur un site quelconque.
-                val adminArea = FrenchAdminAreas.match(cleanQuery)
+                val isCanadaDb = fr.geotower.data.db.DatabaseCountryStore.activeCountryState.value == fr.geotower.data.db.DatabaseCountry.CA
+                val adminArea = if (isCanadaDb) {
+                    fr.geotower.utils.CanadaAdminAreas.match(cleanQuery)
+                } else {
+                    FrenchAdminAreas.match(cleanQuery)
+                }
                 if (adminArea != null) {
                     val extent = viewModel.findAdminAreaExtent(adminArea.departmentCodes)
                     if (extent != null) {
@@ -7017,7 +5947,10 @@ fun MapScreen(
 
                 // Sans base locale (repli API live), la zone reste cadrable en ligne : on y va avec
                 // son nom complet, un code nu comme « 35 » ne voudrait rien dire pour un géocodeur.
-                val locationQuery = adminArea?.let { "${it.name}, France" } ?: cleanQuery
+                val locationQuery = adminArea?.let {
+                    val countryLabel = if (it.kind == FrenchAdminAreas.Kind.PROVINCE) "Canada" else "France"
+                    "${it.name}, $countryLabel"
+                } ?: cleanQuery
 
                 // 3. ✅ Recherche Globale d'ID ou Site (Base mobile ou base radio annexe)
                 val hasDigits = cleanQuery.any { it.isDigit() }
@@ -7879,7 +6812,7 @@ fun MapScreen(
                                             if (isMapUsingOnlineDb) R.string.country_db_source_online else R.string.country_db_source_local
                                         )
                                     },
-                                    style = MaterialTheme.typography.labelSmall,
+                                    style = sizing.textStyle(MaterialTheme.typography.labelSmall),
                                     fontSize = sizing.text(7.sp),
                                     color = if (isMapUsingOnlineDb) {
                                         MaterialTheme.colorScheme.tertiary
@@ -7903,9 +6836,9 @@ fun MapScreen(
                             ) {
                                 Text(
                                     text = if (is3DMode) stringResource(R.string.appstrings_map_mode_2d) else stringResource(R.string.appstrings_map_mode_3d),
-                                    style = MaterialTheme.typography.labelLarge.copy(
+                                    style = sizing.textStyle(MaterialTheme.typography.labelLarge).copy(
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 14.sp
+                                        fontSize = sizing.text(14.sp)
                                     ),
                                     color = if (is3DMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                                 )
@@ -8633,7 +7566,7 @@ fun MapScreen(
                     Spacer(modifier = Modifier.width(sizing.spacing(12.dp)))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = stringResource(R.string.site_comparator_pick_site, compareSlot ?: "B"),
+                            text = stringResource(R.string.site_comparator_pick_site, compareSlot),
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
@@ -9313,7 +8246,7 @@ fun MapScreen(
                         val selected3d = if (map3dStyleId != -1) map3dStyleId else if (ignStyle == 1) 1 else 0
                         Text(
                             text = stringResource(R.string.appstrings_map_3d_style_title),
-                            style = MaterialTheme.typography.titleMedium,
+                            style = sizing.textStyle(MaterialTheme.typography.titleMedium),
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.padding(bottom = sizing.spacing(12.dp))
@@ -9860,6 +8793,7 @@ private fun MapSearchSuggestionRow(suggestion: MapSearchSuggestion, onClick: () 
             when (suggestion.area.kind) {
                 FrenchAdminAreas.Kind.DEPARTMENT -> R.string.map_search_suggestion_department
                 FrenchAdminAreas.Kind.REGION -> R.string.map_search_suggestion_region
+                FrenchAdminAreas.Kind.PROVINCE -> R.string.map_search_suggestion_province
             }
         )
         is MapSearchSuggestion.Site -> suggestion.site.operateur
@@ -9979,7 +8913,7 @@ private fun ZoomControlSegmentButton(
 
 private fun currentDisplayRotation(context: Context): Int {
     return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-        context.display?.rotation ?: AndroidSurface.ROTATION_0
+        context.display.rotation
     } else {
         @Suppress("DEPRECATION")
         val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
@@ -10250,9 +9184,9 @@ private fun MapScreenOverlayDialogsAndSnackbar(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val sizing = LocalGeoTowerUiSizing.current
-    val cityStatsTechniques by viewModel.cityStatsTechniques.collectAsState()
-    val isCityStatsTechniquesLoading by viewModel.isCityStatsTechniquesLoading.collectAsState()
-    val cityStatsReference by viewModel.cityStatsReference.collectAsState()
+    val cityStatsTechniques by viewModel.cityStatsTechniques.collectAsStateWithLifecycle()
+    val isCityStatsTechniquesLoading by viewModel.isCityStatsTechniquesLoading.collectAsStateWithLifecycle()
+    val cityStatsReference by viewModel.cityStatsReference.collectAsStateWithLifecycle()
 
     if (showColorWarningDialog) {
         LightColorWarningDialog(
@@ -10485,12 +9419,14 @@ private fun CityStatsPopupDialog(
                         } else {
                             val stats = cityStats ?: DeclaredSiteStats(activeCount = 0, totalCount = 0)
                             val statsText = if (stats.totalCount == 0) "0" else "${stats.activeCount}/${stats.totalCount}"
-                            val statsFontSize = when {
-                                statsText.length >= 11 -> 36.sp
-                                statsText.length >= 9 -> 42.sp
-                                statsText.length >= 7 -> 46.sp
-                                else -> 52.sp
-                            }
+                            val statsFontSize = sizing.text(
+                                when {
+                                    statsText.length >= 11 -> 36.sp
+                                    statsText.length >= 9 -> 42.sp
+                                    statsText.length >= 7 -> 46.sp
+                                    else -> 52.sp
+                                }
+                            )
 
                             Text(
                                 text = statsText,

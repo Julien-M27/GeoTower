@@ -360,7 +360,7 @@ object SignalQuestUploadQueue {
         // Pas de limite de nombre cote app : le serveur recoit et traite les photos une par une.
         val signalQuestOperator = SignalQuestOperators.operatorParamFor(operator)
             ?: throw SignalQuestUploadQueueException(context.getString(R.string.signalquest_unsupported_operator))
-        val prefs = context.getSharedPreferences("GeoTowerPrefs", Context.MODE_PRIVATE)
+        val prefs = context.getSharedPreferences(fr.geotower.utils.PreferenceStores.APP, Context.MODE_PRIVATE)
         if (!CommunityDataPreferences.isSignalQuestPhotosEnabled(prefs, operator)) {
             throw SignalQuestUploadQueueException(context.getString(R.string.signalquest_upload_disabled_for_operator))
         }

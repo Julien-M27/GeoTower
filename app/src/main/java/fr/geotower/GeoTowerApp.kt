@@ -1,7 +1,11 @@
 package fr.geotower
 
 import android.app.Application
-import androidx.preference.PreferenceManager
+import android.content.Context
+import coil.ImageLoader
+import coil.ImageLoaderFactory
+import coil.disk.DiskCache
+import coil.memory.MemoryCache
 import fr.geotower.data.AnfrRepository
 import fr.geotower.data.config.RemoteFeatureFlags
 import fr.geotower.data.api.RetrofitClient
@@ -13,15 +17,35 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import org.osmdroid.config.Configuration
+import java.io.File
 
-class GeoTowerApp : Application() {
+class GeoTowerApp : Application(), ImageLoaderFactory {
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
-    val repository by lazy {
+    private val repositoryDelegate = lazy {
         AnfrRepository(
             api = RetrofitClient.apiService,
             context = applicationContext
         )
+    }
+    val repository: AnfrRepository by repositoryDelegate
+
+    override fun newImageLoader(): ImageLoader {
+        return ImageLoader.Builder(this)
+            .memoryCache {
+                MemoryCache.Builder(this)
+                    .maxSizePercent(0.12)
+                    .build()
+            }
+            .diskCache {
+                DiskCache.Builder()
+                    .directory(File(cacheDir, "image_cache"))
+                    .maxSizeBytes(50L * 1024L * 1024L)
+                    .build()
+            }
+            .okHttpClient { RetrofitClient.currentClient }
+            .respectCacheHeaders(false)
+            .build()
     }
 
     override fun onCreate() {
@@ -35,22 +59,33 @@ class GeoTowerApp : Application() {
         // Choix principal / miroir : doit précéder la première requête, sinon un appareil réglé sur
         // le miroir repartirait sur le serveur principal le temps du démarrage.
         fr.geotower.data.api.ApiEndpoints.init(applicationContext)
+
+        // Configuration unique d'OSMDroid (évite la double initialisation dans MainActivity)
         val osmdroidConfig = Configuration.getInstance()
-        osmdroidConfig.load(
-            applicationContext,
-            PreferenceManager.getDefaultSharedPreferences(applicationContext)
-        )
-        osmdroidConfig.userAgentValue = packageName
-        val osmdroidBasePath = java.io.File(cacheDir, "osmdroid")
+        val osmPrefs = getSharedPreferences(fr.geotower.utils.PreferenceStores.OSM_DROID, Context.MODE_PRIVATE)
+        osmdroidConfig.load(applicationContext, osmPrefs)
+        osmdroidConfig.userAgentValue = "$packageName (GeoTower App; Android)"
+        val osmdroidBasePath = File(cacheDir, "osmdroid")
         osmdroidConfig.osmdroidBasePath = osmdroidBasePath
-        osmdroidConfig.osmdroidTileCache = java.io.File(osmdroidBasePath, "tiles")
+        osmdroidConfig.osmdroidTileCache = File(osmdroidBasePath, "tiles")
+        // Plafond disque explicite (120 Mo max / 90 Mo après purge au lieu des 600 Mo par défaut)
+        osmdroidConfig.tileFileSystemCacheMaxBytes = 120L * 1024L * 1024L
+        osmdroidConfig.tileFileSystemCacheTrimBytes = 90L * 1024L * 1024L
+        val cores = Runtime.getRuntime().availableProcessors()
+        osmdroidConfig.tileDownloadThreads = cores.coerceIn(2, 4).toShort()
+        osmdroidConfig.tileFileSystemThreads = (cores / 2).coerceIn(1, 2).toShort()
+        osmdroidConfig.cacheMapTileCount = 120.toShort()
+        osmdroidConfig.cacheMapTileOvershoot = 40.toShort()
         osmdroidConfig.expirationExtendedDuration = 30L * 24 * 3600 * 1000L
         osmdroidConfig.expirationOverrideDuration = 30L * 24 * 3600 * 1000L
+
         val hasGlEs3 = fr.geotower.utils.DeviceProfile.supportsOpenGlEs3(applicationContext)
         fr.geotower.utils.AppConfig.supports3DMap.value = hasGlEs3
         if (hasGlEs3) {
             try {
                 org.maplibre.android.MapLibre.getInstance(applicationContext)
+                org.maplibre.android.offline.OfflineManager.getInstance(applicationContext)
+                    .setMaximumAmbientCacheSize(30L * 1024L * 1024L, null)
             } catch (e: Exception) {
                 fr.geotower.utils.AppLogger.w("GeoTowerApp", "MapLibre init error", e)
             }
@@ -96,24 +131,66 @@ class GeoTowerApp : Application() {
             fr.geotower.utils.AppConfig.localBuildEligible.value =
                 fr.geotower.data.build.LocalBuildCapability.evaluate(applicationContext).eligible
             SignalQuestUploadQueue.cleanupStaleFiles(applicationContext)
+            cleanupStaleTempExportDirs(applicationContext)
+            fr.geotower.widget.AntennaMapWidgetRenderer.pruneTileDiskCache(applicationContext)
+            // Pont BLE Garmin initialisé hors thread UI, avec fournisseur paresseux pour repository
+            fr.geotower.services.garmin.GarminCompanionManager.init(this@GeoTowerApp) { repository }
             // Pré-ouvre la base hors thread UI : crée au besoin les index de perf
             // (cf. GeoTowerDatabaseIndexes) et accélère la première requête carte.
             runCatching { AppDatabase.getDatabase(applicationContext) }
         }
-        // Pont BLE pour montres connectées Garmin (Connect IQ)
-        fr.geotower.services.garmin.GarminCompanionManager.init(this, repository)
+    }
+
+    private fun cleanupStaleTempExportDirs(context: Context) {
+        val maxAgeMs = 48L * 3600L * 1000L
+        val cutoff = System.currentTimeMillis() - maxAgeMs
+        val dirs = listOf(
+            "images",
+            "backup_exports",
+            "trip_exports",
+            "profile_exports",
+            "profile_shares",
+            "fh_export"
+        )
+        for (dirName in dirs) {
+            runCatching {
+                val dir = File(context.cacheDir, dirName)
+                if (!dir.isDirectory) return@runCatching
+                dir.listFiles()?.forEach { child ->
+                    if (child.isFile && child.lastModified() < cutoff) {
+                        child.delete()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun trimAllMemoryCaches() {
+        fr.geotower.utils.SharedMapTileCacheHolder.clear()
+        fr.geotower.utils.MapUtils.clearMemoryCaches()
+        fr.geotower.ui.screens.map.clearMapLibreMemoryCaches()
+        fr.geotower.utils.SharedMapAntennaCacheHolder.clearMemory()
+        fr.geotower.widget.AntennaMapWidgetRenderer.clearMemoryCache()
+        fr.geotower.data.coverage.TerrainFieldCache.shared.clear()
+        AnfrRepository.clearMemoryCaches()
+        if (repositoryDelegate.isInitialized()) {
+            repository.clearMacroClusterCache()
+        }
+        fr.geotower.data.CaIsedSiteDetailsRepository.clearMemoryCache()
+        fr.geotower.data.api.CommuneReferenceApi.clearMemoryCache()
+        fr.geotower.data.api.AdministrativeAreaReferenceApi.clearMemoryCache()
     }
 
     @Suppress("DEPRECATION")
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         if (level >= TRIM_MEMORY_MODERATE) {
-            fr.geotower.utils.SharedMapTileCacheHolder.clear()
+            trimAllMemoryCaches()
         }
     }
 
     override fun onLowMemory() {
         super.onLowMemory()
-        fr.geotower.utils.SharedMapTileCacheHolder.clear()
+        trimAllMemoryCaches()
     }
 }

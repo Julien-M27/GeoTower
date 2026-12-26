@@ -1,4 +1,5 @@
 package fr.geotower.ui.components
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -11,7 +12,7 @@ import fr.geotower.data.workers.LocalDbBuildWorker
 
 /**
  * Observe la generation locale de base en cours ([LocalDbBuildStatus]) : chaque ecran qui parle
- * d'une base « manquante » s'en sert pour dire « generation en cours » a la place.
+ * d'une base Â« manquante Â» s'en sert pour dire Â« generation en cours Â» a la place.
  */
 @Composable
 fun rememberLocalDbBuildStatus(): LocalDbBuildStatus {
@@ -19,6 +20,6 @@ fun rememberLocalDbBuildStatus(): LocalDbBuildStatus {
     val workManager = remember { WorkManager.getInstance(context) }
     val infos by workManager
         .getWorkInfosForUniqueWorkFlow(LocalDbBuildWorker.UNIQUE_WORK_NAME)
-        .collectAsState(initial = emptyList())
+        .collectAsStateWithLifecycle(initialValue = emptyList())
     return LocalDbBuildStatus.fromWorkInfos(infos)
 }

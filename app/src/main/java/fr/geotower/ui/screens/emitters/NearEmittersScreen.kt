@@ -1,4 +1,5 @@
 package fr.geotower.ui.screens.emitters
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -225,6 +226,8 @@ private data class NearbySearchSpec(
     val longitude: Double? = null
 )
 
+private val RADIO_SUPPORT_HEIGHT_DM_REGEX = Regex("""hauteur_dm=(\d+)""")
+
 private fun mapRadioMarkerToUiSite(
     marker: RadioMapMarker,
     referenceLocation: Location?,
@@ -239,7 +242,7 @@ private fun mapRadioMarkerToUiSite(
     val supportIdStr = marker.supportId.takeIf { it.isNotBlank() } ?: marker.stationId
     val fakeId = (marker.latitude * 100000 + marker.longitude * 1000).toLong().let { if (it == 0L) 1L else kotlin.math.abs(it) }
 
-    val heightDm = Regex("""hauteur_dm=(\d+)""")
+    val heightDm = RADIO_SUPPORT_HEIGHT_DM_REGEX
         .find(marker.supportSummary.orEmpty())
         ?.groupValues
         ?.getOrNull(1)
@@ -281,7 +284,7 @@ fun NearEmittersScreen(
     SecureScreenEffect(RemoteFeatureFlags.SecureScreens.NEARBY)
     val context = LocalContext.current
     val activity = LocalActivity.current
-    val hiddenSites by HiddenSitesStore.flow(context).collectAsState()
+    val hiddenSites by HiddenSitesStore.flow(context).collectAsStateWithLifecycle()
 
     // --- DÉTECTION RÉACTIVE DE LA DISPONIBILITÉ DE LA LOCALISATION ---
     // Réévaluée à chaque retour sur l'écran (et en temps réel pour le GPS) : si l'accès à la position
@@ -348,7 +351,7 @@ fun NearEmittersScreen(
         }
     }
 
-    val prefs = context.getSharedPreferences("GeoTowerPrefs", Context.MODE_PRIVATE)
+    val prefs = context.getSharedPreferences(fr.geotower.utils.PreferenceStores.APP, Context.MODE_PRIVATE)
     var showSearchBar by remember { mutableStateOf(prefs.getBoolean("show_search_bar", true)) }
     var showSearchSuggestions by remember { mutableStateOf(prefs.getBoolean("show_search_suggestions", true)) }
     var showNearbySites by remember { mutableStateOf(prefs.getBoolean("show_nearby_sites", true)) }
@@ -1117,14 +1120,14 @@ fun NearEmittersScreen(
                                             )
                                             Text(
                                                 text = "$countryPrefix · $sourceLabel",
-                                                style = MaterialTheme.typography.labelMedium,
+                                                style = sizing.textStyle(MaterialTheme.typography.labelMedium),
                                                 fontWeight = FontWeight.Bold,
                                                 color = if (isNearbyUsingOnlineDb) {
                                                     MaterialTheme.colorScheme.onTertiaryContainer
                                                 } else {
                                                     MaterialTheme.colorScheme.onSecondaryContainer
                                                 },
-                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                                modifier = Modifier.padding(horizontal = sizing.spacing(10.dp), vertical = sizing.spacing(4.dp))
                                             )
                                         }
                                         Spacer(modifier = Modifier.weight(1f))
@@ -1256,7 +1259,7 @@ fun NearEmittersScreen(
                                                     cardBorder = cardBorder,
                                                     priorityOperatorKey = searchedOperatorKey
                                                 ) {
-                                                    val prefs = context.getSharedPreferences("GeoTowerPrefs", Context.MODE_PRIVATE)
+                                                    val prefs = context.getSharedPreferences(fr.geotower.utils.PreferenceStores.APP, Context.MODE_PRIVATE)
                                                     prefs.edit()
                                                         .putFloat("clicked_lat", site.latitude.toFloat())
                                                         .putFloat("clicked_lon", site.longitude.toFloat())
@@ -1935,11 +1938,12 @@ fun EmitterCard(
             Column(modifier = Modifier.weight(1f)) {
                 Text(text = site.address, style = sizing.textStyle(MaterialTheme.typography.bodyMedium), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
                 // Nature du support entre l'adresse et la ville (traduite comme sur la fiche site).
-                val supportItems = site.supports.ifEmpty {
-                    site.supportTypes.map { UiSupportInfo(type = it, height = null) }
+                val supportItems = remember(site.supports, site.supportTypes) {
+                    site.supports.ifEmpty {
+                        site.supportTypes.map { UiSupportInfo(type = it, height = null) }
+                    }.filter { it.type.isNotBlank() }
                 }
                 val supportTypeLabel = supportItems
-                    .filter { it.type.isNotBlank() }
                     .map { support ->
                         val translatedNature = AnfrDisplayText.nature(support.type)
                         val formattedHeight = formatNearbySupportHeight(support.height, isMi)
@@ -1972,24 +1976,26 @@ fun EmitterCard(
 fun OperatorGrid(operators: List<String>, priorityOperatorKey: String? = null) {
     val sizing = LocalGeoTowerUiSizing.current
     val defaultOp = AppConfig.defaultOperator.value.uppercase()
-    val baseOrder = OperatorColors.orderedKeys
-    val priorityList = mutableListOf<String>()
-    fun addPriorityOperator(key: String?) {
-        if (key != null && key !in priorityList) priorityList.add(key)
+    val displayOps = remember(operators, priorityOperatorKey, defaultOp) {
+        val baseOrder = OperatorColors.orderedKeys
+        val priorityList = mutableListOf<String>()
+        fun addPriorityOperator(key: String?) {
+            if (key != null && key !in priorityList) priorityList.add(key)
+        }
+
+        addPriorityOperator(priorityOperatorKey)
+        addPriorityOperator(OperatorColors.keyFor(defaultOp))
+        baseOrder.forEach { if (!priorityList.contains(it)) priorityList.add(it) }
+
+        val parsedOperators = operators.flatMap { op ->
+            val keys = OperatorColors.keysFor(op)
+            if (keys.isNotEmpty()) keys else listOf(op)
+        }.filter { it.isNotBlank() }.distinct()
+        val sortedOperators = priorityList.filter { priorityOp ->
+            priorityOp in parsedOperators
+        } + parsedOperators.filter { it !in priorityList }
+        sortedOperators.take(4)
     }
-
-    addPriorityOperator(priorityOperatorKey)
-    addPriorityOperator(OperatorColors.keyFor(defaultOp))
-    baseOrder.forEach { if (!priorityList.contains(it)) priorityList.add(it) }
-
-    val parsedOperators = operators.flatMap { op ->
-        val keys = OperatorColors.keysFor(op)
-        if (keys.isNotEmpty()) keys else listOf(op)
-    }.filter { it.isNotBlank() }.distinct()
-    val sortedOperators = priorityList.filter { priorityOp ->
-        priorityOp in parsedOperators
-    } + parsedOperators.filter { it !in priorityList }
-    val displayOps = sortedOperators.take(4)
 
     Column(
         modifier = Modifier

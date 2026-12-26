@@ -21,7 +21,10 @@ object OutageBackgroundScheduler {
     const val UNIQUE_ONESHOT_WORK = "outage_generate_now"
 
     private fun networkConstraints() =
-        Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+        Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .setRequiresBatteryNotLow(true)
+            .build()
 
     /** Réconcilie la planif périodique avec l'état des réglages (source locale ET fond activé). */
     fun reconcile(context: Context) {

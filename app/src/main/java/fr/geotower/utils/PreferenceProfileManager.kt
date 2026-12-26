@@ -163,6 +163,7 @@ object PreferenceProfileManager {
         "show_anfr",
         "widget_sync_freq",
         "live_tracking_location_update_interval_seconds",
+        LiveTrackingPrefs.LOCATION_PRIORITY,
         AppConfig.PREF_COLOR_PALETTE,
         AppConfig.PREF_SELECTED_OPERATORS,
         AppConfig.PREF_UI_MODE,
@@ -198,8 +199,11 @@ object PreferenceProfileManager {
         AppConfig.PREF_NAV_RAIL_SIDE,
         AppConfig.PREF_SIMPLE_MODE,
         AppConfig.PREF_HOME_SPEEDTEST_POSITION,
+        AppConfig.PREF_HOME_UPLOAD_QUEUE_POSITION,
         "home_corner_secondary",
         AppConfig.PREF_LOGO_MATERIAL_WAVES,
+        AppConfig.PREF_PHOTO_CAROUSEL_INFINITE_LOOP,
+        "elevation_profile_include_obstacles",
         "map_3d_style_id",
         AppConfig.PREF_USE_MAPLIBRE_2D,
         AppConfig.PREF_MAPLIBRE_USE_VECTOR,
@@ -320,6 +324,7 @@ object PreferenceProfileManager {
         "enable_live_notifications" to "Suivi et arrière-plan",
         "widget_sync_freq" to "Suivi et arrière-plan",
         "live_tracking_location_update_interval_seconds" to "Suivi et arrière-plan",
+        LiveTrackingPrefs.LOCATION_PRIORITY to "Suivi et arrière-plan",
         AppConfig.PREF_LOW_POWER_LEVEL to "Système, batterie et permissions",
         AppConfig.PREF_LOW_POWER_FOLLOW_SYSTEM to "Système, batterie et permissions",
         "startup_page" to "Pages",
@@ -367,6 +372,7 @@ object PreferenceProfileManager {
         "enable_live_notifications" to "Suivi live",
         "widget_sync_freq" to "Fréquence des widgets",
         "live_tracking_location_update_interval_seconds" to "Rafraîchissement live",
+        LiveTrackingPrefs.LOCATION_PRIORITY to "Précision GPS du suivi live",
         AppConfig.PREF_LOW_POWER_LEVEL to "Mode économie d'énergie",
         AppConfig.PREF_LOW_POWER_FOLLOW_SYSTEM to "Suivre l'économie d'énergie Android",
         "startup_page" to "Page de démarrage",
@@ -806,6 +812,7 @@ object PreferenceProfileManager {
         "enable_live_notifications" to "ln",
         "widget_sync_freq" to "wf",
         "live_tracking_location_update_interval_seconds" to "li",
+        LiveTrackingPrefs.LOCATION_PRIORITY to "lprio",
         AppConfig.PREF_LOW_POWER_LEVEL to "lp",
         AppConfig.PREF_LOW_POWER_FOLLOW_SYSTEM to "ls",
         "startup_page" to "sp",
@@ -858,8 +865,11 @@ object PreferenceProfileManager {
         AppConfig.PREF_NAV_RAIL_SIDE to "nrs",
         AppConfig.PREF_SIMPLE_MODE to "smp",
         AppConfig.PREF_HOME_SPEEDTEST_POSITION to "hsp",
+        AppConfig.PREF_HOME_UPLOAD_QUEUE_POSITION to "hup",
         "home_corner_secondary" to "hcs",
         AppConfig.PREF_LOGO_MATERIAL_WAVES to "lmw",
+        AppConfig.PREF_PHOTO_CAROUSEL_INFINITE_LOOP to "pcil",
+        "elevation_profile_include_obstacles" to "epio",
         "map_3d_style_id" to "m3d",
         AppConfig.PREF_USE_MAPLIBRE_2D to "ml2",
         AppConfig.PREF_MAPLIBRE_USE_VECTOR to "mlv",
@@ -1316,7 +1326,13 @@ object PreferenceProfileManager {
         AppConfig.defaultOperator.value = prefs.getString("default_operator", "Aucun") ?: "Aucun"
         AppConfig.uiScalePercent.intValue = AppConfig.readUiScalePercent(prefs)
         fr.geotower.data.db.DatabaseCountryStore.reloadFromPreferences(context)
+        fr.geotower.data.api.ApiEndpoints.init(context)
         AppConfig.loadSavedFilters(prefs)
+        context.applicationContext
+            .getSharedPreferences(PreferenceStores.ANFR_SETTINGS, Context.MODE_PRIVATE)
+            .edit()
+            .putString(AppConfig.PREF_OUTAGE_SOURCE_MODE, AppConfig.outageSourceMode.value.key)
+            .apply()
         // Un profil écrase toutes les clés : les états miroités en mémoire doivent être relus.
         // (l'ordre de l'accueil et ses réglages repassent par loadSavedFilters, juste au-dessus)
         PageCustomizationPrefs.load(prefs)
@@ -1476,6 +1492,7 @@ object PreferenceProfileManager {
             "enable_live_notifications" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, false)
             "widget_sync_freq" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, WidgetPrefs.DEFAULT_SYNC_MINUTES)
             "live_tracking_location_update_interval_seconds" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, LiveTrackingPrefs.DEFAULT_LOCATION_UPDATE_INTERVAL_SECONDS)
+            LiveTrackingPrefs.LOCATION_PRIORITY -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, LiveTrackingPrefs.DEFAULT_LOCATION_PRIORITY)
             AppConfig.PREF_LOW_POWER_LEVEL -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, 0)
             AppConfig.PREF_LOW_POWER_FOLLOW_SYSTEM -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, AppConfig.DEFAULT_LOW_POWER_FOLLOW_SYSTEM)
             "startup_page" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, HomePrefs.DEFAULT_STARTUP_PAGE)
@@ -1520,8 +1537,11 @@ object PreferenceProfileManager {
             SimpleDrawerPrefs.DRAWER_ORDER -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, SimpleDrawerPrefs.DEFAULT_DRAWER_ORDER)
             AppConfig.PREF_SIMPLE_MODE -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, false)
             AppConfig.PREF_HOME_SPEEDTEST_POSITION -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, AppConfig.DEFAULT_HOME_SPEEDTEST_POSITION)
+            AppConfig.PREF_HOME_UPLOAD_QUEUE_POSITION -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, AppConfig.DEFAULT_HOME_UPLOAD_QUEUE_POSITION)
             "home_corner_secondary" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, "speedtests")
             AppConfig.PREF_LOGO_MATERIAL_WAVES -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
+            AppConfig.PREF_PHOTO_CAROUSEL_INFINITE_LOOP -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, false)
+            "elevation_profile_include_obstacles" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, false)
             "map_3d_style_id" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, -1)
             "fh_map_excluded_operators" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING_SET, emptySet<String>())
             AppConfig.PREF_LOCAL_MODE_LEVEL -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, AppConfig.LOCAL_MODE_SERVER)

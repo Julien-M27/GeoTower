@@ -167,6 +167,48 @@ private const val PHOTO_VIEWER_MAX_SCALE = 5f
 private const val PHOTO_VIEWER_DOUBLE_TAP_SCALE = 2.6f
 private const val PHOTO_VIEWER_ZOOMED_THRESHOLD = 1.01f
 private const val PHOTO_VIEWER_RESET_THRESHOLD = 1.03f
+private const val PHOTO_CAROUSEL_VIRTUAL_TARGET_COUNT = 10_000
+
+internal fun photoCarouselPageCount(itemCount: Int, infiniteLoop: Boolean): Int {
+    if (itemCount <= 1 || !infiniteLoop) return itemCount.coerceAtLeast(0)
+    val halfCycles = (PHOTO_CAROUSEL_VIRTUAL_TARGET_COUNT / (2 * itemCount)).coerceAtLeast(10)
+    return (halfCycles * 2 + 1) * itemCount
+}
+
+internal fun photoCarouselRealIndex(page: Int, itemCount: Int, infiniteLoop: Boolean): Int {
+    if (itemCount <= 0) return 0
+    if (!infiniteLoop || itemCount == 1) return page.coerceIn(0, itemCount - 1)
+    return ((page % itemCount) + itemCount) % itemCount
+}
+
+internal fun photoCarouselInitialPage(initialIndex: Int, itemCount: Int, infiniteLoop: Boolean): Int {
+    if (itemCount <= 1) return 0
+    val clamped = initialIndex.coerceIn(0, itemCount - 1)
+    if (!infiniteLoop) return clamped
+    val virtualCount = photoCarouselPageCount(itemCount, infiniteLoop = true)
+    val middleStart = (virtualCount / 2) - ((virtualCount / 2) % itemCount)
+    return middleStart + clamped
+}
+
+internal fun photoCarouselTargetPage(
+    currentPage: Int,
+    targetIndex: Int,
+    itemCount: Int,
+    infiniteLoop: Boolean
+): Int {
+    if (itemCount <= 1) return 0
+    val clampedTarget = targetIndex.coerceIn(0, itemCount - 1)
+    if (!infiniteLoop) return clampedTarget
+    val currentIndex = photoCarouselRealIndex(currentPage, itemCount, infiniteLoop = true)
+    var delta = clampedTarget - currentIndex
+    val half = itemCount / 2
+    if (delta > half) {
+        delta -= itemCount
+    } else if (delta < -half) {
+        delta += itemCount
+    }
+    return (currentPage + delta).coerceAtLeast(0)
+}
 // Hauteur des voiles dégradés posés sur la photo, sous le titre et sous les commandes du bas.
 // Le palier intermédiaire garde le voile assez couvrant sous le texte, la disparition se fait en fin de course.
 private val PHOTO_VIEWER_TOP_SCRIM_HEIGHT = 140.dp
@@ -975,7 +1017,7 @@ fun CommunityPhotosSectionShared(
     signalQuestSiteId: String? = null
 ) {
     val context = LocalContext.current
-    val prefs = context.getSharedPreferences("GeoTowerPrefs", Context.MODE_PRIVATE)
+    val prefs = context.getSharedPreferences(fr.geotower.utils.PreferenceStores.APP, Context.MODE_PRIVATE)
     val featureFlags by RemoteFeatureFlags.config
 
     val dataOperators = operatorNames.ifEmpty { listOf(operatorName) }
@@ -1627,9 +1669,13 @@ fun CommunityPhotosSectionShared(
             }
         } else {
         // --- On utilise filteredPhotos ---
+        val infiniteLoop = AppConfig.photoCarouselInfiniteLoop.value && viewerPhotos.size > 1
         val initialPhotoIndex = selectedPhotoIndex!!.coerceIn(0, viewerPhotos.lastIndex)
-        val pagerState = rememberPagerState(initialPage = initialPhotoIndex, pageCount = { viewerPhotos.size })
-        val currentPhoto = viewerPhotos[pagerState.currentPage]
+        val pagerPageCount = photoCarouselPageCount(viewerPhotos.size, infiniteLoop)
+        val initialPagerPage = photoCarouselInitialPage(initialPhotoIndex, viewerPhotos.size, infiniteLoop)
+        val pagerState = rememberPagerState(initialPage = initialPagerPage, pageCount = { pagerPageCount })
+        val currentPhotoIndex = photoCarouselRealIndex(pagerState.currentPage, viewerPhotos.size, infiniteLoop)
+        val currentPhoto = viewerPhotos[currentPhotoIndex]
         val currentPhotoSourceId = currentPhoto.resolvedSourceId()
         val fullScreenTitle = stringResource(R.string.appstrings_community_photos_viewer_title)
         val canFavoriteCurrentPhoto = canSelectFavoritePhoto && currentPhotoSourceId != null
@@ -1691,6 +1737,7 @@ fun CommunityPhotosSectionShared(
                             modifier = Modifier.fillMaxSize(),
                             userScrollEnabled = !currentPhotoZoomed
                         ) { page ->
+                        val realPage = photoCarouselRealIndex(page, viewerPhotos.size, infiniteLoop)
                         var scale by remember { mutableFloatStateOf(1f) }
                         var offset by remember { mutableStateOf(Offset.Zero) }
                         var containerSize by remember { mutableStateOf(IntSize.Zero) }
@@ -1700,7 +1747,7 @@ fun CommunityPhotosSectionShared(
                         fun setZoomState(nextScale: Float, nextOffset: Offset) {
                             scale = nextScale
                             offset = if (nextScale > PHOTO_VIEWER_ZOOMED_THRESHOLD) {
-                                clampedPhotoOffset(nextOffset, nextScale, containerSize, photoSourceSizes[page])
+                                clampedPhotoOffset(nextOffset, nextScale, containerSize, photoSourceSizes[realPage])
                             } else {
                                 Offset.Zero
                             }
@@ -1717,7 +1764,7 @@ fun CommunityPhotosSectionShared(
                             }
                         }
 
-                        LaunchedEffect(containerSize, photoSourceSizes[page]) {
+                        LaunchedEffect(containerSize, photoSourceSizes[realPage]) {
                             if (isZoomed) {
                                 setZoomState(scale, offset)
                             }
@@ -1799,7 +1846,7 @@ fun CommunityPhotosSectionShared(
                         ) {
                             // --- On utilise filteredPhotos ---
                             PhotoAsyncImage(
-                                model = viewerPhotos[page].url,
+                                model = viewerPhotos[realPage].url,
                                 contentDescription = stringResource(R.string.appstrings_full_screen_photo_desc),
                                 contentScale = ContentScale.Fit,
                                 containerColor = Color.Transparent,
@@ -1807,7 +1854,7 @@ fun CommunityPhotosSectionShared(
                                 onSuccess = { state ->
                                     val drawable = state.result.drawable
                                     if (drawable.intrinsicWidth > 0 && drawable.intrinsicHeight > 0) {
-                                        photoSourceSizes = photoSourceSizes + (page to IntSize(drawable.intrinsicWidth, drawable.intrinsicHeight))
+                                        photoSourceSizes = photoSourceSizes + (realPage to IntSize(drawable.intrinsicWidth, drawable.intrinsicHeight))
                                     }
                                 },
                                 modifier = Modifier
@@ -1843,7 +1890,7 @@ fun CommunityPhotosSectionShared(
 
                     CompositionLocalProvider(LocalLiquidGlassBackdrop provides photoBackdrop) {
                     // --- FLÈCHE GAUCHE ---
-                    if (pagerState.currentPage > 0) {
+                    if (infiniteLoop || pagerState.currentPage > 0) {
                         LiquidGlassSurface(
                             shape = CircleShape,
                             modifier = Modifier
@@ -1857,7 +1904,11 @@ fun CommunityPhotosSectionShared(
                             useLiveBackdrop = true
                         ) {
                             IconButton(
-                                onClick = { coroutineScope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) } },
+                                onClick = {
+                                    coroutineScope.launch {
+                                        pagerState.animateScrollToPage((pagerState.currentPage - 1).coerceAtLeast(0))
+                                    }
+                                },
                                 modifier = Modifier.fillMaxSize()
                             ) {
                                 Icon(imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = stringResource(R.string.appstrings_previous), tint = viewerContentColor, modifier = Modifier.size(sizing.component(20.dp)))
@@ -1866,7 +1917,7 @@ fun CommunityPhotosSectionShared(
                     }
 
                     // --- FLÈCHE DROITE (On utilise filteredPhotos.size) ---
-                    if (pagerState.currentPage < viewerPhotos.size - 1) {
+                    if (infiniteLoop || pagerState.currentPage < pagerPageCount - 1) {
                         LiquidGlassSurface(
                             shape = CircleShape,
                             modifier = Modifier
@@ -1880,7 +1931,11 @@ fun CommunityPhotosSectionShared(
                             useLiveBackdrop = true
                         ) {
                             IconButton(
-                                onClick = { coroutineScope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) } },
+                                onClick = {
+                                    coroutineScope.launch {
+                                        pagerState.animateScrollToPage((pagerState.currentPage + 1).coerceAtMost(pagerPageCount - 1))
+                                    }
+                                },
                                 modifier = Modifier.fillMaxSize()
                             ) {
                                 Icon(imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = stringResource(R.string.appstrings_next), tint = viewerContentColor, modifier = Modifier.size(sizing.component(20.dp)))
@@ -2066,7 +2121,7 @@ fun CommunityPhotosSectionShared(
                             ) {
                                 Icon(imageVector = Icons.Default.Collections, contentDescription = null, tint = chromeContentColor, modifier = Modifier.size(sizing.component(18.dp)))
                                 Spacer(modifier = Modifier.height(sizing.spacing(2.dp)))
-                                Text(text = "${pagerState.currentPage + 1} / ${viewerPhotos.size}", color = chromeContentColor, style = sizing.textStyle(MaterialTheme.typography.labelSmall), fontWeight = FontWeight.Bold)
+                                Text(text = "${currentPhotoIndex + 1} / ${viewerPhotos.size}", color = chromeContentColor, style = sizing.textStyle(MaterialTheme.typography.labelSmall), fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -2095,8 +2150,14 @@ fun CommunityPhotosSectionShared(
                                             if (containerWidth > 0) {
                                                 val positionX = change.position.x.coerceIn(0f, containerWidth.toFloat())
                                                 val progress = positionX / containerWidth.toFloat()
-                                                val targetPage = (progress * (viewerPhotos.size - 1)).toInt()
-                                                if (targetPage != pagerState.currentPage) {
+                                                val targetIndex = (progress * (viewerPhotos.size - 1)).toInt()
+                                                if (targetIndex != currentPhotoIndex) {
+                                                    val targetPage = photoCarouselTargetPage(
+                                                        currentPage = pagerState.currentPage,
+                                                        targetIndex = targetIndex,
+                                                        itemCount = viewerPhotos.size,
+                                                        infiniteLoop = infiniteLoop
+                                                    )
                                                     coroutineScope.launch { pagerState.animateScrollToPage(targetPage) }
                                                 }
                                             }
@@ -2107,11 +2168,11 @@ fun CommunityPhotosSectionShared(
                             ) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(sizing.spacing(8.dp)), verticalAlignment = Alignment.CenterVertically) {
                                     val maxDots = 5
-                                    val startDot = (pagerState.currentPage - maxDots / 2).coerceIn(0, maxOf(0, viewerPhotos.size - maxDots))
+                                    val startDot = (currentPhotoIndex - maxDots / 2).coerceIn(0, maxOf(0, viewerPhotos.size - maxDots))
                                     val endDot = minOf(startDot + maxDots, viewerPhotos.size)
 
                                     (startDot until endDot).forEach { iteration ->
-                                        val isActive = pagerState.currentPage == iteration
+                                        val isActive = currentPhotoIndex == iteration
                                         val dotColor = if (isActive) {
                                             chromeContentColor
                                         } else {
@@ -2122,7 +2183,13 @@ fun CommunityPhotosSectionShared(
 
                                         Box(
                                             modifier = Modifier.height(sizing.component(24.dp)).width(sizing.component(if (isActive) 24.dp else 12.dp)).clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) {
-                                                coroutineScope.launch { pagerState.animateScrollToPage(iteration) }
+                                                val targetPage = photoCarouselTargetPage(
+                                                    currentPage = pagerState.currentPage,
+                                                    targetIndex = iteration,
+                                                    itemCount = viewerPhotos.size,
+                                                    infiniteLoop = infiniteLoop
+                                                )
+                                                coroutineScope.launch { pagerState.animateScrollToPage(targetPage) }
                                             },
                                             contentAlignment = Alignment.Center
                                         ) {

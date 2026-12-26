@@ -1,5 +1,6 @@
 @file:OptIn(ExperimentalMaterial3Api::class)
 package fr.geotower.ui.screens.onboarding
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 import android.Manifest
 import android.content.Context
@@ -329,7 +330,7 @@ fun FirstStartScreen(
 
     val context = LocalContext.current
     val activity = LocalActivity.current
-    val prefs = remember { context.getSharedPreferences("GeoTowerPrefs", Context.MODE_PRIVATE) }
+    val prefs = remember { context.getSharedPreferences(fr.geotower.utils.PreferenceStores.APP, Context.MODE_PRIVATE) }
     val defaultOperator by AppConfig.defaultOperator // Récupération de l'opérateur actuel
 
     LaunchedEffect(Unit) {
@@ -395,7 +396,7 @@ fun FirstStartScreen(
     // La base peut aussi arriver par génération locale (étape 6) : on surveille les deux chemins,
     // sinon le pop-up de succès ne s'afficherait jamais pour un utilisateur qui génère au lieu de
     // télécharger.
-    val buildInfos by workManager.getWorkInfosForUniqueWorkFlow(LocalDbBuildWorker.UNIQUE_WORK_NAME).collectAsState(initial = emptyList())
+    val buildInfos by workManager.getWorkInfosForUniqueWorkFlow(LocalDbBuildWorker.UNIQUE_WORK_NAME).collectAsStateWithLifecycle(initialValue = emptyList())
     val currentBuild = buildInfos.firstOrNull()
     val isBuilding = currentBuild?.state == androidx.work.WorkInfo.State.RUNNING || currentBuild?.state == androidx.work.WorkInfo.State.ENQUEUED
     // La génération locale conserve son dialogue propre; les téléchargements utilisent la file
@@ -2123,7 +2124,7 @@ fun StepLiveTrackingDesign(
 @Composable
 fun StepThemeDesign(useOneUi: Boolean, cardShape: Shape, cardBorder: BorderStroke?, bubbleColor: Color, onSafeClick: SafeClick) {
     val context = LocalContext.current
-    val prefs = context.getSharedPreferences("GeoTowerPrefs", Context.MODE_PRIVATE)
+    val prefs = context.getSharedPreferences(fr.geotower.utils.PreferenceStores.APP, Context.MODE_PRIVATE)
 
     var themeMode by AppConfig.themeMode
     var isOled by AppConfig.isOledMode
@@ -2188,7 +2189,7 @@ fun StepThemeDesign(useOneUi: Boolean, cardShape: Shape, cardBorder: BorderStrok
 @Composable
 fun StepMapDesign(useOneUi: Boolean, bubbleColor: Color, onSafeClick: SafeClick) {
     val context = LocalContext.current
-    val prefs = context.getSharedPreferences("GeoTowerPrefs", Context.MODE_PRIVATE)
+    val prefs = context.getSharedPreferences(fr.geotower.utils.PreferenceStores.APP, Context.MODE_PRIVATE)
 
     var mapProvider by AppConfig.mapProvider
     var ignStyle by AppConfig.ignStyle
@@ -2233,7 +2234,7 @@ fun StepDatabaseDesign(useOneUi: Boolean, cardShape: Shape, cardBorder: BorderSt
     val workManager = remember { androidx.work.WorkManager.getInstance(context) }
     val bulkWorkInfos by workManager
         .getWorkInfosForUniqueWorkFlow(DatabaseBulkUpdate.UNIQUE_WORK_NAME)
-        .collectAsState(initial = emptyList())
+        .collectAsStateWithLifecycle(initialValue = emptyList())
     val isBulkUpdateRunning = bulkWorkInfos.any { workInfo -> !workInfo.state.isFinished }
     var isCheckingBulkUpdates by remember { mutableStateOf(false) }
     // Les cartes individuelles vérifient chacune leur propre version distante. Elles doivent

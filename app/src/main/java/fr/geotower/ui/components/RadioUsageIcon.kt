@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import fr.geotower.data.models.RadioServiceMasks
 import fr.geotower.data.models.RadioSystemMasks
+import fr.geotower.ui.theme.LocalGeoTowerUiSizing
 
 enum class RadioUsageKind {
     Tv,
@@ -45,10 +46,11 @@ fun RadioUsageIcon(
     modifier: Modifier = Modifier,
     size: Dp = 28.dp
 ) {
+    val sizing = LocalGeoTowerUiSizing.current
     val outlineColor = MaterialTheme.colorScheme.outlineVariant
     val color = radioUsageColor(kind)
 
-    Canvas(modifier = modifier.then(Modifier.size(size))) {
+    Canvas(modifier = modifier.then(Modifier.size(sizing.component(size)))) {
         val width = this.size.width
         val height = this.size.height
         val minSide = minOf(width, height)

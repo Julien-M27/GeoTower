@@ -29,6 +29,7 @@ import androidx.compose.ui.viewinterop.AndroidView // <-- AJOUT POUR L'ICÔNE
 import fr.geotower.R
 import android.os.Build
 import fr.geotower.ui.theme.LocalGeoTowerUiStyle
+import fr.geotower.ui.theme.GEO_TOWER_UI_SCALE_PERCENT_DEFAULT
 import fr.geotower.ui.theme.GEO_TOWER_UI_SCALE_PERCENT_MAX
 import fr.geotower.ui.theme.GEO_TOWER_UI_SCALE_PERCENT_MIN
 import fr.geotower.utils.GlassEffectMode
@@ -274,8 +275,39 @@ private fun MenuSizeSelector(currentPercent: Int, onPercentChange: (Int) -> Unit
     Surface(shape = shape, border = border, color = cardBg, modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(sizing.spacing(16.dp))) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.appearance_menu_size_title), style = sizing.textStyle(MaterialTheme.typography.titleMedium), fontWeight = FontWeight.Bold)
-                Text("$displayPercent %", style = sizing.textStyle(MaterialTheme.typography.titleMedium), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                Text(
+                    text = stringResource(R.string.appearance_menu_size_title),
+                    style = sizing.textStyle(MaterialTheme.typography.titleMedium),
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(sizing.spacing(4.dp))
+                ) {
+                    if (displayPercent != GEO_TOWER_UI_SCALE_PERCENT_DEFAULT) {
+                        IconButton(
+                            onClick = {
+                                sliderValue = GEO_TOWER_UI_SCALE_PERCENT_DEFAULT.toFloat()
+                                onPercentChange(GEO_TOWER_UI_SCALE_PERCENT_DEFAULT)
+                            },
+                            modifier = Modifier.size(sizing.component(28.dp))
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Refresh,
+                                contentDescription = stringResource(R.string.appstrings_reset_to_default),
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(sizing.component(18.dp))
+                            )
+                        }
+                    }
+                    Text(
+                        text = "$displayPercent %",
+                        style = sizing.textStyle(MaterialTheme.typography.titleMedium),
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
             }
             Spacer(modifier = Modifier.height(sizing.spacing(8.dp)))
 

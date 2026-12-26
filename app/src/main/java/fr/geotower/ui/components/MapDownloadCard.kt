@@ -1,4 +1,5 @@
 package fr.geotower.ui.components
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -131,7 +132,7 @@ fun MapDownloadCard(
             featureFlags.isActionEnabled(RemoteFeatureFlags.Actions.START_OFFLINE_MAP_DOWNLOAD) &&
             featureFlags.isWorkerEnabled(RemoteFeatureFlags.Workers.OFFLINE_MAP_DOWNLOAD)
 
-    val workInfos by workManager.getWorkInfosByTagFlow("map_download").collectAsState(initial = emptyList())
+    val workInfos by workManager.getWorkInfosByTagFlow("map_download").collectAsStateWithLifecycle(initialValue = emptyList())
 
     // Catalogue embarqué dans l'app : affichage instantané, aucune requête serveur (voir
     // OfflineMapCatalog). Le drapeau distant OFFLINE_MAPS_CATALOG reste un interrupteur d'arrêt.

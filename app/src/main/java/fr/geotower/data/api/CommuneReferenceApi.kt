@@ -36,12 +36,16 @@ object CommuneReferenceApi {
     private const val TAG = "GeoTowerCommuneReference"
     private const val BASE_URL = "https://geo.api.gouv.fr/"
     private val userAgent = "GeoTower/${BuildConfig.VERSION_NAME} (Android)"
-    private val memoryCache = ConcurrentHashMap<String, CommuneReference>()
+    private val memoryCache = android.util.LruCache<String, CommuneReference>(512)
+
+    fun clearMemoryCache() {
+        memoryCache.evictAll()
+    }
 
     fun get(codeInsee: String): CommuneReference? {
         val normalizedCode = codeInsee.trim().uppercase()
         if (normalizedCode.isBlank()) return null
-        memoryCache[normalizedCode]?.let { return it }
+        memoryCache.get(normalizedCode)?.let { return it }
 
         val url = BASE_URL.toHttpUrl().newBuilder()
             .addPathSegment("communes")
@@ -62,7 +66,7 @@ object CommuneReferenceApi {
                     return@use null
                 }
                 val body = response.body?.string() ?: return@use null
-                parse(body, normalizedCode)?.also { memoryCache[normalizedCode] = it }
+                parse(body, normalizedCode)?.also { memoryCache.put(normalizedCode, it) }
             }
         } catch (e: Exception) {
             AppLogger.w(TAG, "Commune reference request failed", e)
@@ -110,13 +114,17 @@ object AdministrativeAreaReferenceApi {
     private const val TAG = "GeoTowerAdministrativeReference"
     private const val BASE_URL = "https://geo.api.gouv.fr/"
     private val userAgent = "GeoTower/${BuildConfig.VERSION_NAME} (Android)"
-    private val memoryCache = ConcurrentHashMap<String, GeoAreaReference>()
+    private val memoryCache = android.util.LruCache<String, GeoAreaReference>(256)
+
+    fun clearMemoryCache() {
+        memoryCache.evictAll()
+    }
 
     suspend fun get(area: FrenchAdminAreas.Area): GeoAreaReference? = withContext(Dispatchers.IO) {
         val normalizedCode = area.code.trim().uppercase()
         if (normalizedCode.isBlank()) return@withContext null
         val cacheKey = "${area.kind.name}:$normalizedCode"
-        memoryCache[cacheKey]?.let { return@withContext it }
+        memoryCache.get(cacheKey)?.let { return@withContext it }
 
         val resource = if (area.kind == FrenchAdminAreas.Kind.REGION) "regions" else "departements"
         val direct = fetchJson("$resource/$normalizedCode")
@@ -125,7 +133,7 @@ object AdministrativeAreaReferenceApi {
         // Les champs directs sont préférés : une seule requête et les valeurs sont celles du
         // référentiel lui-même. Les champs manquants sont complétés par l'agrégation ci-dessous.
         if (direct?.areaKm2 != null && direct.population != null) {
-            memoryCache[cacheKey] = direct
+            memoryCache.put(cacheKey, direct)
             return@withContext direct
         }
 
@@ -151,7 +159,7 @@ object AdministrativeAreaReferenceApi {
         )
 
         if (result.areaKm2 != null || result.population != null) {
-            memoryCache[cacheKey] = result
+            memoryCache.put(cacheKey, result)
             result
         } else {
             null

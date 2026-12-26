@@ -1,4 +1,5 @@
 package fr.geotower.ui.screens.upload
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 import android.Manifest
 import android.app.Activity
@@ -116,9 +117,10 @@ fun PhotoSharePanel(
 ) {
     val context = LocalContext.current
     val appContext = context.applicationContext
-    val hostState by PhotoShareHostServer.state.collectAsState()
-    val relayState by PhotoShareRelayClient.state.collectAsState()
-    val pendingInvite by PhotoShareRelayClient.pendingInvite.collectAsState()
+    val hostState by PhotoShareHostServer.state.collectAsStateWithLifecycle()
+    val sizing = LocalGeoTowerUiStyle.current.sizing
+    val relayState by PhotoShareRelayClient.state.collectAsStateWithLifecycle()
+    val pendingInvite by PhotoShareRelayClient.pendingInvite.collectAsStateWithLifecycle()
 
     var selectedTab by remember {
         mutableIntStateOf(
@@ -287,32 +289,33 @@ private fun HostShareSection(
     onStart: () -> Unit,
     onStop: () -> Unit
 ) {
-    val hostState by PhotoShareHostServer.state.collectAsState()
+    val sizing = LocalGeoTowerUiStyle.current.sizing
+    val hostState by PhotoShareHostServer.state.collectAsStateWithLifecycle()
     val testModeEnabled = RemoteFeatureFlags.isFeatureEnabled(RemoteFeatureFlags.Features.PHOTO_SHARE_TEST_MODE)
 
     Text(
         text = stringResource(R.string.photo_share_host_desc),
-        style = MaterialTheme.typography.bodySmall,
+        style = sizing.textStyle(MaterialTheme.typography.bodySmall),
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
 
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(sizing.component(14.dp)),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            modifier = Modifier.padding(sizing.spacing(12.dp)),
+            verticalArrangement = Arrangement.spacedBy(sizing.spacing(10.dp))
         ) {
             Text(
                 text = stringResource(R.string.photo_share_wifi_section_title),
-                style = MaterialTheme.typography.titleSmall,
+                style = sizing.textStyle(MaterialTheme.typography.titleSmall),
                 fontWeight = FontWeight.Bold
             )
             Text(
                 text = stringResource(R.string.photo_share_wifi_host_subtitle),
-                style = MaterialTheme.typography.bodySmall,
+                style = sizing.textStyle(MaterialTheme.typography.bodySmall),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
@@ -324,7 +327,7 @@ private fun HostShareSection(
                             "no_local_ip" -> stringResource(R.string.photo_share_error_no_wifi)
                             else -> hostState.error.orEmpty()
                         },
-                        style = MaterialTheme.typography.bodySmall,
+                        style = sizing.textStyle(MaterialTheme.typography.bodySmall),
                         color = MaterialTheme.colorScheme.error
                     )
                 }
@@ -409,7 +412,7 @@ private fun HostShareSection(
                     )
                     Text(
                         text = stringResource(R.string.photo_share_nfc_host_ready),
-                        style = MaterialTheme.typography.bodySmall,
+                        style = sizing.textStyle(MaterialTheme.typography.bodySmall),
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
@@ -451,22 +454,22 @@ private fun HostShareSection(
                         snap.leasedCount,
                         snap.pendingCount
                     ),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = sizing.textStyle(MaterialTheme.typography.bodySmall),
                     fontWeight = FontWeight.SemiBold
                 )
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(sizing.spacing(6.dp))
                 ) {
                     Icon(
                         Icons.Default.Devices,
                         contentDescription = null,
-                        modifier = Modifier.size(16.dp),
+                        modifier = Modifier.size(sizing.component(16.dp)),
                         tint = MaterialTheme.colorScheme.primary
                     )
                     Text(
                         text = stringResource(R.string.photo_share_connected_count, snap.activeClients.size),
-                        style = MaterialTheme.typography.bodySmall,
+                        style = sizing.textStyle(MaterialTheme.typography.bodySmall),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -474,7 +477,7 @@ private fun HostShareSection(
                     Text(
                         text = "• ${client.clientName} : ${client.uploadedCount} OK" +
                             if (client.activeFileName != null) " (${stringResource(R.string.photo_share_uploading_now)})" else "",
-                        style = MaterialTheme.typography.labelSmall,
+                        style = sizing.textStyle(MaterialTheme.typography.labelSmall),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -507,7 +510,8 @@ private fun NearbyHostControls(
     context: Context,
     activeUploadIds: List<String>
 ) {
-    val nearbyState by PhotoShareNearbyManager.state.collectAsState()
+    val sizing = LocalGeoTowerUiStyle.current.sizing
+    val nearbyState by PhotoShareNearbyManager.state.collectAsStateWithLifecycle()
     val appContext = context.applicationContext
     val isHosting = nearbyState.mode == NearbyShareMode.HOST
     val testModeEnabled = RemoteFeatureFlags.isFeatureEnabled(RemoteFeatureFlags.Features.PHOTO_SHARE_TEST_MODE)
@@ -536,12 +540,12 @@ private fun NearbyHostControls(
         ) {
             Text(
                 text = stringResource(R.string.photo_share_nearby_title),
-                style = MaterialTheme.typography.titleSmall,
+                style = sizing.textStyle(MaterialTheme.typography.titleSmall),
                 fontWeight = FontWeight.Bold
             )
             Text(
                 text = stringResource(R.string.photo_share_nearby_host_desc),
-                style = MaterialTheme.typography.bodySmall,
+                style = sizing.textStyle(MaterialTheme.typography.bodySmall),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             if (isHosting) {
@@ -552,14 +556,14 @@ private fun NearbyHostControls(
                         nearbyState.hostUploadedCount,
                         nearbyState.hostTotalCount
                     ),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = sizing.textStyle(MaterialTheme.typography.bodySmall),
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.SemiBold
                 )
                 nearbyState.connectedDevices.forEach { device ->
                     Text(
                         text = "• ${device.name}",
-                        style = MaterialTheme.typography.labelSmall,
+                        style = sizing.textStyle(MaterialTheme.typography.labelSmall),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -588,7 +592,7 @@ private fun NearbyHostControls(
                 if (nearbyState.status == NearbyShareStatus.ERROR && !nearbyState.error.isNullOrBlank()) {
                     Text(
                         text = nearbyState.error.orEmpty(),
-                        style = MaterialTheme.typography.bodySmall,
+                        style = sizing.textStyle(MaterialTheme.typography.bodySmall),
                         color = MaterialTheme.colorScheme.error
                     )
                 }
@@ -644,8 +648,9 @@ private fun RelayShareSection(
     onConnect: () -> Unit,
     onDisconnect: () -> Unit
 ) {
-    val relayState by PhotoShareRelayClient.state.collectAsState()
-    val dryRun by PhotoShareRelayClient.dryRun.collectAsState()
+    val sizing = LocalGeoTowerUiStyle.current.sizing
+    val relayState by PhotoShareRelayClient.state.collectAsStateWithLifecycle()
+    val dryRun by PhotoShareRelayClient.dryRun.collectAsStateWithLifecycle()
     val isActive = relayState.status == PhotoShareRelayStatus.CONNECTING ||
         relayState.status == PhotoShareRelayStatus.RUNNING ||
         relayState.status == PhotoShareRelayStatus.WAITING
@@ -659,7 +664,7 @@ private fun RelayShareSection(
 
     Text(
         text = stringResource(R.string.photo_share_relay_desc),
-        style = MaterialTheme.typography.bodySmall,
+        style = sizing.textStyle(MaterialTheme.typography.bodySmall),
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
 
@@ -667,26 +672,26 @@ private fun RelayShareSection(
 
     if (testModeEnabled) {
         Surface(
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(sizing.component(12.dp)),
             color = MaterialTheme.colorScheme.surfaceContainerLow,
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .padding(horizontal = sizing.spacing(12.dp), vertical = sizing.spacing(8.dp)),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = stringResource(R.string.photo_share_test_mode_title),
-                        style = MaterialTheme.typography.bodySmall,
+                        style = sizing.textStyle(MaterialTheme.typography.bodySmall),
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = stringResource(R.string.photo_share_test_mode_desc),
-                        style = MaterialTheme.typography.labelSmall,
+                        style = sizing.textStyle(MaterialTheme.typography.labelSmall),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -801,7 +806,7 @@ private fun RelayShareSection(
                 )
                 Text(
                     text = stringResource(R.string.photo_share_nfc_relay_ready),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = sizing.textStyle(MaterialTheme.typography.bodySmall),
                     color = MaterialTheme.colorScheme.primary
                 )
             }
@@ -948,13 +953,13 @@ private fun RelayShareSection(
                     "invalid_invite" -> stringResource(R.string.photo_share_error_invalid_link)
                     else -> stringResource(R.string.photo_share_error_connection)
                 },
-                style = MaterialTheme.typography.bodySmall,
+                style = sizing.textStyle(MaterialTheme.typography.bodySmall),
                 color = MaterialTheme.colorScheme.error
             )
         } else if (relayState.status == PhotoShareRelayStatus.DONE) {
             Text(
                 text = stringResource(R.string.photo_share_relay_done, relayState.uploadedCount),
-                style = MaterialTheme.typography.bodySmall,
+                style = sizing.textStyle(MaterialTheme.typography.bodySmall),
                 color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
@@ -995,14 +1000,14 @@ private fun RelayShareSection(
                         PhotoShareRelayStatus.WAITING -> stringResource(R.string.photo_share_status_waiting)
                         else -> stringResource(R.string.photo_share_status_running)
                     },
-                    style = MaterialTheme.typography.bodySmall,
+                    style = sizing.textStyle(MaterialTheme.typography.bodySmall),
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary
                 )
                 relayState.hostLabel?.let {
                     Text(
                         text = it,
-                        style = MaterialTheme.typography.labelSmall,
+                        style = sizing.textStyle(MaterialTheme.typography.labelSmall),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -1013,7 +1018,7 @@ private fun RelayShareSection(
                         relayState.hostUploadedCount,
                         relayState.hostTotalCount
                     ),
-                    style = MaterialTheme.typography.bodySmall
+                    style = sizing.textStyle(MaterialTheme.typography.bodySmall)
                 )
             }
         }
@@ -1039,7 +1044,8 @@ private fun RelayShareSection(
 
 @Composable
 private fun NearbyRelayControls(context: Context) {
-    val nearbyState by PhotoShareNearbyManager.state.collectAsState()
+    val sizing = LocalGeoTowerUiStyle.current.sizing
+    val nearbyState by PhotoShareNearbyManager.state.collectAsStateWithLifecycle()
     val appContext = context.applicationContext
     val isRelaying = nearbyState.mode == NearbyShareMode.RELAY
 
@@ -1063,12 +1069,12 @@ private fun NearbyRelayControls(context: Context) {
         ) {
             Text(
                 text = stringResource(R.string.photo_share_nearby_title),
-                style = MaterialTheme.typography.titleSmall,
+                style = sizing.textStyle(MaterialTheme.typography.titleSmall),
                 fontWeight = FontWeight.Bold
             )
             Text(
                 text = stringResource(R.string.photo_share_nearby_relay_desc),
-                style = MaterialTheme.typography.bodySmall,
+                style = sizing.textStyle(MaterialTheme.typography.bodySmall),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             if (isRelaying) {
@@ -1083,7 +1089,7 @@ private fun NearbyRelayControls(context: Context) {
                 }
                 Text(
                     text = statusLabel,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = sizing.textStyle(MaterialTheme.typography.bodySmall),
                     color = if (nearbyState.status == NearbyShareStatus.ERROR) {
                         MaterialTheme.colorScheme.error
                     } else {
@@ -1094,7 +1100,7 @@ private fun NearbyRelayControls(context: Context) {
                 nearbyState.hostName?.let { host ->
                     Text(
                         text = stringResource(R.string.photo_share_nearby_host_label, host),
-                        style = MaterialTheme.typography.labelSmall,
+                        style = sizing.textStyle(MaterialTheme.typography.labelSmall),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -1109,13 +1115,13 @@ private fun NearbyRelayControls(context: Context) {
                     if (nearbyState.discoveredDevices.isEmpty()) {
                         Text(
                             text = stringResource(R.string.photo_share_nearby_no_device_yet),
-                            style = MaterialTheme.typography.labelSmall,
+                            style = sizing.textStyle(MaterialTheme.typography.labelSmall),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     } else {
                         Text(
                             text = stringResource(R.string.photo_share_nearby_devices_found),
-                            style = MaterialTheme.typography.labelMedium,
+                            style = sizing.textStyle(MaterialTheme.typography.labelMedium),
                             fontWeight = FontWeight.SemiBold
                         )
                         nearbyState.discoveredDevices.forEach { device ->
@@ -1126,7 +1132,7 @@ private fun NearbyRelayControls(context: Context) {
                             ) {
                                 Text(
                                     text = device.name,
-                                    style = MaterialTheme.typography.bodySmall,
+                                    style = sizing.textStyle(MaterialTheme.typography.bodySmall),
                                     fontWeight = FontWeight.Medium,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -1158,7 +1164,7 @@ private fun NearbyRelayControls(context: Context) {
                 if (nearbyState.status == NearbyShareStatus.ERROR && !nearbyState.error.isNullOrBlank()) {
                     Text(
                         text = nearbyState.error.orEmpty(),
-                        style = MaterialTheme.typography.bodySmall,
+                        style = sizing.textStyle(MaterialTheme.typography.bodySmall),
                         color = MaterialTheme.colorScheme.error
                     )
                 }
@@ -1191,23 +1197,24 @@ private fun NearbyPairingCard(
     onAccept: () -> Unit,
     onReject: () -> Unit
 ) {
+    val sizing = LocalGeoTowerUiStyle.current.sizing
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(sizing.component(12.dp)),
         color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier.padding(sizing.spacing(12.dp)),
+            verticalArrangement = Arrangement.spacedBy(sizing.spacing(8.dp))
         ) {
             Text(
                 text = stringResource(R.string.photo_share_nearby_pairing_title, pairing.name),
-                style = MaterialTheme.typography.bodySmall,
+                style = sizing.textStyle(MaterialTheme.typography.bodySmall),
                 fontWeight = FontWeight.Bold
             )
             Text(
                 text = stringResource(R.string.photo_share_nearby_pairing_code, pairing.authDigits),
-                style = MaterialTheme.typography.titleMedium,
+                style = sizing.textStyle(MaterialTheme.typography.titleMedium),
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary,
                 textAlign = TextAlign.Center,

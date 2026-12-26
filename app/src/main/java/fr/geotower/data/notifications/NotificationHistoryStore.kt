@@ -1,9 +1,8 @@
 package fr.geotower.data.notifications
 
 import android.content.Context
-import com.google.gson.Gson
+import fr.geotower.data.storage.JsonHistoryFileStore
 import fr.geotower.utils.PreferenceStores
-import java.io.File
 import java.util.UUID
 
 /**
@@ -103,9 +102,7 @@ object NotificationHistoryStore {
 
     /** Rangées de la plus récente à la plus ancienne, comme la page les affiche. */
     @Synchronized
-    fun read(context: Context): List<NotificationHistoryEntry> {
-        return readInternal(context.applicationContext).sortedByDescending { it.createdAtMillis }
-    }
+    fun read(context: Context): List<NotificationHistoryEntry> = store.readSorted(context)
 
     /**
      * Consigne un événement. À appeler **avant** le garde-fou `AppNotifications.canPost()` de
@@ -135,57 +132,22 @@ object NotificationHistoryStore {
             posted = posted,
             createdAtMillis = createdAtMillis
         )
-
-        val nextEntries = (readInternal(context.applicationContext) + entry)
-            .sortedByDescending { it.createdAtMillis }
-            .take(MAX_ENTRIES)
-        saveInternal(context.applicationContext, nextEntries)
-    }
-
-    /**
-     * Ajoute les entrées d'une sauvegarde qui manquent ici, sur le même contrat que
-     * [fr.geotower.data.share.ShareHistoryStore.mergeEntries] : identifiant inconnu = ajout,
-     * identifiant déjà là = on n'y touche pas. Rend le nombre d'entrées réellement conservées après
-     * application du plafond [MAX_ENTRIES].
-     */
-    @Synchronized
-    fun mergeEntries(context: Context, entries: List<NotificationHistoryEntry>): Int {
-        if (entries.isEmpty()) return 0
-
-        val applicationContext = context.applicationContext
-        val existing = readInternal(applicationContext)
-        val knownIds = existing.mapTo(HashSet()) { it.id }
-        val incoming = entries.filter { it.id.isNotBlank() && knownIds.add(it.id) }
-        if (incoming.isEmpty()) return 0
-
-        val nextEntries = (existing + incoming)
-            .sortedByDescending { it.createdAtMillis }
-            .take(MAX_ENTRIES)
-        saveInternal(applicationContext, nextEntries)
-
-        val keptIds = nextEntries.mapTo(HashSet()) { it.id }
-        return incoming.count { it.id in keptIds }
+        store.appendAndTrim(context, entry)
     }
 
     @Synchronized
-    fun removeEntries(context: Context, entryIds: Collection<String>) {
-        val ids = entryIds.filter { it.isNotBlank() }.toSet()
-        if (ids.isEmpty()) return
-
-        val entries = readInternal(context.applicationContext)
-        if (entries.none { it.id in ids }) return
-        saveInternal(context.applicationContext, entries.filterNot { it.id in ids })
-    }
+    fun mergeEntries(context: Context, entries: List<NotificationHistoryEntry>): Int =
+        store.mergeEntries(context, entries)
 
     @Synchronized
-    fun clear(context: Context) {
-        historyFile(context.applicationContext).delete()
-    }
+    fun removeEntries(context: Context, entryIds: Collection<String>) =
+        store.removeByIds(context, entryIds) { it.id }
 
-    fun estimatedFreedBytes(entries: List<NotificationHistoryEntry>): Long {
-        if (entries.isEmpty()) return 0L
-        return entries.sumOf { gson.toJson(it).toByteArray().size.toLong() }
-    }
+    @Synchronized
+    fun clear(context: Context) = store.clear(context)
+
+    fun estimatedFreedBytes(entries: List<NotificationHistoryEntry>): Long =
+        store.estimatedFreedBytes(entries)
 
     /**
      * Nombre d'entrées plus récentes que la dernière ouverture de la page : c'est ce que porte la
@@ -208,26 +170,13 @@ object NotificationHistoryStore {
 
     private const val KEY_LAST_READ = "notification_history_last_read"
     private const val HISTORY_FILE_NAME = "notification_history.json"
-
-    // Les notifications sont bien plus rares que les partages (quelques-unes par semaine) : 500
-    // entrées couvrent largement plusieurs années d'usage pour ~120 Ko de JSON.
     private const val MAX_ENTRIES = 500
 
-    private val gson = Gson()
-
-    private fun readInternal(context: Context): List<NotificationHistoryEntry> {
-        val file = historyFile(context)
-        if (!file.isFile) return emptyList()
-        return runCatching {
-            gson.fromJson(file.readText(), Array<NotificationHistoryEntry>::class.java)
-                ?.toList()
-                .orEmpty()
-        }.getOrDefault(emptyList())
-    }
-
-    private fun saveInternal(context: Context, entries: List<NotificationHistoryEntry>) {
-        runCatching { historyFile(context).writeText(gson.toJson(entries)) }
-    }
-
-    private fun historyFile(context: Context): File = File(context.filesDir, HISTORY_FILE_NAME)
+    private val store = JsonHistoryFileStore(
+        fileName = HISTORY_FILE_NAME,
+        maxEntries = MAX_ENTRIES,
+        arrayClass = Array<NotificationHistoryEntry>::class.java,
+        timestampOf = { it.createdAtMillis },
+        keyOf = { it.id }
+    )
 }

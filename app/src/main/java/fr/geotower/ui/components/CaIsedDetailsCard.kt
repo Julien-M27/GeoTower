@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import fr.geotower.R
+import fr.geotower.ui.theme.LocalGeoTowerUiSizing
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -53,6 +54,7 @@ fun CaIsedDetailsCard(
     cardBgColor: Color,
     blockShape: Shape
 ) {
+    val sizing = LocalGeoTowerUiSizing.current
     val freqOrder = AppConfig.resolveOrderForScreen(ScreenPageTarget.SITE_DETAIL)
     val sortedSectors = remember(details.sectors, freqOrder) {
         sortCaSectors(details.sectors, freqOrder)
@@ -69,20 +71,20 @@ fun CaIsedDetailsCard(
         elevation = CardDefaults.cardElevation(0.dp)
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            modifier = Modifier.padding(sizing.spacing(16.dp)),
+            verticalArrangement = Arrangement.spacedBy(sizing.spacing(10.dp))
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     imageVector = Icons.Default.CellTower,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(sizing.component(20.dp))
                 )
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(sizing.spacing(8.dp)))
                 Text(
                     text = stringResource(R.string.ca_ised_card_title),
-                    style = MaterialTheme.typography.titleMedium,
+                    style = sizing.textStyle(MaterialTheme.typography.titleMedium),
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -116,7 +118,7 @@ fun CaIsedDetailsCard(
                 details.uploadDate?.let { add(lblImport to it) }
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(sizing.spacing(4.dp))) {
                 metaLines.forEach { (label, value) ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -124,12 +126,12 @@ fun CaIsedDetailsCard(
                     ) {
                         Text(
                             text = label,
-                            style = MaterialTheme.typography.bodySmall,
+                            style = sizing.textStyle(MaterialTheme.typography.bodySmall),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
                             text = value,
-                            style = MaterialTheme.typography.bodySmall,
+                            style = sizing.textStyle(MaterialTheme.typography.bodySmall),
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -139,12 +141,12 @@ fun CaIsedDetailsCard(
 
             if (details.sectors.isNotEmpty()) {
                 HorizontalDivider(
-                    modifier = Modifier.padding(vertical = 2.dp),
+                    modifier = Modifier.padding(vertical = sizing.spacing(2.dp)),
                     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
                 )
                 Text(
                     text = stringResource(R.string.ca_ised_sectors_title, details.sectors.size),
-                    style = MaterialTheme.typography.titleSmall,
+                    style = sizing.textStyle(MaterialTheme.typography.titleSmall),
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -175,18 +177,19 @@ fun CaIsedDetailsCard(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CaIsedSectorItem(sector: CaIsedSectorDetail) {
+    val sizing = LocalGeoTowerUiSizing.current
     val (techLabel, techBg, techFg) = resolveTechBadgeStyle(sector.technology)
     val bandLabel = resolveCanadianBandName(sector.txFrequency, sector.technology)
 
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(sizing.component(14.dp)),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            modifier = Modifier.padding(sizing.spacing(12.dp)),
+            verticalArrangement = Arrangement.spacedBy(sizing.spacing(6.dp))
         ) {
             // En-tête : badges Techno / Bande / Largeur / PCI
             Row(
@@ -196,8 +199,8 @@ private fun CaIsedSectorItem(sector: CaIsedSectorDetail) {
             ) {
                 FlowRow(
                     modifier = Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(sizing.spacing(6.dp)),
+                    verticalArrangement = Arrangement.spacedBy(sizing.spacing(4.dp))
                 ) {
                     if (techLabel != null) {
                         SectorBadge(text = techLabel, containerColor = techBg, contentColor = techFg)
@@ -219,7 +222,7 @@ private fun CaIsedSectorItem(sector: CaIsedSectorDetail) {
                 }
 
                 sector.physicalId?.takeIf { it.isNotBlank() }?.let { pci ->
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Spacer(modifier = Modifier.width(sizing.spacing(6.dp)))
                     SectorBadge(
                         text = "PCI $pci",
                         containerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -236,7 +239,7 @@ private fun CaIsedSectorItem(sector: CaIsedSectorDetail) {
             if (freqText.isNotBlank()) {
                 Text(
                     text = freqText,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = sizing.textStyle(MaterialTheme.typography.bodySmall),
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -316,10 +319,10 @@ private fun CaIsedSectorItem(sector: CaIsedSectorDetail) {
                 }
             }.joinToString("  •  ")
             if (idsLine.isNotBlank()) {
-                Spacer(modifier = Modifier.height(1.dp))
+                Spacer(modifier = Modifier.height(sizing.spacing(1.dp)))
                 Text(
                     text = idsLine,
-                    style = MaterialTheme.typography.labelSmall,
+                    style = sizing.textStyle(MaterialTheme.typography.labelSmall),
                     fontFamily = FontFamily.Monospace,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -334,22 +337,24 @@ private fun SectorBadge(
     containerColor: Color,
     contentColor: Color
 ) {
+    val sizing = LocalGeoTowerUiSizing.current
     Surface(
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(sizing.component(8.dp)),
         color = containerColor
     ) {
         Text(
             text = text,
-            style = MaterialTheme.typography.labelSmall,
+            style = sizing.textStyle(MaterialTheme.typography.labelSmall),
             fontWeight = FontWeight.Bold,
             color = contentColor,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+            modifier = Modifier.padding(horizontal = sizing.spacing(8.dp), vertical = sizing.spacing(3.dp))
         )
     }
 }
 
 @Composable
 private fun LabeledInlineLine(items: List<Pair<String, String>>) {
+    val sizing = LocalGeoTowerUiSizing.current
     val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
     val valueColor = MaterialTheme.colorScheme.onSurface
     Text(
@@ -360,7 +365,7 @@ private fun LabeledInlineLine(items: List<Pair<String, String>>) {
                 withStyle(SpanStyle(color = valueColor, fontWeight = FontWeight.Medium)) { append(value) }
             }
         },
-        style = MaterialTheme.typography.bodySmall
+        style = sizing.textStyle(MaterialTheme.typography.bodySmall)
     )
 }
 

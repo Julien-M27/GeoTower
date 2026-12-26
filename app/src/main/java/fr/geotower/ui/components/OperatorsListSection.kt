@@ -372,7 +372,7 @@ fun OperatorDetailItem(
                     fontSize = sizing.text(12.sp),
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFFE53935),
-                    lineHeight = 16.sp
+                    lineHeight = sizing.text(16.sp)
                 )
             }
         }

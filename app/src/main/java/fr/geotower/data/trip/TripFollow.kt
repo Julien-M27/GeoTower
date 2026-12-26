@@ -220,7 +220,7 @@ fun distanceToRouteMeters(plan: TripPlan, latitude: Double, longitude: Double): 
                 points[index][0], points[index][1],
                 points[index + 1][0], points[index + 1][1]
             )
-            if (best == null || distance < best!!) best = distance
+            if (best == null || distance < best) best = distance
         }
     }
     return best

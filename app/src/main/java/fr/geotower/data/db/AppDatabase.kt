@@ -74,6 +74,11 @@ abstract class AppDatabase : RoomDatabase() {
                             // Impossible via @Index : la base est un fichier préconstruit téléchargé
                             // dont le hash de schéma Room doit rester figé. Voir GeoTowerDatabaseIndexes.
                             GeoTowerDatabaseIndexes.apply(db)
+                            // Compacte le -wal après création éventuelle des index tout en conservant
+                            // le mode WAL (lectures SQLite concurrentes sur la carte).
+                            runCatching {
+                                db.query("PRAGMA wal_checkpoint(TRUNCATE)").use { it.moveToFirst() }
+                            }
                         }
                     })
                     .build()

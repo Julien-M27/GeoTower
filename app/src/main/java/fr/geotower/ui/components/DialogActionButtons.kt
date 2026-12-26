@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import fr.geotower.ui.theme.LocalGeoTowerUiSizing
 
 @Composable
 fun DialogDestructiveButton(
@@ -17,16 +18,17 @@ fun DialogDestructiveButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val sizing = LocalGeoTowerUiSizing.current
     Button(
         onClick = onClick,
-        modifier = modifier.defaultMinSize(minWidth = 84.dp, minHeight = 44.dp),
-        shape = RoundedCornerShape(12.dp),
+        modifier = modifier.defaultMinSize(minWidth = sizing.component(84.dp), minHeight = sizing.component(44.dp)),
+        shape = RoundedCornerShape(sizing.component(12.dp)),
         colors = ButtonDefaults.buttonColors(
             containerColor = MaterialTheme.colorScheme.errorContainer,
             contentColor = MaterialTheme.colorScheme.onErrorContainer
         )
     ) {
-        Text(text = text, fontWeight = FontWeight.Bold)
+        Text(text = text, style = sizing.textStyle(MaterialTheme.typography.labelLarge), fontWeight = FontWeight.Bold)
     }
 }
 
@@ -36,15 +38,16 @@ fun DialogNeutralButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val sizing = LocalGeoTowerUiSizing.current
     Button(
         onClick = onClick,
-        modifier = modifier.defaultMinSize(minWidth = 84.dp, minHeight = 44.dp),
-        shape = RoundedCornerShape(12.dp),
+        modifier = modifier.defaultMinSize(minWidth = sizing.component(84.dp), minHeight = sizing.component(44.dp)),
+        shape = RoundedCornerShape(sizing.component(12.dp)),
         colors = ButtonDefaults.buttonColors(
             containerColor = MaterialTheme.colorScheme.primary,
             contentColor = MaterialTheme.colorScheme.onPrimary
         )
     ) {
-        Text(text = text, fontWeight = FontWeight.Bold)
+        Text(text = text, style = sizing.textStyle(MaterialTheme.typography.labelLarge), fontWeight = FontWeight.Bold)
     }
 }

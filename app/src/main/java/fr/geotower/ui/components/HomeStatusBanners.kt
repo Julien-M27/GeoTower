@@ -1,4 +1,5 @@
 package fr.geotower.ui.components
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 import android.Manifest
 import android.content.Context
@@ -187,13 +188,13 @@ fun HomeStatusBanners(
     val workManager = remember { WorkManager.getInstance(context) }
     val mobileWorkInfos by workManager
         .getWorkInfosByTagFlow(DatabaseDownloadWorker.WORK_TAG)
-        .collectAsState(initial = emptyList())
+        .collectAsStateWithLifecycle(initialValue = emptyList())
     val radioWorkInfos by workManager
         .getWorkInfosByTagFlow(RadioDatabaseDownloadWorker.WORK_TAG)
-        .collectAsState(initial = emptyList())
+        .collectAsStateWithLifecycle(initialValue = emptyList())
     val enbWorkInfos by workManager
         .getWorkInfosByTagFlow(EnbDatabaseDownloadWorker.WORK_TAG)
-        .collectAsState(initial = emptyList())
+        .collectAsStateWithLifecycle(initialValue = emptyList())
     val activeDatabaseWork = listOf(
         mobileWorkInfos.map { workInfo -> workInfo to DatabaseBulkUpdate.Target.MOBILE },
         radioWorkInfos.map { workInfo -> workInfo to DatabaseBulkUpdate.Target.RADIO },
@@ -387,8 +388,8 @@ fun HomeStatusBanners(
     val effectiveUpdateAvailable = isUpdateAvailable || isFrUpdateAvailable || isCaUpdateAvailable
     val isDbUnavailable = effectiveDbMissing || effectiveDbInvalid
     val isDbBannerVisible = isDbUnavailable || effectiveUpdateAvailable || isDownloading || isGeneratingDb
-    val isCarActive by CarSessionStatus.isActive.collectAsState()
-    val carLiveContext by CarPhoneSyncBridge.liveContext.collectAsState()
+    val isCarActive by CarSessionStatus.isActive.collectAsStateWithLifecycle()
+    val carLiveContext by CarPhoneSyncBridge.liveContext.collectAsStateWithLifecycle()
     var showCarControlSheet by remember { mutableStateOf(false) }
     val hideHomeLogo = isDbBannerVisible || isServerUnreachable || isCarActive
 
@@ -603,7 +604,7 @@ fun HomeStatusBanners(
                         Text(
                             text = formatCarLiveSubtitle(context, carLiveContext),
                             color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
-                            style = MaterialTheme.typography.bodySmall
+                            style = sizing.textStyle(MaterialTheme.typography.bodySmall)
                         )
                     }
                 }
@@ -1026,14 +1027,14 @@ fun DatabaseWarningBanner(
                         },
                         fontWeight = FontWeight.Bold,
                         color = contentColor,
-                        style = MaterialTheme.typography.titleSmall
+                        style = sizing.textStyle(MaterialTheme.typography.titleSmall)
                     )
 
                     databaseSummary?.let { summary ->
                         Text(
                             text = summary,
                             color = contentColor,
-                            style = MaterialTheme.typography.bodySmall
+                            style = sizing.textStyle(MaterialTheme.typography.bodySmall)
                         )
                     }
                     databaseNamesText.takeIf { it.isNotBlank() }?.let { names ->
@@ -1041,7 +1042,7 @@ fun DatabaseWarningBanner(
                             text = names,
                             color = contentColor,
                             fontWeight = FontWeight.Medium,
-                            style = MaterialTheme.typography.bodySmall
+                            style = sizing.textStyle(MaterialTheme.typography.bodySmall)
                         )
                     }
 
@@ -1049,13 +1050,13 @@ fun DatabaseWarningBanner(
                         Text(
                             text = stringResource(R.string.appstrings_generating_db_banner_desc),
                             color = contentColor,
-                            style = MaterialTheme.typography.bodySmall
+                            style = sizing.textStyle(MaterialTheme.typography.bodySmall)
                         )
                     } else if (isRebuildOffer && !isDownloading) {
                         Text(
                             text = stringResource(R.string.appstrings_update_db_banner_desc_rebuild),
                             color = contentColor,
-                            style = MaterialTheme.typography.bodySmall
+                            style = sizing.textStyle(MaterialTheme.typography.bodySmall)
                         )
                     } else if ((isMissing || isInvalid) && !isDownloading) {
                         Text(
@@ -1065,7 +1066,7 @@ fun DatabaseWarningBanner(
                                 stringResource(R.string.appstrings_missing_db_banner_desc)
                             },
                             color = contentColor,
-                            style = MaterialTheme.typography.bodySmall
+                            style = sizing.textStyle(MaterialTheme.typography.bodySmall)
                         )
                     }
                 }

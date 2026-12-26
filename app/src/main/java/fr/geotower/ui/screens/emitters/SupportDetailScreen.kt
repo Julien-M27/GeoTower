@@ -1,5 +1,6 @@
 @file:OptIn(ExperimentalMaterial3Api::class)
 package fr.geotower.ui.screens.emitters
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 import fr.geotower.data.api.getAllSitePhotos
 import android.Manifest
@@ -281,7 +282,7 @@ fun SupportDetailScreen(
                 isLoading = true
             }
             withContext(Dispatchers.IO) {
-                val prefs = context.getSharedPreferences("GeoTowerPrefs", Context.MODE_PRIVATE)
+                val prefs = context.getSharedPreferences(fr.geotower.utils.PreferenceStores.APP, Context.MODE_PRIVATE)
                 val savedLat = prefs.getFloat("clicked_lat", 0f).toDouble()
                 val savedLon = prefs.getFloat("clicked_lon", 0f).toDouble()
 
@@ -560,7 +561,7 @@ fun SupportDetailScreen(
     val txtUnknown = stringResource(R.string.appstrings_unknown)
     val txtInitError = stringResource(R.string.appstrings_init_error)
 
-    val prefs = context.getSharedPreferences("GeoTowerPrefs", Context.MODE_PRIVATE)
+    val prefs = context.getSharedPreferences(fr.geotower.utils.PreferenceStores.APP, Context.MODE_PRIVATE)
     val sharedPhotoDraftId = photoDraftId?.takeIf { it.isNotBlank() }
     // Photos prises depuis CETTE fiche (appareil photo, galerie, fichiers) : elles n'arrivent pas
     // par la route, mais elles rejoignent le même brouillon et la même carte de choix des
@@ -690,7 +691,7 @@ fun SupportDetailScreen(
     }
     val activeUploadWorkInfos by remember(uploadSiteTagId) {
         WorkManager.getInstance(context).getWorkInfosByTagFlow("sq_upload_$uploadSiteTagId")
-    }.collectAsState(initial = emptyList())
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
     val preparingUploadSiteId by fr.geotower.AppGlobalState.preparingUploadSiteId
     val preparingUploadOperators by fr.geotower.AppGlobalState.preparingUploadOperators
     val uploadingOperatorParams = remember(activeUploadWorkInfos, preparingUploadSiteId, preparingUploadOperators, uploadSiteTagId) {
@@ -886,7 +887,7 @@ fun SupportDetailScreen(
                     backgroundColor = mainBgColor,
                     backEnabled = isSplitScreen || !safeBackNavigation.isLocked,
                     actions = {
-                        val isCarActive by CarSessionStatus.isActive.collectAsState()
+                        val isCarActive by CarSessionStatus.isActive.collectAsStateWithLifecycle()
                         if (isCarActive && antennas.isNotEmpty()) {
                             IconButton(
                                 onClick = {
@@ -1780,7 +1781,7 @@ private suspend fun loadSupportCommunityPhotos(
     supportId: String?
 ): List<CommunityPhoto>? = withContext(Dispatchers.IO) {
     try {
-        val prefs = context.getSharedPreferences("GeoTowerPrefs", Context.MODE_PRIVATE)
+        val prefs = context.getSharedPreferences(fr.geotower.utils.PreferenceStores.APP, Context.MODE_PRIVATE)
         val photosTemp = mutableListOf<CommunityPhoto>()
         val hasCellularFrPhotos = antennas.any { CommunityDataPreferences.isCellularFrPhotosEnabled(prefs, it.operateur) }
         val hasSignalQuestPhotos = antennas.any { CommunityDataPreferences.isSignalQuestPhotosEnabled(prefs, it.operateur) }

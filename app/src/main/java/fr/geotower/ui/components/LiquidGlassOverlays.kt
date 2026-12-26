@@ -122,7 +122,7 @@ fun GeoTowerAlertDialog(
                 }
                 title?.let {
                     CompositionLocalProvider(LocalContentColor provides resolvedContentColor) {
-                        ProvideTextStyle(MaterialTheme.typography.headlineSmall) {
+                        ProvideTextStyle(sizing.textStyle(MaterialTheme.typography.headlineSmall)) {
                             Box(
                                 modifier = Modifier
                                     .padding(bottom = sizing.spacing(16.dp))
@@ -135,7 +135,7 @@ fun GeoTowerAlertDialog(
                 }
                 text?.let {
                     CompositionLocalProvider(LocalContentColor provides resolvedTextColor) {
-                        ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
+                        ProvideTextStyle(sizing.textStyle(MaterialTheme.typography.bodyMedium)) {
                             Box(
                                 modifier = Modifier
                                     .weight(weight = 1f, fill = false)

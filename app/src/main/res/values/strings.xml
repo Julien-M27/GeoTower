@@ -339,7 +339,7 @@
     <string name="appearance_logo_material_waves_desc">Use the selected Material theme color for the colored accent of GeoTower, GeoRadio, and Fun logos</string>
     <string name="appearance_splash_screen_title">Startup splash screen</string>
     <string name="appearance_splash_screen_desc">Show the GeoTower loading screen with logo and animation after launch</string>
-    <string name="appearance_menu_size_title">Main menu size</string>
+    <string name="appearance_menu_size_title">Interface size</string>
     <string name="appearance_menu_size_small">Small</string>
     <string name="appearance_menu_size_normal">Normal</string>
     <string name="appearance_menu_size_large">Large</string>
@@ -490,6 +490,7 @@
     <string name="map_site_not_in_area">Site %1$s is not in the displayed area. Move the map to its city first.</string>
     <string name="map_search_suggestion_department">Department</string>
     <string name="map_search_suggestion_region">Region</string>
+    <string name="map_search_suggestion_province">Province / territory</string>
     <string name="map_search_suggestion_operator">Show only this operator</string>
     <string name="track_operator_active">%1$s tracking active...</string>
     <string name="signalquest_invalid_site">Invalid SignalQuest site.</string>
@@ -1230,6 +1231,8 @@
     <!-- CellularFR masqué — voir CellularFrApi.ENABLED -->
     <!-- <string name="appstrings_show_cellular_fr_photos_label">Show CellularFR photos</string> -->
     <string name="appstrings_show_exif_label">Show EXIF</string>
+    <string name="appstrings_photo_carousel_infinite_loop_label">Infinite loop in photo carousel</string>
+    <string name="appstrings_photo_carousel_infinite_loop_desc">In full screen, swiping past the last photo wraps back to the first (and vice versa).</string>
     <string name="appstrings_show_schemes_label">Show support diagrams</string>
     <string name="appstrings_show_speedometer">Speedometer</string>
     <string name="appstrings_show_speedtest_label">Show best Speedtest</string>
@@ -3270,10 +3273,10 @@
     <string name="appstrings_bottom_nav_add_tab">Add a tab</string>
     <string name="appstrings_bottom_nav_max_reached">Maximum 4 tabs reached</string>
     <string name="appstrings_more_long_press_reorder">Reorder by long press</string>
-    <string name="settings_bottom_nav_opacity_title">Floating elements transparency</string>
-    <string name="settings_bottom_nav_opacity_desc">Adjust the opacity, borders and shadows of the navigation bar and floating buttons (maps, compass, scrolling)</string>
-    <string name="settings_bottom_nav_opacity_transparent">Transparent (0%)</string>
-    <string name="settings_bottom_nav_opacity_opaque">Opaque (100%)</string>
+    <string name="settings_bottom_nav_opacity_title">Floating elements opacity</string>
+    <string name="settings_bottom_nav_opacity_desc">Controls how solid the navigation bar and floating buttons appear. 100% is fully opaque; 0% is fully transparent.</string>
+    <string name="settings_bottom_nav_opacity_transparent">0% · Transparent</string>
+    <string name="settings_bottom_nav_opacity_opaque">100% · Opaque</string>
     <string name="settings_nav_rail_side_title">Side bar position</string>
     <string name="settings_nav_rail_side_desc">Choose which side the vertical navigation bar appears on large screens</string>
     <string name="settings_bottom_nav_liquid_glass_title">Liquid Glass style</string>
@@ -3902,4 +3905,6 @@
     <string name="appstrings_release_v227_splash_and_ui">Option to hide the startup splash screen (database check still runs in the background), smoother menu reordering, and synced system night mode</string>
     <string name="appstrings_release_v228_glass_and_splash_polish">Lighter fading edges and glass rendering across navigation bars and breadcrumbs, plus updated light/dark splash screen logo contrast</string>
     <string name="appstrings_release_v229_ar_oled_and_diag">AR compass: hides occluded distant markers behind closer sites; deeper OLED splash and Liquid Glass tuning; interactive diagnostic badges and permission severity fix</string>
+    <string name="appstrings_release_v2210_size_and_perf">Major size and performance optimization: WebP assets, removed unused map themes, Compose stability tuning, and ProfileInstaller</string>
+    <string name="appstrings_release_v2210_canada_carousel_ui">Canada province/territory search suggestions, optional infinite loop for the fullscreen photo carousel, and clearer interface labels</string>
 </resources>

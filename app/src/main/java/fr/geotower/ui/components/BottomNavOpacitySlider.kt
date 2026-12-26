@@ -45,8 +45,8 @@ import fr.geotower.utils.AppConfig
 import fr.geotower.utils.PreferenceStores
 import kotlin.math.roundToInt
 
-private const val OPACITY_STEP = 5
-private const val OPACITY_STEPS_COUNT = (100 / OPACITY_STEP) - 1 // 19 pas discrets entre 0 et 100
+private const val OPACITY_STEP = 10
+private const val OPACITY_STEPS_COUNT = (100 / OPACITY_STEP) - 1 // 9 pas discrets entre 0 et 100
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

@@ -34,7 +34,10 @@ object SharedMapAntennaCacheHolder {
     private const val CACHE_FILE_NAME = "visible_screen_antennas_cache.json"
 
     private val gson = Gson()
-    private val scope = CoroutineScope(Dispatchers.IO)
+    private val scope = CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
+    private val diskWriteLock = Any()
+    @Volatile
+    private var pendingPersistJob: kotlinx.coroutines.Job? = null
 
     @Volatile
     private var cachedAntennas: List<LocalisationEntity> = emptyList()
@@ -53,6 +56,9 @@ object SharedMapAntennaCacheHolder {
 
     @Volatile
     private var isInitializedFromDisk = false
+
+    private val _diskLoadedVersion = kotlinx.coroutines.flow.MutableStateFlow(0L)
+    val diskLoadedVersion: kotlinx.coroutines.flow.StateFlow<Long> = _diskLoadedVersion
 
     @Synchronized
     fun getAntennas(): List<LocalisationEntity> = cachedAntennas
@@ -94,6 +100,7 @@ object SharedMapAntennaCacheHolder {
                             cachedZoom = data.zoom
                             cachedLat = data.lat
                             cachedLon = data.lon
+                            _diskLoadedVersion.value = _diskLoadedVersion.value + 1L
                         }
                     }
                 }
@@ -127,27 +134,43 @@ object SharedMapAntennaCacheHolder {
             val appCtx = context.applicationContext
             val snapAntennas = antennas
             val snapRadioMarkers = radioMarkers
-            scope.launch {
-                try {
-                    val file = File(appCtx.cacheDir, CACHE_FILE_NAME)
-                    val tempFile = File(appCtx.cacheDir, "$CACHE_FILE_NAME.tmp")
-                    val data = CachedScreenData(
-                        zoom = zoom,
-                        lat = lat,
-                        lon = lon,
-                        antennas = snapAntennas,
-                        radioMarkers = snapRadioMarkers
-                    )
-                    tempFile.writeText(gson.toJson(data))
-                    if (tempFile.exists()) {
-                        if (file.exists()) file.delete()
-                        tempFile.renameTo(file)
+            pendingPersistJob?.cancel()
+            pendingPersistJob = scope.launch {
+                kotlinx.coroutines.delay(600L)
+                synchronized(diskWriteLock) {
+                    try {
+                        val file = File(appCtx.cacheDir, CACHE_FILE_NAME)
+                        val tempFile = File(appCtx.cacheDir, "$CACHE_FILE_NAME.tmp")
+                        val data = CachedScreenData(
+                            zoom = zoom,
+                            lat = lat,
+                            lon = lon,
+                            antennas = snapAntennas,
+                            radioMarkers = snapRadioMarkers
+                        )
+                        tempFile.writeText(gson.toJson(data))
+                        if (tempFile.exists()) {
+                            if (file.exists()) file.delete()
+                            tempFile.renameTo(file)
+                        }
+                    } catch (e: Exception) {
+                        AppLogger.w(TAG, "Failed to persist cached screen antennas", e)
                     }
-                } catch (e: Exception) {
-                    AppLogger.w(TAG, "Failed to persist cached screen antennas", e)
                 }
             }
         }
+    }
+
+    /**
+     * Vide uniquement la copie en mémoire (RAM), sans supprimer le fichier sur disque.
+     */
+    @Synchronized
+    fun clearMemory() {
+        cachedAntennas = emptyList()
+        cachedRadioMarkers = emptyList()
+        cachedZoom = null
+        cachedLat = null
+        cachedLon = null
     }
 
     @Synchronized

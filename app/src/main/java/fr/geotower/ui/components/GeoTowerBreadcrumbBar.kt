@@ -1,4 +1,5 @@
 package fr.geotower.ui.components
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -294,7 +295,7 @@ fun GeoTowerNavigationBreadcrumbBar(
     impliedParentItems: List<GeoTowerBreadcrumbItem> = emptyList(),
     onBackStackItemClick: () -> Unit = {}
 ) {
-    val backStack by navController.currentBackStack.collectAsState()
+    val backStack by navController.currentBackStack.collectAsStateWithLifecycle()
     val labels = rememberGeoTowerBreadcrumbLabels()
     val rootTabKeys = setOf("emitters", "map", "trips", "stats", "more")
     val stackItems = backStack

@@ -117,8 +117,44 @@ object AntennaMapWidgetRenderer {
     private const val METERS_PER_DEGREE_LAT = 111_320.0
     private const val MIN_ZOOM = 4
     private const val MAX_ZOOM = 17
+    private const val WIDGET_TILE_CACHE_MAX_BYTES = 20L * 1024L * 1024L
+    private const val WIDGET_TILE_CACHE_MAX_AGE_MS = 14L * 24L * 3600L * 1000L
     private val tileExecutor = java.util.concurrent.Executors.newFixedThreadPool(6)
-    private val tileMemoryCache = android.util.LruCache<String, Bitmap>(64)
+    private val tileMemoryCache = object : android.util.LruCache<String, Bitmap>(8 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap): Int =
+            (value.allocationByteCount / 1024).coerceAtLeast(1)
+    }
+
+    fun clearMemoryCache() {
+        tileMemoryCache.evictAll()
+    }
+
+    fun pruneTileDiskCache(context: Context) {
+        runCatching {
+            val root = File(context.cacheDir, "widget_tiles")
+            if (!root.exists()) return
+            val now = System.currentTimeMillis()
+            val files = root.walkTopDown().filter { it.isFile }.toMutableList()
+            var totalBytes = 0L
+            val surviving = ArrayList<File>(files.size)
+            for (file in files) {
+                if (now - file.lastModified() > WIDGET_TILE_CACHE_MAX_AGE_MS) {
+                    file.delete()
+                } else {
+                    totalBytes += file.length()
+                    surviving.add(file)
+                }
+            }
+            if (totalBytes > WIDGET_TILE_CACHE_MAX_BYTES) {
+                surviving.sortBy { it.lastModified() }
+                for (file in surviving) {
+                    if (totalBytes <= WIDGET_TILE_CACHE_MAX_BYTES * 3 / 4) break
+                    val len = file.length()
+                    if (file.delete()) totalBytes -= len
+                }
+            }
+        }
+    }
     private val WIDE_SPEC = RenderSpec(
         fileSuffix = "wide",
         width = 1280,
@@ -716,8 +752,11 @@ object AntennaMapWidgetRenderer {
             return cached
         }
         val tileFile = File(context.cacheDir, "widget_tiles/${source.cacheKey}/$zoom/$x/$y.png")
+        val tileDecodeOpts = BitmapFactory.Options().apply {
+            inPreferredConfig = Bitmap.Config.RGB_565
+        }
         if (tileFile.isFile) {
-            BitmapFactory.decodeFile(tileFile.absolutePath)?.let {
+            BitmapFactory.decodeFile(tileFile.absolutePath, tileDecodeOpts)?.let {
                 tileMemoryCache.put(memoryKey, it)
                 trace.cacheHits++
                 return it
@@ -763,43 +802,41 @@ object AntennaMapWidgetRenderer {
             }
             val url = urlFor(zoom, x, y)
             trace.networkAttempts++
-            val connection = (URL(url).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 6000
-                readTimeout = 8000
-                instanceFollowRedirects = true
-                useCaches = true
-                doInput = true
-                setRequestProperty("User-Agent", "GeoTower/2.1 (${context.packageName})")
-                setRequestProperty("Accept", "image/png,image/jpeg,image/*;q=0.8")
-            }
-            try {
-                val responseCode = connection.responseCode
-                if (responseCode !in 200..299) {
+            val request = okhttp3.Request.Builder()
+                .url(url)
+                .header("User-Agent", "GeoTower/2.1 (${context.packageName})")
+                .header("Accept", "image/png,image/jpeg,image/*;q=0.8")
+                .get()
+                .build()
+            val client = fr.geotower.data.api.RetrofitClient.currentClient
+                .newBuilder()
+                .connectTimeout(6, java.util.concurrent.TimeUnit.SECONDS)
+                .readTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
+                .build()
+            client.newCall(request).execute().use { response ->
+                val responseCode = response.code
+                if (!response.isSuccessful) {
                     trace.httpFailures++
                     trace.failure("http:$responseCode:$zoom/$x/$y")
                     return@runCatching null
                 }
-                connection.inputStream.use { input ->
-                    val bytes = input.readBytes()
-                    if (bytes.isEmpty()) {
-                        trace.emptyResponses++
-                        trace.failure("réponseVide:$zoom/$x/$y")
+                val bytes = response.body?.bytes() ?: ByteArray(0)
+                if (bytes.isEmpty()) {
+                    trace.emptyResponses++
+                    trace.failure("réponseVide:$zoom/$x/$y")
+                    return@runCatching null
+                }
+                val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, tileDecodeOpts)
+                    ?: run {
+                        trace.decodeFailures++
+                        trace.failure("decodeEchec:${bytes.size}o:$zoom/$x/$y")
                         return@runCatching null
                     }
-                    val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                        ?: run {
-                            trace.decodeFailures++
-                            trace.failure("decodeEchec:${bytes.size}o:$zoom/$x/$y")
-                            return@runCatching null
-                        }
-                    tileFile.parentFile?.mkdirs()
-                    FileOutputStream(tileFile).use { output -> output.write(bytes) }
-                    tileMemoryCache.put(memoryKey, bitmap)
-                    trace.networkSuccess++
-                    bitmap
-                }
-            } finally {
-                connection.disconnect()
+                tileFile.parentFile?.mkdirs()
+                FileOutputStream(tileFile).use { output -> output.write(bytes) }
+                tileMemoryCache.put(memoryKey, bitmap)
+                trace.networkSuccess++
+                bitmap
             }
         }.onFailure {
             trace.networkExceptions++

@@ -201,7 +201,7 @@ fun ThroughputCalculatorScreen(
 ) {
     SecureScreenEffect(RemoteFeatureFlags.SecureScreens.THROUGHPUT_CALCULATOR)
     val context = LocalContext.current
-    val prefs = remember(context) { context.getSharedPreferences("GeoTowerPrefs", Context.MODE_PRIVATE) }
+    val prefs = remember(context) { context.getSharedPreferences(fr.geotower.utils.PreferenceStores.APP, Context.MODE_PRIVATE) }
     // A throughput deep link (QR share) carries the settings as a compact config string. Apply it to
     // the prefs before the state below reads them, so the calculator opens with the shared settings.
     remember(incomingConfig) {
@@ -2381,7 +2381,7 @@ private suspend fun loadThroughputSite(
     repository: AnfrRepository,
     antennaId: String
 ): ThroughputSiteData {
-    val prefs = context.getSharedPreferences("GeoTowerPrefs", Context.MODE_PRIVATE)
+    val prefs = context.getSharedPreferences(fr.geotower.utils.PreferenceStores.APP, Context.MODE_PRIVATE)
     val savedLat = prefs.getFloat("clicked_lat", 0f).toDouble()
     val savedLon = prefs.getFloat("clicked_lon", 0f).toDouble()
     val antennas = repository.getAntennasByExactId(antennaId)

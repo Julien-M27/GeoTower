@@ -35,7 +35,7 @@ fun HomeLogoSelectorBlock(
     safeClick: SafeClick
 ) {
     val context = LocalContext.current
-    val prefs = context.getSharedPreferences("GeoTowerPrefs", Context.MODE_PRIVATE)
+    val prefs = remember(context) { context.getSharedPreferences(fr.geotower.utils.PreferenceStores.APP, Context.MODE_PRIVATE) }
     val sizing = LocalGeoTowerUiStyle.current.sizing
 
     // On lit le choix actuel (par défaut : "app")

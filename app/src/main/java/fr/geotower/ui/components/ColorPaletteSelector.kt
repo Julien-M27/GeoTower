@@ -48,7 +48,7 @@ import fr.geotower.R
 
 fun saveColorPalette(context: Context, palette: AppColorPalette) {
     AppConfig.colorPalette.value = palette.storageKey
-    context.getSharedPreferences("GeoTowerPrefs", Context.MODE_PRIVATE)
+    context.getSharedPreferences(fr.geotower.utils.PreferenceStores.APP, Context.MODE_PRIVATE)
         .edit()
         .putString(AppConfig.PREF_COLOR_PALETTE, palette.storageKey)
         .apply()

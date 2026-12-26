@@ -1,6 +1,7 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 
 package fr.geotower
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 import fr.geotower.ui.components.liquidGlassBackdropSource
 import android.content.Context
@@ -765,76 +766,40 @@ class MainActivity : ComponentActivity() {
             AppGlobalState.showDbSuccessPopup.value = true
         }
 
-        // --- CORRECTION 1 : Initialisation du Repository ---
-        // On lui donne le context pour qu'il aille chercher la BDD lui-même quand il en a besoin
-        val repository = AnfrRepository(
-            api = RetrofitClient.apiService,
-            context = applicationContext
-        )
+        // --- Réutilisation du Repository partagé de GeoTowerApp ---
+        val repository = (application as GeoTowerApp).repository
         val radioRepository = RadioRepository(applicationContext)
 
         // Vérification premier lancement (CORRIGÉ : on utilise le fichier global)
         val sharedPref = getSharedPreferences(PreferenceStores.APP, Context.MODE_PRIVATE)
         val isFirstRun = sharedPref.getBoolean("isFirstRun", true)
 
-        // --- CONFIGURATION OSMDROID (SÉCURITÉ ANTI-403) ---
-        val sharedPrefs = getSharedPreferences(PreferenceStores.OSM_DROID, Context.MODE_PRIVATE)
-        val osmdroidConfig = org.osmdroid.config.Configuration.getInstance()
-
-        // 1. On charge la config
-        osmdroidConfig.load(this, sharedPrefs)
-
-        // 2. IMPORTANT : On définit un User-Agent unique et descriptif.
-        // C'est ce qui évite que les serveurs d'OSM te bloquent.
-        osmdroidConfig.userAgentValue = "$packageName (GeoTower App; Android)"
-
-        // 3. On force le dossier de cache dans le stockage interne de l'app.
-        // Cela garantit que les tuiles sont bien sauvegardées et pas retéléchargées à chaque fois.
-        val basePath = File(cacheDir, "osmdroid")
-        osmdroidConfig.osmdroidBasePath = basePath
-        osmdroidConfig.osmdroidTileCache = File(basePath, "tiles")
-        SharedMapAntennaCacheHolder.initFromDisk(applicationContext)
-
-        // =====================================================================
-        // 🚀 NOUVEAU : BOOST DE PERFORMANCES (Spécial Cartes Vectorielles)
-        // =====================================================================
-        // 1. Multi-threading : on limite la concurrence pour laisser de l'air au thread UI.
-        val cores = Runtime.getRuntime().availableProcessors()
-        osmdroidConfig.tileDownloadThreads = cores.coerceIn(2, 4).toShort()
-        osmdroidConfig.tileFileSystemThreads = (cores / 2).coerceIn(1, 2).toShort()
-
-        // 2. Cache RAM : on garde davantage de tuiles chaudes pendant les zooms/dezooms.
-        osmdroidConfig.cacheMapTileCount = 160.toShort()
-        osmdroidConfig.cacheMapTileOvershoot = 80.toShort()
-
-        // 3. Cache disque persistant (30 jours) : évite le retéléchargement des tuiles déjà
-        // présentes dans le cache SQLite quand les serveurs (ex: IGN) n'envoient pas d'en-tête Cache-Control.
-        osmdroidConfig.expirationExtendedDuration = 30L * 24 * 3600 * 1000L
-        osmdroidConfig.expirationOverrideDuration = 30L * 24 * 3600 * 1000L
-        // =====================================================================
-
-
-        if (
-            RemoteFeatureFlags.isPlatformEnabled(RemoteFeatureFlags.Platform.WIDGETS) &&
-            RemoteFeatureFlags.isWorkerEnabled(RemoteFeatureFlags.Workers.WIDGET_UPDATE)
-        ) {
-            val updateWidgetRequest = OneTimeWorkRequestBuilder<AntennaWidgetWorker>().build()
-            WorkManager.getInstance(this).enqueueUniqueWork(
-                "WidgetUpdateOnOpen",
-                ExistingWorkPolicy.REPLACE,
-                updateWidgetRequest
-            )
+        // OSMDroid est déjà configuré dans GeoTowerApp.onCreate().
+        // Chargement du cache disque des antennes et réconciliation WorkManager hors thread UI.
+        lifecycleScope.launch(Dispatchers.IO) {
+            SharedMapAntennaCacheHolder.initFromDisk(applicationContext)
+            if (
+                RemoteFeatureFlags.isPlatformEnabled(RemoteFeatureFlags.Platform.WIDGETS) &&
+                RemoteFeatureFlags.isWorkerEnabled(RemoteFeatureFlags.Workers.WIDGET_UPDATE) &&
+                fr.geotower.widget.WidgetUpdateScheduler.hasAnyWidget(applicationContext)
+            ) {
+                val updateWidgetRequest = OneTimeWorkRequestBuilder<AntennaWidgetWorker>().build()
+                WorkManager.getInstance(applicationContext).enqueueUniqueWork(
+                    "WidgetUpdateOnOpen",
+                    ExistingWorkPolicy.REPLACE,
+                    updateWidgetRequest
+                )
+            }
+            // Vérification quotidienne de mise à jour de la base autour de 20 h.
+            UpdateCheckScheduler.reconcile(applicationContext)
+            // Suivi des photos signalées : ne planifie rien s'il n'y a aucun signalement en cours.
+            fr.geotower.data.workers.PhotoReportCheckScheduler.reconcile(applicationContext)
         }
+
         val widgetDest = intent.getStringExtra("widget_dest")
         if (widgetDest == "map") {
             applyWidgetMapTarget(intent)
         }
-
-        // Vérification quotidienne de mise à jour de la base autour de 20 h.
-        UpdateCheckScheduler.reconcile(applicationContext)
-
-        // Suivi des photos signalées : ne planifie rien s'il n'y a aucun signalement en cours.
-        fr.geotower.data.workers.PhotoReportCheckScheduler.reconcile(applicationContext)
 
         val widgetSiteId = intent.getStringExtra("widget_site_id")
 
@@ -959,9 +924,12 @@ class MainActivity : ComponentActivity() {
             appPrefs.getString(AppConfig.PREF_UI_MODE, AppUiMode.Auto.storageKey)
         )
         AppConfig.colorPalette.value = appPrefs.getString(AppConfig.PREF_COLOR_PALETTE, AppConfig.DEFAULT_COLOR_PALETTE) ?: AppConfig.DEFAULT_COLOR_PALETTE
-        val mapProvider = fr.geotower.utils.MapProviderRules.sanitize(appPrefs.getInt("map_provider", 1))
+        val rawMapProvider = appPrefs.getInt("map_provider", 1)
+        val mapProvider = fr.geotower.utils.MapProviderRules.sanitize(rawMapProvider)
         AppConfig.mapProvider.intValue = mapProvider
-        appPrefs.edit().putInt("map_provider", mapProvider).apply()
+        if (rawMapProvider != mapProvider) {
+            appPrefs.edit().putInt("map_provider", mapProvider).apply()
+        }
         AppConfig.ignStyle.intValue = appPrefs.getInt("ign_style", 0)
         AppConfig.navMode.intValue = appPrefs.getInt(AppConfig.PREF_NAV_MODE, AppConfig.DEFAULT_NAV_MODE)
         AppConfig.settingsSectionsMode.value = appPrefs.getBoolean(AppConfig.PREF_SETTINGS_SECTIONS_MODE, true)
@@ -981,7 +949,6 @@ class MainActivity : ComponentActivity() {
         if (magneticSensor == null && rotationSensor == null) {
             AppConfig.hasCompass.value = false
         }
-        AppConfig.supports3DMap.value = fr.geotower.utils.DeviceProfile.supportsOpenGlEs3(this)
 
         // Toujours initialiser l'icône et vérifier la BDD en tâche de fond, même si SplashScreen est désactivé ou sauté.
         if (fr.geotower.utils.AppIconManager.currentIconRes.intValue == 0) {
@@ -1004,10 +971,10 @@ class MainActivity : ComponentActivity() {
             val workManager = remember { androidx.work.WorkManager.getInstance(context) }
             val databaseDownloadWorkInfos by workManager
                 .getWorkInfosByTagFlow(fr.geotower.data.workers.DownloadNotificationCenter.DATABASE_DOWNLOADS_WORK_TAG)
-                .collectAsState(initial = emptyList())
+                .collectAsStateWithLifecycle(initialValue = emptyList())
             val localBuildWorkInfos by workManager
                 .getWorkInfosForUniqueWorkFlow(fr.geotower.data.workers.LocalDbBuildWorker.UNIQUE_WORK_NAME)
-                .collectAsState(initial = emptyList())
+                .collectAsStateWithLifecycle(initialValue = emptyList())
 
             LaunchedEffect(databaseDownloadWorkInfos, localBuildWorkInfos) {
                 val completedDownloads = databaseDownloadWorkInfos.filter { workInfo ->
@@ -1161,7 +1128,7 @@ class MainActivity : ComponentActivity() {
                 val adaptiveInfo = LocalGeoTowerAdaptiveInfo.current
                 val isNavBarRoute = isBottomNavActive && !isNonRailRoute && (!isMapSubFlow || isTripMapRoute)
                 val useNavigationRail = adaptiveInfo.supportsSplitPane && isNavBarRoute
-                val navBackStack by navController.currentBackStack.collectAsState()
+                val navBackStack by navController.currentBackStack.collectAsStateWithLifecycle()
                 val activeRootNavRoute = when {
                     isTripMapRoute -> if ("trips" in bottomNavTabs) "trips" else "more"
                     isStatsFilterMapRoute || isStatsSubRoute -> if ("stats" in bottomNavTabs) "stats" else "more"
@@ -1379,7 +1346,7 @@ class MainActivity : ComponentActivity() {
                     val uploadWorkInfos by remember(uploadBannerContext) {
                         androidx.work.WorkManager.getInstance(uploadBannerContext)
                             .getWorkInfosByTagFlow(fr.geotower.data.workers.SignalQuestUploadScheduler.GLOBAL_TAG)
-                    }.collectAsState(initial = emptyList())
+                    }.collectAsStateWithLifecycle(initialValue = emptyList())
                     var uploadBannerBottomDp by remember { mutableStateOf(0.dp) }
                     val isUploadBannerRoute = currentRoute != "splash" &&
                         currentRoute != "first_start" &&

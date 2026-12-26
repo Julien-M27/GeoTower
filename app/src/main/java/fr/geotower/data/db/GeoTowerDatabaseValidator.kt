@@ -86,21 +86,6 @@ object GeoTowerDatabaseValidator {
         }
     }
 
-    private enum class SQLiteAffinity {
-        INTEGER,
-        TEXT,
-        REAL,
-        NUMERIC,
-        BLOB
-    }
-
-    private data class TableColumn(
-        val name: String,
-        val type: String,
-        val notNull: Boolean,
-        val primaryKeyPosition: Int
-    )
-
     private val requiredColumns = mapOf(
         "localisation" to setOf(
             "id_anfr",
@@ -508,69 +493,11 @@ object GeoTowerDatabaseValidator {
         }
     }
 
-    private fun runIntegrityCheck(db: SQLiteDatabase): Boolean {
-        val cursor = db.rawQuery("PRAGMA integrity_check", null)
-        return cursor.use {
-            it.moveToFirst() && it.getString(0).equals("ok", ignoreCase = true)
-        }
-    }
-
     private fun readUserVersion(db: SQLiteDatabase): Int {
         val cursor = db.rawQuery("PRAGMA user_version", null)
         return cursor.use {
             if (it.moveToFirst()) it.getInt(0) else -1
         }
-    }
-
-    private fun tableExists(db: SQLiteDatabase, tableName: String): Boolean {
-        val cursor = db.rawQuery(
-            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ? LIMIT 1",
-            arrayOf(tableName)
-        )
-        return cursor.use { it.moveToFirst() }
-    }
-
-    private fun readTableInfo(db: SQLiteDatabase, tableName: String): Map<String, TableColumn> {
-        val cursor = db.rawQuery("PRAGMA table_info(${quoteIdentifier(tableName)})", null)
-        return cursor.use {
-            val nameIndex = it.getColumnIndexOrThrow("name")
-            val typeIndex = it.getColumnIndexOrThrow("type")
-            val notNullIndex = it.getColumnIndexOrThrow("notnull")
-            val primaryKeyIndex = it.getColumnIndexOrThrow("pk")
-            buildMap {
-                while (it.moveToNext()) {
-                    val column = TableColumn(
-                        name = it.getString(nameIndex),
-                        type = it.getString(typeIndex).orEmpty(),
-                        notNull = it.getInt(notNullIndex) != 0,
-                        primaryKeyPosition = it.getInt(primaryKeyIndex)
-                    )
-                    put(column.name, column)
-                }
-            }
-        }
-    }
-
-    private fun tableRowCount(db: SQLiteDatabase, tableName: String): Long {
-        val cursor = db.rawQuery("SELECT COUNT(*) FROM ${quoteIdentifier(tableName)}", null)
-        return cursor.use {
-            if (it.moveToFirst()) it.getLong(0) else 0L
-        }
-    }
-
-    private fun sqliteAffinity(rawType: String): SQLiteAffinity {
-        val type = rawType.uppercase(Locale.US)
-        return when {
-            type.contains("INT") -> SQLiteAffinity.INTEGER
-            type.contains("CHAR") || type.contains("CLOB") || type.contains("TEXT") -> SQLiteAffinity.TEXT
-            type.contains("BLOB") || type.isBlank() -> SQLiteAffinity.BLOB
-            type.contains("REAL") || type.contains("FLOA") || type.contains("DOUB") -> SQLiteAffinity.REAL
-            else -> SQLiteAffinity.NUMERIC
-        }
-    }
-
-    private fun quoteIdentifier(identifier: String): String {
-        return "\"" + identifier.replace("\"", "\"\"") + "\""
     }
 
     private fun migrateLegacyDatabaseIfCurrentMissing(context: Context) {

@@ -79,7 +79,7 @@ class LiveTrackingService : Service() {
 
     private lateinit var fusedLocationClient: FusedLocationProviderClient
     private lateinit var locationCallback: LocationCallback
-    private val serviceScope = CoroutineScope(Dispatchers.IO + Job())
+    private val serviceScope = CoroutineScope(Dispatchers.IO + kotlinx.coroutines.SupervisorJob())
     private lateinit var repository: AnfrRepository
 
     private var serviceStartTime: Long = 0L
@@ -127,7 +127,7 @@ class LiveTrackingService : Service() {
         super.onCreate()
         isRunning = true
         fusedLocationClient = LocationServices.getFusedLocationProviderClient(this)
-        repository = AnfrRepository(
+        repository = (application as? fr.geotower.GeoTowerApp)?.repository ?: AnfrRepository(
             api = fr.geotower.data.api.RetrofitClient.apiService,
             context = applicationContext
         )
@@ -484,8 +484,18 @@ class LiveTrackingService : Service() {
     private fun shouldProcessLocation(location: Location): Boolean {
         val previous = lastProcessedLocation ?: return true
         val elapsedMs = System.currentTimeMillis() - lastProcessedAt
-        return elapsedMs >= MIN_PROCESS_INTERVAL_MS ||
-            previous.distanceTo(location) >= MIN_PROCESS_DISTANCE_METERS
+        val movedMeters = previous.distanceTo(location)
+        if (movedMeters >= MIN_PROCESS_DISTANCE_METERS) {
+            return true
+        }
+        val powerManager = getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
+        val isInteractive = powerManager?.isInteractive ?: true
+        val stationaryIntervalMs = if (isInteractive) {
+            maxOf(MIN_PROCESS_INTERVAL_MS, 30_000L)
+        } else {
+            maxOf(MIN_PROCESS_INTERVAL_MS, 90_000L)
+        }
+        return elapsedMs >= stationaryIntervalMs
     }
 
     private suspend fun findActiveAntennasByRadius(
@@ -945,8 +955,11 @@ class LiveTrackingService : Service() {
             ) {
                 liveSitePhotoCache.entries.iterator().let { iterator ->
                     if (iterator.hasNext()) {
-                        iterator.next()
+                        val evicted = iterator.next().value
                         iterator.remove()
+                        if (evicted != null && evicted !== bitmap && !evicted.isRecycled) {
+                            evicted.recycle()
+                        }
                     }
                 }
             }
@@ -1451,7 +1464,7 @@ class LiveTrackingService : Service() {
     }
 
     private fun isMiles(context: Context): Boolean {
-        val prefs = context.getSharedPreferences("GeoTowerPrefs", Context.MODE_PRIVATE)
+        val prefs = context.getSharedPreferences(PreferenceStores.APP, Context.MODE_PRIVATE)
         return try {
             prefs.getInt("distance_unit", 0) == 1
         } catch (_: Exception) {
@@ -1468,7 +1481,7 @@ class LiveTrackingService : Service() {
 
     private val currentOperator: String
         get() {
-            val prefs = getSharedPreferences("GeoTowerPrefs", Context.MODE_PRIVATE)
+            val prefs = getSharedPreferences(PreferenceStores.APP, Context.MODE_PRIVATE)
             val rawOp = prefs.getString("default_operator", "Aucun") ?: "Aucun"
             return OperatorColors.keyFor(rawOp) ?: "AUCUN"
         }

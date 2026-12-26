@@ -462,7 +462,7 @@ fun MapShareMenu(
     val context = LocalContext.current
     val currentView = LocalView.current
     val sizing = LocalGeoTowerUiStyle.current.sizing
-    val prefs = context.getSharedPreferences("GeoTowerPrefs", Context.MODE_PRIVATE)
+    val prefs = context.getSharedPreferences(fr.geotower.utils.PreferenceStores.APP, Context.MODE_PRIVATE)
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val shareCaptureScope = rememberCoroutineScope()
 

@@ -25,12 +25,22 @@ data class ChangelogMilestone(
  * Catalogue chronologique complet de l'évolution de GeoTower depuis ses débuts.
  */
 object AppChangelogRepository {
-    val milestones: List<ChangelogMilestone> = listOf(
+    val milestones: List<ChangelogMilestone> by lazy {
+        listOf(
+        ChangelogMilestone(
+            versionName = "2.2.10",
+            releaseDate = "2026-12-27",
+            isCurrent = true,
+            badge = MilestoneBadge.CURRENT,
+            summary = "Optimisation majeure de la taille et des performances (images WebP, ProfileInstaller, stabilité Compose), recherche par province/territoire au Canada et boucle infinie du carrousel photo",
+            itemResIds = listOf(
+                R.string.appstrings_release_v2210_size_and_perf,
+                R.string.appstrings_release_v2210_canada_carousel_ui
+            )
+        ),
         ChangelogMilestone(
             versionName = "2.2.9",
             releaseDate = "2026-12-26",
-            isCurrent = true,
-            badge = MilestoneBadge.CURRENT,
             summary = "Boussole AR (filtrage des marqueurs masqués en arrière-plan), rendu OLED/Liquid Glass plus profond et correctifs sur l'écran de diagnostic",
             itemResIds = listOf(R.string.appstrings_release_v229_ar_oled_and_diag)
         ),
@@ -2813,4 +2823,5 @@ object AppChangelogRepository {
             )
         )
     )
+    }
 }

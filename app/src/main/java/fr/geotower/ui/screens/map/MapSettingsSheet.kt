@@ -179,7 +179,7 @@ fun MapFiltersControls(
 ) {
     val sizing = LocalGeoTowerUiStyle.current.sizing
     val context = androidx.compose.ui.platform.LocalContext.current
-    val prefs = context.getSharedPreferences("GeoTowerPrefs", android.content.Context.MODE_PRIVATE)
+    val prefs = context.getSharedPreferences(fr.geotower.utils.PreferenceStores.APP, android.content.Context.MODE_PRIVATE)
     val featureFlags by RemoteFeatureFlags.config
     var hasRadioDatabase by remember(context) { mutableStateOf(false) }
 

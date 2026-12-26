@@ -154,7 +154,7 @@ private fun TermsBlockView(block: TermsBlock) {
 
         is TermsBlock.Paragraph -> Text(
             text = annotatedTerms(block.text),
-            style = sizing.textStyle(MaterialTheme.typography.bodyMedium).copy(lineHeight = 21.sp),
+            style = sizing.textStyle(MaterialTheme.typography.bodyMedium).copy(lineHeight = sizing.text(21.sp)),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier
                 .fillMaxWidth()
@@ -174,7 +174,7 @@ private fun TermsBlockView(block: TermsBlock) {
             )
             Text(
                 text = annotatedTerms(block.text),
-                style = sizing.textStyle(MaterialTheme.typography.bodyMedium).copy(lineHeight = 21.sp),
+                style = sizing.textStyle(MaterialTheme.typography.bodyMedium).copy(lineHeight = sizing.text(21.sp)),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f)
             )
@@ -194,7 +194,7 @@ private fun TermsBlockView(block: TermsBlock) {
             )
             Text(
                 text = annotatedTerms(block.text),
-                style = sizing.textStyle(MaterialTheme.typography.bodyMedium).copy(lineHeight = 21.sp),
+                style = sizing.textStyle(MaterialTheme.typography.bodyMedium).copy(lineHeight = sizing.text(21.sp)),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f)
             )
@@ -221,7 +221,7 @@ private fun TermsBlockView(block: TermsBlock) {
             Spacer(modifier = Modifier.width(sizing.spacing(10.dp)))
             Text(
                 text = annotatedTerms(block.text),
-                style = sizing.textStyle(MaterialTheme.typography.bodySmall).copy(lineHeight = 19.sp),
+                style = sizing.textStyle(MaterialTheme.typography.bodySmall).copy(lineHeight = sizing.text(19.sp)),
                 color = MaterialTheme.colorScheme.onSecondaryContainer,
                 modifier = Modifier.weight(1f)
             )

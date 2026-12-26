@@ -1159,7 +1159,7 @@ private suspend fun loadProfileSite(
     repository: AnfrRepository,
     antennaId: String
 ): ProfileSiteData {
-    val prefs = context.getSharedPreferences("GeoTowerPrefs", Context.MODE_PRIVATE)
+    val prefs = context.getSharedPreferences(fr.geotower.utils.PreferenceStores.APP, Context.MODE_PRIVATE)
     val savedLat = prefs.getFloat("clicked_lat", 0f).toDouble()
     val savedLon = prefs.getFloat("clicked_lon", 0f).toDouble()
     val antennas = repository.getAntennasByExactId(antennaId)
@@ -1298,7 +1298,7 @@ private fun savePendingElevationProfilePoint(
         toLatitude = site.latitude,
         toLongitude = site.longitude
     )
-    context.getSharedPreferences("GeoTowerPrefs", Context.MODE_PRIVATE)
+    context.getSharedPreferences(fr.geotower.utils.PreferenceStores.APP, Context.MODE_PRIVATE)
         .edit()
         .putString(PENDING_PROFILE_ANTENNA_ID, point.antennaId)
         .putDouble(PENDING_PROFILE_FROM_LAT, point.fromLatitude)
@@ -1310,7 +1310,7 @@ private fun savePendingElevationProfilePoint(
 }
 
 private fun loadPendingElevationProfilePoint(context: Context, antennaId: String): PendingElevationProfilePoint? {
-    val prefs = context.getSharedPreferences("GeoTowerPrefs", Context.MODE_PRIVATE)
+    val prefs = context.getSharedPreferences(fr.geotower.utils.PreferenceStores.APP, Context.MODE_PRIVATE)
     if (prefs.getString(PENDING_PROFILE_ANTENNA_ID, null) != antennaId) return null
     if (
         !prefs.contains(PENDING_PROFILE_FROM_LAT) ||
@@ -1329,7 +1329,7 @@ private fun loadPendingElevationProfilePoint(context: Context, antennaId: String
 }
 
 private fun clearPendingElevationProfilePoint(context: Context, antennaId: String) {
-    val prefs = context.getSharedPreferences("GeoTowerPrefs", Context.MODE_PRIVATE)
+    val prefs = context.getSharedPreferences(fr.geotower.utils.PreferenceStores.APP, Context.MODE_PRIVATE)
     if (prefs.getString(PENDING_PROFILE_ANTENNA_ID, null) != antennaId) return
 
     prefs.edit()
@@ -1367,14 +1367,14 @@ private fun saveElevationProfile(
         .put("obstaclesIncluded", profile.obstaclesIncluded)
         .put("points", points)
 
-    context.getSharedPreferences("GeoTowerPrefs", Context.MODE_PRIVATE)
+    context.getSharedPreferences(fr.geotower.utils.PreferenceStores.APP, Context.MODE_PRIVATE)
         .edit()
         .putString(savedElevationProfileKey(antennaId), json.toString())
         .apply()
 }
 
 private fun loadSavedElevationProfile(context: Context, antennaId: String): SavedElevationProfile? {
-    val raw = context.getSharedPreferences("GeoTowerPrefs", Context.MODE_PRIVATE)
+    val raw = context.getSharedPreferences(fr.geotower.utils.PreferenceStores.APP, Context.MODE_PRIVATE)
         .getString(savedElevationProfileKey(antennaId), null)
         ?: return null
 

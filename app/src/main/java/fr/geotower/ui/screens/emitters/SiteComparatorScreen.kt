@@ -1,4 +1,5 @@
 package fr.geotower.ui.screens.emitters
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -121,11 +122,11 @@ fun SiteComparatorScreen(
     val savedStateHandle = navController.currentBackStackEntry?.savedStateHandle
     val pickedSiteId by (savedStateHandle
         ?.getStateFlow<String?>("comparator_picked_site_id", null)
-        ?.collectAsState()
+        ?.collectAsStateWithLifecycle()
         ?: remember { mutableStateOf(null) })
     val pickedSlot by (savedStateHandle
         ?.getStateFlow<String?>("comparator_picked_slot", null)
-        ?.collectAsState()
+        ?.collectAsStateWithLifecycle()
         ?: remember { mutableStateOf(null) })
     LaunchedEffect(pickedSiteId, pickedSlot) {
         val id = pickedSiteId?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
@@ -410,15 +411,16 @@ private fun SiteSlotCard(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
+    val sizing = LocalGeoTowerUiStyle.current.sizing
     val operatorColor = summary?.operatorName?.let { name ->
         OperatorColors.keyFor(name)?.let { Color(OperatorColors.colorArgbForKey(it)) }
     } ?: accentColor
 
     Card(
         modifier = modifier
-            .height(122.dp)
+            .height(sizing.component(122.dp))
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(sizing.component(16.dp)),
         border = BorderStroke(1.5.dp, operatorColor.copy(alpha = 0.65f)),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
@@ -427,7 +429,7 @@ private fun SiteSlotCard(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(12.dp)
+                .padding(sizing.spacing(12.dp))
         ) {
             if (isLoading) {
                 CircularProgressIndicator(
@@ -457,7 +459,7 @@ private fun SiteSlotCard(
                     }
                     Text(
                         text = stringResource(R.string.site_comparator_pick_site, slotLabel),
-                        style = MaterialTheme.typography.labelLarge,
+                        style = sizing.textStyle(MaterialTheme.typography.labelLarge),
                         fontWeight = FontWeight.SemiBold,
                         textAlign = TextAlign.Center
                     )
@@ -469,17 +471,17 @@ private fun SiteSlotCard(
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(sizing.spacing(8.dp))
                     ) {
                         ComparatorOperatorLogo(
                             operatorName = summary.operatorName,
                             fallbackLabel = slotLabel,
                             fallbackColor = operatorColor,
-                            modifier = Modifier.size(26.dp)
+                            modifier = Modifier.size(sizing.component(26.dp))
                         )
                         Text(
                             text = summary.operatorName,
-                            style = MaterialTheme.typography.titleSmall,
+                            style = sizing.textStyle(MaterialTheme.typography.titleSmall),
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -487,14 +489,14 @@ private fun SiteSlotCard(
                         )
                         Text(
                             text = slotLabel,
-                            style = MaterialTheme.typography.labelSmall,
+                            style = sizing.textStyle(MaterialTheme.typography.labelSmall),
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     Text(
                         text = formatComparatorSiteIdLabel(summary.idAnfr),
-                        style = MaterialTheme.typography.labelMedium,
+                        style = sizing.textStyle(MaterialTheme.typography.labelMedium),
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -502,7 +504,7 @@ private fun SiteSlotCard(
                         text = summary.address.ifBlank {
                             String.format(Locale.US, "%.4f, %.4f", summary.latitude, summary.longitude)
                         },
-                        style = MaterialTheme.typography.bodySmall,
+                        style = sizing.textStyle(MaterialTheme.typography.bodySmall),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
@@ -520,18 +522,19 @@ private fun ComparatorOperatorLogo(
     fallbackColor: Color,
     modifier: Modifier = Modifier
 ) {
+    val sizing = LocalGeoTowerUiStyle.current.sizing
     val logoRes = OperatorLogos.drawableRes(operatorName)
     if (logoRes != null) {
         Image(
             painter = painterResource(id = logoRes),
             contentDescription = operatorName,
             contentScale = ContentScale.Fit,
-            modifier = modifier.clip(RoundedCornerShape(6.dp))
+            modifier = modifier.clip(RoundedCornerShape(sizing.component(6.dp)))
         )
     } else {
         Box(
             modifier = modifier
-                .clip(RoundedCornerShape(6.dp))
+                .clip(RoundedCornerShape(sizing.component(6.dp)))
                 .background(fallbackColor.copy(alpha = 0.18f)),
             contentAlignment = Alignment.Center
         ) {
@@ -540,14 +543,14 @@ private fun ComparatorOperatorLogo(
                     text = fallbackLabel,
                     color = fallbackColor,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 12.sp
+                    fontSize = sizing.text(12.sp)
                 )
             } else {
                 Icon(
                     imageVector = Icons.Default.CellTower,
                     contentDescription = null,
                     tint = fallbackColor,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(sizing.component(18.dp))
                 )
             }
         }
@@ -556,9 +559,10 @@ private fun ComparatorOperatorLogo(
 
 @Composable
 private fun EmptyComparatorPrompt(onPickSiteA: () -> Unit) {
+    val sizing = LocalGeoTowerUiStyle.current.sizing
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(sizing.component(16.dp)),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
         )
@@ -566,31 +570,31 @@ private fun EmptyComparatorPrompt(onPickSiteA: () -> Unit) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(24.dp),
+                .padding(sizing.spacing(24.dp)),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(sizing.spacing(12.dp))
         ) {
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.CompareArrows,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(44.dp)
+                modifier = Modifier.size(sizing.component(44.dp))
             )
             Text(
                 text = stringResource(R.string.site_comparator_empty_title),
-                style = MaterialTheme.typography.titleMedium,
+                style = sizing.textStyle(MaterialTheme.typography.titleMedium),
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center
             )
             Text(
                 text = stringResource(R.string.site_comparator_empty_desc),
-                style = MaterialTheme.typography.bodyMedium,
+                style = sizing.textStyle(MaterialTheme.typography.bodyMedium),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
             )
             Button(
                 onClick = onPickSiteA,
-                shape = RoundedCornerShape(12.dp)
+                shape = RoundedCornerShape(sizing.component(12.dp))
             ) {
                 Text(stringResource(R.string.site_comparator_pick_site, "A"))
             }
@@ -603,9 +607,10 @@ private fun SingleSitePrompt(
     missingSlot: String,
     onPickMissing: () -> Unit
 ) {
+    val sizing = LocalGeoTowerUiStyle.current.sizing
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(sizing.component(16.dp)),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
         )
@@ -613,27 +618,27 @@ private fun SingleSitePrompt(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(sizing.spacing(16.dp)),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = stringResource(R.string.site_comparator_pick_second_title, missingSlot),
-                    style = MaterialTheme.typography.titleSmall,
+                    style = sizing.textStyle(MaterialTheme.typography.titleSmall),
                     fontWeight = FontWeight.Bold
                 )
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(sizing.spacing(4.dp)))
                 Text(
                     text = stringResource(R.string.site_comparator_pick_second_desc),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = sizing.textStyle(MaterialTheme.typography.bodySmall),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(sizing.spacing(12.dp)))
             Button(
                 onClick = onPickMissing,
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(sizing.component(10.dp)),
                 colors = ButtonDefaults.buttonColors()
             ) {
                 Text(stringResource(R.string.site_comparator_choose))
@@ -647,6 +652,7 @@ private fun DistanceAndBearingCard(
     siteA: ComparableSiteSummary,
     siteB: ComparableSiteSummary
 ) {
+    val sizing = LocalGeoTowerUiStyle.current.sizing
     val distanceMeters = computeDistanceMeters(
         siteA.latitude, siteA.longitude,
         siteB.latitude, siteB.longitude
@@ -664,26 +670,26 @@ private fun DistanceAndBearingCard(
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     text = formatComparatorDistance(distanceMeters),
-                    style = MaterialTheme.typography.titleLarge,
+                    style = sizing.textStyle(MaterialTheme.typography.titleLarge),
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary
                 )
                 Text(
                     text = stringResource(R.string.site_comparator_distance_label),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = sizing.textStyle(MaterialTheme.typography.bodySmall),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     text = "${bearing}°",
-                    style = MaterialTheme.typography.titleLarge,
+                    style = sizing.textStyle(MaterialTheme.typography.titleLarge),
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.secondary
                 )
                 Text(
                     text = stringResource(R.string.site_comparator_bearing_label),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = sizing.textStyle(MaterialTheme.typography.bodySmall),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -742,6 +748,7 @@ private fun TechnologiesAndBandsCard(
     siteA: ComparableSiteSummary,
     siteB: ComparableSiteSummary
 ) {
+    val sizing = LocalGeoTowerUiStyle.current.sizing
     val detailOrder = AppConfig.resolveOrderForScreen(ScreenPageTarget.SITE_DETAIL)
     val bandComparison = remember(siteA.bandLabels, siteB.bandLabels, detailOrder) {
         compareSiteBands(siteA.bandLabels, siteB.bandLabels, detailOrder)
@@ -754,38 +761,38 @@ private fun TechnologiesAndBandsCard(
             valueB = siteB.technologies.joinToString(" • ").ifBlank { "—" }
         )
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(sizing.spacing(12.dp)))
 
         if (bandComparison.common.isNotEmpty()) {
             Text(
                 text = stringResource(R.string.site_comparator_bands_common),
-                style = MaterialTheme.typography.labelMedium,
+                style = sizing.textStyle(MaterialTheme.typography.labelMedium),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontWeight = FontWeight.SemiBold
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(sizing.spacing(6.dp)))
             FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(sizing.spacing(6.dp)),
+                verticalArrangement = Arrangement.spacedBy(sizing.spacing(6.dp))
             ) {
                 bandComparison.common.forEach { band ->
                     BandChip(text = band, containerColor = MaterialTheme.colorScheme.surfaceVariant)
                 }
             }
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(sizing.spacing(10.dp)))
         }
 
         if (bandComparison.onlyA.isNotEmpty()) {
             Text(
                 text = stringResource(R.string.site_comparator_bands_only, "A"),
-                style = MaterialTheme.typography.labelMedium,
+                style = sizing.textStyle(MaterialTheme.typography.labelMedium),
                 color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.SemiBold
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(sizing.spacing(6.dp)))
             FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(sizing.spacing(6.dp)),
+                verticalArrangement = Arrangement.spacedBy(sizing.spacing(6.dp))
             ) {
                 bandComparison.onlyA.forEach { band ->
                     BandChip(
@@ -795,20 +802,20 @@ private fun TechnologiesAndBandsCard(
                     )
                 }
             }
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(sizing.spacing(10.dp)))
         }
 
         if (bandComparison.onlyB.isNotEmpty()) {
             Text(
                 text = stringResource(R.string.site_comparator_bands_only, "B"),
-                style = MaterialTheme.typography.labelMedium,
+                style = sizing.textStyle(MaterialTheme.typography.labelMedium),
                 color = MaterialTheme.colorScheme.secondary,
                 fontWeight = FontWeight.SemiBold
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(sizing.spacing(6.dp)))
             FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(sizing.spacing(6.dp)),
+                verticalArrangement = Arrangement.spacedBy(sizing.spacing(6.dp))
             ) {
                 bandComparison.onlyB.forEach { band ->
                     BandChip(
@@ -903,9 +910,10 @@ private fun ComparisonSectionCard(
     title: String,
     content: @Composable () -> Unit
 ) {
+    val sizing = LocalGeoTowerUiStyle.current.sizing
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(sizing.component(16.dp)),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
         )
@@ -913,15 +921,15 @@ private fun ComparisonSectionCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp)
+                .padding(sizing.spacing(14.dp))
         ) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleSmall,
+                style = sizing.textStyle(MaterialTheme.typography.titleSmall),
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
             )
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(sizing.spacing(10.dp)))
             content()
         }
     }
@@ -935,28 +943,29 @@ private fun ComparisonRow(
     highlightA: Boolean = false,
     highlightB: Boolean = false
 ) {
+    val sizing = LocalGeoTowerUiStyle.current.sizing
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelMedium,
+            style = sizing.textStyle(MaterialTheme.typography.labelMedium),
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(sizing.spacing(4.dp)))
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(sizing.spacing(12.dp))
         ) {
             Text(
                 text = valueA,
                 modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.bodyMedium,
+                style = sizing.textStyle(MaterialTheme.typography.bodyMedium),
                 fontWeight = if (highlightA) FontWeight.Bold else FontWeight.Medium,
                 color = if (highlightA) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
             )
             Text(
                 text = valueB,
                 modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.bodyMedium,
+                style = sizing.textStyle(MaterialTheme.typography.bodyMedium),
                 fontWeight = if (highlightB) FontWeight.Bold else FontWeight.Medium,
                 color = if (highlightB) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.End
@@ -971,16 +980,17 @@ private fun BandChip(
     containerColor: Color,
     contentColor: Color = MaterialTheme.colorScheme.onSurface
 ) {
+    val sizing = LocalGeoTowerUiStyle.current.sizing
     Surface(
         color = containerColor,
         contentColor = contentColor,
-        shape = RoundedCornerShape(8.dp)
+        shape = RoundedCornerShape(sizing.component(8.dp))
     ) {
         Text(
             text = text,
-            style = MaterialTheme.typography.labelMedium,
+            style = sizing.textStyle(MaterialTheme.typography.labelMedium),
             fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+            modifier = Modifier.padding(horizontal = sizing.spacing(8.dp), vertical = sizing.spacing(4.dp))
         )
     }
 }
@@ -996,6 +1006,7 @@ private fun SitePickerBottomSheet(
     onSelectSite: (LocalisationEntity) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sizing = LocalGeoTowerUiStyle.current.sizing
     val scope = rememberCoroutineScope()
 
     var query by rememberSaveable { mutableStateOf("") }
@@ -1057,7 +1068,7 @@ private fun SitePickerBottomSheet(
         ) {
             Text(
                 text = stringResource(R.string.site_comparator_picker_title),
-                style = MaterialTheme.typography.titleMedium,
+                style = sizing.textStyle(MaterialTheme.typography.titleMedium),
                 fontWeight = FontWeight.Bold
             )
             Spacer(modifier = Modifier.height(10.dp))
@@ -1098,7 +1109,7 @@ private fun SitePickerBottomSheet(
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
                         text = stringResource(R.string.site_comparator_no_results),
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = sizing.textStyle(MaterialTheme.typography.bodyMedium),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center
                     )
@@ -1161,39 +1172,39 @@ private fun SitePickerBottomSheet(
                                     ) {
                                         Text(
                                             text = item.operateur ?: "?",
-                                            style = MaterialTheme.typography.titleSmall,
+                                            style = sizing.textStyle(MaterialTheme.typography.titleSmall),
                                             fontWeight = FontWeight.Bold,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.weight(1f)
                                         )
                                         if (distanceText != null) {
-                                            Spacer(Modifier.width(8.dp))
+                                            Spacer(Modifier.width(sizing.spacing(8.dp)))
                                             Surface(
                                                 color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
-                                                shape = RoundedCornerShape(8.dp)
+                                                shape = RoundedCornerShape(sizing.component(8.dp))
                                             ) {
                                                 Text(
                                                     text = distanceText,
-                                                    style = MaterialTheme.typography.labelSmall,
+                                                    style = sizing.textStyle(MaterialTheme.typography.labelSmall),
                                                     fontWeight = FontWeight.Bold,
                                                     color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                                                    modifier = Modifier.padding(horizontal = sizing.spacing(7.dp), vertical = sizing.spacing(3.dp))
                                                 )
                                             }
                                         }
                                     }
                                     Text(
                                         text = formatComparatorSiteIdLabel(item.idAnfr),
-                                        style = MaterialTheme.typography.labelMedium,
+                                        style = sizing.textStyle(MaterialTheme.typography.labelMedium),
                                         fontWeight = FontWeight.SemiBold,
                                         color = MaterialTheme.colorScheme.primary
                                     )
                                     if (orderedBands.isNotEmpty()) {
                                         @OptIn(ExperimentalLayoutApi::class)
                                         FlowRow(
-                                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                                            horizontalArrangement = Arrangement.spacedBy(sizing.spacing(5.dp)),
+                                            verticalArrangement = Arrangement.spacedBy(sizing.spacing(5.dp))
                                         ) {
                                             orderedBands.forEach { band ->
                                                 val is5G = band.startsWith("5G")
@@ -1203,18 +1214,18 @@ private fun SitePickerBottomSheet(
                                                     } else {
                                                         MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)
                                                     },
-                                                    shape = RoundedCornerShape(6.dp)
+                                                    shape = RoundedCornerShape(sizing.component(6.dp))
                                                 ) {
                                                     Text(
                                                         text = band,
-                                                        style = MaterialTheme.typography.labelSmall,
+                                                        style = sizing.textStyle(MaterialTheme.typography.labelSmall),
                                                         fontWeight = if (is5G) FontWeight.Bold else FontWeight.Medium,
                                                         color = if (is5G) {
                                                             MaterialTheme.colorScheme.primary
                                                         } else {
                                                             MaterialTheme.colorScheme.onSurfaceVariant
                                                         },
-                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                        modifier = Modifier.padding(horizontal = sizing.spacing(6.dp), vertical = sizing.spacing(2.dp))
                                                     )
                                                 }
                                             }
@@ -1222,7 +1233,7 @@ private fun SitePickerBottomSheet(
                                     } else {
                                         Text(
                                             text = String.format(Locale.US, "%.4f, %.4f", item.latitude, item.longitude),
-                                            style = MaterialTheme.typography.bodySmall,
+                                            style = sizing.textStyle(MaterialTheme.typography.bodySmall),
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }

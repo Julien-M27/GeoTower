@@ -57,7 +57,7 @@ class RadioRepository(private val context: Context) {
 
         try {
             val bounds = queryBounds(latNorth, lonEast, latSouth, lonWest)
-            openDatabase().use { db ->
+            withReadableDatabase { db ->
                 if (zoom < RAW_MARKER_MIN_ZOOM) {
                     bounds.longitudeRanges
                         .flatMap { range -> queryClusters(db, zoom, bounds, range, serviceMask, categoryMask) }
@@ -98,7 +98,7 @@ class RadioRepository(private val context: Context) {
         }
 
         try {
-            openDatabase().use { db ->
+            withReadableDatabase { db ->
                 val placeholders = candidates.joinToString(",") { "?" }
                 val cursor = db.rawQuery(
                     """
@@ -155,7 +155,7 @@ class RadioRepository(private val context: Context) {
         }
 
         try {
-            openDatabase().use { db ->
+            withReadableDatabase { db ->
                 val stationPlaceholders = stationCandidates.joinToString(",") { "?" }
                 val supportPlaceholders = supportCandidates.joinToString(",") { "?" }
                 val cursor = db.rawQuery(
@@ -210,7 +210,7 @@ class RadioRepository(private val context: Context) {
         }
 
         try {
-            openDatabase().use { db ->
+            withReadableDatabase { db ->
                 val hasDigits = trimmed.any { it.isDigit() }
                 val candidates = if (hasDigits) supportIdCandidates(trimmed) else emptyList()
                 val likeQuery = "%$trimmed%"
@@ -290,7 +290,7 @@ class RadioRepository(private val context: Context) {
         }
 
         try {
-            openDatabase().use { db ->
+            withReadableDatabase { db ->
                 val candidates = supportIdCandidates(trimmed)
                 val placeholders = candidates.joinToString(",") { "?" }
                 val likeArg = "%$trimmed%"
@@ -780,8 +780,10 @@ class RadioRepository(private val context: Context) {
         }
     }
 
-    private fun openDatabase(): SQLiteDatabase {
-        return SQLiteDatabase.openDatabase(databaseFile().absolutePath, null, SQLiteDatabase.OPEN_READONLY)
+    private fun <T> withReadableDatabase(block: (SQLiteDatabase) -> T): T {
+        val file = databaseFile()
+        val db = getOrOpenCachedDatabase(file)
+        return block(db)
     }
 
     private fun databaseFile(): File {
@@ -789,6 +791,45 @@ class RadioRepository(private val context: Context) {
     }
 
     private companion object {
+        private val dbLock = Any()
+        private var cachedDb: SQLiteDatabase? = null
+        private var cachedPath: String? = null
+        private var cachedSignature: Long = -1L
+
+        private fun getOrOpenCachedDatabase(file: File): SQLiteDatabase {
+            val signature = file.lastModified() xor (file.length() shl 1)
+            val path = file.absolutePath
+            synchronized(dbLock) {
+                val existing = cachedDb
+                if (existing != null && existing.isOpen && cachedPath == path && cachedSignature == signature) {
+                    return existing
+                }
+                runCatching { existing?.close() }
+                ensureSupIdIndex(path)
+                val finalSignature = file.lastModified() xor (file.length() shl 1)
+                val opened = SQLiteDatabase.openDatabase(path, null, SQLiteDatabase.OPEN_READONLY)
+                cachedDb = opened
+                cachedPath = path
+                cachedSignature = finalSignature
+                return opened
+            }
+        }
+
+        private fun ensureSupIdIndex(path: String) {
+            runCatching {
+                val hasIndex = SQLiteDatabase.openDatabase(path, null, SQLiteDatabase.OPEN_READONLY).use { ro ->
+                    ro.rawQuery(
+                        "SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = 'idx_non_mobile_site_sup_id' LIMIT 1",
+                        null
+                    ).use { it.moveToFirst() }
+                }
+                if (!hasIndex) {
+                    SQLiteDatabase.openDatabase(path, null, SQLiteDatabase.OPEN_READWRITE).use { rw ->
+                        rw.execSQL("CREATE INDEX IF NOT EXISTS idx_non_mobile_site_sup_id ON non_mobile_site(sup_id)")
+                    }
+                }
+            }
+        }
         const val TAG = "GeoTowerRadioDb"
         const val RAW_MARKER_MIN_ZOOM = 13.0
         const val MAX_RAW_MARKERS = 4500

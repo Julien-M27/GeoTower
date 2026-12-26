@@ -1,4 +1,5 @@
 package fr.geotower.ui.screens.map
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 import android.widget.Toast
 import androidx.compose.foundation.clickable
@@ -71,7 +72,7 @@ fun TripFollowBar(
     val uiStyle = LocalGeoTowerUiStyle.current
     val sizing = uiStyle.sizing
     val context = LocalContext.current
-    val isCarActive by CarSessionStatus.isActive.collectAsState()
+    val isCarActive by CarSessionStatus.isActive.collectAsStateWithLifecycle()
     val nextIndex = status?.nextStepIndex
     val nextStep = nextIndex?.let { plan.steps.getOrNull(it) }
     val unvisitedCount = plan.steps.count { it.visitedAtMillis == null }

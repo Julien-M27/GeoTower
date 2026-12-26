@@ -310,6 +310,15 @@ fun SharedMiniMapCard(
                 modifier = Modifier.fillMaxSize()
             )
         } else {
+        val lastAppliedColorFilter = remember { arrayOfNulls<Boolean>(1) }
+        val lastMarkerIconKey = remember { arrayOfNulls<String>(1) }
+        DisposableEffect(Unit) {
+            onDispose {
+                mapRef?.onPause()
+                mapRef?.onDetach()
+                mapRef = null
+            }
+        }
         AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
@@ -492,7 +501,12 @@ fun SharedMiniMapCard(
                     }
                 }
 
-                map.overlayManager.tilesOverlay.setColorFilter(if (shouldInvertColors) MapUtils.getInvertFilter() else null)
+                var needsInvalidate = false
+                if (lastAppliedColorFilter[0] != shouldInvertColors) {
+                    map.overlayManager.tilesOverlay.setColorFilter(if (shouldInvertColors) MapUtils.getInvertFilter() else null)
+                    lastAppliedColorFilter[0] = shouldInvertColors
+                    needsInvalidate = true
+                }
                 map.updateMiniMapConeOverlay(coneOverlay, safePrimaryColor)
 
                 // ✅ CORRECTION ICI : On cherche notre marqueur spécifique (MiniMapAntennaMarker)
@@ -513,6 +527,22 @@ fun SharedMiniMapCard(
                 val marker = map.overlays.filterIsInstance<MiniMapAntennaMarker>().firstOrNull()
 
                 if (marker != null) {
+                    val scale = ((currentZoom - 11.0) / 6.5).coerceIn(0.5, 1.0).toFloat()
+                    val quantizedScale = (scale * 20f).toInt()
+                    val markerIconSignature = buildString {
+                        append(mappedAntennas.size).append('|')
+                        append(mappedAntennas.hashCode()).append('|')
+                        append(focusOperator).append('|')
+                        append(inactiveOperatorKeys.hashCode()).append('|')
+                        append(radioMarkers.size).append('|')
+                        append(radioMarkers.hashCode()).append('|')
+                        append(satelliteMarkerContrast).append('|')
+                        append(sitesHs.size).append('|')
+                        append(sitesHs.hashCode()).append('|')
+                        append(AppConfig.defaultOperator.value).append('|')
+                        append(quantizedScale)
+                    }
+
                     marker.siteAntennas = mappedAntennas
                     marker.focusOperator = focusOperator
                     marker.inactiveOperatorKeys = inactiveOperatorKeys
@@ -521,93 +551,99 @@ fun SharedMiniMapCard(
                     marker.showAzimuthCones = effectiveShowAzimuthCones
                     marker.satelliteContrast = satelliteMarkerContrast
 
-                    val markerAntennas = if (!focusOperator.isNullOrBlank()) {
-                        val focusKey = OperatorColors.keyFor(focusOperator)
-                        val matching = mappedAntennas.filter { OperatorColors.keyFor(it.operateur) == focusKey }
-                        if (matching.isNotEmpty()) {
-                            matching
-                        } else if (focusKey != null) {
-                            listOf(
-                                LocalisationEntity(
-                                    idAnfr = "",
-                                    operateur = focusOperator,
-                                    latitude = centerLat,
-                                    longitude = centerLon,
-                                    azimuts = null,
-                                    codeInsee = null,
-                                    azimutsFh = null
+                    if (lastMarkerIconKey[0] != markerIconSignature) {
+                        lastMarkerIconKey[0] = markerIconSignature
+                        needsInvalidate = true
+
+                        val markerAntennas = if (!focusOperator.isNullOrBlank()) {
+                            val focusKey = OperatorColors.keyFor(focusOperator)
+                            val matching = mappedAntennas.filter { OperatorColors.keyFor(it.operateur) == focusKey }
+                            if (matching.isNotEmpty()) {
+                                matching
+                            } else if (focusKey != null) {
+                                listOf(
+                                    LocalisationEntity(
+                                        idAnfr = "",
+                                        operateur = focusOperator,
+                                        latitude = centerLat,
+                                        longitude = centerLon,
+                                        azimuts = null,
+                                        codeInsee = null,
+                                        azimutsFh = null
+                                    )
                                 )
-                            )
+                            } else {
+                                mappedAntennas
+                            }
                         } else {
                             mappedAntennas
                         }
-                    } else {
-                        mappedAntennas
-                    }
 
-                    val hasOperatorMarkerColors = markerAntennas.any { antenna ->
-                        OperatorColors.keysFor(antenna.operateur).isNotEmpty()
-                    }
-                    val radioServiceMask = radioMarkers.fold(0) { acc, radioMarker -> acc or radioMarker.serviceMask }
-                    val radioSystemMask = radioMarkers.fold(0) { acc, radioMarker -> acc or radioMarker.systemMask }
+                        val hasOperatorMarkerColors = markerAntennas.any { antenna ->
+                            OperatorColors.keysFor(antenna.operateur).isNotEmpty()
+                        }
+                        val radioServiceMask = radioMarkers.fold(0) { acc, radioMarker -> acc or radioMarker.serviceMask }
+                        val radioSystemMask = radioMarkers.fold(0) { acc, radioMarker -> acc or radioMarker.systemMask }
 
-                    // 1. On génère l'icône de base
-                    val baseIcon = if (!hasOperatorMarkerColors && radioMarkers.isNotEmpty()) {
-                        MapUtils.createRadioMarkerIcon(
-                            context = context,
-                            serviceMask = radioServiceMask,
-                            systemMask = radioSystemMask,
-                            count = 1
-                        )
-                    } else {
-                        MapUtils.createAdaptiveMarker(
-                            context,
-                            markerAntennas,
-                            false,
-                            focusOperator ?: AppConfig.defaultOperator.value,
-                            inactiveOperatorKeys,
-                            satelliteMarkerContrast
-                        )
-                    }
+                        // 1. On génère l'icône de base
+                        val baseIcon = if (!hasOperatorMarkerColors && radioMarkers.isNotEmpty()) {
+                            MapUtils.createRadioMarkerIcon(
+                                context = context,
+                                serviceMask = radioServiceMask,
+                                systemMask = radioSystemMask,
+                                count = 1
+                            )
+                        } else {
+                            MapUtils.createAdaptiveMarker(
+                                context,
+                                markerAntennas,
+                                false,
+                                focusOperator ?: AppConfig.defaultOperator.value,
+                                inactiveOperatorKeys,
+                                satelliteMarkerContrast
+                            )
+                        }
 
-                    // 🚨 LE MÊME CODE QUE MAPSCREEN : LOGIQUE DE FUSION SITES HS
-                    val hsOperatorMap = buildMiniMapHsOperatorMap(sitesHs)
-                    val isHs = markerAntennas.any { antenna ->
-                        hasMiniMapHsOperator(antenna, hsOperatorMap)
-                    }
+                        // 🚨 LE MÊME CODE QUE MAPSCREEN : LOGIQUE DE FUSION SITES HS
+                        val hsOperatorMap = buildMiniMapHsOperatorMap(sitesHs)
+                        val isHs = markerAntennas.any { antenna ->
+                            hasMiniMapHsOperator(antenna, hsOperatorMap)
+                        }
 
-                    val finalIcon = if (isHs) {
-                        val badgeIcon = createHsBadge(context)
-                        val combinedBitmap = android.graphics.Bitmap.createBitmap(
-                            baseIcon.intrinsicWidth, baseIcon.intrinsicHeight, android.graphics.Bitmap.Config.ARGB_8888
-                        )
-                        val canvas = android.graphics.Canvas(combinedBitmap)
-                        baseIcon.setBounds(0, 0, canvas.width, canvas.height)
-                        baseIcon.draw(canvas)
-                        val offsetX = (canvas.width - badgeIcon.intrinsicWidth) / 2
-                        val offsetY = (canvas.height - badgeIcon.intrinsicHeight) / 2
-                        badgeIcon.setBounds(offsetX, offsetY, offsetX + badgeIcon.intrinsicWidth, offsetY + badgeIcon.intrinsicHeight)
-                        badgeIcon.draw(canvas)
-                        android.graphics.drawable.BitmapDrawable(context.resources, combinedBitmap)
-                    } else {
-                        baseIcon
-                    }
+                        val finalIcon = if (isHs) {
+                            val badgeIcon = createHsBadge(context)
+                            val combinedBitmap = android.graphics.Bitmap.createBitmap(
+                                baseIcon.intrinsicWidth, baseIcon.intrinsicHeight, android.graphics.Bitmap.Config.ARGB_8888
+                            )
+                            val canvas = android.graphics.Canvas(combinedBitmap)
+                            baseIcon.setBounds(0, 0, canvas.width, canvas.height)
+                            baseIcon.draw(canvas)
+                            val offsetX = (canvas.width - badgeIcon.intrinsicWidth) / 2
+                            val offsetY = (canvas.height - badgeIcon.intrinsicHeight) / 2
+                            badgeIcon.setBounds(offsetX, offsetY, offsetX + badgeIcon.intrinsicWidth, offsetY + badgeIcon.intrinsicHeight)
+                            badgeIcon.draw(canvas)
+                            android.graphics.drawable.BitmapDrawable(context.resources, combinedBitmap)
+                        } else {
+                            baseIcon
+                        }
 
-                    // On applique le scale sur l'icône finale
-                    val scale = ((currentZoom - 11.0) / 6.5).coerceIn(0.5, 1.0).toFloat()
-                    if (scale < 1f) {
-                        val originalBitmap = finalIcon.bitmap
-                        val scaledWidth = (originalBitmap.width * scale).toInt()
-                        val scaledHeight = (originalBitmap.height * scale).toInt()
-                        if (scaledWidth > 0 && scaledHeight > 0) {
-                            val scaledBitmap = android.graphics.Bitmap.createScaledBitmap(originalBitmap, scaledWidth, scaledHeight, true)
-                            marker.icon = android.graphics.drawable.BitmapDrawable(context.resources, scaledBitmap)
-                        } else { marker.icon = finalIcon }
-                    } else {
-                        marker.icon = finalIcon
+                        // On applique le scale sur l'icône finale
+                        if (scale < 1f) {
+                            val originalBitmap = finalIcon.bitmap
+                            val scaledWidth = (originalBitmap.width * scale).toInt()
+                            val scaledHeight = (originalBitmap.height * scale).toInt()
+                            if (scaledWidth > 0 && scaledHeight > 0) {
+                                val scaledBitmap = android.graphics.Bitmap.createScaledBitmap(originalBitmap, scaledWidth, scaledHeight, true)
+                                marker.icon = android.graphics.drawable.BitmapDrawable(context.resources, scaledBitmap)
+                            } else { marker.icon = finalIcon }
+                        } else {
+                            marker.icon = finalIcon
+                        }
                     }
                 }
-                map.invalidate()
+                if (needsInvalidate || coneOverlay != null || effectiveViewMode == MiniMapViewMode.UserToAntenna) {
+                    map.invalidate()
+                }
             }
         )
         }

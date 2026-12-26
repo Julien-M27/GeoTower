@@ -72,7 +72,7 @@ fun ExternalLinksSettingsSheet(
     useOneUi: Boolean
 ) {
     val context = LocalContext.current
-    val prefs = context.getSharedPreferences("GeoTowerPrefs", Context.MODE_PRIVATE)
+    val prefs = context.getSharedPreferences(fr.geotower.utils.PreferenceStores.APP, Context.MODE_PRIVATE)
     val featureFlags by RemoteFeatureFlags.config
 
     val themeMode by AppConfig.themeMode

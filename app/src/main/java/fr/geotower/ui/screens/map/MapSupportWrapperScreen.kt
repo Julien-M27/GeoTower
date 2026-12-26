@@ -1,4 +1,5 @@
 package fr.geotower.ui.screens.map
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -249,7 +250,7 @@ fun MapSupportWrapperScreen(
                 return@AnimatedSplitPane
             }
             if (showFiltersPane || (selectedSupportId == null && lastSplitWasFilters)) {
-                val viewportCenter by viewModel.viewportCenter.collectAsState()
+                val viewportCenter by viewModel.viewportCenter.collectAsStateWithLifecycle()
                 Box(
                     modifier = Modifier
                         .fillMaxSize()

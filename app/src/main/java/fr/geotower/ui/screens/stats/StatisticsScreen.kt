@@ -628,7 +628,7 @@ fun StatisticsScreen(
     val isDark = (themeMode == 2) || (themeMode == 0 && isSystemDark)
     val defaultOp = AppConfig.defaultOperator.value
     val context = LocalContext.current
-    val prefs = remember(context) { context.getSharedPreferences("GeoTowerPrefs", Context.MODE_PRIVATE) }
+    val prefs = remember(context) { context.getSharedPreferences(fr.geotower.utils.PreferenceStores.APP, Context.MODE_PRIVATE) }
     val coroutineScope = rememberCoroutineScope()
     val uiStyle = LocalGeoTowerUiStyle.current
     val sizing = uiStyle.sizing
@@ -922,7 +922,7 @@ fun FrequencyStatsDetailScreen(
     val defaultOp = AppConfig.defaultOperator.value
     val normalizedTech = remember(tech) { normalizeTech(tech) }
     val context = LocalContext.current
-    val prefs = remember(context) { context.getSharedPreferences("GeoTowerPrefs", Context.MODE_PRIVATE) }
+    val prefs = remember(context) { context.getSharedPreferences(fr.geotower.utils.PreferenceStores.APP, Context.MODE_PRIVATE) }
     val coroutineScope = rememberCoroutineScope()
 
     val mainBgColor = if (isDark && isOledMode) Color.Black else MaterialTheme.colorScheme.background

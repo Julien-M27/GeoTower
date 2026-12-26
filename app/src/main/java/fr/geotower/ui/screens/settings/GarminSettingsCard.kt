@@ -270,14 +270,14 @@ fun GarminSettingsCard(
                     Icons.Default.Watch,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(32.dp)
+                    modifier = Modifier.size(sizing.component(32.dp))
                 )
             },
             title = {
                 Text(
                     text = stringResource(R.string.garmin_dialog_title),
                     fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.titleMedium
+                    style = sizing.textStyle(MaterialTheme.typography.titleMedium)
                 )
             },
             text = {
@@ -285,38 +285,38 @@ fun GarminSettingsCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(sizing.spacing(10.dp))
                 ) {
                     // Statut de connexion et SDK
                     if (!hasBluetoothConnect) {
                         Surface(
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(sizing.component(8.dp)),
                             color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.6f),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(
-                                modifier = Modifier.padding(10.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                modifier = Modifier.padding(sizing.spacing(10.dp)),
+                                verticalArrangement = Arrangement.spacedBy(sizing.spacing(8.dp))
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(sizing.spacing(8.dp))
                                 ) {
                                     Icon(
                                         Icons.Default.Bluetooth,
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.error,
-                                        modifier = Modifier.size(18.dp)
+                                        modifier = Modifier.size(sizing.component(18.dp))
                                     )
                                     Text(
                                         text = stringResource(R.string.permission_nearby_devices_banner_desc),
-                                        style = MaterialTheme.typography.bodySmall,
+                                        style = sizing.textStyle(MaterialTheme.typography.bodySmall),
                                         color = MaterialTheme.colorScheme.onErrorContainer
                                     )
                                 }
                                 Button(
                                     onClick = { requestNearbyDevicesPermission(enableBgAfter = false) },
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                    contentPadding = PaddingValues(horizontal = sizing.spacing(12.dp), vertical = sizing.spacing(6.dp)),
                                     modifier = Modifier.align(Alignment.End)
                                 ) {
                                     Text(stringResource(R.string.common_authorize))
@@ -326,68 +326,68 @@ fun GarminSettingsCard(
                     }
 
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(sizing.component(8.dp)),
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
-                            modifier = Modifier.padding(10.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                            modifier = Modifier.padding(sizing.spacing(10.dp)),
+                            verticalArrangement = Arrangement.spacedBy(sizing.spacing(6.dp))
                         ) {
                             Text(
                                 text = stringResource(R.string.garmin_ble_service_state),
                                 fontWeight = FontWeight.Bold,
-                                style = MaterialTheme.typography.labelMedium
+                                style = sizing.textStyle(MaterialTheme.typography.labelMedium)
                             )
                             Text(
                                 text = stringResource(
                                     R.string.garmin_sdk_connect_iq,
                                     sdkStatusMsg ?: if (isReady) stringResource(R.string.garmin_sdk_ready) else stringResource(R.string.garmin_sdk_waiting)
                                 ),
-                                style = MaterialTheme.typography.bodySmall
+                                style = sizing.textStyle(MaterialTheme.typography.bodySmall)
                             )
 
                             // Montre active
                             if (activeWatch != null) {
                                 FlowRow(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(sizing.spacing(6.dp)),
+                                    verticalArrangement = Arrangement.spacedBy(sizing.spacing(4.dp)),
                                     itemVerticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(
                                             text = "• ${stringResource(R.string.garmin_active_watch_label)} : ",
-                                            style = MaterialTheme.typography.bodySmall,
+                                            style = sizing.textStyle(MaterialTheme.typography.bodySmall),
                                             fontWeight = FontWeight.SemiBold
                                         )
                                         Text(
                                             text = activeWatch?.name ?: "",
-                                            style = MaterialTheme.typography.bodySmall,
+                                            style = sizing.textStyle(MaterialTheme.typography.bodySmall),
                                             fontWeight = FontWeight.Bold,
                                             color = MaterialTheme.colorScheme.primary
                                         )
                                     }
                                     val isConn = activeWatch?.status == com.garmin.android.connectiq.IQDevice.IQDeviceStatus.CONNECTED
                                     Surface(
-                                        shape = RoundedCornerShape(4.dp),
+                                        shape = RoundedCornerShape(sizing.component(4.dp)),
                                         color = if (isConn) Color(0xFF2E7D32).copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant
                                     ) {
                                         Text(
                                             text = if (isConn) stringResource(R.string.garmin_status_connected) else stringResource(R.string.garmin_status_not_connected),
-                                            fontSize = 10.sp,
+                                            fontSize = sizing.text(10.sp),
                                             fontWeight = FontWeight.SemiBold,
                                             maxLines = 1,
                                             softWrap = false,
                                             color = if (isConn) Color(0xFF2E7D32) else MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            modifier = Modifier.padding(horizontal = sizing.spacing(6.dp), vertical = sizing.spacing(2.dp))
                                         )
                                     }
                                 }
                             } else {
                                 Text(
                                     text = "• " + stringResource(R.string.garmin_no_watch_detected),
-                                    style = MaterialTheme.typography.bodySmall,
+                                    style = sizing.textStyle(MaterialTheme.typography.bodySmall),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
@@ -396,9 +396,9 @@ fun GarminSettingsCard(
                             if (watches.size > 1) {
                                 Text(
                                     text = stringResource(R.string.garmin_choose_active_watch),
-                                    style = MaterialTheme.typography.labelSmall,
+                                    style = sizing.textStyle(MaterialTheme.typography.labelSmall),
                                     fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.padding(top = 2.dp)
+                                    modifier = Modifier.padding(top = sizing.spacing(2.dp))
                                 )
                                 Row(
                                     modifier = Modifier
@@ -437,7 +437,7 @@ fun GarminSettingsCard(
                                     R.string.garmin_last_exchange,
                                     lastReceivedPayload ?: stringResource(R.string.garmin_last_payload_none)
                                 ),
-                                style = MaterialTheme.typography.bodySmall
+                                style = sizing.textStyle(MaterialTheme.typography.bodySmall)
                             )
                         }
                     }
@@ -549,13 +549,13 @@ fun GarminSettingsCard(
                             // Compteur ou information de durée
                             Spacer(Modifier.height(sizing.spacing(6.dp)))
                             Surface(
-                                shape = RoundedCornerShape(6.dp),
+                                shape = RoundedCornerShape(sizing.component(6.dp)),
                                 color = if (isBgEnabled) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f) else MaterialTheme.colorScheme.surfaceVariant,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
                                     text = timerText,
-                                    style = MaterialTheme.typography.bodySmall,
+                                    style = sizing.textStyle(MaterialTheme.typography.bodySmall),
                                     fontWeight = FontWeight.SemiBold,
                                     color = if (isBgEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(horizontal = sizing.spacing(10.dp), vertical = sizing.spacing(6.dp))
@@ -567,42 +567,42 @@ fun GarminSettingsCard(
                     // Crash précédent intercepté sur disque (survit au redémarrage du processus)
                     if (diskCrash != null) {
                         Surface(
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(sizing.component(8.dp)),
                             color = MaterialTheme.colorScheme.errorContainer,
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Column(modifier = Modifier.padding(10.dp)) {
+                            Column(modifier = Modifier.padding(sizing.spacing(10.dp))) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(
                                         Icons.Default.Error,
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.error,
-                                        modifier = Modifier.size(18.dp)
+                                        modifier = Modifier.size(sizing.component(18.dp))
                                     )
-                                    Spacer(Modifier.width(6.dp))
+                                    Spacer(Modifier.width(sizing.spacing(6.dp)))
                                     Text(
                                         text = stringResource(R.string.garmin_crash_detected),
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.onErrorContainer,
-                                        style = MaterialTheme.typography.labelSmall
+                                        style = sizing.textStyle(MaterialTheme.typography.labelSmall)
                                     )
                                 }
-                                Spacer(Modifier.height(4.dp))
+                                Spacer(Modifier.height(sizing.spacing(4.dp)))
                                 Text(
                                     text = diskCrash,
                                     fontFamily = FontFamily.Monospace,
-                                    fontSize = 10.sp,
-                                    lineHeight = 13.sp,
+                                    fontSize = sizing.text(10.sp),
+                                    lineHeight = sizing.text(13.sp),
                                     color = MaterialTheme.colorScheme.onErrorContainer,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .heightIn(max = 140.dp)
                                         .verticalScroll(rememberScrollState())
                                 )
-                                Spacer(Modifier.height(6.dp))
+                                Spacer(Modifier.height(sizing.spacing(6.dp)))
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(sizing.spacing(8.dp))
                                 ) {
                                     Button(
                                         onClick = {
@@ -610,14 +610,14 @@ fun GarminSettingsCard(
                                             Toast.makeText(context, context.getString(R.string.garmin_crash_copied), Toast.LENGTH_SHORT).show()
                                         },
                                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                                        contentPadding = PaddingValues(horizontal = sizing.spacing(10.dp), vertical = sizing.spacing(8.dp)),
                                         modifier = Modifier.weight(1f)
                                     ) {
-                                        Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
-                                        Spacer(Modifier.width(4.dp))
+                                        Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(sizing.component(14.dp)))
+                                        Spacer(Modifier.width(sizing.spacing(4.dp)))
                                         Text(
                                             text = stringResource(R.string.garmin_copy_crash),
-                                            fontSize = 12.sp,
+                                            fontSize = sizing.text(12.sp),
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -631,13 +631,13 @@ fun GarminSettingsCard(
                                         colors = ButtonDefaults.outlinedButtonColors(
                                             contentColor = MaterialTheme.colorScheme.onErrorContainer
                                         ),
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                                        contentPadding = PaddingValues(horizontal = sizing.spacing(12.dp), vertical = sizing.spacing(8.dp))
                                     ) {
-                                        Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(14.dp))
-                                        Spacer(Modifier.width(4.dp))
+                                        Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(sizing.component(14.dp)))
+                                        Spacer(Modifier.width(sizing.spacing(4.dp)))
                                         Text(
                                             text = stringResource(R.string.appstrings_clear),
-                                            fontSize = 12.sp,
+                                            fontSize = sizing.text(12.sp),
                                             maxLines = 1,
                                             softWrap = false
                                         )
@@ -647,25 +647,25 @@ fun GarminSettingsCard(
                         }
                     } else if (lastError != null) {
                         Surface(
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(sizing.component(8.dp)),
                             color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.8f),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
-                                modifier = Modifier.padding(10.dp),
+                                modifier = Modifier.padding(sizing.spacing(10.dp)),
                                 verticalAlignment = Alignment.Top
                             ) {
                                 Icon(
                                     Icons.Default.Warning,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.error,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(sizing.component(18.dp))
                                 )
-                                Spacer(Modifier.width(8.dp))
+                                Spacer(Modifier.width(sizing.spacing(8.dp)))
                                 Text(
                                     text = lastError ?: "",
                                     color = MaterialTheme.colorScheme.onErrorContainer,
-                                    style = MaterialTheme.typography.bodySmall,
+                                    style = sizing.textStyle(MaterialTheme.typography.bodySmall),
                                     fontWeight = FontWeight.SemiBold
                                 )
                             }
@@ -675,7 +675,7 @@ fun GarminSettingsCard(
                     // Boutons d'action
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(sizing.spacing(8.dp))
                     ) {
                         FilledTonalButton(
                             onClick = {
@@ -690,11 +690,11 @@ fun GarminSettingsCard(
                             },
                             modifier = Modifier.weight(1f)
                         ) {
-                            Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
+                            Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(sizing.component(16.dp)))
+                            Spacer(Modifier.width(sizing.spacing(4.dp)))
                             Text(
                                 text = activeWatch?.let { stringResource(R.string.garmin_ping_active_watch, it.name) } ?: stringResource(R.string.garmin_ping_test),
-                                fontSize = 12.sp,
+                                fontSize = sizing.text(12.sp),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -712,9 +712,9 @@ fun GarminSettingsCard(
                             },
                             modifier = Modifier.weight(1f)
                         ) {
-                            Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text(stringResource(R.string.appstrings_copy), fontSize = 12.sp)
+                            Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(sizing.component(16.dp)))
+                            Spacer(Modifier.width(sizing.spacing(4.dp)))
+                            Text(stringResource(R.string.appstrings_copy), fontSize = sizing.text(12.sp))
                         }
                     }
 
@@ -727,9 +727,9 @@ fun GarminSettingsCard(
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.garmin_share_all_debug_log), fontSize = 12.sp)
+                        Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(sizing.component(16.dp)))
+                        Spacer(Modifier.width(sizing.spacing(6.dp)))
+                        Text(stringResource(R.string.garmin_share_all_debug_log), fontSize = sizing.text(12.sp))
                     }
 
                     Row(
@@ -739,7 +739,7 @@ fun GarminSettingsCard(
                     ) {
                         Text(
                             text = stringResource(R.string.garmin_consolidated_log_header, combinedLogs.size),
-                            style = MaterialTheme.typography.labelSmall,
+                            style = sizing.textStyle(MaterialTheme.typography.labelSmall),
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.weight(1f, fill = false),
                             maxLines = 1,
@@ -751,12 +751,12 @@ fun GarminSettingsCard(
                                 AppFileLog.clear(context)
                                 diskLogText = ""
                             },
-                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                            contentPadding = PaddingValues(horizontal = sizing.spacing(6.dp), vertical = sizing.spacing(2.dp)),
                             modifier = Modifier.defaultMinSize(minWidth = 1.dp, minHeight = 1.dp)
                         ) {
-                            Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(14.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text(stringResource(R.string.appstrings_clear), fontSize = 11.sp, maxLines = 1, softWrap = false)
+                            Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(sizing.component(14.dp)))
+                            Spacer(Modifier.width(sizing.spacing(4.dp)))
+                            Text(stringResource(R.string.appstrings_clear), fontSize = sizing.text(11.sp), maxLines = 1, softWrap = false)
                         }
                     }
 
@@ -767,20 +767,20 @@ fun GarminSettingsCard(
                             .heightIn(min = 140.dp, max = 240.dp)
                             .background(
                                 color = MaterialTheme.colorScheme.surfaceVariant,
-                                shape = RoundedCornerShape(6.dp)
+                                shape = RoundedCornerShape(sizing.component(6.dp))
                             )
                             .border(
                                 width = 1.dp,
                                 color = MaterialTheme.colorScheme.outlineVariant,
-                                shape = RoundedCornerShape(6.dp)
+                                shape = RoundedCornerShape(sizing.component(6.dp))
                             )
-                            .padding(8.dp)
+                            .padding(sizing.spacing(8.dp))
                             .verticalScroll(rememberScrollState())
                     ) {
                         if (combinedLogs.isEmpty()) {
                             Text(
                                 text = stringResource(R.string.garmin_no_ble_events),
-                                style = MaterialTheme.typography.bodySmall,
+                                style = sizing.textStyle(MaterialTheme.typography.bodySmall),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                                 fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
                             )
@@ -788,8 +788,8 @@ fun GarminSettingsCard(
                             Text(
                                 text = combinedLogs.joinToString("\n"),
                                 fontFamily = FontFamily.Monospace,
-                                fontSize = 11.sp,
-                                lineHeight = 14.sp,
+                                fontSize = sizing.text(11.sp),
+                                lineHeight = sizing.text(14.sp),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }

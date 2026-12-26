@@ -1,4 +1,5 @@
 package fr.geotower.ui.components
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -65,7 +66,7 @@ fun OutageServerRebuildControls(
     modifier: Modifier = Modifier,
 ) {
     val sizing = LocalGeoTowerUiStyle.current.sizing
-    val state by ServerOutageRebuildMonitor.state.collectAsState()
+    val state by ServerOutageRebuildMonitor.state.collectAsStateWithLifecycle()
 
     // Quota relu à l'arrivée sur la page et à chaque retour : les créneaux se libèrent tout seuls.
     LifecycleResumeEffect(enabled) {

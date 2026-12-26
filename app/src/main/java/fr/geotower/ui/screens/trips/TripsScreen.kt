@@ -1,4 +1,5 @@
 package fr.geotower.ui.screens.trips
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 import android.net.Uri
 import android.widget.Toast
@@ -528,7 +529,7 @@ private fun TripCard(
 ) {
     val sizing = LocalGeoTowerUiStyle.current.sizing
     val context = LocalContext.current
-    val isCarActive by fr.geotower.services.CarSessionStatus.isActive.collectAsState()
+    val isCarActive by fr.geotower.services.CarSessionStatus.isActive.collectAsStateWithLifecycle()
     var menuOpen by remember { mutableStateOf(false) }
 
     Card(

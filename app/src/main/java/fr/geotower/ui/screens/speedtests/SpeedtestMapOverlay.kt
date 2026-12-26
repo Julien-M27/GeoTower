@@ -27,7 +27,10 @@ import java.util.Locale
  */
 class SpeedtestMapOverlay : FolderOverlay() {
 
-    private val iconCache = HashMap<String, BitmapDrawable>()
+    private val iconCache = object : android.util.LruCache<String, BitmapDrawable>(4 * 1024) {
+        override fun sizeOf(key: String, value: BitmapDrawable): Int =
+            ((value.bitmap?.allocationByteCount ?: 0) / 1024).coerceAtLeast(1)
+    }
 
     suspend fun updateEntries(
         context: Context,
@@ -44,9 +47,9 @@ class SpeedtestMapOverlay : FolderOverlay() {
         val iconsByEntryId = withContext(Dispatchers.IO) {
             geolocated.associate { entry ->
                 val cacheKey = "${entry.id}|${entry.imageFileName}"
-                val cached = iconCache[cacheKey]
+                val cached = iconCache.get(cacheKey)
                 val drawable = cached ?: buildSpeedtestMarkerDrawable(context, entry).also {
-                    iconCache[cacheKey] = it
+                    iconCache.put(cacheKey, it)
                 }
                 entry.id to drawable
             }

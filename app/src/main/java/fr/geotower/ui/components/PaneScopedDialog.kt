@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import fr.geotower.ui.theme.LocalGeoTowerUiSizing
 
 /**
  * Fraction de largeur occupée par le panneau courant (aligné à gauche).
@@ -54,6 +55,7 @@ fun PaneScopedDialog(
     content: @Composable BoxScope.() -> Unit
 ) {
     BackHandler(enabled = dismissOnBackPress, onBack = onDismissRequest)
+    val sizing = LocalGeoTowerUiSizing.current
     val paneWidthFraction = LocalPaneWidthFraction.current
 
     Box(
@@ -79,7 +81,7 @@ fun PaneScopedDialog(
         ) {
             Box(
                 modifier = Modifier
-                    .padding(horizontal = 20.dp, vertical = 24.dp)
+                    .padding(horizontal = sizing.spacing(20.dp), vertical = sizing.spacing(24.dp))
                     .widthIn(max = 480.dp)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
@@ -108,6 +110,7 @@ fun PaneAlertDialog(
     titleContentColor: Color = MaterialTheme.colorScheme.onSurface,
     textContentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant
 ) {
+    val sizing = LocalGeoTowerUiSizing.current
     PaneScopedDialog(onDismissRequest = onDismissRequest) {
         LiquidGlassSurface(
             modifier = modifier.fillMaxWidth(),
@@ -120,11 +123,11 @@ fun PaneAlertDialog(
             glassShadowElevation = 8.dp,
             useLiveBackdrop = false
         ) {
-            Column(modifier = Modifier.padding(24.dp)) {
+            Column(modifier = Modifier.padding(sizing.spacing(24.dp))) {
                 if (title != null) {
-                    Box(modifier = Modifier.padding(bottom = 16.dp)) {
+                    Box(modifier = Modifier.padding(bottom = sizing.spacing(16.dp))) {
                         ProvideTextStyle(
-                            value = MaterialTheme.typography.headlineSmall.copy(color = titleContentColor),
+                            value = sizing.textStyle(MaterialTheme.typography.headlineSmall).copy(color = titleContentColor),
                             content = title
                         )
                     }
@@ -133,17 +136,17 @@ fun PaneAlertDialog(
                     Box(
                         modifier = Modifier
                             .weight(1f, fill = false)
-                            .padding(bottom = 24.dp)
+                            .padding(bottom = sizing.spacing(24.dp))
                     ) {
                         ProvideTextStyle(
-                            value = MaterialTheme.typography.bodyMedium.copy(color = textContentColor),
+                            value = sizing.textStyle(MaterialTheme.typography.bodyMedium).copy(color = textContentColor),
                             content = text
                         )
                     }
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                    horizontalArrangement = Arrangement.spacedBy(sizing.spacing(8.dp), Alignment.End),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     dismissButton?.invoke()
@@ -166,6 +169,7 @@ fun PaneBottomSheet(
     content: @Composable () -> Unit
 ) {
     BackHandler(onBack = onDismissRequest)
+    val sizing = LocalGeoTowerUiSizing.current
     val paneWidthFraction = LocalPaneWidthFraction.current
 
     val bottomBarPadding = LocalGeoTowerBottomBarPadding.current
@@ -218,9 +222,9 @@ fun PaneBottomSheet(
                 ) {
                     Box(
                         modifier = Modifier
-                            .padding(top = 12.dp, bottom = 12.dp)
-                            .width(32.dp)
-                            .height(4.dp)
+                            .padding(top = sizing.spacing(12.dp), bottom = sizing.spacing(12.dp))
+                            .width(sizing.component(32.dp))
+                            .height(sizing.component(4.dp))
                             .background(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
                                 shape = CircleShape

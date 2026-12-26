@@ -33,7 +33,7 @@ class UpdateCheckWorker(private val context: Context, params: WorkerParameters) 
     }
 
     override suspend fun doWork(): Result {
-        val prefs = context.getSharedPreferences("GeoTowerPrefs", Context.MODE_PRIVATE)
+        val prefs = context.getSharedPreferences(fr.geotower.utils.PreferenceStores.APP, Context.MODE_PRIVATE)
 
         // 1. Si l'utilisateur a désactivé l'option, on ne fait rien
         if (!UpdateCheckScheduler.areUpdateNotificationsEnabled(context)) {

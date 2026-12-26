@@ -38,7 +38,7 @@ object AppUpdateNotifier {
         if (!checkMutex.tryLock()) return
 
         try {
-            val prefs = appContext.getSharedPreferences("GeoTowerPrefs", Context.MODE_PRIVATE)
+            val prefs = appContext.getSharedPreferences(fr.geotower.utils.PreferenceStores.APP, Context.MODE_PRIVATE)
             val latestRelease = AppUpdateChecker.getLatestRelease() ?: return
 
             // Toujours mémorisé, avant les garde-fous propres à la NOTIFICATION : l'interface doit
@@ -97,7 +97,7 @@ object AppUpdateNotifier {
             posted = true
         )
         val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val prefs = context.getSharedPreferences("GeoTowerPrefs", Context.MODE_PRIVATE)
+        val prefs = context.getSharedPreferences(fr.geotower.utils.PreferenceStores.APP, Context.MODE_PRIVATE)
         val storedLanguage = prefs.getString("app_language", AppLocale.LANGUAGE_SYSTEM) ?: AppLocale.LANGUAGE_SYSTEM
         val appLanguage = AppLocale.resolveEffectiveLanguage(context, storedLanguage)
         val localizedContext = AppLocale.localizedContext(context, appLanguage)

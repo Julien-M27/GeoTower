@@ -45,12 +45,12 @@ fun getElevationProfileLastKnownLocation(context: Context): Location? {
 }
 
 fun loadElevationProfileIncludeObstacles(context: Context): Boolean {
-    return context.getSharedPreferences("GeoTowerPrefs", Context.MODE_PRIVATE)
+    return context.getSharedPreferences(fr.geotower.utils.PreferenceStores.APP, Context.MODE_PRIVATE)
         .getBoolean(ELEVATION_PROFILE_INCLUDE_OBSTACLES_PREF_KEY, false)
 }
 
 fun saveElevationProfileIncludeObstacles(context: Context, value: Boolean) {
-    context.getSharedPreferences("GeoTowerPrefs", Context.MODE_PRIVATE)
+    context.getSharedPreferences(fr.geotower.utils.PreferenceStores.APP, Context.MODE_PRIVATE)
         .edit()
         .putBoolean(ELEVATION_PROFILE_INCLUDE_OBSTACLES_PREF_KEY, value)
         .apply()

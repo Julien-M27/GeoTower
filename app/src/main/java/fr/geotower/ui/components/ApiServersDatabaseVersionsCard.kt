@@ -534,7 +534,7 @@ private fun ApiServersDatabaseVersionsTable(
                         fontWeight = FontWeight.Normal,
                         color = MaterialTheme.colorScheme.onSurface,
                         textAlign = TextAlign.Center,
-                        lineHeight = 14.sp
+                        lineHeight = sizing.text(14.sp)
                     )
                     Text(
                         text = row.mirrorValue,
@@ -543,7 +543,7 @@ private fun ApiServersDatabaseVersionsTable(
                         fontWeight = FontWeight.Normal,
                         color = MaterialTheme.colorScheme.onSurface,
                         textAlign = TextAlign.Center,
-                        lineHeight = 14.sp
+                        lineHeight = sizing.text(14.sp)
                     )
                 }
                 globalRowIndex++

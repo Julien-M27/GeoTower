@@ -29,7 +29,10 @@ import org.osmdroid.views.overlay.Marker
  */
 class SitePhotoMapOverlay : FolderOverlay() {
 
-    private val iconCache = HashMap<String, BitmapDrawable>()
+    private val iconCache = object : android.util.LruCache<String, BitmapDrawable>(4 * 1024) {
+        override fun sizeOf(key: String, value: BitmapDrawable): Int =
+            ((value.bitmap?.allocationByteCount ?: 0) / 1024).coerceAtLeast(1)
+    }
 
     suspend fun updateMarkers(
         context: Context,
@@ -51,7 +54,7 @@ class SitePhotoMapOverlay : FolderOverlay() {
                 markers.map { marker ->
                     async {
                         val cacheKey = "${marker.physicalKey}|${marker.thumbnailUrl}"
-                        val cached = iconCache[cacheKey]
+                        val cached = iconCache.get(cacheKey)
                         if (cached != null) {
                             marker.physicalKey to cached
                         } else {
@@ -59,9 +62,7 @@ class SitePhotoMapOverlay : FolderOverlay() {
                                 val bmp = buildSitePhotoMarkerBitmap(context, marker.thumbnailUrl)
                                 if (bmp != null) {
                                     val drawable = BitmapDrawable(context.resources, bmp)
-                                    synchronized(iconCache) {
-                                        iconCache[cacheKey] = drawable
-                                    }
+                                    iconCache.put(cacheKey, drawable)
                                     marker.physicalKey to drawable
                                 } else {
                                     null

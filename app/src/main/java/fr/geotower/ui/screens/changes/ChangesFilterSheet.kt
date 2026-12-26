@@ -91,11 +91,11 @@ fun ChangesFilterSheet(
                         Spacer(modifier = Modifier.width(sizing.spacing(8.dp)))
                         TextButton(
                             onClick = { filter = ChangesFilterState() },
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                            contentPadding = PaddingValues(horizontal = sizing.spacing(8.dp), vertical = sizing.spacing(2.dp))
                         ) {
-                            Icon(imageVector = Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(stringResource(R.string.changes_filter_reset), fontSize = 12.sp)
+                            Icon(imageVector = Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(sizing.component(16.dp)))
+                            Spacer(modifier = Modifier.width(sizing.spacing(4.dp)))
+                            Text(stringResource(R.string.changes_filter_reset), fontSize = sizing.text(12.sp))
                         }
                     }
                 }
@@ -439,12 +439,12 @@ private fun FilterSectionHeader(
             if (actionLabel != null && onAction != null) {
                 OutlinedButton(
                     onClick = onAction,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                    shape = RoundedCornerShape(6.dp),
-                    modifier = Modifier.height(28.dp),
+                    contentPadding = PaddingValues(horizontal = sizing.spacing(8.dp), vertical = sizing.spacing(2.dp)),
+                    shape = RoundedCornerShape(sizing.component(6.dp)),
+                    modifier = Modifier.height(sizing.component(28.dp)),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
                 ) {
-                    Text(text = actionLabel, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(text = actionLabel, fontSize = sizing.text(11.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -496,12 +496,12 @@ private fun FilterSubSectionHeader(
             }
             OutlinedButton(
                 onClick = onAction,
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                shape = RoundedCornerShape(6.dp),
-                modifier = Modifier.height(26.dp),
+                contentPadding = PaddingValues(horizontal = sizing.spacing(8.dp), vertical = sizing.spacing(2.dp)),
+                shape = RoundedCornerShape(sizing.component(6.dp)),
+                modifier = Modifier.height(sizing.component(26.dp)),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
             ) {
-                Text(text = actionLabel, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(text = actionLabel, fontSize = sizing.text(10.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

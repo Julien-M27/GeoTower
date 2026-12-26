@@ -1,8 +1,7 @@
 package fr.geotower.data.share
 
 import android.content.Context
-import com.google.gson.Gson
-import java.io.File
+import fr.geotower.data.storage.JsonHistoryFileStore
 import java.util.UUID
 
 /**
@@ -181,7 +180,13 @@ object ShareHistoryStore {
     // chassaient les vrais partages. 2000 entrées pèsent ~500 Ko de JSON, sans effet perceptible.
     private const val MAX_ENTRIES = 2000
 
-    private val gson = Gson()
+    private val store = JsonHistoryFileStore(
+        fileName = HISTORY_FILE_NAME,
+        maxEntries = MAX_ENTRIES,
+        arrayClass = Array<ShareHistoryEntry>::class.java,
+        timestampOf = { it.createdAtMillis },
+        keyOf = { it.id }
+    )
 
     @Synchronized
     fun record(
@@ -217,79 +222,23 @@ object ShareHistoryStore {
             mapZoom = mapZoom?.takeIf { !it.isNaN() && !it.isInfinite() }
         )
 
-        val nextEntries = (readInternal(context.applicationContext) + entry)
-            .sortedByDescending { it.createdAtMillis }
-            .take(MAX_ENTRIES)
-        saveInternal(context.applicationContext, nextEntries)
+        store.appendAndTrim(context, entry)
     }
 
     @Synchronized
-    fun read(context: Context): List<ShareHistoryEntry> {
-        return readInternal(context).sortedByDescending { it.createdAtMillis }
-    }
-
-    /**
-     * Ajoute les entrées d'une sauvegarde qui manquent ici, et **rien d'autre** : une entrée dont
-     * l'identifiant est déjà connu est laissée telle quelle. Un partage est un événement révolu,
-     * son identifiant est tiré une seule fois à l'enregistrement — deux appareils ne peuvent donc
-     * pas décrire le même partage sous deux identifiants, ni le même identifiant sous deux
-     * partages. Réimporter la même sauvegarde ne change alors rien.
-     *
-     * Rend le nombre d'entrées réellement conservées : le plafond [MAX_ENTRIES] peut recaler les
-     * plus anciennes, y compris certaines de celles qu'on vient d'ajouter.
-     */
-    @Synchronized
-    fun mergeEntries(context: Context, entries: List<ShareHistoryEntry>): Int {
-        if (entries.isEmpty()) return 0
-
-        val applicationContext = context.applicationContext
-        val existing = readInternal(applicationContext)
-        val knownIds = existing.mapTo(HashSet()) { it.id }
-        val incoming = entries.filter { it.id.isNotBlank() && knownIds.add(it.id) }
-        if (incoming.isEmpty()) return 0
-
-        val nextEntries = (existing + incoming)
-            .sortedByDescending { it.createdAtMillis }
-            .take(MAX_ENTRIES)
-        saveInternal(applicationContext, nextEntries)
-
-        val keptIds = nextEntries.mapTo(HashSet()) { it.id }
-        return incoming.count { it.id in keptIds }
-    }
+    fun read(context: Context): List<ShareHistoryEntry> = store.readSorted(context)
 
     @Synchronized
-    fun removeEntries(context: Context, entryIds: Collection<String>) {
-        val ids = entryIds.filter { it.isNotBlank() }.toSet()
-        if (ids.isEmpty()) return
-
-        val entries = readInternal(context)
-        if (entries.none { it.id in ids }) return
-        saveInternal(context, entries.filterNot { it.id in ids })
-    }
+    fun mergeEntries(context: Context, entries: List<ShareHistoryEntry>): Int =
+        store.mergeEntries(context, entries)
 
     @Synchronized
-    fun clear(context: Context) {
-        historyFile(context).delete()
-    }
+    fun removeEntries(context: Context, entryIds: Collection<String>) =
+        store.removeByIds(context, entryIds) { it.id }
 
-    fun estimatedFreedBytes(entries: List<ShareHistoryEntry>): Long {
-        if (entries.isEmpty()) return 0L
-        return entries.sumOf { gson.toJson(it).toByteArray().size.toLong() }
-    }
+    @Synchronized
+    fun clear(context: Context) = store.clear(context)
 
-    private fun readInternal(context: Context): List<ShareHistoryEntry> {
-        val file = historyFile(context)
-        if (!file.isFile) return emptyList()
-        return runCatching {
-            gson.fromJson(file.readText(), Array<ShareHistoryEntry>::class.java)
-                ?.toList()
-                .orEmpty()
-        }.getOrDefault(emptyList())
-    }
-
-    private fun saveInternal(context: Context, entries: List<ShareHistoryEntry>) {
-        runCatching { historyFile(context).writeText(gson.toJson(entries)) }
-    }
-
-    private fun historyFile(context: Context): File = File(context.filesDir, HISTORY_FILE_NAME)
+    fun estimatedFreedBytes(entries: List<ShareHistoryEntry>): Long =
+        store.estimatedFreedBytes(entries)
 }

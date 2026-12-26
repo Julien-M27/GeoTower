@@ -287,11 +287,11 @@ fun ChangeDetailSheet(
                         Toast.makeText(context, context.getString(R.string.changes_detail_coords_copied, coords), Toast.LENGTH_SHORT).show()
                     },
                     modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(sizing.component(12.dp))
                 ) {
-                    Icon(imageVector = Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(stringResource(R.string.car_coordinates), fontSize = 13.sp)
+                    Icon(imageVector = Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(sizing.component(18.dp)))
+                    Spacer(modifier = Modifier.width(sizing.spacing(6.dp)))
+                    Text(stringResource(R.string.car_coordinates), fontSize = sizing.text(13.sp))
                 }
 
                 if (!point.supportId.isNullOrBlank() && onOpenSupportDetail != null) {
@@ -300,11 +300,11 @@ fun ChangeDetailSheet(
                             onOpenSupportDetail(point.supportId)
                         },
                         modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(sizing.component(12.dp))
                     ) {
-                        Icon(imageVector = Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(stringResource(R.string.changes_action_support_sheet), fontSize = 13.sp)
+                        Icon(imageVector = Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(sizing.component(18.dp)))
+                        Spacer(modifier = Modifier.width(sizing.spacing(6.dp)))
+                        Text(stringResource(R.string.changes_action_support_sheet), fontSize = sizing.text(13.sp))
                     }
                 }
             }

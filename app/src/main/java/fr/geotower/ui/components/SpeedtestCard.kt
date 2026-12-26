@@ -8,6 +8,7 @@ import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.*
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -44,9 +45,13 @@ fun SpeedtestCard(
 
     // 2. Vérification de l'opérateur supporté par SignalQuest
     val context = LocalContext.current
-    val prefs = context.getSharedPreferences("GeoTowerPrefs", android.content.Context.MODE_PRIVATE)
-    val isCompatible = SignalQuestOperators.supports(operatorName) &&
+    val prefs = remember(context) {
+        context.getSharedPreferences(fr.geotower.utils.PreferenceStores.APP, android.content.Context.MODE_PRIVATE)
+    }
+    val isCompatible = remember(prefs, operatorName) {
+        SignalQuestOperators.supports(operatorName) &&
             CommunityDataPreferences.isSignalQuestSpeedtestEnabled(prefs, operatorName)
+    }
 
     // Si l'opérateur n'est pas supporté, on ne dessine rien et le bloc disparaît
     if (!isCompatible) return

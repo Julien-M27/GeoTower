@@ -1,4 +1,5 @@
 package fr.geotower.ui.components
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -105,10 +106,10 @@ fun OutageLocalGenerationControls(modifier: Modifier = Modifier) {
     val workManager = remember { WorkManager.getInstance(context) }
     val oneShotInfos by workManager
         .getWorkInfosForUniqueWorkFlow(OutageBackgroundScheduler.UNIQUE_ONESHOT_WORK)
-        .collectAsState(initial = emptyList())
+        .collectAsStateWithLifecycle(initialValue = emptyList())
     val periodicInfos by workManager
         .getWorkInfosForUniqueWorkFlow(OutageBackgroundScheduler.UNIQUE_PERIODIC_WORK)
-        .collectAsState(initial = emptyList())
+        .collectAsStateWithLifecycle(initialValue = emptyList())
     val oneShotInfo = oneShotInfos.lastOrNull()
     val periodicInfo = periodicInfos.lastOrNull()
     // Un travail périodique reste ENQUEUED entre deux exécutions : seul RUNNING = génération en cours.

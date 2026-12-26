@@ -24,7 +24,13 @@ object WidgetUpdateScheduler {
         val periodicWork = PeriodicWorkRequestBuilder<AntennaWidgetWorker>(
             freqMinutes,
             TimeUnit.MINUTES
-        ).build()
+        )
+            .setConstraints(
+                androidx.work.Constraints.Builder()
+                    .setRequiresBatteryNotLow(true)
+                    .build()
+            )
+            .build()
 
         WorkManager.getInstance(context.applicationContext).enqueueUniquePeriodicWork(
             UNIQUE_WORK_NAME,

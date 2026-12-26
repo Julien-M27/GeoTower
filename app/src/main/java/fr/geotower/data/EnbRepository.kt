@@ -46,9 +46,9 @@ class EnbRepository(private val context: Context) {
         val supportId = idSupport?.trim()?.toLongOrNull()
 
         try {
-            openDatabase().use { db ->
+            withReadableDatabase { db ->
                 val mncs = readMncList(db, plmn)
-                if (mncs.isEmpty()) return@use SiteNetworkIds()
+                if (mncs.isEmpty()) return@withReadableDatabase SiteNetworkIds()
 
                 val placeholders = mncs.joinToString(",") { "?" }
 
@@ -73,7 +73,7 @@ class EnbRepository(private val context: Context) {
                     }
 
                     if (lte.isNotEmpty() || nr.isNotEmpty()) {
-                        return@use SiteNetworkIds(lte = lte, nr = nr, isEstimated = false)
+                        return@withReadableDatabase SiteNetworkIds(lte = lte, nr = nr, isEstimated = false)
                     }
                 }
 
@@ -121,7 +121,7 @@ class EnbRepository(private val context: Context) {
                     }
 
                     if (lte.isNotEmpty() || nr.isNotEmpty()) {
-                        return@use SiteNetworkIds(
+                        return@withReadableDatabase SiteNetworkIds(
                             lte = lte.distinct(),
                             nr = nr.distinct(),
                             isEstimated = true
@@ -148,12 +148,45 @@ class EnbRepository(private val context: Context) {
         }
     }
 
-    private fun openDatabase(): SQLiteDatabase =
-        SQLiteDatabase.openDatabase(databaseFile().absolutePath, null, SQLiteDatabase.OPEN_READONLY)
+    private fun <T> withReadableDatabase(block: (SQLiteDatabase) -> T): T {
+        val file = databaseFile()
+        val db = getOrOpenCachedDatabase(file)
+        return block(db)
+    }
 
     private fun databaseFile(): File = context.getDatabasePath(EnbDatabaseValidator.DB_NAME)
 
     companion object {
+        private val dbLock = Any()
+        private var cachedDb: SQLiteDatabase? = null
+        private var cachedPath: String? = null
+        private var cachedSignature: Long = -1L
+
+        private fun getOrOpenCachedDatabase(file: File): SQLiteDatabase {
+            val signature = file.lastModified() xor (file.length() shl 1)
+            val path = file.absolutePath
+            synchronized(dbLock) {
+                val existing = cachedDb
+                if (existing != null && existing.isOpen && cachedPath == path && cachedSignature == signature) {
+                    return existing
+                }
+                runCatching { existing?.close() }
+                val opened = SQLiteDatabase.openDatabase(path, null, SQLiteDatabase.OPEN_READONLY)
+                cachedDb = opened
+                cachedPath = path
+                cachedSignature = signature
+                return opened
+            }
+        }
+
+        fun closeCachedDatabase() {
+            synchronized(dbLock) {
+                runCatching { cachedDb?.close() }
+                cachedDb = null
+                cachedPath = null
+                cachedSignature = -1L
+            }
+        }
         const val TECHNO_LTE = 4
         const val TECHNO_NR = 5
         const val MAX_ESTIMATION_DISTANCE_METERS = 40.0

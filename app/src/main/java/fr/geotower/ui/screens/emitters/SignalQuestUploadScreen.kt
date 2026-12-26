@@ -1411,8 +1411,12 @@ private fun SignalQuestPhotoViewer(
     if (uris.isEmpty()) return
     val sizing = LocalGeoTowerUiStyle.current.sizing
     val scope = rememberCoroutineScope()
+    val infiniteLoop = AppConfig.photoCarouselInfiniteLoop.value && uris.size > 1
     val startIndex = initialIndex.coerceIn(0, uris.lastIndex)
-    val pagerState = rememberPagerState(initialPage = startIndex, pageCount = { uris.size })
+    val pagerPageCount = photoCarouselPageCount(uris.size, infiniteLoop)
+    val initialPagerPage = photoCarouselInitialPage(startIndex, uris.size, infiniteLoop)
+    val pagerState = rememberPagerState(initialPage = initialPagerPage, pageCount = { pagerPageCount })
+    val currentPhotoIndex = photoCarouselRealIndex(pagerState.currentPage, uris.size, infiniteLoop)
 
     var scale by remember { mutableFloatStateOf(SQ_VIEWER_MIN_SCALE) }
     var offset by remember { mutableStateOf(Offset.Zero) }
@@ -1501,7 +1505,7 @@ private fun SignalQuestPhotoViewer(
                             lockRotationOnZoomPan = true
                         )
                 ) {
-                    val pageUri = uris[page]
+                    val pageUri = uris[photoCarouselRealIndex(page, uris.size, infiniteLoop)]
                     RotatedFullScreenPhoto(
                         model = pageUri,
                         rotationDegrees = rotations[pageUri] ?: 0,
@@ -1538,9 +1542,9 @@ private fun SignalQuestPhotoViewer(
             }
 
             // Fleche precedente.
-            if (pagerState.currentPage > 0 && scale <= SQ_VIEWER_ZOOM_THRESHOLD) {
+            if ((infiniteLoop || pagerState.currentPage > 0) && scale <= SQ_VIEWER_ZOOM_THRESHOLD) {
                 IconButton(
-                    onClick = { scope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) } },
+                    onClick = { scope.launch { pagerState.animateScrollToPage((pagerState.currentPage - 1).coerceAtLeast(0)) } },
                     modifier = Modifier
                         .align(Alignment.CenterStart)
                         .padding(start = sizing.spacing(8.dp))
@@ -1555,9 +1559,9 @@ private fun SignalQuestPhotoViewer(
                 }
             }
             // Fleche suivante.
-            if (pagerState.currentPage < uris.lastIndex && scale <= SQ_VIEWER_ZOOM_THRESHOLD) {
+            if ((infiniteLoop || pagerState.currentPage < pagerPageCount - 1) && scale <= SQ_VIEWER_ZOOM_THRESHOLD) {
                 IconButton(
-                    onClick = { scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) } },
+                    onClick = { scope.launch { pagerState.animateScrollToPage((pagerState.currentPage + 1).coerceAtMost(pagerPageCount - 1)) } },
                     modifier = Modifier
                         .align(Alignment.CenterEnd)
                         .padding(end = sizing.spacing(8.dp))
@@ -1573,7 +1577,7 @@ private fun SignalQuestPhotoViewer(
             }
 
             PhotoPositionBadge(
-                position = pagerState.currentPage + 1,
+                position = currentPhotoIndex + 1,
                 total = uris.size,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)

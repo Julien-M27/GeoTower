@@ -214,7 +214,7 @@
     <string name="appearance_logo_material_waves_desc">Usar a cor do tema Material selecionado para o destaque colorido dos logótipos GeoTower, GeoRadio e Fun</string>
     <string name="appearance_splash_screen_title">Ecrã inicial</string>
     <string name="appearance_splash_screen_desc">Mostrar o ecrã de carregamento do GeoTower com logótipo e animação ao iniciar</string>
-    <string name="appearance_menu_size_title">Tamanho do menu principal</string>
+    <string name="appearance_menu_size_title">Tamanho da interface</string>
     <string name="appearance_menu_size_small">Pequeno</string>
     <string name="appearance_menu_size_normal">Normal</string>
     <string name="appearance_menu_size_large">Grande</string>
@@ -365,6 +365,7 @@
     <string name="map_site_not_in_area">O site %1$s não está na área apresentada. Mova primeiro o mapa para a sua cidade.</string>
     <string name="map_search_suggestion_department">Departamento</string>
     <string name="map_search_suggestion_region">Região</string>
+    <string name="map_search_suggestion_province">Província / território</string>
     <string name="map_search_suggestion_operator">Mostrar apenas este operador</string>
     <string name="track_operator_active">Acompanhamento %1$s ativo...</string>
     <string name="signalquest_invalid_site">Site SignalQuest inválido.</string>
@@ -1098,6 +1099,8 @@
     <!-- CellularFR masqué — voir CellularFrApi.ENABLED -->
     <!-- <string name="appstrings_show_cellular_fr_photos_label">Mostrar fotos do CellularFR</string> -->
     <string name="appstrings_show_exif_label">Mostrar EXIF</string>
+    <string name="appstrings_photo_carousel_infinite_loop_label">Ciclo infinito no carrossel de fotos</string>
+    <string name="appstrings_photo_carousel_infinite_loop_desc">Em ecrã inteiro, avançar após a última foto regressa à primeira (e vice-versa).</string>
     <string name="appstrings_show_schemes_label">Mostrar esquemas do suporte</string>
     <string name="appstrings_show_speedometer">Velocímetro</string>
     <string name="appstrings_show_speedtest_label">Mostrar o melhor Speedtest</string>
@@ -3257,10 +3260,10 @@
     <string name="appstrings_bottom_nav_add_tab">Adicionar uma aba</string>
     <string name="appstrings_bottom_nav_max_reached">Máximo de 4 abas atingido</string>
     <string name="appstrings_more_long_press_reorder">Reordenar mantendo pressionado</string>
-    <string name="settings_bottom_nav_opacity_title">Transparência dos elementos flutuantes</string>
-    <string name="settings_bottom_nav_opacity_desc">Ajusta a opacidade, os contornos e as sombras da barra de navegação e dos botões flutuantes (mapas, bússola, deslocamento)</string>
-    <string name="settings_bottom_nav_opacity_transparent">Transparente (0%)</string>
-    <string name="settings_bottom_nav_opacity_opaque">Opaco (100%)</string>
+    <string name="settings_bottom_nav_opacity_title">Opacidade dos elementos flutuantes</string>
+    <string name="settings_bottom_nav_opacity_desc">Controla o quão sólidos aparecem a barra de navegação e os botões flutuantes. A 100%, são totalmente opacos; a 0%, totalmente transparentes.</string>
+    <string name="settings_bottom_nav_opacity_transparent">0% · Transparente</string>
+    <string name="settings_bottom_nav_opacity_opaque">100% · Opaco</string>
     <string name="settings_nav_rail_side_title">Posição da barra lateral</string>
     <string name="settings_nav_rail_side_desc">Escolha em que lado mostrar a barra de navegação vertical em ecrãs grandes</string>
     <string name="settings_bottom_nav_liquid_glass_title">Estilo Liquid Glass</string>
@@ -3889,4 +3892,6 @@
     <string name="appstrings_release_v227_splash_and_ui">Opção para ocultar o ecrã inicial (a verificação da base continua em segundo plano), reorganização mais fluida e sincronização do modo escuro do sistema</string>
     <string name="appstrings_release_v228_glass_and_splash_polish">Renderização mais leve das margens esbatidas e efeitos de vidro nas barras de navegação e trilho, e contraste ajustado para o logótipo inicial</string>
     <string name="appstrings_release_v229_ar_oled_and_diag">Bússola AR: oculta marcadores distantes tapados por sites mais próximos; visual OLED/Liquid Glass mais profundo; emblemas interativos e severidade de permissões corrigida no diagnóstico</string>
+    <string name="appstrings_release_v2210_size_and_perf">Grande otimização de tamanho e desempenho: imagens WebP, remoção de temas não utilizados, estabilidade Compose e ProfileInstaller</string>
+    <string name="appstrings_release_v2210_canada_carousel_ui">Sugestões por província/território no Canadá, ciclo infinito opcional no carrossel de fotos e etiquetas de interface mais claras</string>
 </resources>

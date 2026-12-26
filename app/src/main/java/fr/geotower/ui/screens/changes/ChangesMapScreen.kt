@@ -197,6 +197,9 @@ fun ChangesMapScreen(
     DisposableEffect(Unit) {
         onDispose {
             locationOverlayRef?.disableMyLocation()
+            mapViewRef?.onPause()
+            mapViewRef?.onDetach()
+            mapViewRef = null
         }
     }
 
@@ -788,7 +791,7 @@ fun ChangesMapScreen(
                                             val ptsCountLabel = if (ptsCount > 1) stringResource(R.string.changes_map_supports_plural, ptsCount) else stringResource(R.string.changes_map_supports_singular, ptsCount)
                                             Text(
                                                 text = ptsCountLabel,
-                                                fontSize = 11.sp,
+                                                fontSize = sizing.text(11.sp),
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
@@ -1062,12 +1065,12 @@ fun ChangesMapScreen(
                             useLiveBackdrop = true
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
+                                modifier = Modifier.padding(horizontal = sizing.spacing(20.dp), vertical = sizing.spacing(14.dp)),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.5.dp)
-                                Spacer(modifier = Modifier.width(14.dp))
-                                Text(text = stringResource(R.string.changes_map_loading), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                CircularProgressIndicator(modifier = Modifier.size(sizing.component(24.dp)), strokeWidth = sizing.component(2.5.dp))
+                                Spacer(modifier = Modifier.width(sizing.spacing(14.dp)))
+                                Text(text = stringResource(R.string.changes_map_loading), fontSize = sizing.text(13.sp), fontWeight = FontWeight.Medium)
                             }
                         }
                     }
@@ -1112,9 +1115,9 @@ fun ChangesMapScreen(
                                     style = sizing.textStyle(MaterialTheme.typography.bodySmall),
                                     textAlign = TextAlign.Center
                                 )
-                                Spacer(modifier = Modifier.height(8.dp))
+                                Spacer(modifier = Modifier.height(sizing.spacing(8.dp)))
                                 Button(onClick = { loadWeeks() }) {
-                                    Text(stringResource(R.string.appstrings_retry), fontSize = 12.sp)
+                                    Text(stringResource(R.string.appstrings_retry), fontSize = sizing.text(12.sp))
                                 }
                             }
                         }
@@ -1251,7 +1254,7 @@ private fun ChangeFilterChipButton(
         ) {
             Text(
                 text = "$label ($count)",
-                fontSize = 13.sp,
+                fontSize = sizing.text(13.sp),
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
                 color = contentColor
             )
@@ -1484,8 +1487,8 @@ private fun SmallFloatingCircleButton(
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
-                            .padding(top = 4.dp, end = 4.dp)
-                            .size(16.dp)
+                            .padding(top = sizing.spacing(4.dp), end = sizing.spacing(4.dp))
+                            .size(sizing.component(16.dp))
                             .clip(CircleShape)
                             .background(MaterialTheme.colorScheme.primary),
                         contentAlignment = Alignment.Center
@@ -1493,9 +1496,9 @@ private fun SmallFloatingCircleButton(
                         Text(
                             text = badgeCount.toString(),
                             color = MaterialTheme.colorScheme.onPrimary,
-                            fontSize = 9.sp,
+                            fontSize = sizing.text(9.sp),
                             fontWeight = FontWeight.Bold,
-                            lineHeight = 9.sp
+                            lineHeight = sizing.text(9.sp)
                         )
                     }
                 }

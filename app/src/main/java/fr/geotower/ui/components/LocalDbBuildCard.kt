@@ -1,4 +1,5 @@
 package fr.geotower.ui.components
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 import android.text.format.Formatter
 import androidx.compose.foundation.BorderStroke
@@ -111,10 +112,10 @@ fun LocalDbBuildCard(
 
     val buildInfos by workManager
         .getWorkInfosForUniqueWorkFlow(LocalDbBuildWorker.UNIQUE_WORK_NAME)
-        .collectAsState(initial = emptyList())
+        .collectAsStateWithLifecycle(initialValue = emptyList())
     val downloadInfos by workManager
         .getWorkInfosByTagFlow(DatabaseDownloadWorker.WORK_TAG)
-        .collectAsState(initial = emptyList())
+        .collectAsStateWithLifecycle(initialValue = emptyList())
 
     val currentBuild = buildInfos.firstOrNull()
     val isBuilding = currentBuild?.state == WorkInfo.State.RUNNING || currentBuild?.state == WorkInfo.State.ENQUEUED

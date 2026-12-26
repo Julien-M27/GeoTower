@@ -120,10 +120,34 @@ object MapUtils {
         }
     }
 
-    val markerIconCache = android.util.LruCache<String, BitmapDrawable>(500)
-    val clusterIconCache = android.util.LruCache<String, BitmapDrawable>(1500)
-    val clusterBackgroundCache = android.util.LruCache<String, Bitmap>(64)
-    val radioIconCache = android.util.LruCache<String, BitmapDrawable>(300)
+    private const val MARKER_ICON_CACHE_MAX_KB = 40 * 1024
+    private const val CLUSTER_ICON_CACHE_MAX_KB = 16 * 1024
+    private const val CLUSTER_BG_CACHE_MAX_KB = 2 * 1024
+    private const val RADIO_ICON_CACHE_MAX_KB = 6 * 1024
+
+    val markerIconCache = object : android.util.LruCache<String, BitmapDrawable>(MARKER_ICON_CACHE_MAX_KB) {
+        override fun sizeOf(key: String, value: BitmapDrawable): Int =
+            ((value.bitmap?.allocationByteCount ?: 0) / 1024).coerceAtLeast(1)
+    }
+    val clusterIconCache = object : android.util.LruCache<String, BitmapDrawable>(CLUSTER_ICON_CACHE_MAX_KB) {
+        override fun sizeOf(key: String, value: BitmapDrawable): Int =
+            ((value.bitmap?.allocationByteCount ?: 0) / 1024).coerceAtLeast(1)
+    }
+    val clusterBackgroundCache = object : android.util.LruCache<String, Bitmap>(CLUSTER_BG_CACHE_MAX_KB) {
+        override fun sizeOf(key: String, value: Bitmap): Int =
+            (value.allocationByteCount / 1024).coerceAtLeast(1)
+    }
+    val radioIconCache = object : android.util.LruCache<String, BitmapDrawable>(RADIO_ICON_CACHE_MAX_KB) {
+        override fun sizeOf(key: String, value: BitmapDrawable): Int =
+            ((value.bitmap?.allocationByteCount ?: 0) / 1024).coerceAtLeast(1)
+    }
+
+    fun clearMemoryCaches() {
+        markerIconCache.evictAll()
+        clusterIconCache.evictAll()
+        clusterBackgroundCache.evictAll()
+        radioIconCache.evictAll()
+    }
 
     fun createAdaptiveMarker(
         context: Context,
