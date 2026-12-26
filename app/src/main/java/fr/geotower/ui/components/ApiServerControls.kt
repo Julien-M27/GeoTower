@@ -115,7 +115,7 @@ fun ApiServerModeDialog(
     onSelect: (ApiServerMode) -> Unit
 ) {
     val sizing = LocalGeoTowerUiSizing.current
-    AlertDialog(
+    fr.geotower.ui.components.GeoTowerAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.appstrings_diagnostic_api_dialog_title)) },
         text = {
@@ -310,7 +310,7 @@ fun ApiServerPingDialog(
     val isRunning = state is ApiServerPingState.Running
     val isPaused = state is ApiServerPingState.Paused
 
-    AlertDialog(
+    fr.geotower.ui.components.GeoTowerAlertDialog(
         onDismissRequest = {
             if (isRunning) onPause()
             onDismiss()

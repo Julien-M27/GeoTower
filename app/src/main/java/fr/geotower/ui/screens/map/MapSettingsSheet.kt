@@ -96,7 +96,7 @@ fun MapSettingsSheet(
     // Le même panneau s'affiche dans « Filtres par défaut », qui, lui, portait déjà le flou au
     // défilement : sans état hissé ici, les deux vues du même contenu ne se ressemblaient pas.
     val scrollState = rememberScrollState()
-    ModalBottomSheet(
+    fr.geotower.ui.components.GeoTowerModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surface,

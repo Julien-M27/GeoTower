@@ -888,37 +888,40 @@ fun MenuButtonsList(
     val settingsLabel = stringResource(R.string.nav_settings)
 
     val buttons = mutableListOf<HomeMenuEntry>()
+    val menuButtonShape = homeMenuButtonShape(sizing, useOneUi, compact)
+    val logoShape = RoundedCornerShape(24.dp)
+    val aboutLinkShape = ButtonDefaults.textShape
 
     pagesOrder.forEach { pageId ->
         when (pageId) {
             "logo" -> {
                 if (showLogo && isOnline && !isExpanded) {
-                    buttons.add(HomeMenuEntry(pageId) {
+                    buttons.add(HomeMenuEntry(pageId, shape = logoShape, slotModifier = Modifier.padding(vertical = sizing.spacing(8.dp))) {
                         DrawableImage(
                             resId = logoResId,
-                            modifier = Modifier.padding(vertical = sizing.spacing(8.dp)).size(sizing.component(150.dp)).clip(RoundedCornerShape(24.dp))
+                            modifier = Modifier.size(sizing.component(150.dp)).clip(logoShape)
                         )
                     })
                 }
             }
             "nearby" -> {
                 if (showNearby) {
-                    buttons.add(HomeMenuEntry(pageId) { MenuButton(nearAntennasLabel, Icons.Default.MyLocation, paleColor, onPaleColor, useOneUi, isGrid, compact = compact) { navController.navigate("emitters") } })
+                    buttons.add(HomeMenuEntry(pageId, shape = menuButtonShape) { MenuButton(nearAntennasLabel, Icons.Default.MyLocation, paleColor, onPaleColor, useOneUi, isGrid, compact = compact) { navController.navigate("emitters") } })
                 }
             }
             "map" -> {
                 if (showMap) {
-                    buttons.add(HomeMenuEntry(pageId) { MenuButton(mapLabel, Icons.Default.Map, buttonBgColor, MaterialTheme.colorScheme.onSurfaceVariant, useOneUi, isGrid, compact = compact) { navController.navigate("map") } })
+                    buttons.add(HomeMenuEntry(pageId, shape = menuButtonShape) { MenuButton(mapLabel, Icons.Default.Map, buttonBgColor, MaterialTheme.colorScheme.onSurfaceVariant, useOneUi, isGrid, compact = compact) { navController.navigate("map") } })
                 }
             }
             "compass" -> {
                 if (showCompass && AppConfig.hasCompass.value) {
-                    buttons.add(HomeMenuEntry(pageId) { MenuButton(compassLabel, Icons.Default.Explore, buttonBgColor, MaterialTheme.colorScheme.onSurfaceVariant, useOneUi, isGrid, compact = compact) { navController.navigate("compass") } })
+                    buttons.add(HomeMenuEntry(pageId, shape = menuButtonShape) { MenuButton(compassLabel, Icons.Default.Explore, buttonBgColor, MaterialTheme.colorScheme.onSurfaceVariant, useOneUi, isGrid, compact = compact) { navController.navigate("compass") } })
                 }
             }
             "stats" -> {
                 if (showStats) {
-                    buttons.add(HomeMenuEntry(pageId) {
+                    buttons.add(HomeMenuEntry(pageId, shape = menuButtonShape) {
                         MenuButton(
                             text = statsLabel,
                             icon = Icons.Default.BarChart,
@@ -934,7 +937,7 @@ fun MenuButtonsList(
             }
             "trips" -> {
                 if (showTrips) {
-                    buttons.add(HomeMenuEntry(pageId) {
+                    buttons.add(HomeMenuEntry(pageId, shape = menuButtonShape) {
                         MenuButton(
                             text = tripsLabel,
                             icon = Icons.Default.Route,
@@ -950,7 +953,7 @@ fun MenuButtonsList(
             }
             "fh_map" -> {
                 if (showFhMap) {
-                    buttons.add(HomeMenuEntry(pageId) {
+                    buttons.add(HomeMenuEntry(pageId, shape = menuButtonShape) {
                         MenuButton(
                             text = stringResource(R.string.fh_map_title),
                             icon = Icons.Default.Timeline,
@@ -966,13 +969,13 @@ fun MenuButtonsList(
             }
             "settings" -> {
                 // ✅ PARAMÈTRES RESTE TOUJOURS CLIQUABLE (enabled = true)
-                buttons.add(HomeMenuEntry(pageId) { MenuButton(settingsLabel, Icons.Default.Settings, buttonBgColor, MaterialTheme.colorScheme.onSurfaceVariant, useOneUi, isGrid, compact = compact, enabled = true) { navController.navigate("settings") } })
+                buttons.add(HomeMenuEntry(pageId, shape = menuButtonShape) { MenuButton(settingsLabel, Icons.Default.Settings, buttonBgColor, MaterialTheme.colorScheme.onSurfaceVariant, useOneUi, isGrid, compact = compact, enabled = true) { navController.navigate("settings") } })
             }
             "about" -> {
                 // Élément du menu comme les autres — il se déplace et se masque — mais rendu en
                 // lien discret : c'est l'apparence qu'il a toujours eue en pied d'accueil.
                 if (showAbout) {
-                    buttons.add(HomeMenuEntry(pageId) {
+                    buttons.add(HomeMenuEntry(pageId, shape = aboutLinkShape) {
                         HomeAboutLink(fillWidth = isGrid) { navController.navigate("about") }
                     })
                 }
@@ -997,7 +1000,7 @@ fun MenuButtonsList(
         HomeMenuGrid(spacing = spacing, modifier = Modifier.widthIn(max = 800.dp)) {
             buttons.forEach { entry ->
                 key(entry.id) {
-                    HomeMenuSlot(reorderState, entry.id, reorderEnabled) { entry.content() }
+                    HomeMenuSlot(reorderState, entry.id, reorderEnabled, modifier = entry.slotModifier, shape = entry.shape) { entry.content() }
                 }
             }
         }
@@ -1005,7 +1008,7 @@ fun MenuButtonsList(
         Column(verticalArrangement = Arrangement.spacedBy(spacing), horizontalAlignment = Alignment.CenterHorizontally) {
             buttons.forEach { entry ->
                 key(entry.id) {
-                    HomeMenuSlot(reorderState, entry.id, reorderEnabled) { entry.content() }
+                    HomeMenuSlot(reorderState, entry.id, reorderEnabled, modifier = entry.slotModifier, shape = entry.shape) { entry.content() }
                 }
             }
         }
@@ -1015,6 +1018,8 @@ fun MenuButtonsList(
 /** Un élément de l'accueil : son identifiant dans `pages_order` et ce qu'il affiche. */
 private data class HomeMenuEntry(
     val id: String,
+    val shape: androidx.compose.ui.graphics.Shape = androidx.compose.ui.graphics.RectangleShape,
+    val slotModifier: Modifier = Modifier,
     val content: @Composable () -> Unit
 )
 
@@ -1135,6 +1140,15 @@ private fun homeMenuButtonMetrics(sizing: GeoTowerUiSizing, compact: Boolean): H
     )
 }
 
+internal fun homeMenuButtonShape(
+    sizing: GeoTowerUiSizing,
+    useOneUi: Boolean,
+    compact: Boolean = false
+): androidx.compose.ui.graphics.Shape {
+    val metrics = homeMenuButtonMetrics(sizing, compact)
+    return if (useOneUi) RoundedCornerShape(metrics.oneUiCornerRadius) else RoundedCornerShape(metrics.classicCornerRadius)
+}
+
 @Composable
 fun MenuButton(
     text: String,
@@ -1149,7 +1163,7 @@ fun MenuButton(
 ) {
     val sizing = LocalGeoTowerUiStyle.current.sizing
     val metrics = homeMenuButtonMetrics(sizing, compact)
-    val buttonShape = if (useOneUi) RoundedCornerShape(metrics.oneUiCornerRadius) else RoundedCornerShape(metrics.classicCornerRadius)
+    val buttonShape = homeMenuButtonShape(sizing, useOneUi, compact)
     val buttonElevation = if (useOneUi) 0.dp else 2.dp
 
     // ✅ NOUVEAU : Si fillWidth est true (Grille), le bouton s'adapte ; sinon il reste borné à

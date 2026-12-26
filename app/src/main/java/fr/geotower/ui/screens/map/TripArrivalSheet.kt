@@ -103,7 +103,7 @@ fun TripArrivalSheet(
         )
     }
 
-    ModalBottomSheet(
+    fr.geotower.ui.components.GeoTowerModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surface

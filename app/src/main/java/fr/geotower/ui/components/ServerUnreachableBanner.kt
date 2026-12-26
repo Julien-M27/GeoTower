@@ -22,8 +22,8 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -103,13 +103,17 @@ fun ServerUnreachableBanner(
             .fillMaxWidth()
             .padding(top = sizing.spacing(16.dp), start = sizing.spacing(16.dp), end = sizing.spacing(16.dp))
     ) {
-        Surface(
-            color = MaterialTheme.colorScheme.tertiaryContainer,
+        LiquidGlassSurface(
+            fallbackColor = MaterialTheme.colorScheme.tertiaryContainer,
+            fallbackContentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+            fallbackShadowElevation = 2.dp,
+            glassContentColor = MaterialTheme.colorScheme.onSurface,
+            glassShadowElevation = 4.dp,
+            useLiveBackdrop = false,
             shape = RoundedCornerShape(16.dp),
-            shadowElevation = 2.dp,
             modifier = Modifier.fillMaxWidth().padding(bottom = sizing.spacing(8.dp))
         ) {
-            val contentColor = MaterialTheme.colorScheme.onTertiaryContainer
+            val contentColor = LocalContentColor.current
             Row(
                 modifier = Modifier.padding(sizing.spacing(16.dp)),
                 verticalAlignment = Alignment.CenterVertically
@@ -157,7 +161,7 @@ private fun ServerUnreachableDetailsDialog(onDismiss: () -> Unit) {
     val sizing = LocalGeoTowerUiStyle.current.sizing
     val scrollState = rememberScrollState()
 
-    AlertDialog(
+    fr.geotower.ui.components.GeoTowerAlertDialog(
         onDismissRequest = onDismiss,
         icon = {
             Icon(

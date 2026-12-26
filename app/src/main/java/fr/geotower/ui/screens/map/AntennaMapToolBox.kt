@@ -80,12 +80,14 @@ fun AntennaMapToolBox(
         } else {
             Modifier
         }
-        Surface(
+        fr.geotower.ui.components.LiquidGlassSurface(
             modifier = widthLimitModifier.height(buttonDiameter),
             shape = RoundedCornerShape(buttonDiameter / 2f),
-            color = MaterialTheme.colorScheme.surface.copy(alpha = toolboxAlpha),
-            shadowElevation = fr.geotower.utils.AppConfig.floatingUiShadowElevation(6.dp),
-            border = BorderStroke(1.dp, fr.geotower.utils.AppConfig.floatingUiBorderColor())
+            fallbackColor = MaterialTheme.colorScheme.surface.copy(alpha = toolboxAlpha),
+            useLiveBackdrop = true,
+            fallbackShadowElevation = fr.geotower.utils.AppConfig.floatingUiShadowElevation(6.dp),
+            fallbackBorder = BorderStroke(1.dp, fr.geotower.utils.AppConfig.floatingUiBorderColor()),
+            glassShadowElevation = 6.dp
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 AnimatedVisibility(
@@ -205,12 +207,14 @@ fun AntennaMapToolBox(
             }
         }
     } else {
-    Surface(
+    fr.geotower.ui.components.LiquidGlassSurface(
         modifier = Modifier.width(buttonDiameter),
         shape = RoundedCornerShape(buttonDiameter / 2f),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = toolboxAlpha),
-        shadowElevation = fr.geotower.utils.AppConfig.floatingUiShadowElevation(6.dp),
-        border = BorderStroke(1.dp, fr.geotower.utils.AppConfig.floatingUiBorderColor())
+        fallbackColor = MaterialTheme.colorScheme.surface.copy(alpha = toolboxAlpha),
+        useLiveBackdrop = true,
+        fallbackShadowElevation = fr.geotower.utils.AppConfig.floatingUiShadowElevation(6.dp),
+        fallbackBorder = BorderStroke(1.dp, fr.geotower.utils.AppConfig.floatingUiBorderColor()),
+        glassShadowElevation = 6.dp
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             AnimatedVisibility(visible = isToolboxExpanded, enter = expandVertically(), exit = shrinkVertically()) {

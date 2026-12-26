@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Surface
+import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
@@ -108,12 +109,16 @@ fun PaneAlertDialog(
     textContentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant
 ) {
     PaneScopedDialog(onDismissRequest = onDismissRequest) {
-        Surface(
+        LiquidGlassSurface(
             modifier = modifier.fillMaxWidth(),
             shape = shape,
-            color = containerColor,
-            tonalElevation = 6.dp,
-            shadowElevation = 8.dp
+            fallbackColor = containerColor,
+            fallbackContentColor = contentColorFor(containerColor),
+            fallbackTonalElevation = 6.dp,
+            fallbackShadowElevation = 8.dp,
+            glassContentColor = titleContentColor,
+            glassShadowElevation = 8.dp,
+            useLiveBackdrop = false
         ) {
             Column(modifier = Modifier.padding(24.dp)) {
                 if (title != null) {
@@ -185,7 +190,7 @@ fun PaneBottomSheet(
                 ),
             contentAlignment = Alignment.BottomCenter
         ) {
-            Surface(
+            LiquidGlassSurface(
                 modifier = modifier
                     .statusBarsPadding()
                     .padding(top = 48.dp)
@@ -197,9 +202,13 @@ fun PaneBottomSheet(
                         onClick = {}
                     ),
                 shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-                color = containerColor,
-                tonalElevation = 1.dp,
-                shadowElevation = 8.dp
+                fallbackColor = containerColor,
+                fallbackContentColor = contentColorFor(containerColor),
+                fallbackTonalElevation = 1.dp,
+                fallbackShadowElevation = 8.dp,
+                glassContentColor = contentColorFor(containerColor),
+                glassShadowElevation = 8.dp,
+                useLiveBackdrop = false
             ) {
                 Column(
                     modifier = Modifier

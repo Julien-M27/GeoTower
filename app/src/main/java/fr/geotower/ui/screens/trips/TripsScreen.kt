@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Archive
@@ -44,7 +45,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
@@ -66,6 +66,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
@@ -84,6 +85,7 @@ import fr.geotower.data.trip.TripExport
 import fr.geotower.data.trip.TripSharing
 import fr.geotower.data.trip.formatTripDuration
 import fr.geotower.ui.components.GeoTowerBackTopBar
+import fr.geotower.ui.components.GeoTowerDropdownMenu
 import fr.geotower.ui.components.PageScrollEdgeButtons
 import fr.geotower.ui.components.geoTowerLazyListFadingEdge
 import fr.geotower.ui.components.pageScrollbar
@@ -212,14 +214,37 @@ fun TripsScreen(
                 defaultBottomPadding = 0.dp,
                 bottomBarExtraPadding = sizing.spacing(8.dp)
             )
-            FloatingActionButton(
-                onClick = { safeClick("add_trip") { showAddTripOptions = true } },
-                modifier = Modifier.padding(bottom = fabBottom)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = stringResource(R.string.trips_new)
-                )
+            val useGlass = fr.geotower.ui.components.isLiquidGlassEnabled(uiStyle.useOneUi)
+            if (useGlass) {
+                fr.geotower.ui.components.LiquidGlassSurface(
+                    modifier = Modifier
+                        .padding(bottom = fabBottom)
+                        .size(56.dp)
+                        .clip(CircleShape)
+                        .clickable(
+                            role = androidx.compose.ui.semantics.Role.Button,
+                            onClick = { safeClick("add_trip") { showAddTripOptions = true } }
+                        ),
+                    shape = CircleShape,
+                    glassContentColor = MaterialTheme.colorScheme.onSurface,
+                    glassShadowElevation = 8.dp
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = stringResource(R.string.trips_new),
+                        modifier = Modifier.align(Alignment.Center)
+                    )
+                }
+            } else {
+                FloatingActionButton(
+                    onClick = { safeClick("add_trip") { showAddTripOptions = true } },
+                    modifier = Modifier.padding(bottom = fabBottom)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = stringResource(R.string.trips_new)
+                    )
+                }
             }
         }
     ) { innerPadding ->
@@ -327,7 +352,7 @@ fun TripsScreen(
     }
 
     if (showAddTripOptions) {
-        AlertDialog(
+        fr.geotower.ui.components.GeoTowerAlertDialog(
             onDismissRequest = { showAddTripOptions = false },
             title = { Text(stringResource(R.string.trips_add_title)) },
             text = {
@@ -386,7 +411,7 @@ fun TripsScreen(
     }
 
     if (importError) {
-        AlertDialog(
+        fr.geotower.ui.components.GeoTowerAlertDialog(
             onDismissRequest = { importError = false },
             title = { Text(stringResource(R.string.trips_import_title)) },
             text = { Text(stringResource(R.string.trips_import_failed)) },
@@ -432,7 +457,7 @@ fun TripsScreen(
     }
 
     deleting?.let { target ->
-        AlertDialog(
+        fr.geotower.ui.components.GeoTowerAlertDialog(
             onDismissRequest = { deleting = null },
             title = { Text(stringResource(R.string.trips_delete_title)) },
             text = { Text(stringResource(R.string.trips_delete_message, target.name)) },
@@ -661,7 +686,7 @@ private fun TripCardMenu(
     onToggleArchive: () -> Unit,
     onDelete: () -> Unit
 ) {
-    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+    GeoTowerDropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         TripMenuEntry(R.string.trips_action_rename, Icons.Default.Edit, onRename)
         TripMenuEntry(R.string.trips_action_schedule, Icons.Default.Schedule, onSchedule)
         // Suivre une tournée vide n'aurait rien à annoncer.
@@ -705,7 +730,7 @@ private fun TripRenameDialog(
 ) {
     var name by remember { mutableStateOf(initialName) }
 
-    AlertDialog(
+    fr.geotower.ui.components.GeoTowerAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.trips_rename_title)) },
         text = {

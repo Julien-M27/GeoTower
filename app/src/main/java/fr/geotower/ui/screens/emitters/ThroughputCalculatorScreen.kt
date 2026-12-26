@@ -1531,7 +1531,7 @@ private fun ThroughputAdvancedSheet(
     var expandedKey by remember(calculationBands) { mutableStateOf(calculationBands.firstOrNull()?.let(::throughputBandKey)) }
     val sizing = LocalGeoTowerUiStyle.current.sizing
 
-    ModalBottomSheet(
+    fr.geotower.ui.components.GeoTowerModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState
     ) {

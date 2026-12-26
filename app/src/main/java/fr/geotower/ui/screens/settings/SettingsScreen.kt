@@ -1811,7 +1811,11 @@ fun SettingsScreen(
                                 AllSettingsContent(
                                     isWide = isExpanded,
                                     theme = themeMode,
-                                    onTheme = { themeMode = it; prefs.edit().putInt("theme_mode", it).apply() },
+                                    onTheme = {
+                                        themeMode = it
+                                        prefs.edit().putInt("theme_mode", it).apply()
+                                        AppConfig.syncSystemNightMode(context, prefs, it)
+                                    },
                                     oled = isOledMode,
                                     onOled = { isOledMode = it; prefs.edit().putBoolean("is_oled_mode", it).apply() },
                                     oneUi = useOneUi,
@@ -1916,7 +1920,11 @@ fun SettingsScreen(
                                 when (openSectionIndex) {
                                     SECTION_APPEARANCE -> SectionApparence(
                                         themeMode,
-                                        { themeMode = it; prefs.edit().putInt("theme_mode", it).apply() },
+                                        {
+                                            themeMode = it
+                                            prefs.edit().putInt("theme_mode", it).apply()
+                                            AppConfig.syncSystemNightMode(context, prefs, it)
+                                        },
                                         isOledMode,
                                         { isOledMode = it; prefs.edit().putBoolean("is_oled_mode", it).apply() },
                                         useOneUi,
@@ -2235,7 +2243,7 @@ fun SettingsScreen(
             val navModeScrollState = rememberScrollState()
             val isBottomNav = AppConfig.isBottomNavActive()
             val navModeSheetBg = if (isDark && isOledMode) Color.Black else MaterialTheme.colorScheme.surfaceContainerLow
-            ModalBottomSheet(
+            fr.geotower.ui.components.GeoTowerModalBottomSheet(
                 onDismissRequest = { showNavModeSheet = false },
                 containerColor = navModeSheetBg
             ) {
@@ -2944,7 +2952,7 @@ fun SettingsScreen(
             val sheetBgColor2 =
                 if (isDark && isOledMode) Color.Black else MaterialTheme.colorScheme.surfaceContainerLow
             val shareSelectorScrollState = rememberScrollState()
-            ModalBottomSheet(
+            fr.geotower.ui.components.GeoTowerModalBottomSheet(
                 onDismissRequest = { showShareSelectorSheet = false },
                 sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 containerColor = sheetBgColor2
@@ -3204,7 +3212,7 @@ fun SettingsScreen(
     }
     // --- POP-UP DE RÉINITIALISATION GLOBALE (DEPUIS LE MENU LATÉRAL) ---
     if (showGlobalResetDialog) {
-        AlertDialog(
+        fr.geotower.ui.components.GeoTowerAlertDialog(
             onDismissRequest = { showGlobalResetDialog = false },
             title = { Text(text = stringResource(R.string.settings_reset_warning_title), fontWeight = FontWeight.Bold) },
             text = { Text(stringResource(R.string.settings_reset_warning_desc)) },
@@ -3425,11 +3433,17 @@ fun SectionApparence(
 
     SectionTitle(stringResource(R.string.settings_section_appearance))
 
+    val liquidGlassEnabled by AppConfig.bottomNavLiquidGlass
+    val glassEffectMode = AppConfig.glassEffectMode
     fr.geotower.ui.components.AppearanceOptionsBlock(
         themeMode = theme, onThemeChange = onTheme,
         isOled = oled, onOledChange = onOled,
         useOneUi = oneUi, onOneUiChange = onOneUi,
+        liquidGlassEnabled = liquidGlassEnabled,
+        onLiquidGlassChange = { AppConfig.setBottomNavLiquidGlass(prefs, it) },
         isBlur = blur, onBlurChange = onBlur,
+        glassEffectMode = glassEffectMode,
+        onGlassEffectModeChange = { AppConfig.setGlassEffectMode(prefs, it) },
         uiScalePercent = uiScalePercent,
         onUiScalePercentChange = { newPercent ->
             AppConfig.uiScalePercent.intValue = newPercent
@@ -3444,6 +3458,23 @@ fun SectionApparence(
         onLogoMaterialWavesChange = onLogoMaterialWavesChange,
         onColorPaletteClick = onColorPaletteClick,
         shape = shape, border = border, bubbleColor = bubbleColor, safeClick = safeClick
+    )
+
+    val showSplashScreen by AppConfig.showSplashScreen
+    Spacer(Modifier.height(sizing.spacing(12.dp)))
+    PreferenceSwitchCard(
+        title = stringResource(R.string.appearance_splash_screen_title),
+        desc = stringResource(R.string.appearance_splash_screen_desc),
+        checked = showSplashScreen,
+        onCheckedChange = { enabled ->
+            safeClick("appearance_splash_screen") {
+                AppConfig.setShowSplashScreen(prefs, enabled)
+            }
+        },
+        shape = shape,
+        border = border,
+        bubbleColor = bubbleColor,
+        useOneUi = useOneUi
     )
 
     // Le mode simplifié n'est plus ici : il change toute la navigation de l'app, il est donc
@@ -3518,7 +3549,7 @@ fun SectionApparence(
 
         if (showDisplayStylesSheet) {
             val displayStylesScrollState = rememberScrollState()
-            ModalBottomSheet(
+            fr.geotower.ui.components.GeoTowerModalBottomSheet(
                 onDismissRequest = { showDisplayStylesSheet = false },
                 containerColor = sheetBgColor
             ) {
@@ -4134,7 +4165,7 @@ private fun WidgetFormatPickerSheet(
         WidgetFormatOption(R.string.antenna_map_widget_label, R.string.appstrings_widget_size_medium, fr.geotower.widget.AntennaMapWidgetReceiver::class.java)
     )
 
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = sheetBgColor) {
+    fr.geotower.ui.components.GeoTowerModalBottomSheet(onDismissRequest = onDismiss, containerColor = sheetBgColor) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -4389,7 +4420,7 @@ fun SectionSysteme(
         }
 
         if (showBgDisclosure) {
-            AlertDialog(
+            fr.geotower.ui.components.GeoTowerAlertDialog(
                 onDismissRequest = {
                     showBgDisclosure = false
                     onDisclosureDismissed()
@@ -5241,7 +5272,7 @@ private fun SettingsResetButton(shape: Shape, modifier: Modifier = Modifier) {
     }
 
     if (showResetDialog) {
-        AlertDialog(
+        fr.geotower.ui.components.GeoTowerAlertDialog(
             onDismissRequest = { showResetDialog = false },
             title = { Text(text = stringResource(R.string.settings_reset_warning_title), fontWeight = FontWeight.Bold) },
             text = { Text(stringResource(R.string.settings_reset_warning_desc)) },
@@ -5459,7 +5490,7 @@ fun LogoDrawingSheet(
     val sheetBgColor = if (useOneUi) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surface
     val sizing = LocalGeoTowerUiStyle.current.sizing
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = sheetBgColor) {
+    fr.geotower.ui.components.GeoTowerModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = sheetBgColor) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -5707,7 +5738,7 @@ fun IconSheet(
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = sheetBgColor) {
+    fr.geotower.ui.components.GeoTowerModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = sheetBgColor) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

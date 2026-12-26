@@ -609,7 +609,7 @@ fun SpeedtestDetailContent(
         }
 
         if (showDeleteConfirm) {
-            AlertDialog(
+            fr.geotower.ui.components.GeoTowerAlertDialog(
                 onDismissRequest = { showDeleteConfirm = false },
                 title = { Text(stringResource(R.string.speedtests_delete_title)) },
                 text = { Text(stringResource(R.string.speedtests_delete_confirm)) },
@@ -1016,7 +1016,7 @@ private fun SpeedtestTimePickerDialog(
         is24Hour = true
     )
 
-    AlertDialog(
+    fr.geotower.ui.components.GeoTowerAlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
             TextButton(

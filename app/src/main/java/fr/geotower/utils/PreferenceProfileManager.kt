@@ -1299,6 +1299,7 @@ object PreferenceProfileManager {
             ?: AppLocale.LANGUAGE_SYSTEM
         AppLocale.applyApplicationLocale(context, AppConfig.appLanguage.value)
         AppConfig.themeMode.intValue = prefs.getInt("theme_mode", AppConfig.defaultThemeMode())
+        AppConfig.syncSystemNightMode(context, prefs, AppConfig.themeMode.intValue)
         AppConfig.isOledMode.value = prefs.getBoolean("is_oled_mode", true)
         AppConfig.isBlurEnabled.value = prefs.getBoolean("is_blur_enabled", true)
         AppConfig.uiMode.value = AppUiMode.fromStorageKey(

@@ -8,6 +8,7 @@ import android.location.Location
 import android.view.MotionEvent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -612,26 +613,53 @@ fun SharedMiniMapCard(
         }
         if (showZoomControls) {
             Column(modifier = Modifier.align(Alignment.BottomEnd).padding(sizing.spacing(12.dp)), verticalArrangement = Arrangement.spacedBy(sizing.spacing(8.dp))) {
-                Surface(onClick = { zoomMiniMapAroundAntenna(1.0) }, shape = CircleShape, color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f), shadowElevation = 4.dp, modifier = Modifier.size(sizing.component(38.dp))) { Icon(Icons.Default.Add, null, modifier = Modifier.padding(sizing.spacing(6.dp))) }
-                Surface(onClick = { zoomMiniMapAroundAntenna(-1.0) }, shape = CircleShape, color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f), shadowElevation = 4.dp, modifier = Modifier.size(sizing.component(38.dp))) { Icon(Icons.Default.Remove, null, modifier = Modifier.padding(sizing.spacing(6.dp))) }
+                LiquidGlassSurface(
+                    shape = CircleShape,
+                    fallbackColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
+                    fallbackShadowElevation = 4.dp,
+                    glassShadowElevation = 4.dp,
+                    useLiveBackdrop = false,
+                    modifier = Modifier
+                        .size(sizing.component(38.dp))
+                        .clip(CircleShape)
+                        .clickable { zoomMiniMapAroundAntenna(1.0) }
+                ) {
+                    Icon(Icons.Default.Add, null, modifier = Modifier.padding(sizing.spacing(6.dp)))
+                }
+                LiquidGlassSurface(
+                    shape = CircleShape,
+                    fallbackColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
+                    fallbackShadowElevation = 4.dp,
+                    glassShadowElevation = 4.dp,
+                    useLiveBackdrop = false,
+                    modifier = Modifier
+                        .size(sizing.component(38.dp))
+                        .clip(CircleShape)
+                        .clickable { zoomMiniMapAroundAntenna(-1.0) }
+                ) {
+                    Icon(Icons.Default.Remove, null, modifier = Modifier.padding(sizing.spacing(6.dp)))
+                }
             }
         }
         if (showViewModeToggle) {
-            Surface(
-                onClick = {
-                    if (canUseUserView) {
+            LiquidGlassSurface(
+                shape = CircleShape,
+                fallbackColor = MaterialTheme.colorScheme.surface.copy(alpha = if (canUseUserView) 0.88f else 0.58f),
+                fallbackShadowElevation = 4.dp,
+                glassShadowElevation = 4.dp,
+                useLiveBackdrop = false,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(sizing.spacing(12.dp))
+                    .size(sizing.component(38.dp))
+                    .clip(CircleShape)
+                    .clickable(enabled = canUseUserView) {
                         viewMode = if (effectiveViewMode == MiniMapViewMode.UserToAntenna) {
                             MiniMapViewMode.AntennaCentered
                         } else {
                             MiniMapViewMode.UserToAntenna
                         }
                     }
-                },
-                enabled = canUseUserView,
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surface.copy(alpha = if (canUseUserView) 0.88f else 0.58f),
-                shadowElevation = 4.dp,
-                modifier = Modifier.align(Alignment.TopEnd).padding(sizing.spacing(12.dp)).size(sizing.component(38.dp))
             ) {
                 Icon(
                     imageVector = if (effectiveViewMode == MiniMapViewMode.UserToAntenna) Icons.Default.Map else Icons.Default.MyLocation,

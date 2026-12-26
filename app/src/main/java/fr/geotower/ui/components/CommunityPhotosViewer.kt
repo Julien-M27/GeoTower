@@ -75,6 +75,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -109,10 +110,15 @@ import androidx.core.content.FileProvider
 import fr.geotower.data.community.CommunityDataPreferences
 import fr.geotower.data.community.SignalQuestPhotoReporter
 import fr.geotower.data.api.RetrofitClient
+import fr.geotower.ui.components.LiquidGlassSurface
+import fr.geotower.ui.components.LocalLiquidGlassBackdrop
 import fr.geotower.ui.components.PhotoAsyncImage
 import fr.geotower.ui.components.PhotoReportDialog
 import fr.geotower.ui.components.SharedMiniMapCard
 import fr.geotower.ui.components.FullScreenDialogWindow
+import fr.geotower.ui.components.isLiveLiquidGlassActive
+import fr.geotower.ui.components.liquidGlassBackdropSource
+import fr.geotower.ui.components.rememberLiquidGlassBackdropState
 import fr.geotower.utils.AppConfig
 import fr.geotower.utils.AppLogger
 import fr.geotower.utils.LocalizedDateLabels
@@ -1665,6 +1671,8 @@ fun CommunityPhotosSectionShared(
             // Tout l'habillage haut/bas repose sur le voile : couleur du thème partout, sans pastille.
             val chromeContentColor = viewerContentColor
             val chromeButtonBg = Color.Transparent
+            val useLiveViewerGlass = isLiveLiquidGlassActive(useOneUi = useOneUi)
+            val photoBackdrop = rememberLiquidGlassBackdropState(enabled = useLiveViewerGlass)
 
             Surface(modifier = Modifier.fillMaxSize(), color = viewerBgBaseColor.copy(alpha = bgAlpha)) {
                 Box(
@@ -1673,11 +1681,16 @@ fun CommunityPhotosSectionShared(
                         .onSizeChanged { viewerContainerSize = it }
                         .graphicsLayer { translationY = dismissOffset.value }
                 ) {
-                    HorizontalPager(
-                        state = pagerState,
-                        modifier = Modifier.fillMaxSize(),
-                        userScrollEnabled = !currentPhotoZoomed
-                    ) { page ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .liquidGlassBackdropSource(photoBackdrop)
+                    ) {
+                        HorizontalPager(
+                            state = pagerState,
+                            modifier = Modifier.fillMaxSize(),
+                            userScrollEnabled = !currentPhotoZoomed
+                        ) { page ->
                         var scale by remember { mutableFloatStateOf(1f) }
                         var offset by remember { mutableStateOf(Offset.Zero) }
                         var containerSize by remember { mutableStateOf(IntSize.Zero) }
@@ -1826,24 +1839,52 @@ fun CommunityPhotosSectionShared(
                             .alpha(bgAlpha)
                             .background(bottomScrimBrush)
                     )
+                    }
 
+                    CompositionLocalProvider(LocalLiquidGlassBackdrop provides photoBackdrop) {
                     // --- FLÈCHE GAUCHE ---
                     if (pagerState.currentPage > 0) {
-                        IconButton(
-                            onClick = { coroutineScope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) } },
-                            modifier = Modifier.align(Alignment.CenterStart).padding(start = chromeSidePadding).size(sizing.component(28.dp)).background(overlayButtonBg, CircleShape)
+                        LiquidGlassSurface(
+                            shape = CircleShape,
+                            modifier = Modifier
+                                .align(Alignment.CenterStart)
+                                .padding(start = chromeSidePadding)
+                                .size(sizing.component(28.dp)),
+                            fallbackColor = overlayButtonBg,
+                            fallbackContentColor = viewerContentColor,
+                            glassContentColor = viewerContentColor,
+                            glassShadowElevation = 6.dp,
+                            useLiveBackdrop = true
                         ) {
-                            Icon(imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = stringResource(R.string.appstrings_previous), tint = viewerContentColor, modifier = Modifier.size(sizing.component(20.dp)))
+                            IconButton(
+                                onClick = { coroutineScope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) } },
+                                modifier = Modifier.fillMaxSize()
+                            ) {
+                                Icon(imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = stringResource(R.string.appstrings_previous), tint = viewerContentColor, modifier = Modifier.size(sizing.component(20.dp)))
+                            }
                         }
                     }
 
                     // --- FLÈCHE DROITE (On utilise filteredPhotos.size) ---
                     if (pagerState.currentPage < viewerPhotos.size - 1) {
-                        IconButton(
-                            onClick = { coroutineScope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) } },
-                            modifier = Modifier.align(Alignment.CenterEnd).padding(end = chromeSidePadding).size(sizing.component(28.dp)).background(overlayButtonBg, CircleShape)
+                        LiquidGlassSurface(
+                            shape = CircleShape,
+                            modifier = Modifier
+                                .align(Alignment.CenterEnd)
+                                .padding(end = chromeSidePadding)
+                                .size(sizing.component(28.dp)),
+                            fallbackColor = overlayButtonBg,
+                            fallbackContentColor = viewerContentColor,
+                            glassContentColor = viewerContentColor,
+                            glassShadowElevation = 6.dp,
+                            useLiveBackdrop = true
                         ) {
-                            Icon(imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = stringResource(R.string.appstrings_next), tint = viewerContentColor, modifier = Modifier.size(sizing.component(20.dp)))
+                            IconButton(
+                                onClick = { coroutineScope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) } },
+                                modifier = Modifier.fillMaxSize()
+                            ) {
+                                Icon(imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = stringResource(R.string.appstrings_next), tint = viewerContentColor, modifier = Modifier.size(sizing.component(20.dp)))
+                            }
                         }
                     }
 
@@ -1893,21 +1934,29 @@ fun CommunityPhotosSectionShared(
                         }
                     }
 
-                    IconButton(
-                        onClick = {
-                            selectedPhotoIndex = null
-                            selectedPhotosSnapshot = emptyList()
-                            coroutineScope.launch { dismissOffset.snapTo(0f) }
-                        },
+                    LiquidGlassSurface(
+                        shape = CircleShape,
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .padding(
                                 top = statusBarTopPadding + sizing.spacing(8.dp),
                                 end = sizing.spacing(4.dp)
-                            )
-                            .background(chromeButtonBg, shape = CircleShape)
+                            ),
+                        fallbackColor = chromeButtonBg,
+                        fallbackContentColor = chromeContentColor,
+                        glassContentColor = chromeContentColor,
+                        glassShadowElevation = 6.dp,
+                        useLiveBackdrop = true
                     ) {
-                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.appstrings_close), tint = chromeContentColor)
+                        IconButton(
+                            onClick = {
+                                selectedPhotoIndex = null
+                                selectedPhotosSnapshot = emptyList()
+                                coroutineScope.launch { dismissOffset.snapTo(0f) }
+                            }
+                        ) {
+                            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.appstrings_close), tint = chromeContentColor)
+                        }
                     }
 
                     // --- AUTEUR ET DATE ---
@@ -1970,16 +2019,28 @@ fun CommunityPhotosSectionShared(
                         if (hasCurrentPhotoCaption) {
                             Spacer(modifier = Modifier.height(sizing.spacing(8.dp)))
                             // Sur le voile la légende n'a plus besoin de pastille : elle s'aligne sur les boutons.
-                            Column(
-                                modifier = Modifier.background(chromeButtonBg, badgeShape).padding(horizontal = sizing.spacing(4.dp)),
-                                horizontalAlignment = Alignment.Start
+                            LiquidGlassSurface(
+                                shape = badgeShape,
+                                fallbackColor = chromeButtonBg,
+                                fallbackContentColor = chromeContentColor,
+                                glassContentColor = chromeContentColor,
+                                glassShadowElevation = 6.dp,
+                                useLiveBackdrop = true
                             ) {
-                                if (!currentPhoto.author.isNullOrBlank() && currentPhoto.author != "null") {
-                                    Text(text = stringResource(R.string.photo_by_author, currentPhoto.author), color = chromeContentColor, style = sizing.textStyle(MaterialTheme.typography.labelMedium), fontWeight = FontWeight.Bold)
-                                }
-                                val formattedDate = formatPhotoDate(currentPhoto.date)
-                                if (formattedDate.isNotEmpty()) {
-                                    Text(text = stringResource(R.string.photo_on_date, formattedDate), color = chromeContentColor.copy(alpha = 0.8f), style = sizing.textStyle(MaterialTheme.typography.labelSmall))
+                                Column(
+                                    modifier = Modifier.padding(
+                                        horizontal = sizing.spacing(if (useLiveViewerGlass) 10.dp else 4.dp),
+                                        vertical = sizing.spacing(if (useLiveViewerGlass) 4.dp else 0.dp)
+                                    ),
+                                    horizontalAlignment = Alignment.Start
+                                ) {
+                                    if (!currentPhoto.author.isNullOrBlank() && currentPhoto.author != "null") {
+                                        Text(text = stringResource(R.string.photo_by_author, currentPhoto.author), color = chromeContentColor, style = sizing.textStyle(MaterialTheme.typography.labelMedium), fontWeight = FontWeight.Bold)
+                                    }
+                                    val formattedDate = formatPhotoDate(currentPhoto.date)
+                                    if (formattedDate.isNotEmpty()) {
+                                        Text(text = stringResource(R.string.photo_on_date, formattedDate), color = chromeContentColor.copy(alpha = 0.8f), style = sizing.textStyle(MaterialTheme.typography.labelSmall))
+                                    }
                                 }
                             }
                         }
@@ -1987,14 +2048,26 @@ fun CommunityPhotosSectionShared(
 
                     // --- COMPTEUR (On utilise filteredPhotos.size) ---
                     if (viewerPhotos.size > 1) {
-                        Column(
-                            modifier = Modifier.align(Alignment.BottomEnd).padding(bottom = photoBottomPadding, end = chromeSidePadding).background(chromeButtonBg, pillButtonShape).padding(horizontal = sizing.spacing(12.dp), vertical = sizing.spacing(6.dp)),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
+                        LiquidGlassSurface(
+                            shape = pillButtonShape,
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(bottom = photoBottomPadding, end = chromeSidePadding),
+                            fallbackColor = chromeButtonBg,
+                            fallbackContentColor = chromeContentColor,
+                            glassContentColor = chromeContentColor,
+                            glassShadowElevation = 6.dp,
+                            useLiveBackdrop = true
                         ) {
-                            Icon(imageVector = Icons.Default.Collections, contentDescription = null, tint = chromeContentColor, modifier = Modifier.size(sizing.component(18.dp)))
-                            Spacer(modifier = Modifier.height(sizing.spacing(2.dp)))
-                            Text(text = "${pagerState.currentPage + 1} / ${viewerPhotos.size}", color = chromeContentColor, style = sizing.textStyle(MaterialTheme.typography.labelSmall), fontWeight = FontWeight.Bold)
+                            Column(
+                                modifier = Modifier.padding(horizontal = sizing.spacing(12.dp), vertical = sizing.spacing(6.dp)),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Icon(imageVector = Icons.Default.Collections, contentDescription = null, tint = chromeContentColor, modifier = Modifier.size(sizing.component(18.dp)))
+                                Spacer(modifier = Modifier.height(sizing.spacing(2.dp)))
+                                Text(text = "${pagerState.currentPage + 1} / ${viewerPhotos.size}", color = chromeContentColor, style = sizing.textStyle(MaterialTheme.typography.labelSmall), fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
 
@@ -2002,54 +2075,64 @@ fun CommunityPhotosSectionShared(
                     if (viewerPhotos.size > 1) {
                         var containerWidth by remember { mutableStateOf(0) }
 
-                        Box(
+                        LiquidGlassSurface(
+                            shape = CircleShape,
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
                                 .padding(bottom = photoBottomPadding)
-                                .onSizeChanged { containerWidth = it.width }
-                                .background(color = chromeButtonBg, shape = CircleShape)
-                                .padding(horizontal = sizing.spacing(12.dp), vertical = sizing.spacing(6.dp))
-                                .pointerInput(viewerPhotos.size) {
-                                    detectDragGestures { change, _ ->
-                                        if (containerWidth > 0) {
-                                            val positionX = change.position.x.coerceIn(0f, containerWidth.toFloat())
-                                            val progress = positionX / containerWidth.toFloat()
-                                            val targetPage = (progress * (viewerPhotos.size - 1)).toInt()
-                                            if (targetPage != pagerState.currentPage) {
-                                                coroutineScope.launch { pagerState.animateScrollToPage(targetPage) }
-                                            }
-                                        }
-                                        change.consume()
-                                    }
-                                },
-                            contentAlignment = Alignment.Center
+                                .onSizeChanged { containerWidth = it.width },
+                            fallbackColor = chromeButtonBg,
+                            fallbackContentColor = chromeContentColor,
+                            glassContentColor = chromeContentColor,
+                            glassShadowElevation = 6.dp,
+                            useLiveBackdrop = true
                         ) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(sizing.spacing(8.dp)), verticalAlignment = Alignment.CenterVertically) {
-                                val maxDots = 5
-                                val startDot = (pagerState.currentPage - maxDots / 2).coerceIn(0, maxOf(0, viewerPhotos.size - maxDots))
-                                val endDot = minOf(startDot + maxDots, viewerPhotos.size)
+                            Box(
+                                modifier = Modifier
+                                    .padding(horizontal = sizing.spacing(12.dp), vertical = sizing.spacing(6.dp))
+                                    .pointerInput(viewerPhotos.size) {
+                                        detectDragGestures { change, _ ->
+                                            if (containerWidth > 0) {
+                                                val positionX = change.position.x.coerceIn(0f, containerWidth.toFloat())
+                                                val progress = positionX / containerWidth.toFloat()
+                                                val targetPage = (progress * (viewerPhotos.size - 1)).toInt()
+                                                if (targetPage != pagerState.currentPage) {
+                                                    coroutineScope.launch { pagerState.animateScrollToPage(targetPage) }
+                                                }
+                                            }
+                                            change.consume()
+                                        }
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(sizing.spacing(8.dp)), verticalAlignment = Alignment.CenterVertically) {
+                                    val maxDots = 5
+                                    val startDot = (pagerState.currentPage - maxDots / 2).coerceIn(0, maxOf(0, viewerPhotos.size - maxDots))
+                                    val endDot = minOf(startDot + maxDots, viewerPhotos.size)
 
-                                (startDot until endDot).forEach { iteration ->
-                                    val isActive = pagerState.currentPage == iteration
-                                    val dotColor = if (isActive) {
-                                        chromeContentColor
-                                    } else {
-                                        chromeContentColor.copy(alpha = 0.45f)
-                                    }
+                                    (startDot until endDot).forEach { iteration ->
+                                        val isActive = pagerState.currentPage == iteration
+                                        val dotColor = if (isActive) {
+                                            chromeContentColor
+                                        } else {
+                                            chromeContentColor.copy(alpha = 0.45f)
+                                        }
 
-                                    val animatedWidth by animateDpAsState(targetValue = if (isActive) 18.dp else 8.dp, animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow), label = "pillWidth")
+                                        val animatedWidth by animateDpAsState(targetValue = if (isActive) 18.dp else 8.dp, animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow), label = "pillWidth")
 
-                                    Box(
-                                        modifier = Modifier.height(sizing.component(24.dp)).width(sizing.component(if (isActive) 24.dp else 12.dp)).clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) {
-                                            coroutineScope.launch { pagerState.animateScrollToPage(iteration) }
-                                        },
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Box(modifier = Modifier.size(width = animatedWidth, height = 7.dp).clip(CircleShape).background(dotColor))
+                                        Box(
+                                            modifier = Modifier.height(sizing.component(24.dp)).width(sizing.component(if (isActive) 24.dp else 12.dp)).clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) {
+                                                coroutineScope.launch { pagerState.animateScrollToPage(iteration) }
+                                            },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Box(modifier = Modifier.size(width = animatedWidth, height = 7.dp).clip(CircleShape).background(dotColor))
+                                        }
                                     }
                                 }
                             }
                         }
+                    }
                     }
                 }
             }

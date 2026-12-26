@@ -585,7 +585,7 @@ fun NotificationHistoryScreen(
 
     if (showDeleteSelectedDialog && selectedIds.isNotEmpty()) {
         val count = selectedIds.size
-        AlertDialog(
+        fr.geotower.ui.components.GeoTowerAlertDialog(
             onDismissRequest = { showDeleteSelectedDialog = false },
             title = { Text(stringResource(R.string.appstrings_delete)) },
             text = { Text(pluralStringResource(R.plurals.history_delete_selected_confirm, count, count)) },
@@ -612,7 +612,7 @@ fun NotificationHistoryScreen(
     }
 
     if (showClearDialog) {
-        AlertDialog(
+        fr.geotower.ui.components.GeoTowerAlertDialog(
             onDismissRequest = { showClearDialog = false },
             title = { Text(stringResource(R.string.notification_history_clear_title)) },
             text = { Text(stringResource(R.string.notification_history_clear_desc)) },

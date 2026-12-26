@@ -126,6 +126,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.sp
 import fr.geotower.data.config.RemoteFeatureFlags
+import fr.geotower.ui.adaptive.LocalGeoTowerAdaptiveInfo
 import fr.geotower.ui.components.GeoTowerFadingEdgeHeight
 import fr.geotower.ui.components.isGeoTowerFadingEdgeActive
 import fr.geotower.ui.components.SafeClick
@@ -135,6 +136,7 @@ import fr.geotower.ui.components.LocalSheetDragLock
 import fr.geotower.ui.components.ReorderableItemSlot
 import fr.geotower.ui.components.rememberReorderableDragState
 import fr.geotower.ui.components.rememberSheetDragLock
+import fr.geotower.ui.components.reorderableContainer
 import fr.geotower.ui.components.settingsPopupFadingEdge
 import fr.geotower.ui.components.MiniMapViewMode
 import fr.geotower.ui.theme.LocalGeoTowerUiStyle
@@ -340,7 +342,7 @@ private fun SettingsDragLockSheet(
     val dragLock = rememberSheetDragLock()
     CompositionLocalProvider(LocalSheetDragLock provides dragLock) {
         if (sheetState != null) {
-            ModalBottomSheet(
+            fr.geotower.ui.components.GeoTowerModalBottomSheet(
                 onDismissRequest = onDismissRequest,
                 sheetState = sheetState,
                 containerColor = containerColor,
@@ -349,7 +351,7 @@ private fun SettingsDragLockSheet(
                 content = content
             )
         } else {
-            ModalBottomSheet(
+            fr.geotower.ui.components.GeoTowerModalBottomSheet(
                 onDismissRequest = onDismissRequest,
                 containerColor = containerColor,
                 sheetGesturesEnabled = !dragLock.isLocked,
@@ -595,14 +597,19 @@ fun FrequencyReferenceSettingsSheet(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
             ) {
-                Column(modifier = Modifier.padding(sizing.spacing(12.dp))) {
+                Column(
+                    modifier = Modifier
+                        .reorderableContainer(technologyDragState)
+                        .padding(sizing.spacing(12.dp))
+                ) {
                     technologyOrder.forEach { technologyId ->
                         val technology = FrequencyReferenceTechnology.entries.firstOrNull { it.id == technologyId }
                             ?: return@forEach
                         key(technologyId) {
                             ReorderableItemSlot(
                                 state = technologyDragState,
-                                item = technologyId
+                                item = technologyId,
+                                shape = RoundedCornerShape(sizing.component(8.dp))
                             ) { isDragged ->
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -1309,12 +1316,15 @@ fun HomeSettingsSheet(
                 val shape = oneUiActionButtonShape(useOneUi)
                 val border = if (!useOneUi) BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)) else null
 
-                Column(verticalArrangement = Arrangement.spacedBy(spacing)) {
+                Column(
+                    modifier = Modifier.reorderableContainer(reorderState),
+                    verticalArrangement = Arrangement.spacedBy(spacing)
+                ) {
                 // --- MODIFICATION : On utilise 'currentOrder' au lieu de 'pagesOrder' partout ici ---
                 currentOrder.forEach { pageId ->
                     if (pageId == "compass" && !AppConfig.hasCompass.value) return@forEach
                     key(pageId) {
-                        ReorderableItemSlot(state = reorderState, item = pageId) { isDragged ->
+                        ReorderableItemSlot(state = reorderState, item = pageId, shape = shape) { isDragged ->
                             when (pageId) {
                                 // ---> 3. AJOUT DU BLOC LOGO <---
                                 "logo" -> DraggableSwitchCard(
@@ -1505,13 +1515,18 @@ fun MoreSettingsSheet(
     var showMap by remember { mutableStateOf(AppConfig.moreShowMap.value) }
     var showTrips by remember { mutableStateOf(AppConfig.moreShowTrips.value) }
     var showFhMap by remember { mutableStateOf(AppConfig.moreShowFhMap.value) }
-    var showSpeedtests by remember { mutableStateOf(AppConfig.moreShowSpeedtests.value) }
+    var showSpeedtestButton by remember { mutableStateOf(prefs.getBoolean("show_home_speedtests", true)) }
+    var showUploadQueueButton by remember { mutableStateOf(prefs.getBoolean("show_home_upload_queue", true)) }
     var showStats by remember { mutableStateOf(AppConfig.moreShowStats.value) }
     var longPressReorder by remember { mutableStateOf(AppConfig.moreLongPressReorder.value) }
 
     var showLogoSettings by remember { mutableStateOf(false) }
     var showHelpPositionSettings by remember { mutableStateOf(false) }
+    var showSpeedtestPositionSettings by remember { mutableStateOf(false) }
+    var showUploadQueuePositionSettings by remember { mutableStateOf(false) }
     val helpButtonPosition by AppConfig.homeHelpPosition
+    val speedtestButtonPosition by AppConfig.homeSpeedtestPosition
+    val uploadQueueButtonPosition by AppConfig.homeUploadQueuePosition
     var showQuitButton by remember { mutableStateOf(AppConfig.homeShowQuitButton.value) }
     var logoSelectorResetKey by remember { mutableStateOf(0) }
     val safeClick = rememberSafeClick()
@@ -1535,7 +1550,13 @@ fun MoreSettingsSheet(
         dragHandle = { SettingsSheetDragHandle() }
     ) {
         BackHandler {
-            if (showLogoSettings) showLogoSettings = false else if (showHelpPositionSettings) showHelpPositionSettings = false else onBack()
+            when {
+                showLogoSettings -> showLogoSettings = false
+                showHelpPositionSettings -> showHelpPositionSettings = false
+                showSpeedtestPositionSettings -> showSpeedtestPositionSettings = false
+                showUploadQueuePositionSettings -> showUploadQueuePositionSettings = false
+                else -> onBack()
+            }
         }
         Column(
             modifier = Modifier
@@ -1590,6 +1611,44 @@ fun MoreSettingsSheet(
                 }
 
                 Spacer(modifier = Modifier.height(sizing.spacing(32.dp)).navigationBarsPadding())
+            } else if (showSpeedtestPositionSettings) {
+                Row(modifier = Modifier.fillMaxWidth().padding(bottom = sizing.spacing(24.dp)), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { showSpeedtestPositionSettings = false }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null) }
+                    Text(stringResource(R.string.speedtests_title), style = sizing.textStyle(MaterialTheme.typography.titleLarge), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
+                    Spacer(Modifier.width(sizing.spacing(48.dp)))
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(sizing.spacing(12.dp))) {
+                    val savePosition = { position: String ->
+                        AppConfig.setHomeSpeedtestPosition(prefs, position)
+                    }
+
+                    SettingsRadioItem(stringResource(R.string.appstrings_position_top_left), speedtestButtonPosition == "top_start", useOneUi, bubbleColor) { savePosition("top_start") }
+                    SettingsRadioItem(stringResource(R.string.appstrings_position_top_right), speedtestButtonPosition == "top_end", useOneUi, bubbleColor) { savePosition("top_end") }
+                    SettingsRadioItem(stringResource(R.string.appstrings_position_bottom_left), speedtestButtonPosition == "bottom_start", useOneUi, bubbleColor) { savePosition("bottom_start") }
+                    SettingsRadioItem(stringResource(R.string.appstrings_position_bottom_right), speedtestButtonPosition == "bottom_end", useOneUi, bubbleColor) { savePosition("bottom_end") }
+                }
+
+                Spacer(modifier = Modifier.height(sizing.spacing(32.dp)).navigationBarsPadding())
+            } else if (showUploadQueuePositionSettings) {
+                Row(modifier = Modifier.fillMaxWidth().padding(bottom = sizing.spacing(24.dp)), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { showUploadQueuePositionSettings = false }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null) }
+                    Text(stringResource(R.string.upload_queue_title), style = sizing.textStyle(MaterialTheme.typography.titleLarge), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
+                    Spacer(Modifier.width(sizing.spacing(48.dp)))
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(sizing.spacing(12.dp))) {
+                    val savePosition = { position: String ->
+                        AppConfig.setHomeUploadQueuePosition(prefs, position)
+                    }
+
+                    SettingsRadioItem(stringResource(R.string.appstrings_position_top_left), uploadQueueButtonPosition == "top_start", useOneUi, bubbleColor) { savePosition("top_start") }
+                    SettingsRadioItem(stringResource(R.string.appstrings_position_top_right), uploadQueueButtonPosition == "top_end", useOneUi, bubbleColor) { savePosition("top_end") }
+                    SettingsRadioItem(stringResource(R.string.appstrings_position_bottom_left), uploadQueueButtonPosition == "bottom_start", useOneUi, bubbleColor) { savePosition("bottom_start") }
+                    SettingsRadioItem(stringResource(R.string.appstrings_position_bottom_right), uploadQueueButtonPosition == "bottom_end", useOneUi, bubbleColor) { savePosition("bottom_end") }
+                }
+
+                Spacer(modifier = Modifier.height(sizing.spacing(32.dp)).navigationBarsPadding())
             } else {
                 Row(modifier = Modifier.fillMaxWidth().padding(bottom = sizing.spacing(4.dp)), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null) }
@@ -1605,11 +1664,14 @@ fun MoreSettingsSheet(
                 val shape = oneUiActionButtonShape(useOneUi)
                 val border = if (!useOneUi) BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)) else null
 
-                Column(verticalArrangement = Arrangement.spacedBy(spacing)) {
+                Column(
+                    modifier = Modifier.reorderableContainer(reorderState),
+                    verticalArrangement = Arrangement.spacedBy(spacing)
+                ) {
                     currentOrder.forEach { itemId ->
                         if (itemId == "compass" && !AppConfig.hasCompass.value) return@forEach
                         key(itemId) {
-                            ReorderableItemSlot(state = reorderState, item = itemId) { isDragged ->
+                            ReorderableItemSlot(state = reorderState, item = itemId, shape = shape) { isDragged ->
                                 when (itemId) {
                                     "logo" -> DraggableSwitchCard(
                                         stringResource(R.string.appstrings_page_home_logo_settings), showLogo,
@@ -1673,19 +1735,10 @@ fun MoreSettingsSheet(
                                         useExternalSlot = true
                                     )
                                     "fh_map" -> DraggableSwitchCard(
-                                        "Carte des faisceaux FH", showFhMap,
+                                        stringResource(R.string.fh_map_title), showFhMap,
                                         {
                                             showFhMap = it
                                             AppConfig.setMoreShowFhMap(prefs, it)
-                                        },
-                                        shape, border, bubbleColor, useOneUi, Modifier, isDragged, 0f, cardHeight,
-                                        useExternalSlot = true
-                                    )
-                                    "speedtests" -> DraggableSwitchCard(
-                                        stringResource(R.string.speedtests_title), showSpeedtests,
-                                        {
-                                            showSpeedtests = it
-                                            AppConfig.setMoreShowSpeedtests(prefs, it)
                                         },
                                         shape, border, bubbleColor, useOneUi, Modifier, isDragged, 0f, cardHeight,
                                         useExternalSlot = true
@@ -1729,6 +1782,32 @@ fun MoreSettingsSheet(
                         bubbleColor = bubbleColor,
                         useOneUi = useOneUi
                     )
+                    ConfigurableSwitchCard(
+                        title = stringResource(R.string.speedtests_title),
+                        checked = showSpeedtestButton,
+                        onCheckedChange = {
+                            showSpeedtestButton = it
+                            prefs.edit().putBoolean("show_home_speedtests", it).apply()
+                        },
+                        onSettingsClick = { showSpeedtestPositionSettings = true },
+                        shape = shape,
+                        border = border,
+                        bubbleColor = bubbleColor,
+                        useOneUi = useOneUi
+                    )
+                    ConfigurableSwitchCard(
+                        title = stringResource(R.string.upload_queue_title),
+                        checked = showUploadQueueButton,
+                        onCheckedChange = {
+                            showUploadQueueButton = it
+                            prefs.edit().putBoolean("show_home_upload_queue", it).apply()
+                        },
+                        onSettingsClick = { showUploadQueuePositionSettings = true },
+                        shape = shape,
+                        border = border,
+                        bubbleColor = bubbleColor,
+                        useOneUi = useOneUi
+                    )
                     SimpleSwitchCard(
                         title = stringResource(R.string.appstrings_home_quit_app),
                         showMapLocation = showQuitButton,
@@ -1756,7 +1835,8 @@ fun MoreSettingsSheet(
                     showMap = true
                     showTrips = true
                     showFhMap = true
-                    showSpeedtests = true
+                    showSpeedtestButton = true
+                    showUploadQueueButton = true
                     showStats = true
                     longPressReorder = true
                     showQuitButton = true
@@ -1768,12 +1848,17 @@ fun MoreSettingsSheet(
                     AppConfig.setMoreShowMap(prefs, true)
                     AppConfig.setMoreShowTrips(prefs, true)
                     AppConfig.setMoreShowFhMap(prefs, true)
-                    AppConfig.setMoreShowSpeedtests(prefs, true)
                     AppConfig.setMoreShowStats(prefs, true)
                     AppConfig.setMoreLongPressReorder(prefs, true)
                     AppConfig.setHomeHelpPosition(prefs, AppConfig.DEFAULT_HOME_HELP_POSITION)
+                    AppConfig.setHomeSpeedtestPosition(prefs, AppConfig.DEFAULT_HOME_SPEEDTEST_POSITION)
+                    AppConfig.setHomeUploadQueuePosition(prefs, AppConfig.DEFAULT_HOME_UPLOAD_QUEUE_POSITION)
                     AppConfig.setHomeShowQuitButton(prefs, true)
-                    prefs.edit().putString("home_logo_choice", "app").apply()
+                    prefs.edit()
+                        .putBoolean("show_home_speedtests", true)
+                        .putBoolean("show_home_upload_queue", true)
+                        .putString("home_logo_choice", "app")
+                        .apply()
                     logoSelectorResetKey++
                 }) {
                     Icon(Icons.Default.Refresh, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
@@ -1855,11 +1940,14 @@ fun BottomNavSettingsSheet(
             val border = if (!useOneUi) BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)) else null
 
             // Liste des onglets actifs
-            Column(verticalArrangement = Arrangement.spacedBy(spacing)) {
+            Column(
+                modifier = Modifier.reorderableContainer(reorderState),
+                verticalArrangement = Arrangement.spacedBy(spacing)
+            ) {
                 currentTabs.forEach { tabId ->
                     key(tabId) {
                         val tabInfo = getBottomNavTabInfo(tabId)
-                        ReorderableItemSlot(state = reorderState, item = tabId) { isDragged ->
+                        ReorderableItemSlot(state = reorderState, item = tabId, shape = shape) { isDragged ->
                             DraggableRemovableTabCard(
                                 title = stringResource(tabInfo.titleRes),
                                 icon = tabInfo.icon,
@@ -1988,95 +2076,62 @@ fun BottomNavSettingsSheet(
                 useOneUi = useOneUi
             )
 
-            if (useOneUi) {
+            val supportsNavRail = LocalGeoTowerAdaptiveInfo.current.supportsSplitPane
+            if (supportsNavRail) {
                 Spacer(modifier = Modifier.height(sizing.spacing(12.dp)))
-                val liquidGlassEnabled by AppConfig.bottomNavLiquidGlass
+                val currentSide by AppConfig.navRailSide
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = shape,
                     border = border,
-                    color = bubbleColor
+                    color = if (useOneUi) bubbleColor else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = sizing.spacing(16.dp), vertical = sizing.spacing(12.dp)),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(sizing.spacing(12.dp))
+                            .padding(sizing.spacing(16.dp)),
+                        verticalArrangement = Arrangement.spacedBy(sizing.spacing(10.dp))
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.settings_bottom_nav_liquid_glass_title),
-                                style = sizing.textStyle(MaterialTheme.typography.titleSmall),
-                                fontWeight = FontWeight.SemiBold
+                        Text(
+                            text = stringResource(R.string.settings_nav_rail_side_title),
+                            style = sizing.textStyle(MaterialTheme.typography.titleSmall),
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = stringResource(R.string.settings_nav_rail_side_desc),
+                            style = sizing.textStyle(MaterialTheme.typography.bodySmall),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(sizing.spacing(8.dp))
+                        ) {
+                            val isLeft = currentSide != AppConfig.NAV_RAIL_SIDE_RIGHT
+                            FilterChip(
+                                selected = isLeft,
+                                onClick = { AppConfig.setNavRailSide(prefs, AppConfig.NAV_RAIL_SIDE_LEFT) },
+                                label = {
+                                    Text(
+                                        text = stringResource(R.string.settings_nav_rail_side_left),
+                                        modifier = Modifier.fillMaxWidth(),
+                                        textAlign = TextAlign.Center
+                                    )
+                                },
+                                modifier = Modifier.weight(1f)
                             )
-                            Text(
-                                text = stringResource(R.string.settings_bottom_nav_liquid_glass_desc),
-                                style = sizing.textStyle(MaterialTheme.typography.bodySmall),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            FilterChip(
+                                selected = !isLeft,
+                                onClick = { AppConfig.setNavRailSide(prefs, AppConfig.NAV_RAIL_SIDE_RIGHT) },
+                                label = {
+                                    Text(
+                                        text = stringResource(R.string.settings_nav_rail_side_right),
+                                        modifier = Modifier.fillMaxWidth(),
+                                        textAlign = TextAlign.Center
+                                    )
+                                },
+                                modifier = Modifier.weight(1f)
                             )
                         }
-                        fr.geotower.ui.components.GeoTowerSwitch(
-                            checked = liquidGlassEnabled,
-                            onCheckedChange = { AppConfig.setBottomNavLiquidGlass(prefs, it) }
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(sizing.spacing(12.dp)))
-            val currentSide by AppConfig.navRailSide
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = shape,
-                border = border,
-                color = if (useOneUi) bubbleColor else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(sizing.spacing(16.dp)),
-                    verticalArrangement = Arrangement.spacedBy(sizing.spacing(10.dp))
-                ) {
-                    Text(
-                        text = stringResource(R.string.settings_nav_rail_side_title),
-                        style = sizing.textStyle(MaterialTheme.typography.titleSmall),
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        text = stringResource(R.string.settings_nav_rail_side_desc),
-                        style = sizing.textStyle(MaterialTheme.typography.bodySmall),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(sizing.spacing(8.dp))
-                    ) {
-                        val isLeft = currentSide != AppConfig.NAV_RAIL_SIDE_RIGHT
-                        FilterChip(
-                            selected = isLeft,
-                            onClick = { AppConfig.setNavRailSide(prefs, AppConfig.NAV_RAIL_SIDE_LEFT) },
-                            label = {
-                                Text(
-                                    text = stringResource(R.string.settings_nav_rail_side_left),
-                                    modifier = Modifier.fillMaxWidth(),
-                                    textAlign = TextAlign.Center
-                                )
-                            },
-                            modifier = Modifier.weight(1f)
-                        )
-                        FilterChip(
-                            selected = !isLeft,
-                            onClick = { AppConfig.setNavRailSide(prefs, AppConfig.NAV_RAIL_SIDE_RIGHT) },
-                            label = {
-                                Text(
-                                    text = stringResource(R.string.settings_nav_rail_side_right),
-                                    modifier = Modifier.fillMaxWidth(),
-                                    textAlign = TextAlign.Center
-                                )
-                            },
-                            modifier = Modifier.weight(1f)
-                        )
                     }
                 }
             }
@@ -2086,8 +2141,9 @@ fun BottomNavSettingsSheet(
                 val defaultTabs = listOf("nearby", "map", "trips", "stats")
                 onTabsChange(defaultTabs)
                 AppConfig.setBottomNavOpacity(prefs, AppConfig.DEFAULT_BOTTOM_NAV_OPACITY)
-                AppConfig.setBottomNavLiquidGlass(prefs, AppConfig.DEFAULT_BOTTOM_NAV_LIQUID_GLASS)
-                AppConfig.setNavRailSide(prefs, AppConfig.NAV_RAIL_SIDE_LEFT)
+                if (supportsNavRail) {
+                    AppConfig.setNavRailSide(prefs, AppConfig.NAV_RAIL_SIDE_LEFT)
+                }
             }) {
                 Icon(Icons.Default.Refresh, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.width(sizing.spacing(8.dp)))
@@ -2284,7 +2340,10 @@ fun SimpleDrawerSettingsSheet(
             val shape = oneUiActionButtonShape(useOneUi)
             val border = if (!useOneUi) BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)) else null
 
-            Column(verticalArrangement = Arrangement.spacedBy(spacing)) {
+            Column(
+                modifier = Modifier.reorderableContainer(reorderState),
+                verticalArrangement = Arrangement.spacedBy(spacing)
+            ) {
                 currentOrder.forEach { itemId ->
                     key(itemId) {
                         val title = when (itemId) {
@@ -2307,7 +2366,7 @@ fun SimpleDrawerSettingsSheet(
                             { AppConfig.setSimpleDrawerElementEnabled(prefs, itemId, it) }
                         }
 
-                        ReorderableItemSlot(state = reorderState, item = itemId) { isDragged ->
+                        ReorderableItemSlot(state = reorderState, item = itemId, shape = shape) { isDragged ->
                             DraggableSwitchCard(
                                 title = title,
                                 checked = checked,
@@ -3984,12 +4043,15 @@ private fun ReorderableBlockList(
         hasAlignedHighlight = true
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(scaledSpacing)) {
+    Column(
+        modifier = Modifier.reorderableContainer(reorderState),
+        verticalArrangement = Arrangement.spacedBy(scaledSpacing)
+    ) {
         currentOrder.forEach { blockId ->
             val block = blocksById[blockId]
             if (block != null && block.isAvailable) {
                 key(blockId) {
-                    ReorderableItemSlot(state = reorderState, item = blockId) { isDragged ->
+                    ReorderableItemSlot(state = reorderState, item = blockId, shape = shape) { isDragged ->
                         DraggableSwitchCard(
                             block.title(),
                             block.visible,
@@ -5242,10 +5304,18 @@ private fun StatsFrequencySettingsContent(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
     ) {
-        Column(modifier = Modifier.padding(sizing.spacing(16.dp))) {
+        Column(
+            modifier = Modifier
+                .reorderableContainer(freqDragState)
+                .padding(sizing.spacing(16.dp))
+        ) {
             frequencyOrder.forEach { frequencyId ->
                 key("$tech-$frequencyId") {
-                    ReorderableItemSlot(state = freqDragState, item = frequencyId) { isDragged ->
+                    ReorderableItemSlot(
+                        state = freqDragState,
+                        item = frequencyId,
+                        shape = RoundedCornerShape(sizing.component(8.dp))
+                    ) { isDragged ->
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
@@ -5474,6 +5544,16 @@ fun SiteFreqFiltersSheet(
                 }
             }
 
+            val fallbackHeaderHeightPx = with(LocalDensity.current) { sizing.component(72.dp).toPx() }
+            val technoCardPaddingPx = with(LocalDensity.current) { sizing.spacing(16.dp).toPx() }
+            val technoHeaderHeights = remember { mutableStateMapOf<String, Float>() }
+            Column(
+                modifier = Modifier.reorderableContainer(technoDragState) { technoId, localPoint ->
+                    val maxBottom = technoHeaderHeights[technoId] ?: fallbackHeaderHeightPx
+                    localPoint.y in 0f..maxBottom
+                },
+                verticalArrangement = Arrangement.spacedBy(sizing.spacing(12.dp))
+            ) {
             AppConfig.siteTechnoOrder.value.forEach { technoId ->
                 if (effectiveIsCanada && technoId == "FH") return@forEach
                 key(technoId) {
@@ -5551,17 +5631,30 @@ fun SiteFreqFiltersSheet(
                     ReorderableItemSlot(
                         state = technoDragState,
                         item = technoId,
-                        canStartDrag = { position -> position.y <= headerHeightPx },
-                        modifier = Modifier.padding(bottom = sizing.spacing(12.dp))
-                    ) { _ ->
+                        shape = CardDefaults.shape
+                    ) { isTechnoDragged ->
                     Card(
                         modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                        shape = CardDefaults.shape,
+                        elevation = CardDefaults.cardElevation(
+                            defaultElevation = if (isTechnoDragged) sizing.component(8.dp) else 0.dp
+                        ),
+                        colors = CardDefaults.cardColors(
+                            containerColor = if (isTechnoDragged) {
+                                MaterialTheme.colorScheme.surfaceVariant
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                            }
+                        )
                     ) {
                         Column(modifier = Modifier.padding(sizing.spacing(16.dp))) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .onGloballyPositioned { coords ->
+                                        technoHeaderHeights[technoId] = technoCardPaddingPx + coords.size.height
+                                    }
                             ) {
                                 Icon(Icons.Default.DragHandle, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Spacer(Modifier.width(sizing.spacing(8.dp)))
@@ -5606,6 +5699,7 @@ fun SiteFreqFiltersSheet(
                                             prefs.edit().putString("site_freq_${technoId.lowercase()}_order", newOrder.joinToString(",")).apply()
                                         }
                                     )
+                                    Column(modifier = Modifier.reorderableContainer(freqDragState)) {
                                     displayedFreqOrder.forEach { freqLabel ->
                                         key(freqLabel) {
                                             val freqStatePair = freqList.find { it.first == freqLabel }
@@ -5620,7 +5714,11 @@ fun SiteFreqFiltersSheet(
                                                     else -> freqLabel
                                                 }
                                                 val freqPrefKey = "site_f${technoId.lowercase()}_${mappedKeySuffix}"
-                                                ReorderableItemSlot(state = freqDragState, item = freqLabel) { isFreqDragged ->
+                                                ReorderableItemSlot(
+                                                    state = freqDragState,
+                                                    item = freqLabel,
+                                                    shape = RoundedCornerShape(sizing.component(8.dp))
+                                                ) { isFreqDragged ->
                                                 Row(
                                                     verticalAlignment = Alignment.CenterVertically,
                                                     modifier = Modifier.fillMaxWidth()
@@ -5663,12 +5761,14 @@ fun SiteFreqFiltersSheet(
                                             }
                                         }
                                     }
+                                    }
                                 }
                             }
                         }
                     }
                     }
                 }
+            }
             }
 
             // Spectre : les plages de fréquences (« 708-718 MHz »), colonne du tableau des

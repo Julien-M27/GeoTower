@@ -764,7 +764,7 @@ fun RadioShareMenu(
     }
 
     if (showThemeSheet) {
-        ModalBottomSheet(onDismissRequest = { showThemeSheet = false }, sheetState = sheetState, containerColor = sheetBgColor) {
+        fr.geotower.ui.components.GeoTowerModalBottomSheet(onDismissRequest = { showThemeSheet = false }, sheetState = sheetState, containerColor = sheetBgColor) {
             Column(modifier = Modifier.fillMaxWidth().padding(bottom = sizing.spacing(48.dp), start = sizing.spacing(16.dp), end = sizing.spacing(16.dp))) {
                 Text(txtShareAs, style = sizing.textStyle(MaterialTheme.typography.titleLarge), fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = sizing.spacing(24.dp)))
                 ThemeOptionItem(iconVector = Icons.Outlined.LightMode, label = txtThemeLight, subLabel = txtLightModeDesc, useOneUi = useOneUi) {
@@ -787,7 +787,7 @@ fun RadioShareMenu(
     }
 
     if (showContentSheet) {
-        ModalBottomSheet(onDismissRequest = { showContentSheet = false }, sheetState = sheetState, containerColor = sheetBgColor) {
+        fr.geotower.ui.components.GeoTowerModalBottomSheet(onDismissRequest = { showContentSheet = false }, sheetState = sheetState, containerColor = sheetBgColor) {
             Box(modifier = Modifier.fillMaxWidth().fillMaxHeight()) {
                 Column(
                     modifier = Modifier
@@ -816,11 +816,18 @@ fun RadioShareMenu(
                         }
                     )
 
-                    Column(verticalArrangement = Arrangement.spacedBy(sizing.spacing(0.dp))) {
+                    Column(
+                        modifier = Modifier.reorderableContainer(reorderState),
+                        verticalArrangement = Arrangement.spacedBy(sizing.spacing(0.dp))
+                    ) {
                         shareOrder.forEach { blockId ->
                             val block = availableBlocks.firstOrNull { it.id == blockId } ?: return@forEach
                             key(blockId) {
-                                ReorderableItemSlot(state = reorderState, item = blockId) { isDragged ->
+                                ReorderableItemSlot(
+                                    state = reorderState,
+                                    item = blockId,
+                                    shape = RoundedCornerShape(sizing.component(8.dp))
+                                ) { isDragged ->
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
                                         modifier = Modifier
@@ -6328,7 +6335,7 @@ fun AntennaShareMenu(
     }
 
     if (showShareSheet) {
-        ModalBottomSheet(onDismissRequest = { showShareSheet = false }, sheetState = sheetState, containerColor = sheetBgColor) {
+        fr.geotower.ui.components.GeoTowerModalBottomSheet(onDismissRequest = { showShareSheet = false }, sheetState = sheetState, containerColor = sheetBgColor) {
             Column(modifier = Modifier.fillMaxWidth().padding(bottom = sizing.spacing(48.dp), start = sizing.spacing(16.dp), end = sizing.spacing(16.dp))) {
                 Text(txtShareAs, style = sizing.textStyle(MaterialTheme.typography.titleLarge), fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = sizing.spacing(24.dp)))
                 ThemeOptionItem(iconVector = Icons.Outlined.LightMode, label = txtThemeLight, subLabel = txtLightModeDesc, useOneUi = useOneUi) { safeClick { selectedShareTheme = false; showShareSheet = false; showSelectionSheet = true } }
@@ -6339,7 +6346,7 @@ fun AntennaShareMenu(
     }
 
     if (showSelectionSheet) {
-        ModalBottomSheet(onDismissRequest = { showSelectionSheet = false }, sheetState = sheetState, containerColor = sheetBgColor) {
+        fr.geotower.ui.components.GeoTowerModalBottomSheet(onDismissRequest = { showSelectionSheet = false }, sheetState = sheetState, containerColor = sheetBgColor) {
             Box(modifier = Modifier.fillMaxWidth().fillMaxHeight()) {
                 Column(
                     modifier = Modifier
@@ -6386,7 +6393,10 @@ fun AntennaShareMenu(
                     }
                 )
 
-                Column(verticalArrangement = Arrangement.spacedBy(sizing.spacing(0.dp))) {
+                Column(
+                    modifier = Modifier.reorderableContainer(reorderState),
+                    verticalArrangement = Arrangement.spacedBy(sizing.spacing(0.dp))
+                ) {
                     shareOrder.forEach { blockId ->
                         key(blockId) {
                             // Dans AntennaShareMenu -> showSelectionSheet -> shareOrder.forEach
@@ -6408,7 +6418,11 @@ fun AntennaShareMenu(
 
                             if (label.toString().isNotEmpty()) {
                                 @Suppress("UNCHECKED_CAST") val safeOnChecked = onChecked as (Boolean) -> Unit
-                                ReorderableItemSlot(state = reorderState, item = blockId) { isDragged ->
+                                ReorderableItemSlot(
+                                    state = reorderState,
+                                    item = blockId,
+                                    shape = RoundedCornerShape(sizing.component(8.dp))
+                                ) { isDragged ->
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
                                         modifier = Modifier
@@ -6658,7 +6672,7 @@ fun SupportShareMenu(
     }
 
     if (showShareSheet && antennas.isNotEmpty()) {
-        ModalBottomSheet(onDismissRequest = { showShareSheet = false }, sheetState = sheetState, containerColor = sheetBgColor) {
+        fr.geotower.ui.components.GeoTowerModalBottomSheet(onDismissRequest = { showShareSheet = false }, sheetState = sheetState, containerColor = sheetBgColor) {
             Column(modifier = Modifier.fillMaxWidth().padding(bottom = sizing.spacing(48.dp), start = sizing.spacing(16.dp), end = sizing.spacing(16.dp))) {
                 Text(txtShareAs, style = sizing.textStyle(MaterialTheme.typography.titleLarge), fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = sizing.spacing(24.dp)))
                 ThemeOptionItem(iconVector = Icons.Outlined.LightMode, label = txtThemeLight, subLabel = txtLightModeDesc, useOneUi = useOneUi) { safeClick { selectedShareTheme = false; showShareSheet = false; showSelectionSheet = true } }
@@ -6784,7 +6798,7 @@ fun SupportShareMenu(
 
     if (showSelectionSheet && antennas.isNotEmpty()) {
         val mainInfo = antennas.first()
-        ModalBottomSheet(onDismissRequest = { showSelectionSheet = false }, sheetState = sheetState, containerColor = sheetBgColor) {
+        fr.geotower.ui.components.GeoTowerModalBottomSheet(onDismissRequest = { showSelectionSheet = false }, sheetState = sheetState, containerColor = sheetBgColor) {
             Box(modifier = Modifier.fillMaxWidth().fillMaxHeight()) {
                 Column(
                     modifier = Modifier
@@ -6813,7 +6827,10 @@ fun SupportShareMenu(
                     }
                 )
 
-                Column(verticalArrangement = Arrangement.spacedBy(sizing.spacing(0.dp))) {
+                Column(
+                    modifier = Modifier.reorderableContainer(reorderState),
+                    verticalArrangement = Arrangement.spacedBy(sizing.spacing(0.dp))
+                ) {
                     shareOrder.forEach { blockId ->
                         key(blockId) {
                             // Dans SupportShareMenu -> showSelectionSheet -> shareOrder.forEach
@@ -6828,7 +6845,11 @@ fun SupportShareMenu(
 
                             if (label.toString().isNotEmpty()) {
                                 @Suppress("UNCHECKED_CAST") val safeOnChecked = onChecked as (Boolean) -> Unit
-                                ReorderableItemSlot(state = reorderState, item = blockId) { isDragged ->
+                                ReorderableItemSlot(
+                                    state = reorderState,
+                                    item = blockId,
+                                    shape = RoundedCornerShape(sizing.component(8.dp))
+                                ) { isDragged ->
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
                                         modifier = Modifier
@@ -7044,7 +7065,7 @@ fun ThroughputShareMenu(
     }
 
     if (showSheet) {
-        ModalBottomSheet(onDismissRequest = { showSheet = false }, sheetState = sheetState, containerColor = sheetBgColor) {
+        fr.geotower.ui.components.GeoTowerModalBottomSheet(onDismissRequest = { showSheet = false }, sheetState = sheetState, containerColor = sheetBgColor) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()

@@ -41,6 +41,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -301,14 +302,37 @@ fun SpeedtestsScreen(
                     }
                 )
             } else {
-                FloatingActionButton(
-                    onClick = launchImagePicker,
-                    modifier = Modifier.padding(bottom = fabBottom)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Add,
-                        contentDescription = stringResource(R.string.speedtests_import_action)
-                    )
+                val useGlass = fr.geotower.ui.components.isLiquidGlassEnabled(uiStyle.useOneUi)
+                if (useGlass) {
+                    fr.geotower.ui.components.LiquidGlassSurface(
+                        modifier = Modifier
+                            .padding(bottom = fabBottom)
+                            .size(56.dp)
+                            .clip(CircleShape)
+                            .clickable(
+                                role = androidx.compose.ui.semantics.Role.Button,
+                                onClick = launchImagePicker
+                            ),
+                        shape = CircleShape,
+                        glassContentColor = MaterialTheme.colorScheme.onSurface,
+                        glassShadowElevation = 8.dp
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = stringResource(R.string.speedtests_import_action),
+                            modifier = Modifier.align(Alignment.Center)
+                        )
+                    }
+                } else {
+                    FloatingActionButton(
+                        onClick = launchImagePicker,
+                        modifier = Modifier.padding(bottom = fabBottom)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = stringResource(R.string.speedtests_import_action)
+                        )
+                    }
                 }
             }
         }
@@ -569,7 +593,7 @@ fun SpeedtestsScreen(
 
     if (showDeleteSelectedConfirm) {
         val count = selectedIds.size
-        AlertDialog(
+        fr.geotower.ui.components.GeoTowerAlertDialog(
             onDismissRequest = { showDeleteSelectedConfirm = false },
             title = { Text(stringResource(R.string.speedtests_delete_title)) },
             text = {

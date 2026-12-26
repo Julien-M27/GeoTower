@@ -286,7 +286,7 @@ fun MapSharePreferencesSheet(
     val sheetBgColor = if (isDark && isOledMode) Color.Black else MaterialTheme.colorScheme.surfaceContainerLow
     val sizing = LocalGeoTowerUiStyle.current.sizing
 
-    ModalBottomSheet(
+    fr.geotower.ui.components.GeoTowerModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = sheetBgColor,

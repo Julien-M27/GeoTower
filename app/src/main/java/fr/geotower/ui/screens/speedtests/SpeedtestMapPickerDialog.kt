@@ -5,6 +5,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,6 +36,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -62,6 +64,11 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.google.android.gms.location.LocationServices
 import fr.geotower.R
+import fr.geotower.ui.components.LiquidGlassSurface
+import fr.geotower.ui.components.LocalLiquidGlassBackdrop
+import fr.geotower.ui.components.isLiveLiquidGlassActive
+import fr.geotower.ui.components.liquidGlassBackdropSource
+import fr.geotower.ui.components.rememberLiquidGlassBackdropState
 import fr.geotower.ui.theme.LocalGeoTowerUiStyle
 import fr.geotower.utils.AppConfig
 import fr.geotower.utils.PreferenceStores
@@ -153,8 +160,15 @@ fun SpeedtestMapPickerDialog(
             decorFitsSystemWindows = false
         )
     ) {
+        val useLivePickerGlass = isLiveLiquidGlassActive(useOneUi = LocalGeoTowerUiStyle.current.useOneUi)
+        val pickerBackdrop = rememberLiquidGlassBackdropState(enabled = useLivePickerGlass)
         Box(modifier = Modifier.fillMaxSize()) {
             // Carte borderless plein écran
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .liquidGlassBackdropSource(pickerBackdrop)
+            ) {
             if (useMapLibrePicker) {
                 val pickerStyleUri = fr.geotower.utils.MapEngineConfig.resolveMapLibreStyleUri(
                     prefs = context.getSharedPreferences(fr.geotower.utils.PreferenceStores.APP, android.content.Context.MODE_PRIVATE),
@@ -236,6 +250,7 @@ fun SpeedtestMapPickerDialog(
                 modifier = Modifier.fillMaxSize()
             )
             }
+            }
 
             // Viseur central fixe
             Icon(
@@ -249,11 +264,14 @@ fun SpeedtestMapPickerDialog(
             )
 
             // En-tête flottant cohérent avec les cartes de l'app
-            Surface(
+            CompositionLocalProvider(LocalLiquidGlassBackdrop provides pickerBackdrop) {
+            LiquidGlassSurface(
                 shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surface.copy(alpha = AppConfig.floatingUiAlpha),
-                shadowElevation = AppConfig.floatingUiShadowElevation(6.dp),
-                border = BorderStroke(1.dp, AppConfig.floatingUiBorderColor()),
+                fallbackColor = MaterialTheme.colorScheme.surface.copy(alpha = AppConfig.floatingUiAlpha),
+                fallbackShadowElevation = AppConfig.floatingUiShadowElevation(6.dp),
+                fallbackBorder = BorderStroke(1.dp, AppConfig.floatingUiBorderColor()),
+                glassShadowElevation = 6.dp,
+                useLiveBackdrop = true,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
@@ -304,14 +322,16 @@ fun SpeedtestMapPickerDialog(
                 verticalArrangement = Arrangement.spacedBy(sizing.spacing(12.dp))
             ) {
                 val zoomControlShape = RoundedCornerShape(mapControlButtonDiameter / 2f)
-                Surface(
+                LiquidGlassSurface(
                     modifier = Modifier
                         .width(mapControlButtonDiameter)
                         .clip(zoomControlShape),
                     shape = zoomControlShape,
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = AppConfig.floatingUiAlpha),
-                    shadowElevation = AppConfig.floatingUiShadowElevation(6.dp),
-                    border = BorderStroke(1.dp, AppConfig.floatingUiBorderColor())
+                    fallbackColor = MaterialTheme.colorScheme.surface.copy(alpha = AppConfig.floatingUiAlpha),
+                    fallbackShadowElevation = AppConfig.floatingUiShadowElevation(6.dp),
+                    fallbackBorder = BorderStroke(1.dp, AppConfig.floatingUiBorderColor()),
+                    glassShadowElevation = 6.dp,
+                    useLiveBackdrop = true
                 ) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -400,28 +420,34 @@ fun SpeedtestMapPickerDialog(
                     }
                 }
 
-                Surface(
-                    onClick = {
-                        scope.launch {
-                            val loc = getLastLocationIfPermitted(context)
-                            if (loc != null) {
-                                if (useMapLibrePicker) {
-                                    currentLat = loc.first
-                                    currentLon = loc.second
-                                    pickerOsmZoom = 15.0
-                                    pickerRecenterTrigger++
-                                } else {
-                                    mapViewRef?.controller?.animateTo(GeoPoint(loc.first, loc.second))
-                                    mapViewRef?.controller?.setZoom(15.0)
+                LiquidGlassSurface(
+                    shape = CircleShape,
+                    fallbackColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = AppConfig.floatingUiAlpha),
+                    fallbackContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    fallbackShadowElevation = AppConfig.floatingUiShadowElevation(6.dp),
+                    fallbackBorder = BorderStroke(1.dp, AppConfig.floatingUiBorderColor()),
+                    glassContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    glassShadowElevation = 6.dp,
+                    useLiveBackdrop = true,
+                    modifier = Modifier
+                        .size(mapControlButtonDiameter)
+                        .clip(CircleShape)
+                        .clickable {
+                            scope.launch {
+                                val loc = getLastLocationIfPermitted(context)
+                                if (loc != null) {
+                                    if (useMapLibrePicker) {
+                                        currentLat = loc.first
+                                        currentLon = loc.second
+                                        pickerOsmZoom = 15.0
+                                        pickerRecenterTrigger++
+                                    } else {
+                                        mapViewRef?.controller?.animateTo(GeoPoint(loc.first, loc.second))
+                                        mapViewRef?.controller?.setZoom(15.0)
+                                    }
                                 }
                             }
                         }
-                    },
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = AppConfig.floatingUiAlpha),
-                    shadowElevation = AppConfig.floatingUiShadowElevation(6.dp),
-                    border = BorderStroke(1.dp, AppConfig.floatingUiBorderColor()),
-                    modifier = Modifier.size(mapControlButtonDiameter)
                 ) {
                     Box(
                         modifier = Modifier.fillMaxSize(),
@@ -435,6 +461,7 @@ fun SpeedtestMapPickerDialog(
                         )
                     }
                 }
+            }
             }
 
             // Bouton flottant de validation en bas

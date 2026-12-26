@@ -58,7 +58,7 @@ fun PdfDownloadResultDialog() {
     val context = LocalContext.current
     val txtNoViewer = stringResource(R.string.appstrings_pdf_open_error)
 
-    AlertDialog(
+    fr.geotower.ui.components.GeoTowerAlertDialog(
         onDismissRequest = { PdfDownloadNotice.dismiss() },
         icon = {
             Icon(

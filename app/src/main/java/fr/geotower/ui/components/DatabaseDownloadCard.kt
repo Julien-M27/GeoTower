@@ -707,7 +707,7 @@ fun DatabaseDownloadCard(
 
     // ✅ LE POP-UP D'AVERTISSEMENT
     if (showDeleteDialog) {
-        AlertDialog(
+        fr.geotower.ui.components.GeoTowerAlertDialog(
             onDismissRequest = { showDeleteDialog = false },
             title = { Text(text = stringResource(R.string.database_delete_warning_title), fontWeight = FontWeight.Bold) },
             text = { Text(stringResource(R.string.database_delete_warning_desc)) },

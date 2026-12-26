@@ -33,16 +33,27 @@ fun MapSpeedometer(speedKmH: Int, modifier: Modifier = Modifier) {
     // 3. On choisit le bon label
     val unitLabel = if (isMph) "mph" else "km/h"
 
-    Surface(
+    val uiStyle = LocalGeoTowerUiStyle.current
+    val textColor = if (uiStyle.isDark) Color.White else Color.Black
+    val fallbackBgColor = if (uiStyle.isDark) {
+        Color(0xFF1E1D25).copy(alpha = 0.82f)
+    } else {
+        Color.White.copy(alpha = 0.85f)
+    }
+    LiquidGlassSurface(
         modifier = modifier,
-        color = Color.White.copy(alpha = 0.8f),
-        shape = RoundedCornerShape(4.dp)
+        shape = RoundedCornerShape(percent = 50),
+        fallbackColor = fallbackBgColor,
+        useLiveBackdrop = true,
+        fallbackContentColor = textColor,
+        glassContentColor = textColor,
+        glassShadowElevation = 6.dp
     ) {
         Text(
             text = "$displaySpeed $unitLabel",
             fontSize = sizing.text(12.sp),
             fontWeight = FontWeight.Bold,
-            color = Color.Black,
+            color = textColor,
             modifier = Modifier.padding(horizontal = sizing.spacing(8.dp), vertical = sizing.spacing(4.dp))
         )
     }

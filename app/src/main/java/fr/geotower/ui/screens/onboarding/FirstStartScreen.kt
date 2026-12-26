@@ -752,7 +752,7 @@ fun FirstStartScreen(
     }
 
     if (showNoDatabaseWarningDialog) {
-        AlertDialog(
+        fr.geotower.ui.components.GeoTowerAlertDialog(
             onDismissRequest = { showNoDatabaseWarningDialog = false },
             title = { Text(text = stringResource(R.string.onboarding_warning_no_database_title), fontWeight = FontWeight.Bold) },
             text = {
@@ -792,7 +792,7 @@ fun FirstStartScreen(
     }
 
     if (showWarningDialog) {
-        AlertDialog(
+        fr.geotower.ui.components.GeoTowerAlertDialog(
             onDismissRequest = { showWarningDialog = false },
             title = { Text(text = stringResource(R.string.onboarding_warning_no_operator_title), fontWeight = FontWeight.Bold) },
             text = {
@@ -846,7 +846,7 @@ fun FirstStartScreen(
             }
         }
 
-        AlertDialog(
+        fr.geotower.ui.components.GeoTowerAlertDialog(
             onDismissRequest = ::dismissDownloadedDatabasePopup,
             title = {
                 Text(
@@ -879,7 +879,7 @@ fun FirstStartScreen(
 
     // --- POP-UP DE SUCCÈS DE GÉNÉRATION LOCALE ---
     if (showSuccessDialog && pendingDbSuccessPopup == null) {
-        AlertDialog(
+        fr.geotower.ui.components.GeoTowerAlertDialog(
             onDismissRequest = {
                 showSuccessDialog = false
                 // ✅ NOUVEAU : On désactive aussi le pop-up global si l'utilisateur clique à côté
@@ -1020,7 +1020,7 @@ fun FirstStartScreen(
     }
 
     if (isBackupBusy) {
-        AlertDialog(
+        fr.geotower.ui.components.GeoTowerAlertDialog(
             onDismissRequest = {},
             title = { Text(stringResource(R.string.backup_import_title)) },
             text = {
@@ -1053,7 +1053,7 @@ fun FirstStartScreen(
     }
 
     backupImportError?.let { message ->
-        AlertDialog(
+        fr.geotower.ui.components.GeoTowerAlertDialog(
             onDismissRequest = { backupImportError = null },
             title = { Text(stringResource(R.string.backup_import_title)) },
             text = { Text(message) },
@@ -1068,7 +1068,7 @@ fun FirstStartScreen(
     }
 
     if (showSkipAfterProfileDialog) {
-        AlertDialog(
+        fr.geotower.ui.components.GeoTowerAlertDialog(
             onDismissRequest = { showSkipAfterProfileDialog = false },
             title = {
                 Text(
@@ -1722,7 +1722,7 @@ private fun OnboardingPermissionDeniedDialog(
     onContinue: () -> Unit,
     onRetry: () -> Unit
 ) {
-    AlertDialog(
+    fr.geotower.ui.components.GeoTowerAlertDialog(
         onDismissRequest = { },
         title = title,
         text = text,
@@ -2148,12 +2148,22 @@ fun StepThemeDesign(useOneUi: Boolean, cardShape: Shape, cardBorder: BorderStrok
 
         Spacer(modifier = Modifier.height(sizing.spacing(32.dp)))
 
+        val liquidGlassEnabled by AppConfig.bottomNavLiquidGlass
+        val glassEffectMode = AppConfig.glassEffectMode
         // --- APPEL AU COMPOSANT CENTRALISÉ ---
         fr.geotower.ui.components.AppearanceOptionsBlock(
-            themeMode = themeMode, onThemeChange = { themeMode = it; prefs.edit().putInt("theme_mode", it).apply() },
+            themeMode = themeMode, onThemeChange = {
+                themeMode = it
+                prefs.edit().putInt("theme_mode", it).apply()
+                AppConfig.syncSystemNightMode(context, prefs, it)
+            },
             isOled = isOled, onOledChange = { isOled = it; prefs.edit().putBoolean("is_oled_mode", it).apply() },
             useOneUi = useOneUi, onOneUiChange = ::updateOneUi,
+            liquidGlassEnabled = liquidGlassEnabled,
+            onLiquidGlassChange = { AppConfig.setBottomNavLiquidGlass(prefs, it) },
             isBlur = isBlurEnabled, onBlurChange = { isBlurEnabled = it; prefs.edit().putBoolean("is_blur_enabled", it).apply() },
+            glassEffectMode = glassEffectMode,
+            onGlassEffectModeChange = { AppConfig.setGlassEffectMode(prefs, it) },
             uiScalePercent = uiScalePercent,
             onUiScalePercentChange = { newPercent ->
                 AppConfig.uiScalePercent.intValue = newPercent

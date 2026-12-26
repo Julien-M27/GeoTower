@@ -61,7 +61,7 @@ fun ChangesFilterSheet(
         allPoints.count { ChangesFilterHelper.matches(it, filter) }
     }
 
-    ModalBottomSheet(
+    fr.geotower.ui.components.GeoTowerModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),

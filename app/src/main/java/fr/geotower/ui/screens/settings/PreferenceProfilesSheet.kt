@@ -60,7 +60,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -100,6 +99,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import fr.geotower.data.share.ShareHistoryStore
 import fr.geotower.R
+import fr.geotower.ui.components.GeoTowerDropdownMenu
 import fr.geotower.ui.components.settingsPopupFadingEdge
 import fr.geotower.ui.theme.LocalGeoTowerUiStyle
 import fr.geotower.utils.AppConfig
@@ -280,7 +280,7 @@ fun PreferenceProfilesSheet(
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = sheetBgColor) {
+    fr.geotower.ui.components.GeoTowerModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = sheetBgColor) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -448,7 +448,7 @@ fun PreferenceProfilesSheet(
     }
 
     profileToDelete?.let { profile ->
-        AlertDialog(
+        fr.geotower.ui.components.GeoTowerAlertDialog(
             onDismissRequest = { profileToDelete = null },
             title = { Text(stringResource(R.string.preference_profiles_delete_title)) },
             text = { Text(stringResource(R.string.preference_profiles_delete_desc, profile.name)) },
@@ -571,7 +571,7 @@ fun PreferenceProfilesSheet(
     }
 
     importError?.let { message ->
-        AlertDialog(
+        fr.geotower.ui.components.GeoTowerAlertDialog(
             onDismissRequest = { importError = null },
             title = { Text(stringResource(R.string.preference_profiles_import_error_title)) },
             text = { Text(message) },
@@ -586,7 +586,7 @@ fun PreferenceProfilesSheet(
     exportIds?.let { ids ->
         val exportProfiles = selectedProfiles(ids)
         val fileName = PreferenceProfileManager.suggestedExportFileName(exportProfiles)
-        AlertDialog(
+        fr.geotower.ui.components.GeoTowerAlertDialog(
             onDismissRequest = { exportIds = null },
             title = { Text(stringResource(R.string.preference_profiles_export_choice_title)) },
             text = {
@@ -736,7 +736,7 @@ private fun PreferenceProfileRow(
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                    GeoTowerDropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.preference_profiles_rename)) },
                             onClick = {
@@ -849,7 +849,7 @@ private fun CreatePreferenceProfileDialog(
         selectedImageUri = uri
     }
 
-    AlertDialog(
+    fr.geotower.ui.components.GeoTowerAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.preference_profiles_create)) },
         text = {
@@ -980,7 +980,7 @@ private fun RenamePreferenceProfileDialog(
 ) {
     var name by remember(profile.id) { mutableStateOf(profile.name) }
 
-    AlertDialog(
+    fr.geotower.ui.components.GeoTowerAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.preference_profiles_rename_title)) },
         text = {
@@ -1017,7 +1017,7 @@ private fun ApplyPreferenceProfileDialog(
     onApply: () -> Unit
 ) {
     val sizing = LocalGeoTowerUiStyle.current.sizing
-    AlertDialog(
+    fr.geotower.ui.components.GeoTowerAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.preference_profiles_apply_title, profile.name)) },
         text = {
@@ -1069,7 +1069,7 @@ private fun ProfileDetailsDialog(
     val sizing = LocalGeoTowerUiStyle.current.sizing
     val scrollState = rememberScrollState()
 
-    AlertDialog(
+    fr.geotower.ui.components.GeoTowerAlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1243,7 +1243,7 @@ private fun ShareProfileQrDialog(
         PreferenceProfileManager.profileDifferencesCount(context, profile)
     }
 
-    AlertDialog(
+    fr.geotower.ui.components.GeoTowerAlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1442,7 +1442,7 @@ private fun ImportPreferenceProfilesDialog(
 ) {
     val hasConflicts = preview.conflicts.isNotEmpty()
     val sizing = LocalGeoTowerUiStyle.current.sizing
-    AlertDialog(
+    fr.geotower.ui.components.GeoTowerAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.preference_profiles_import_preview_title)) },
         text = {
@@ -1513,7 +1513,7 @@ private fun ExportSelectionDialog(
 ) {
     var selection by remember { mutableStateOf(initiallySelected) }
     val sizing = LocalGeoTowerUiStyle.current.sizing
-    AlertDialog(
+    fr.geotower.ui.components.GeoTowerAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.preference_profiles_export_selected)) },
         text = {
@@ -1602,7 +1602,7 @@ private fun ScanQrSourceDialog(
     val shape = RoundedCornerShape(if (useOneUi) sizing.component(28.dp) else sizing.component(16.dp))
     val itemShape = RoundedCornerShape(if (useOneUi) sizing.component(20.dp) else sizing.component(12.dp))
 
-    AlertDialog(
+    fr.geotower.ui.components.GeoTowerAlertDialog(
         onDismissRequest = onDismiss,
         shape = shape,
         title = {

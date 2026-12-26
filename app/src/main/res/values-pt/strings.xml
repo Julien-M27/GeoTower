@@ -212,6 +212,8 @@
     <string name="appearance_in_app_logo_title">Logótipo na aplicação</string>
     <string name="appearance_logo_material_waves_title">Cor de destaque dos logótipos Material</string>
     <string name="appearance_logo_material_waves_desc">Usar a cor do tema Material selecionado para o destaque colorido dos logótipos GeoTower, GeoRadio e Fun</string>
+    <string name="appearance_splash_screen_title">Ecrã inicial</string>
+    <string name="appearance_splash_screen_desc">Mostrar o ecrã de carregamento do GeoTower com logótipo e animação ao iniciar</string>
     <string name="appearance_menu_size_title">Tamanho do menu principal</string>
     <string name="appearance_menu_size_small">Pequeno</string>
     <string name="appearance_menu_size_normal">Normal</string>
@@ -3262,7 +3264,7 @@
     <string name="settings_nav_rail_side_title">Posição da barra lateral</string>
     <string name="settings_nav_rail_side_desc">Escolha em que lado mostrar a barra de navegação vertical em ecrãs grandes</string>
     <string name="settings_bottom_nav_liquid_glass_title">Estilo Liquid Glass</string>
-    <string name="settings_bottom_nav_liquid_glass_desc">Aspeto de vidro translúcido com reflexos especulares para a barra flutuante e a barra lateral One UI</string>
+    <string name="settings_bottom_nav_liquid_glass_desc">Aspeto de vidro translúcido com reflexos especulares na interface One UI</string>
     <string name="settings_nav_rail_side_left">Esquerda</string>
     <string name="settings_nav_rail_side_right">Direita</string>
 
@@ -3876,4 +3878,13 @@
     <string name="appstrings_release_v225_car_driving_safety">Android Auto: oculta automaticamente o botão «No telemóvel» em condução e no Android Automotive OS</string>
     <string name="appstrings_release_v226_liquid_glass_and_nav">Estilo Liquid Glass opcional para a barra flutuante e a barra lateral One UI e reorganização mais fluida de menus e separadores</string>
     <string name="appstrings_release_v226_live_tracking_and_onboarding">Apresentação multioperador melhorada no acompanhamento ao vivo e novo passo para escolher o modo de navegação no primeiro arranque</string>
+    <string name="appearance_glass_effect_title">Efeito de vidro e desfoque</string>
+    <string name="appearance_glass_effect_off">Desativado</string>
+    <string name="appearance_glass_effect_frosted">Fosco</string>
+    <string name="appearance_glass_effect_liquid">Liquid Glass</string>
+    <string name="appearance_glass_effect_off_desc">Superfícies opacas sem desfoque nem esbatimento ao deslocar (mais económico).</string>
+    <string name="appearance_glass_effect_frosted_desc">Desfoque GPU subtil nas barras flutuantes e margens de listas suavizadas (equilibrado).</string>
+    <string name="appearance_glass_effect_liquid_desc">Vidro fosco com refração ótica, reflexos especulares e lente animada (mais exigente para a GPU).</string>
+    <string name="appstrings_release_v227_glass_modes">Definição unificada de efeito de vidro e desfoque (Desativado, Fosco, Liquid Glass) em barras flutuantes, interface One UI e margens de listas</string>
+    <string name="appstrings_release_v227_splash_and_ui">Opção para ocultar o ecrã inicial (a verificação da base continua em segundo plano), reorganização mais fluida e sincronização do modo escuro do sistema</string>
 </resources>

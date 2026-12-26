@@ -175,7 +175,7 @@ private fun PartnerAboutDialog(
     val sizing = LocalGeoTowerUiStyle.current.sizing
     val uriHandler = LocalUriHandler.current
 
-    AlertDialog(
+    fr.geotower.ui.components.GeoTowerAlertDialog(
         onDismissRequest = onDismiss,
         shape = shape,
         containerColor = MaterialTheme.colorScheme.surface,

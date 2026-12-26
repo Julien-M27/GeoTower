@@ -57,6 +57,8 @@ import fr.geotower.data.models.ChangeMapPoint
 import fr.geotower.data.models.ChangeType
 import fr.geotower.data.models.ChangesWeekItem
 import fr.geotower.ui.components.GeoTowerBackTopBar
+import fr.geotower.ui.components.GeoTowerDropdownMenu
+import fr.geotower.ui.components.liquidGlassBackdropSource
 import fr.geotower.ui.screens.map.LocationMarkerPainter
 import fr.geotower.ui.theme.LocalGeoTowerUiStyle
 import fr.geotower.utils.AppConfig
@@ -395,6 +397,13 @@ fun ChangesMapScreen(
                 .padding(innerPadding)
                 .onSizeChanged { mapContainerHeightPx = it.height }
         ) {
+            val useLiveMapGlass = fr.geotower.ui.components.isLiveLiquidGlassActive(useOneUi = LocalGeoTowerUiStyle.current.useOneUi)
+            val changesMapBackdrop = fr.geotower.ui.components.rememberLiquidGlassBackdropState(enabled = useLiveMapGlass)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .liquidGlassBackdropSource(changesMapBackdrop)
+            ) {
             if (useMapLibre) {
                 val changesStyleUri = fr.geotower.utils.MapEngineConfig.resolveMapLibreStyleUri(
                     prefs = context.getSharedPreferences(PreferenceStores.APP, Context.MODE_PRIVATE),
@@ -569,6 +578,7 @@ fun ChangesMapScreen(
                 }
             )
             }
+            }
 
             // Barre du haut flottante à 2 rangées :
             // Rangée 1 : [Retour] --- [Changements / Semaine du ...] --- [Actualiser]
@@ -580,6 +590,9 @@ fun ChangesMapScreen(
             } else {
                 Modifier.statusBarsPadding().padding(top = sizing.spacing(4.dp))
             }
+            androidx.compose.runtime.CompositionLocalProvider(
+                fr.geotower.ui.components.LocalLiquidGlassBackdrop provides changesMapBackdrop
+            ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -607,15 +620,17 @@ fun ChangesMapScreen(
                         }
                     )
 
-                    Surface(
+                    fr.geotower.ui.components.LiquidGlassSurface(
                         modifier = Modifier
                             .weight(1f)
                             .padding(horizontal = sizing.spacing(8.dp))
                             .height(elementHeight),
                         shape = RoundedCornerShape(elementHeight / 2f),
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = AppConfig.floatingUiAlpha),
-                        shadowElevation = AppConfig.floatingUiShadowElevation(4.dp),
-                        border = BorderStroke(1.dp, AppConfig.floatingUiBorderColor())
+                        fallbackColor = MaterialTheme.colorScheme.surface.copy(alpha = AppConfig.floatingUiAlpha),
+                        fallbackShadowElevation = AppConfig.floatingUiShadowElevation(4.dp),
+                        fallbackBorder = BorderStroke(1.dp, AppConfig.floatingUiBorderColor()),
+                        glassShadowElevation = 6.dp,
+                        useLiveBackdrop = true
                     ) {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -672,62 +687,79 @@ fun ChangesMapScreen(
                     )
 
                     val isFiltered = !filterState.isDefault
-                    Surface(
-                        onClick = {
-                            if (isFiltered) {
-                                filterState = ChangesFilterState()
-                            } else {
-                                showFilterSheet = true
-                            }
-                        },
+                    val countPillShape = RoundedCornerShape(elementHeight / 2f)
+                    fr.geotower.ui.components.LiquidGlassSurface(
                         modifier = Modifier
                             .weight(1f)
                             .padding(horizontal = sizing.spacing(8.dp))
                             .height(elementHeight),
-                        shape = RoundedCornerShape(elementHeight / 2f),
-                        color = if (isFiltered) {
+                        shape = countPillShape,
+                        fallbackColor = if (isFiltered) {
                             MaterialTheme.colorScheme.primaryContainer.copy(alpha = AppConfig.floatingUiAlpha)
                         } else {
                             MaterialTheme.colorScheme.surface.copy(alpha = AppConfig.floatingUiAlpha)
                         },
-                        shadowElevation = AppConfig.floatingUiShadowElevation(4.dp),
-                        border = BorderStroke(
+                        fallbackContentColor = if (isFiltered) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
+                        fallbackShadowElevation = AppConfig.floatingUiShadowElevation(4.dp),
+                        fallbackBorder = BorderStroke(
                             1.dp,
                             if (isFiltered) MaterialTheme.colorScheme.primary else AppConfig.floatingUiBorderColor()
-                        )
+                        ),
+                        glassShadowElevation = 6.dp,
+                        useLiveBackdrop = true
                     ) {
-                        Row(
+                        Surface(
+                            onClick = {
+                                if (isFiltered) {
+                                    filterState = ChangesFilterState()
+                                } else {
+                                    showFilterSheet = true
+                                }
+                            },
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(horizontal = sizing.spacing(10.dp)),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
+                                .clip(countPillShape),
+                            shape = countPillShape,
+                            color = Color.Transparent,
+                            contentColor = if (isFiltered) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
                         ) {
-                            if (isFiltered) {
-                                Icon(
-                                    imageVector = Icons.Default.Close,
-                                    contentDescription = stringResource(R.string.changes_filter_reset),
-                                    modifier = Modifier.size(sizing.component(14.dp)),
-                                    tint = MaterialTheme.colorScheme.primary
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = sizing.spacing(10.dp)),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (isFiltered) {
+                                    Icon(
+                                        imageVector = Icons.Default.Close,
+                                        contentDescription = stringResource(R.string.changes_filter_reset),
+                                        modifier = Modifier.size(sizing.component(14.dp)),
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                    Spacer(modifier = Modifier.width(sizing.spacing(4.dp)))
+                                }
+                                val countText = if (!isFiltered) {
+                                    val tot = allPoints.size
+                                    if (tot > 1) stringResource(R.string.changes_map_count_plural, tot) else stringResource(R.string.changes_map_count_singular, tot)
+                                } else {
+                                    val f = filteredPoints.size
+                                    val tot = allPoints.size
+                                    stringResource(R.string.changes_map_count_filtered, f, tot)
+                                }
+                                Text(
+                                    text = countText,
+                                    style = sizing.textStyle(MaterialTheme.typography.labelMedium),
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (isFiltered) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    textAlign = TextAlign.Center
                                 )
-                                Spacer(modifier = Modifier.width(sizing.spacing(4.dp)))
                             }
-                            val countText = if (!isFiltered) {
-                                val tot = allPoints.size
-                                if (tot > 1) stringResource(R.string.changes_map_count_plural, tot) else stringResource(R.string.changes_map_count_singular, tot)
-                            } else {
-                                val f = filteredPoints.size
-                                val tot = allPoints.size
-                                stringResource(R.string.changes_map_count_filtered, f, tot)
-                            }
-                            Text(
-                                text = countText,
-                                style = sizing.textStyle(MaterialTheme.typography.labelMedium),
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (isFiltered) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                textAlign = TextAlign.Center
-                            )
                         }
                     }
 
@@ -738,7 +770,7 @@ fun ChangesMapScreen(
                             size = 54.dp,
                             onClick = { showWeekMenu = true }
                         )
-                        DropdownMenu(
+                        GeoTowerDropdownMenu(
                             expanded = showWeekMenu,
                             onDismissRequest = { showWeekMenu = false }
                         ) {
@@ -781,6 +813,7 @@ fun ChangesMapScreen(
                     onClick = { showFilterSheet = true }
                 )
             }
+            }
 
             val navRailStartPadding = fr.geotower.ui.components.LocalGeoTowerNavRailStartPadding.current
             val navRailEndPadding = fr.geotower.ui.components.LocalGeoTowerNavRailEndPadding.current
@@ -798,16 +831,19 @@ fun ChangesMapScreen(
                 horizontalAlignment = Alignment.End,
                 verticalArrangement = Arrangement.spacedBy(sizing.spacing(12.dp))
             ) {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    fr.geotower.ui.components.LocalLiquidGlassBackdrop provides changesMapBackdrop
+                ) {
                 // 1. Segment de zoom (+ / -) identique à la carte principale (en HAUT)
                 val zoomControlShape = RoundedCornerShape(mapControlButtonDiameter / 2f)
-                Surface(
-                    modifier = Modifier
-                        .width(mapControlButtonDiameter)
-                        .clip(zoomControlShape),
+                fr.geotower.ui.components.LiquidGlassSurface(
+                    modifier = Modifier.width(mapControlButtonDiameter),
                     shape = zoomControlShape,
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = AppConfig.floatingUiAlpha),
-                    shadowElevation = AppConfig.floatingUiShadowElevation(6.dp),
-                    border = BorderStroke(1.dp, AppConfig.floatingUiBorderColor())
+                    fallbackColor = MaterialTheme.colorScheme.surface.copy(alpha = AppConfig.floatingUiAlpha),
+                    fallbackShadowElevation = AppConfig.floatingUiShadowElevation(6.dp),
+                    fallbackBorder = BorderStroke(1.dp, AppConfig.floatingUiBorderColor()),
+                    glassShadowElevation = 6.dp,
+                    useLiveBackdrop = true
                 ) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -899,65 +935,78 @@ fun ChangesMapScreen(
                 }
 
                 // 2. Bouton de localisation identique à la carte normale (en BAS, fond primaryContainer)
-                Surface(
-                    onClick = {
-                        if (useMapLibre) {
-                            mapLibreMapRef?.let { m ->
-                                val loc = mapLibreUserLocation
-                                val targetLat: Double
-                                val targetLon: Double
-                                val targetOsmZoom: Double
-                                if (loc != null) {
-                                    targetLat = loc.latitude
-                                    targetLon = loc.longitude
-                                    targetOsmZoom = 14.0
-                                } else {
-                                    val prefs = context.getSharedPreferences(PreferenceStores.APP, Context.MODE_PRIVATE)
-                                    targetLat = prefs.getFloat("last_map_lat", 46.603354f).toDouble()
-                                    targetLon = prefs.getFloat("last_map_lon", 1.888334f).toDouble()
-                                    targetOsmZoom = 11.0
-                                }
-                                m.animateCamera(
-                                    org.maplibre.android.camera.CameraUpdateFactory.newLatLngZoom(
-                                        org.maplibre.android.geometry.LatLng(targetLat, targetLon),
-                                        fr.geotower.utils.MapEngineConfig.osmZoomToMapLibre(targetOsmZoom, context)
-                                    )
-                                )
-                            }
-                        } else {
-                            mapViewRef?.let { map ->
-                                val myLoc = locationOverlayRef?.myLocation
-                                if (myLoc != null) {
-                                    map.controller.animateTo(myLoc)
-                                    map.controller.setZoom(14.0)
-                                } else {
-                                    val prefs = context.getSharedPreferences(PreferenceStores.APP, Context.MODE_PRIVATE)
-                                    val lat = prefs.getFloat("last_map_lat", 46.603354f).toDouble()
-                                    val lon = prefs.getFloat("last_map_lon", 1.888334f).toDouble()
-                                    map.controller.animateTo(GeoPoint(lat, lon))
-                                    map.controller.setZoom(11.0)
-                                }
-                            }
-                        }
-                    },
+                fr.geotower.ui.components.LiquidGlassSurface(
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = AppConfig.floatingUiAlpha),
-                    shadowElevation = AppConfig.floatingUiShadowElevation(6.dp),
-                    border = BorderStroke(1.dp, AppConfig.floatingUiBorderColor()),
+                    fallbackColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = AppConfig.floatingUiAlpha),
+                    fallbackContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    fallbackShadowElevation = AppConfig.floatingUiShadowElevation(6.dp),
+                    fallbackBorder = BorderStroke(1.dp, AppConfig.floatingUiBorderColor()),
+                    glassShadowElevation = 6.dp,
+                    useLiveBackdrop = true,
                     modifier = Modifier.size(mapControlButtonDiameter)
                 ) {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
+                    Surface(
+                        onClick = {
+                            if (useMapLibre) {
+                                mapLibreMapRef?.let { m ->
+                                    val loc = mapLibreUserLocation
+                                    val targetLat: Double
+                                    val targetLon: Double
+                                    val targetOsmZoom: Double
+                                    if (loc != null) {
+                                        targetLat = loc.latitude
+                                        targetLon = loc.longitude
+                                        targetOsmZoom = 14.0
+                                    } else {
+                                        val prefs = context.getSharedPreferences(PreferenceStores.APP, Context.MODE_PRIVATE)
+                                        targetLat = prefs.getFloat("last_map_lat", 46.603354f).toDouble()
+                                        targetLon = prefs.getFloat("last_map_lon", 1.888334f).toDouble()
+                                        targetOsmZoom = 11.0
+                                    }
+                                    m.animateCamera(
+                                        org.maplibre.android.camera.CameraUpdateFactory.newLatLngZoom(
+                                            org.maplibre.android.geometry.LatLng(targetLat, targetLon),
+                                            fr.geotower.utils.MapEngineConfig.osmZoomToMapLibre(targetOsmZoom, context)
+                                        )
+                                    )
+                                }
+                            } else {
+                                mapViewRef?.let { map ->
+                                    val myLoc = locationOverlayRef?.myLocation
+                                    if (myLoc != null) {
+                                        map.controller.animateTo(myLoc)
+                                        map.controller.setZoom(14.0)
+                                    } else {
+                                        val prefs = context.getSharedPreferences(PreferenceStores.APP, Context.MODE_PRIVATE)
+                                        val lat = prefs.getFloat("last_map_lat", 46.603354f).toDouble()
+                                        val lon = prefs.getFloat("last_map_lon", 1.888334f).toDouble()
+                                        map.controller.animateTo(GeoPoint(lat, lon))
+                                        map.controller.setZoom(11.0)
+                                    }
+                                }
+                            }
+                        },
+                        shape = CircleShape,
+                        color = Color.Transparent,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(CircleShape)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.MyLocation,
-                            contentDescription = stringResource(R.string.map_my_location),
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(sizing.component(24.dp))
-                        )
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.MyLocation,
+                                contentDescription = stringResource(R.string.map_my_location),
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(sizing.component(24.dp))
+                            )
+                        }
                     }
                 }
+            }
             }
 
             // Échelle et sources en bas à gauche (identique à MapScreen)
@@ -972,77 +1021,62 @@ fun ChangesMapScreen(
                         )
                     ),
                 horizontalAlignment = Alignment.Start,
-                verticalArrangement = Arrangement.spacedBy(sizing.spacing(4.dp))
+                verticalArrangement = Arrangement.spacedBy(sizing.spacing(fr.geotower.ui.components.GEO_TOWER_MAP_OVERLAY_SPACING))
             ) {
-                if (showScale) {
-                    ChangesMapScaleBar(
-                        zoom = if (!savedZoom.isNaN()) savedZoom else 5.0,
-                        latitude = if (!savedLat.isNaN()) savedLat else 46.5
-                    )
-                }
+                androidx.compose.runtime.CompositionLocalProvider(
+                    fr.geotower.ui.components.LocalLiquidGlassBackdrop provides changesMapBackdrop
+                ) {
+                    if (showScale) {
+                        fr.geotower.ui.components.GeoTowerMapScaleBar(
+                            zoom = if (!savedZoom.isNaN()) savedZoom else 5.0,
+                            latitude = if (!savedLat.isNaN()) savedLat else 46.5
+                        )
+                    }
 
-                if (showAttribution) {
-                    val attributionText = MapUtils.MapAttribution.text(effectiveProvider, ignStyle)
-                    val attributionUrl = MapUtils.MapAttribution.url(effectiveProvider, ignStyle)
-
-                    Surface(
-                        color = Color.White.copy(alpha = 0.8f),
-                        shape = RoundedCornerShape(2.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .clickable { uriHandler.openUri(attributionUrl) }
-                                .padding(horizontal = sizing.spacing(6.dp), vertical = sizing.spacing(4.dp)),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            if (effectiveProvider == 0) {
-                                Row(
-                                    modifier = Modifier.size(
-                                        width = sizing.component(14.dp),
-                                        height = sizing.component(10.dp)
-                                    )
-                                ) {
-                                    Box(modifier = Modifier.weight(1f).fillMaxHeight().background(Color(0xFF002395)))
-                                    Box(modifier = Modifier.weight(1f).fillMaxHeight().background(Color.White))
-                                    Box(modifier = Modifier.weight(1f).fillMaxHeight().background(Color(0xFFED2939)))
-                                }
-                                Spacer(modifier = Modifier.width(sizing.spacing(6.dp)))
-                            }
-                            Text(
-                                text = attributionText,
-                                fontSize = sizing.text(11.sp),
-                                color = Color(0xFF0078A8)
-                            )
-                        }
+                    if (showAttribution) {
+                        fr.geotower.ui.components.GeoTowerMapAttributionBadge(
+                            attributionText = MapUtils.MapAttribution.text(effectiveProvider, ignStyle),
+                            attributionUrl = MapUtils.MapAttribution.url(effectiveProvider, ignStyle),
+                            showFrenchFlag = effectiveProvider == 0
+                        )
                     }
                 }
             }
 
             // Indicateur de chargement
             if (isLoading) {
-                Surface(
+                Box(
                     modifier = Modifier
                         .align(Alignment.Center)
-                        .padding(16.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
-                    shadowElevation = 6.dp,
-                    border = BorderStroke(1.dp, AppConfig.floatingUiBorderColor())
+                        .padding(16.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        fr.geotower.ui.components.LocalLiquidGlassBackdrop provides changesMapBackdrop
                     ) {
-                        CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.5.dp)
-                        Spacer(modifier = Modifier.width(14.dp))
-                        Text(text = stringResource(R.string.changes_map_loading), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        fr.geotower.ui.components.LiquidGlassSurface(
+                            shape = RoundedCornerShape(16.dp),
+                            fallbackColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
+                            fallbackShadowElevation = 6.dp,
+                            fallbackBorder = BorderStroke(1.dp, AppConfig.floatingUiBorderColor()),
+                            glassShadowElevation = 6.dp,
+                            useLiveBackdrop = true
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.5.dp)
+                                Spacer(modifier = Modifier.width(14.dp))
+                                Text(text = stringResource(R.string.changes_map_loading), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                            }
+                        }
                     }
                 }
             }
 
             // Message d'erreur éventuel
             if (errorMessage != null && !isLoading) {
-                Surface(
+                Box(
                     modifier = Modifier
                         .align(Alignment.Center)
                         .statusBarsPadding()
@@ -1055,24 +1089,34 @@ fun ChangesMapScreen(
                                 bottomBarExtraPadding = sizing.spacing(12.dp)
                             )
                         )
-                        .widthIn(max = 420.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.95f),
-                    shadowElevation = 4.dp
+                        .widthIn(max = 420.dp)
                 ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        fr.geotower.ui.components.LocalLiquidGlassBackdrop provides changesMapBackdrop
                     ) {
-                        Text(
-                            text = errorMessage!!,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
-                            style = sizing.textStyle(MaterialTheme.typography.bodySmall),
-                            textAlign = TextAlign.Center
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Button(onClick = { loadWeeks() }) {
-                            Text(stringResource(R.string.appstrings_retry), fontSize = 12.sp)
+                        fr.geotower.ui.components.LiquidGlassSurface(
+                            shape = RoundedCornerShape(14.dp),
+                            fallbackColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.95f),
+                            fallbackContentColor = MaterialTheme.colorScheme.onErrorContainer,
+                            fallbackShadowElevation = 4.dp,
+                            glassShadowElevation = 6.dp,
+                            useLiveBackdrop = true
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text(
+                                    text = errorMessage!!,
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                    style = sizing.textStyle(MaterialTheme.typography.bodySmall),
+                                    textAlign = TextAlign.Center
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Button(onClick = { loadWeeks() }) {
+                                    Text(stringResource(R.string.appstrings_retry), fontSize = 12.sp)
+                                }
+                            }
                         }
                     }
                 }
@@ -1399,45 +1443,61 @@ private fun SmallFloatingCircleButton(
     val sizing = LocalGeoTowerUiStyle.current.sizing
     val buttonSize = sizing.component(size)
 
-    Surface(
-        onClick = onClick,
+    fr.geotower.ui.components.LiquidGlassSurface(
         shape = CircleShape,
-        color = if (isActive) {
+        fallbackColor = if (isActive) {
             MaterialTheme.colorScheme.primaryContainer.copy(alpha = AppConfig.floatingUiAlpha)
         } else {
             MaterialTheme.colorScheme.surface.copy(alpha = AppConfig.floatingUiAlpha)
         },
-        shadowElevation = AppConfig.floatingUiShadowElevation(4.dp),
-        border = BorderStroke(
+        fallbackContentColor = if (isActive) {
+            MaterialTheme.colorScheme.onPrimaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurface
+        },
+        fallbackShadowElevation = AppConfig.floatingUiShadowElevation(4.dp),
+        fallbackBorder = BorderStroke(
             1.dp,
             if (isActive) MaterialTheme.colorScheme.primary else AppConfig.floatingUiBorderColor()
         ),
+        glassShadowElevation = 6.dp,
+        useLiveBackdrop = true,
         modifier = modifier.size(buttonSize)
     ) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(
-                imageVector = icon,
-                contentDescription = desc,
-                modifier = Modifier.size(sizing.component(24.dp)),
-                tint = if (isActive) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
-            )
-            if (badgeCount != null && badgeCount > 0) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(top = 4.dp, end = 4.dp)
-                        .size(16.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = badgeCount.toString(),
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold,
-                        lineHeight = 9.sp
-                    )
+        Surface(
+            onClick = onClick,
+            shape = CircleShape,
+            color = Color.Transparent,
+            contentColor = if (isActive) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(CircleShape)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = desc,
+                    modifier = Modifier.size(sizing.component(24.dp)),
+                    tint = if (isActive) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+                )
+                if (badgeCount != null && badgeCount > 0) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(top = 4.dp, end = 4.dp)
+                            .size(16.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = badgeCount.toString(),
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            lineHeight = 9.sp
+                        )
+                    }
                 }
             }
         }
@@ -1610,34 +1670,6 @@ internal fun clusterChangePoints(
     }
 
     return grid.values.flatten().map { it.toClusterItem() }
-}
-
-@Composable
-private fun ChangesMapScaleBar(zoom: Double, latitude: Double) {
-    val sizing = LocalGeoTowerUiStyle.current.sizing
-    val density = LocalDensity.current
-    val maxBarWidthDp = sizing.component(100.dp)
-    val maxBarWidthPx = with(density) { maxBarWidthDp.toPx() }
-    val metersPerPx = 156543.03392 * kotlin.math.cos(latitude * Math.PI / 180.0) / Math.pow(2.0, zoom)
-
-    val roundDistances = listOf(1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000, 200000, 300000, 500000, 1000000)
-    val chosenDistance = roundDistances.lastOrNull { (it / metersPerPx) <= maxBarWidthPx } ?: 1
-    val actualBarWidthDp = with(density) { (chosenDistance / metersPerPx).toFloat().toDp() }
-    val label = if (chosenDistance >= 1000) "${chosenDistance / 1000} km" else "$chosenDistance m"
-
-    Surface(color = Color.White.copy(alpha = 0.8f), shape = RoundedCornerShape(2.dp)) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.padding(horizontal = sizing.spacing(6.dp), vertical = sizing.spacing(2.dp))
-        ) {
-            Text(label, fontSize = sizing.text(10.sp), fontWeight = FontWeight.Bold, color = Color.Black)
-            Canvas(modifier = Modifier.width(actualBarWidthDp).height(sizing.component(6.dp))) {
-                drawLine(Color.Black, Offset(0f, size.height), Offset(size.width, size.height), strokeWidth = 2.dp.toPx())
-                drawLine(Color.Black, Offset(0f, size.height), Offset(0f, 0f), strokeWidth = 2.dp.toPx())
-                drawLine(Color.Black, Offset(size.width, size.height), Offset(size.width, 0f), strokeWidth = 2.dp.toPx())
-            }
-        }
-    }
 }
 
 private const val CHANGES_MARKERS_SOURCE_ID = "geotower-changes-markers-source"

@@ -212,6 +212,8 @@
     <string name="appearance_in_app_logo_title">Logo in der Anwendung</string>
     <string name="appearance_logo_material_waves_title">Material-Logoakzent</string>
     <string name="appearance_logo_material_waves_desc">Die ausgewählte Material-Design-Farbe für den farbigen Akzent der GeoTower-, GeoRadio- und Fun-Logos verwenden</string>
+    <string name="appearance_splash_screen_title">Startbildschirm</string>
+    <string name="appearance_splash_screen_desc">Den GeoTower-Ladebildschirm mit Logo und Animation beim Start anzeigen</string>
     <string name="appearance_menu_size_title">Größe des Hauptmenüs</string>
     <string name="appearance_menu_size_small">Klein</string>
     <string name="appearance_menu_size_normal">Normal</string>
@@ -3262,7 +3264,7 @@
     <string name="settings_nav_rail_side_title">Position der Seitenleiste</string>
     <string name="settings_nav_rail_side_desc">Wähle die Seite der vertikalen Navigationsleiste auf großen Bildschirmen</string>
     <string name="settings_bottom_nav_liquid_glass_title">Liquid-Glass-Stil</string>
-    <string name="settings_bottom_nav_liquid_glass_desc">Durchscheinender Glas-Look mit Lichtreflexen für die schwebende One-UI-Leiste und Seitenleiste</string>
+    <string name="settings_bottom_nav_liquid_glass_desc">Durchscheinender Glas-Look mit Lichtreflexen in der One-UI-Oberfläche</string>
     <string name="settings_nav_rail_side_left">Links</string>
     <string name="settings_nav_rail_side_right">Rechts</string>
 
@@ -3876,4 +3878,13 @@
     <string name="appstrings_release_v225_car_driving_safety">Android Auto: blendet die Schaltfläche „Am Telefon“ während der Fahrt und unter Android Automotive OS automatisch aus</string>
     <string name="appstrings_release_v226_liquid_glass_and_nav">Optionaler Liquid-Glass-Stil für die schwebende One-UI-Navigationsleiste und die Seitenleiste sowie flüssigere Anpassung der Seiten und Menüs</string>
     <string name="appstrings_release_v226_live_tracking_and_onboarding">Verbesserte Mehranbieter-Anzeige in der Live-Tracking-Benachrichtigung und neuer Schritt zur Wahl des Navigationsmodus beim ersten Start</string>
+    <string name="appearance_glass_effect_title">Glas- &amp; Unschärfe-Effekt</string>
+    <string name="appearance_glass_effect_off">Aus</string>
+    <string name="appearance_glass_effect_frosted">Mattiert</string>
+    <string name="appearance_glass_effect_liquid">Liquid Glass</string>
+    <string name="appearance_glass_effect_off_desc">Undurchsichtige Flächen ohne Unschärfe oder Scroll-Ausblendung (am sparsamsten).</string>
+    <string name="appearance_glass_effect_frosted_desc">Dezente GPU-Unschärfe auf schwebenden Leisten und weiche Listenränder (ausgewogen).</string>
+    <string name="appearance_glass_effect_liquid_desc">Milchglas mit optischer Brechung, Glanzlichtern und animierter Linse (höherer GPU-Verbrauch).</string>
+    <string name="appstrings_release_v227_glass_modes">Einheitliche Glas- und Unschärfeeinstellung (Aus, Mattiert, Liquid Glass) für schwebende Leisten, One-UI-Oberfläche und Listenränder</string>
+    <string name="appstrings_release_v227_splash_and_ui">Option zum Ausblenden des Startbildschirms (Datenbankprüfung läuft weiterhin im Hintergrund), flüssigere Neuanordnung und synchronisierter System-Nachtmodus</string>
 </resources>

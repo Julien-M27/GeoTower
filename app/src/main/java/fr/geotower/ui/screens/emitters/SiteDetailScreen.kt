@@ -1372,7 +1372,7 @@ fun SiteDetailScreen(
                 OperatorColors.keysFor(info.operateur).none { operatorKey -> operatorKey in activeOperatorKeys })
 
             if (showCartoradioSheet) {
-                ModalBottomSheet(onDismissRequest = { showCartoradioSheet = false }, sheetState = sheetState, containerColor = sheetBgColor) {
+                fr.geotower.ui.components.GeoTowerModalBottomSheet(onDismissRequest = { showCartoradioSheet = false }, sheetState = sheetState, containerColor = sheetBgColor) {
                     ExternalOpenOnSheetContent(
                         title = "Cartoradio",
                         subtitle = stringResource(R.string.appstrings_open_on),
@@ -1401,7 +1401,7 @@ fun SiteDetailScreen(
                         cellMapperTechnologies.contains("LTE", ignoreCase = true)
                     val hasCellMapper5G = cellMapperTechnologies.contains("5G", ignoreCase = true) ||
                         cellMapperTechnologies.contains("NR", ignoreCase = true)
-                    ModalBottomSheet(onDismissRequest = { showCellMapperSheet = false }, sheetState = sheetState, containerColor = sheetBgColor) {
+                    fr.geotower.ui.components.GeoTowerModalBottomSheet(onDismissRequest = { showCellMapperSheet = false }, sheetState = sheetState, containerColor = sheetBgColor) {
                         ExternalOpenOnSheetContent(
                             title = "CellMapper",
                             subtitle = txtWhichMap,
@@ -1437,7 +1437,7 @@ fun SiteDetailScreen(
             }
 
             if (showEnbSheet && enbAnalyticsTable != null) {
-                ModalBottomSheet(onDismissRequest = { showEnbSheet = false }, sheetState = sheetState, containerColor = sheetBgColor) {
+                fr.geotower.ui.components.GeoTowerModalBottomSheet(onDismissRequest = { showEnbSheet = false }, sheetState = sheetState, containerColor = sheetBgColor) {
                     ExternalOpenOnSheetContent(
                         title = "eNB-Analytics",
                         subtitle = txtWhichMap,
@@ -1474,7 +1474,7 @@ fun SiteDetailScreen(
 
             if (showCellularFrSheet) {
                 val supportId = physique?.idSupport ?: info.idAnfr // ✅ VRAI ID
-                ModalBottomSheet(onDismissRequest = { showCellularFrSheet = false }, sheetState = sheetState, containerColor = sheetBgColor) {
+                fr.geotower.ui.components.GeoTowerModalBottomSheet(onDismissRequest = { showCellularFrSheet = false }, sheetState = sheetState, containerColor = sheetBgColor) {
                     ExternalOpenOnSheetContent(
                         title = "CellularFR",
                         subtitle = stringResource(R.string.appstrings_open_on),
@@ -1536,7 +1536,7 @@ fun SiteDetailScreen(
                         market = sqMarket
                     )
 
-                    ModalBottomSheet(onDismissRequest = { showSignalQuestSheet = false }, sheetState = sheetState, containerColor = sheetBgColor) {
+                    fr.geotower.ui.components.GeoTowerModalBottomSheet(onDismissRequest = { showSignalQuestSheet = false }, sheetState = sheetState, containerColor = sheetBgColor) {
                         ExternalOpenOnSheetContent(
                             title = "Signal Quest",
                             subtitle = stringResource(R.string.appstrings_open_on),
@@ -1579,7 +1579,7 @@ fun SiteDetailScreen(
             }
 
             if (showRncSheet) {
-                ModalBottomSheet(onDismissRequest = { showRncSheet = false }, sheetState = sheetState, containerColor = sheetBgColor) {
+                fr.geotower.ui.components.GeoTowerModalBottomSheet(onDismissRequest = { showRncSheet = false }, sheetState = sheetState, containerColor = sheetBgColor) {
                     ExternalOpenOnSheetContent(
                         title = "RNC Mobile",
                         subtitle = stringResource(R.string.appstrings_open_on),
@@ -1620,7 +1620,7 @@ fun SiteDetailScreen(
             }
 
             if (showAnfrSheet) {
-                ModalBottomSheet(onDismissRequest = { showAnfrSheet = false }, sheetState = sheetState, containerColor = sheetBgColor) {
+                fr.geotower.ui.components.GeoTowerModalBottomSheet(onDismissRequest = { showAnfrSheet = false }, sheetState = sheetState, containerColor = sheetBgColor) {
                     Column(modifier = Modifier.fillMaxWidth().padding(bottom = sizing.spacing(48.dp), start = sizing.spacing(24.dp), end = sizing.spacing(24.dp), top = sizing.spacing(8.dp)), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("data.gouv.fr", style = sizing.textStyle(MaterialTheme.typography.titleLarge), fontWeight = FontWeight.Bold)
                         Text(stringResource(R.string.appstrings_open_on), style = sizing.textStyle(MaterialTheme.typography.bodyMedium))
@@ -2492,7 +2492,7 @@ fun SiteDetailScreen(
             }
 
             if (showImageSourceDialog && canUploadSitePhotos) {
-                AlertDialog(
+                fr.geotower.ui.components.GeoTowerAlertDialog(
                     onDismissRequest = { showImageSourceDialog = false },
                     shape = blockShape,
                     containerColor = sheetBgColor,

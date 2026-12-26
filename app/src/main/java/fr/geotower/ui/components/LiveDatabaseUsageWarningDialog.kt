@@ -88,7 +88,7 @@ fun LiveDatabaseUsageWarningDialog(
     }
 
     if (showDialog && warningEnabled) {
-        AlertDialog(
+        fr.geotower.ui.components.GeoTowerAlertDialog(
             onDismissRequest = { showDialog = false },
             title = {
                 Text(

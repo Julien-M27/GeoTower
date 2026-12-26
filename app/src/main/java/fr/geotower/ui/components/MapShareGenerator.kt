@@ -12,6 +12,7 @@ import android.view.ViewGroup
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.rememberScrollState
@@ -534,21 +535,28 @@ fun MapShareMenu(
     // Ce diamètre suit désormais le slider de taille d'interface (mapControlButtonDiameter
     // dans MapScreen), donc ce bouton-ci doit être scalé avec la même base 54.dp :
     // le laisser en dp bruts le désalignerait dès que le slider quitte 100 %.
-    Surface(
-        onClick = { safeClick { showShareSheet = true } },
+    LiquidGlassSurface(
+        useLiveBackdrop = true,
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.surface.copy(alpha = AppConfig.floatingUiAlpha),
-        shadowElevation = AppConfig.floatingUiShadowElevation(4.dp),
-        border = BorderStroke(1.dp, AppConfig.floatingUiBorderColor()),
+        fallbackColor = MaterialTheme.colorScheme.surface.copy(alpha = AppConfig.floatingUiAlpha),
+        fallbackShadowElevation = AppConfig.floatingUiShadowElevation(4.dp),
+        fallbackBorder = BorderStroke(1.dp, AppConfig.floatingUiBorderColor()),
+        glassShadowElevation = 6.dp,
         modifier = modifier.size(sizing.component(54.dp))
     ) {
-        Box(contentAlignment = Alignment.Center) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(CircleShape)
+                .clickable { safeClick { showShareSheet = true } },
+            contentAlignment = Alignment.Center
+        ) {
             Icon(Icons.Default.Share, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(sizing.component(24.dp)))
         }
     }
 
     if (showShareSheet) {
-        ModalBottomSheet(onDismissRequest = { showShareSheet = false }, sheetState = sheetState, containerColor = sheetBgColor) {
+        fr.geotower.ui.components.GeoTowerModalBottomSheet(onDismissRequest = { showShareSheet = false }, sheetState = sheetState, containerColor = sheetBgColor) {
             Column(modifier = Modifier.fillMaxWidth().padding(bottom = sizing.spacing(48.dp), start = sizing.spacing(16.dp), end = sizing.spacing(16.dp))) {
                 Text(txtShareAs, style = sizing.textStyle(MaterialTheme.typography.titleLarge), fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = sizing.spacing(24.dp)))
                 fr.geotower.ui.components.ThemeOptionItem(iconVector = Icons.Outlined.LightMode, label = txtThemeLight, subLabel = txtLightModeDesc, useOneUi = useOneUi) { safeClick { selectedShareTheme = false; showShareSheet = false; showSelectionSheet = true } }
@@ -559,7 +567,7 @@ fun MapShareMenu(
     }
 
     if (showSelectionSheet) {
-        ModalBottomSheet(onDismissRequest = { showSelectionSheet = false }, sheetState = sheetState, containerColor = sheetBgColor) {
+        fr.geotower.ui.components.GeoTowerModalBottomSheet(onDismissRequest = { showSelectionSheet = false }, sheetState = sheetState, containerColor = sheetBgColor) {
             Box(modifier = Modifier.fillMaxWidth().fillMaxHeight()) {
                 Column(
                     modifier = Modifier

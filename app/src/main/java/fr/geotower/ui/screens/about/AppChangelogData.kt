@@ -27,10 +27,19 @@ data class ChangelogMilestone(
 object AppChangelogRepository {
     val milestones: List<ChangelogMilestone> = listOf(
         ChangelogMilestone(
-            versionName = "2.2.6",
+            versionName = "2.2.7",
             releaseDate = "2026-12-26",
             isCurrent = true,
             badge = MilestoneBadge.CURRENT,
+            summary = "Effet de verre et de flou unifié (Désactivé, Dépoli, Liquid Glass) dans toute l'interface, option pour masquer l'écran de démarrage et améliorations visuelles",
+            itemResIds = listOf(
+                R.string.appstrings_release_v227_glass_modes,
+                R.string.appstrings_release_v227_splash_and_ui
+            )
+        ),
+        ChangelogMilestone(
+            versionName = "2.2.6",
+            releaseDate = "2026-12-26",
             summary = "Style Liquid Glass optionnel pour la barre flottante et le rail One UI, réorganisation améliorée des menus, suivi live multi-opérateurs et choix du mode de navigation au premier démarrage",
             itemResIds = listOf(
                 R.string.appstrings_release_v226_liquid_glass_and_nav,

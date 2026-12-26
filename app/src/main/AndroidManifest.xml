@@ -136,8 +136,8 @@
             android:exported="true"
             android:enabled="true"
             android:launchMode="singleTask"
-            android:configChanges="locale|layoutDirection"
-            android:theme="@style/Theme.GeoRadio">
+            android:configChanges="locale|layoutDirection|uiMode"
+            android:theme="@style/Theme.GeoRadio.Splash">
 
             <meta-data
                 android:name="android.app.shortcuts"

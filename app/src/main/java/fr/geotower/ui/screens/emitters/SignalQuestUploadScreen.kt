@@ -105,12 +105,14 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
@@ -121,6 +123,7 @@ import androidx.core.content.ContextCompat
 import coil.compose.AsyncImage
 import fr.geotower.ui.components.GeoTowerBackTopBar
 import fr.geotower.ui.components.GeoTowerSwitch
+import fr.geotower.ui.components.isPointInsideShape
 import fr.geotower.ui.components.rememberSafeClick
 import fr.geotower.ui.adaptive.adaptiveReadableWidth
 import fr.geotower.ui.theme.LocalGeoTowerUiStyle
@@ -229,6 +232,7 @@ fun SignalQuestUploadScreen(
     }
 
     val density = LocalDensity.current
+    val layoutDirection = LocalLayoutDirection.current
     val photoCardWidth = 240.dp
     val photoCardHeight = 280.dp
     val photoSpacing = 12.dp
@@ -701,9 +705,19 @@ fun SignalQuestUploadScreen(
                                             shape = photoShape
                                             clip = true
                                         }
-                                        .pointerInput(uri, currentUris.size) {
+                                        .pointerInput(uri, currentUris.size, photoShape) {
                                             detectDragGesturesAfterLongPress(
-                                                onDragStart = {
+                                                onDragStart = { startOffset ->
+                                                    if (!isPointInsideShape(
+                                                            point = startOffset,
+                                                            size = size.toSize(),
+                                                            shape = photoShape,
+                                                            density = density,
+                                                            layoutDirection = layoutDirection
+                                                        )
+                                                    ) {
+                                                        return@detectDragGesturesAfterLongPress
+                                                    }
                                                     val currentScroll = currentCarouselScrollX()
                                                     draggedPhotoUri = uri
                                                     draggedPhotoStartIndex = currentUris.indexOf(uri)
@@ -1014,7 +1028,7 @@ fun SignalQuestUploadScreen(
         }
 
         if (showImageSourceDialog) {
-            AlertDialog(
+            fr.geotower.ui.components.GeoTowerAlertDialog(
                 onDismissRequest = {
                     showImageSourceDialog = false
                     resetAddPhotoPull()
@@ -1082,7 +1096,7 @@ fun SignalQuestUploadScreen(
 
         // --- 5. POP-UP DE CONFIRMATION AVEC LA CARTE ---
         if (showConfirmDialog) {
-            AlertDialog(
+            fr.geotower.ui.components.GeoTowerAlertDialog(
                 onDismissRequest = { showConfirmDialog = false },
                 shape = blockShape,
                 title = { Text(text = stringResource(R.string.appstrings_upload_confirm_title), fontWeight = FontWeight.Bold) },

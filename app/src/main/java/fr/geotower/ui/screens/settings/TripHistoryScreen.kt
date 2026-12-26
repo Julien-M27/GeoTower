@@ -38,7 +38,6 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -76,6 +75,7 @@ import fr.geotower.data.trip.TripPlanStore
 import fr.geotower.data.trip.TripSharing
 import fr.geotower.data.trip.formatTripDuration
 import fr.geotower.ui.components.GeoTowerBackTopBar
+import fr.geotower.ui.components.GeoTowerDropdownMenu
 import fr.geotower.ui.components.PageScrollEdgeButtons
 import fr.geotower.ui.components.formatHistoryDateTime
 import fr.geotower.ui.components.formatHistoryDay
@@ -353,7 +353,7 @@ fun TripHistoryScreen(
     }
 
     resettingPlan?.let { target ->
-        AlertDialog(
+        fr.geotower.ui.components.GeoTowerAlertDialog(
             onDismissRequest = { resettingPlan = null },
             title = { Text(stringResource(R.string.trip_history_reset_title)) },
             text = { Text(stringResource(R.string.trip_history_reset_desc)) },
@@ -536,7 +536,7 @@ private fun TripHistoryItemCard(
                                 contentDescription = stringResource(R.string.trips_actions)
                             )
                         }
-                        DropdownMenu(
+                        GeoTowerDropdownMenu(
                             expanded = menuOpen,
                             onDismissRequest = { menuOpen = false }
                         ) {

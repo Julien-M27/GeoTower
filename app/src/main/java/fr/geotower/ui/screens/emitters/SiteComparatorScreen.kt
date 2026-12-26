@@ -1045,7 +1045,7 @@ private fun SitePickerBottomSheet(
         }
     }
 
-    ModalBottomSheet(
+    fr.geotower.ui.components.GeoTowerModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState
     ) {

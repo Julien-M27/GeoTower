@@ -536,7 +536,7 @@ fun PhotoReportsScreen(
     }
 
     if (showClearDialog) {
-        AlertDialog(
+        fr.geotower.ui.components.GeoTowerAlertDialog(
             onDismissRequest = { showClearDialog = false },
             title = { Text(stringResource(R.string.photo_reports_clear_title)) },
             text = { Text(stringResource(R.string.photo_reports_clear_desc)) },

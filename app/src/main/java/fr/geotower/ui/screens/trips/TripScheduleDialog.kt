@@ -104,7 +104,7 @@ fun TripScheduleDialog(
         ?.let { DateFormat.getTimeInstance(DateFormat.SHORT, locale).format(Date(it)) }
         ?: "--:--"
 
-    AlertDialog(
+    fr.geotower.ui.components.GeoTowerAlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
@@ -256,7 +256,7 @@ fun TripScheduleDialog(
                 androidx.compose.ui.platform.LocalContext.current
             )
         )
-        AlertDialog(
+        fr.geotower.ui.components.GeoTowerAlertDialog(
             onDismissRequest = { showTimePicker = false },
             title = { Text(stringResource(R.string.trips_schedule_time)) },
             text = { TimePicker(state = state) },

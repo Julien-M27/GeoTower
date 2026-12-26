@@ -119,11 +119,14 @@ fun UploadQueueBanner(
         }
 
         val verticalMargin = sizing.spacing(6.dp)
-        Surface(
-            color = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            tonalElevation = 4.dp,
-            shadowElevation = 6.dp,
+        LiquidGlassSurface(
+            fallbackColor = MaterialTheme.colorScheme.primaryContainer,
+            fallbackContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            fallbackTonalElevation = 4.dp,
+            fallbackShadowElevation = 6.dp,
+            glassContentColor = MaterialTheme.colorScheme.onSurface,
+            glassShadowElevation = 8.dp,
+            useLiveBackdrop = true,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = topInset, start = startPadding, end = endPadding)

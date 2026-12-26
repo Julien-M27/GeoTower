@@ -424,7 +424,7 @@ fun UploadQueueScreen(
     }
 
     if (showCancelAllDialog) {
-        AlertDialog(
+        fr.geotower.ui.components.GeoTowerAlertDialog(
             onDismissRequest = { showCancelAllDialog = false },
             title = {
                 Text(

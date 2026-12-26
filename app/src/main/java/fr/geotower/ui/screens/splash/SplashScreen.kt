@@ -29,6 +29,39 @@ import kotlinx.coroutines.*
 
 private const val TAG_SPLASH = "GeoTowerDb"
 
+/**
+ * Vérification de l'état de la base locale et d'une éventuelle mise à jour distante en tâche de fond.
+ * Appelée depuis MainActivity.onCreate() pour tourner même lorsque SplashScreen est désactivé ou sauté.
+ */
+suspend fun runStartupDatabaseCheck(context: android.content.Context) = withContext(Dispatchers.IO) {
+    try {
+        val appContext = context.applicationContext
+        val localStatus = fr.geotower.data.db.GeoTowerDatabaseValidator.getInstalledDatabaseStatus(appContext)
+        withContext(Dispatchers.Main) {
+            AppConfig.localDatabaseState.value = localStatus.state
+        }
+
+        val currentVersion = if (localStatus.state != fr.geotower.data.db.GeoTowerDatabaseValidator.LocalDatabaseState.MISSING) {
+            fr.geotower.data.db.GeoTowerDatabaseValidator.getInstalledDatabaseVersion(appContext)
+        } else {
+            null
+        }
+
+        val latestVersion =
+            if (RemoteFeatureFlags.isFeatureEnabled(RemoteFeatureFlags.Features.DATABASE_UPDATE_CHECK)) {
+                fr.geotower.data.api.DatabaseDownloader.getLatestDatabaseVersion()
+            } else {
+                null
+            }
+        val updateAvailable = fr.geotower.data.db.DatabaseVersionPolicy.isRemoteNewer(latestVersion, currentVersion)
+        withContext(Dispatchers.Main) {
+            AppConfig.isDbUpdateAvailable.value = updateAvailable
+        }
+    } catch (e: Exception) {
+        AppLogger.w(TAG_SPLASH, "Startup database update check failed", e)
+    }
+}
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SplashScreen(
@@ -46,35 +79,6 @@ fun SplashScreen(
 
     LaunchedEffect(Unit) {
         if (logoResId == 0) AppIconManager.getLogoResId(context)
-
-        // Vérification des mises à jour en tâche de fond (accès direct SQLite pour éviter Room au démarrage)
-        launch(Dispatchers.IO) {
-            try {
-                val localStatus = fr.geotower.data.db.GeoTowerDatabaseValidator.getInstalledDatabaseStatus(context)
-                withContext(Dispatchers.Main) {
-                    AppConfig.localDatabaseState.value = localStatus.state
-                }
-
-                val currentVersion = if (localStatus.state != fr.geotower.data.db.GeoTowerDatabaseValidator.LocalDatabaseState.MISSING) {
-                    fr.geotower.data.db.GeoTowerDatabaseValidator.getInstalledDatabaseVersion(context)
-                } else {
-                    null
-                }
-
-                val latestVersion =
-                    if (RemoteFeatureFlags.isFeatureEnabled(RemoteFeatureFlags.Features.DATABASE_UPDATE_CHECK)) {
-                        fr.geotower.data.api.DatabaseDownloader.getLatestDatabaseVersion()
-                    } else {
-                        null
-                    }
-                val updateAvailable = fr.geotower.data.db.DatabaseVersionPolicy.isRemoteNewer(latestVersion, currentVersion)
-                withContext(Dispatchers.Main) {
-                    AppConfig.isDbUpdateAvailable.value = updateAvailable
-                }
-            } catch (e: Exception) {
-                AppLogger.w(TAG_SPLASH, "Startup database update check failed", e)
-            }
-        }
 
         // Temps d'affichage pour laisser le LoadingIndicator s'animer (raccourci en mode faible conso).
         delay(if (fr.geotower.utils.PowerProfile.richAnimations) 2200L else 600L)

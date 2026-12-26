@@ -1,7 +1,9 @@
 package fr.geotower.ui.components
 
 import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -33,6 +36,7 @@ import fr.geotower.ui.screens.changes.CHANGES_MAP_ROUTE
 import fr.geotower.ui.screens.fh.FH_MAP_ROUTE
 import androidx.compose.material.icons.filled.SystemUpdateAlt
 import androidx.compose.material.icons.filled.ToggleOff
+import androidx.compose.material3.DrawerDefaults
 import androidx.compose.material3.DrawerState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -80,6 +84,7 @@ import fr.geotower.ui.theme.LocalGeoTowerUiStyle
 import fr.geotower.utils.AppConfig
 import fr.geotower.utils.AppIconManager
 import fr.geotower.utils.AppLogoDrawingResources
+import fr.geotower.utils.GlassEffectMode
 import fr.geotower.utils.LocationReadiness
 import fr.geotower.utils.PreferenceStores
 import fr.geotower.utils.SimpleDrawerPrefs
@@ -126,7 +131,28 @@ fun SimpleModeDrawer(
     val scope = rememberCoroutineScope()
     val isDark = LocalGeoTowerUiStyle.current.isDark
     val isOledMode by AppConfig.isOledMode
-    val sheetColor = if (isDark && isOledMode) Color.Black else MaterialTheme.colorScheme.surfaceContainerLow
+    val glassMode = AppConfig.glassEffectMode
+    val isGlassEnabled = glassMode != GlassEffectMode.OFF
+    val baseSheetColor = if (isDark && isOledMode) Color.Black else MaterialTheme.colorScheme.surfaceContainerLow
+    val sheetColor = if (isGlassEnabled) {
+        val alpha = if (glassMode == GlassEffectMode.LIQUID_GLASS) {
+            0.84f + 0.12f * AppConfig.floatingUiOpacityProgress
+        } else {
+            0.90f + 0.08f * AppConfig.floatingUiOpacityProgress
+        }
+        baseSheetColor.copy(alpha = alpha)
+    } else {
+        baseSheetColor
+    }
+    val glassRimBrush = if (isGlassEnabled) {
+        liquidGlassOuterRimBrush(
+            isDark = isDark,
+            alphaScale = if (glassMode == GlassEffectMode.LIQUID_GLASS) 0.7f else 0.45f
+        )
+    } else {
+        null
+    }
+    val drawerShape = DrawerDefaults.shape
 
     // Le worker quotidien n'est pas planifié quand les notifications de mise à jour sont coupées :
     // l'ouverture du tiroir sert de déclencheur de secours (TTL géré par AppUpdateState).
@@ -146,6 +172,7 @@ fun SimpleModeDrawer(
         gesturesEnabled = drawerState.isOpen,
         drawerContent = {
             ModalDrawerSheet(
+                drawerShape = drawerShape,
                 drawerContainerColor = sheetColor,
                 modifier = Modifier
                     .width(rememberSimpleModeDrawerWidth())
@@ -163,6 +190,16 @@ fun SimpleModeDrawer(
                             size = androidx.compose.ui.geometry.Size(guardPx, size.height)
                         )
                     }
+                    .then(
+                        if (glassRimBrush != null) {
+                            Modifier.border(
+                                border = BorderStroke(0.85.dp, glassRimBrush),
+                                shape = drawerShape
+                            )
+                        } else {
+                            Modifier
+                        }
+                    )
             ) {
                 SimpleModeDrawerContent(
                     navController = navController,
@@ -239,8 +276,7 @@ private fun SimpleModeDrawerContent(
                                             navController.navigate("emitters") { launchSingleTop = true }
                                         }
                                     }
-                                },
-                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
+                                }
                             )
                         })
                     }
@@ -260,8 +296,7 @@ private fun SimpleModeDrawerContent(
                                             navController.navigate("map") { launchSingleTop = true }
                                         }
                                     }
-                                },
-                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
+                                }
                             )
                         })
                     }
@@ -281,8 +316,7 @@ private fun SimpleModeDrawerContent(
                                             navController.navigate("trips") { launchSingleTop = true }
                                         }
                                     }
-                                },
-                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
+                                }
                             )
                         })
                     }
@@ -302,8 +336,7 @@ private fun SimpleModeDrawerContent(
                                             navController.navigate("stats") { launchSingleTop = true }
                                         }
                                     }
-                                },
-                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
+                                }
                             )
                         })
 
@@ -320,8 +353,7 @@ private fun SimpleModeDrawerContent(
                                             navController.navigate(CHANGES_MAP_ROUTE) { launchSingleTop = true }
                                         }
                                     }
-                                },
-                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
+                                }
                             )
                         })
 
@@ -338,8 +370,7 @@ private fun SimpleModeDrawerContent(
                                             navController.navigate(FH_MAP_ROUTE) { launchSingleTop = true }
                                         }
                                     }
-                                },
-                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
+                                }
                             )
                         })
                     }
@@ -359,8 +390,7 @@ private fun SimpleModeDrawerContent(
                                             navController.navigate("settings") { launchSingleTop = true }
                                         }
                                     }
-                                },
-                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
+                                }
                             )
                         })
                     }
@@ -380,8 +410,7 @@ private fun SimpleModeDrawerContent(
                                             navController.navigate("help") { launchSingleTop = true }
                                         }
                                     }
-                                },
-                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
+                                }
                             )
                         })
                     }
@@ -412,8 +441,7 @@ private fun SimpleModeDrawerContent(
                                         popUpTo(navController.graph.id) { inclusive = true }
                                     }
                                 }
-                            },
-                            modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
+                            }
                         )
                     })
                 }
@@ -435,8 +463,7 @@ private fun SimpleModeDrawerContent(
                                     )
                                 },
                                 selected = false,
-                                onClick = { safeClick { onQuit() } },
-                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
+                                onClick = { safeClick { onQuit() } }
                             )
                         })
                     }
@@ -540,7 +567,10 @@ private fun SimpleModeDrawerContent(
                         state = reorderState,
                         id = entry.id,
                         enabled = reorderEnabled,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(NavigationDrawerItemDefaults.ItemPadding),
+                        shape = CircleShape
                     ) {
                         entry.content()
                     }

@@ -48,7 +48,7 @@ fun PermissionSettingsDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
+    fr.geotower.ui.components.GeoTowerAlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(imageVector = icon, contentDescription = null) },
         title = { Text(text = title, fontWeight = FontWeight.Bold) },

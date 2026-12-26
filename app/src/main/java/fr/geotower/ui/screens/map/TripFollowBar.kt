@@ -3,10 +3,10 @@ package fr.geotower.ui.screens.map
 import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -43,6 +43,9 @@ import fr.geotower.data.trip.formatTripDuration
 import fr.geotower.services.CarCommand
 import fr.geotower.services.CarPhoneSyncBridge
 import fr.geotower.services.CarSessionStatus
+import fr.geotower.ui.components.LiquidGlassSurface
+import fr.geotower.ui.components.LocalGeoTowerBottomBarPadding
+import fr.geotower.ui.components.geoTowerBottomContentPadding
 import fr.geotower.ui.theme.LocalGeoTowerUiStyle
 import fr.geotower.utils.formatSiteDistanceMeters
 import java.text.DateFormat
@@ -65,25 +68,57 @@ fun TripFollowBar(
     onOptimizeRemaining: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    val sizing = LocalGeoTowerUiStyle.current.sizing
+    val uiStyle = LocalGeoTowerUiStyle.current
+    val sizing = uiStyle.sizing
     val context = LocalContext.current
     val isCarActive by CarSessionStatus.isActive.collectAsState()
     val nextIndex = status?.nextStepIndex
     val nextStep = nextIndex?.let { plan.steps.getOrNull(it) }
     val unvisitedCount = plan.steps.count { it.visitedAtMillis == null }
     val canOptimize = onOptimizeRemaining != null && unvisitedCount >= 2 && !routeLoading
+    val hasBottomNavBar = LocalGeoTowerBottomBarPadding.current > 0.dp
+    val bottomInset = geoTowerBottomContentPadding(
+        defaultBottomPadding = 0.dp,
+        bottomBarExtraPadding = sizing.spacing(8.dp)
+    )
+    val barShape = when {
+        hasBottomNavBar && uiStyle.useOneUi -> RoundedCornerShape(24.dp)
+        hasBottomNavBar -> RoundedCornerShape(16.dp)
+        uiStyle.useOneUi -> RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+        else -> RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
+    }
 
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 8.dp
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .then(
+                if (hasBottomNavBar) {
+                    Modifier.padding(
+                        start = sizing.spacing(12.dp),
+                        end = sizing.spacing(12.dp),
+                        bottom = bottomInset
+                    )
+                } else {
+                    Modifier
+                }
+            )
     ) {
-        Column(
-            modifier = Modifier
-                .navigationBarsPadding()
-                .padding(horizontal = sizing.spacing(14.dp), vertical = sizing.spacing(10.dp))
+        LiquidGlassSurface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = barShape,
+            fallbackColor = MaterialTheme.colorScheme.surface,
+            fallbackShadowElevation = 8.dp,
+            glassContentColor = MaterialTheme.colorScheme.onSurface,
+            glassShadowElevation = 8.dp,
+            useLiveBackdrop = true
         ) {
+            Column(
+                modifier = Modifier
+                    .then(
+                        if (hasBottomNavBar) Modifier else Modifier.padding(bottom = bottomInset)
+                    )
+                    .padding(horizontal = sizing.spacing(14.dp), vertical = sizing.spacing(10.dp))
+            ) {
             if (routeLoading) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -271,6 +306,7 @@ fun TripFollowBar(
                 }
             }
         }
+    }
     }
 }
 

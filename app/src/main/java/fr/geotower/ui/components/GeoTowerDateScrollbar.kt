@@ -204,11 +204,13 @@ fun GeoTowerDateScrollbar(
                     }
                 }
         ) {
-            Surface(
-                color = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            LiquidGlassSurface(
                 shape = CircleShape,
-                shadowElevation = 4.dp
+                fallbackColor = MaterialTheme.colorScheme.primaryContainer,
+                fallbackContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                fallbackShadowElevation = 4.dp,
+                glassContentColor = MaterialTheme.colorScheme.onSurface,
+                glassShadowElevation = 8.dp
             ) {
                 Text(
                     text = dayLabel,

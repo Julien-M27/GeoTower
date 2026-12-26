@@ -263,7 +263,7 @@ fun GarminSettingsCard(
     }
 
     if (showDialog) {
-        AlertDialog(
+        fr.geotower.ui.components.GeoTowerAlertDialog(
             onDismissRequest = { showDialog = false },
             icon = {
                 Icon(
@@ -805,7 +805,7 @@ fun GarminSettingsCard(
     }
 
     if (showNearbyExplainDialog) {
-        AlertDialog(
+        fr.geotower.ui.components.GeoTowerAlertDialog(
             onDismissRequest = {
                 showNearbyExplainDialog = false
                 pendingEnableBackgroundService = false

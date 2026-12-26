@@ -57,6 +57,7 @@ import fr.geotower.ui.components.SiteExternalLinkDefinitions
 import fr.geotower.ui.components.readSiteExternalLinkOrder
 import fr.geotower.ui.components.ReorderableItemSlot
 import fr.geotower.ui.components.rememberReorderableDragState
+import fr.geotower.ui.components.reorderableContainer
 import fr.geotower.ui.components.resetSiteExternalLinks
 import fr.geotower.ui.components.settingsPopupFadingEdge
 import fr.geotower.ui.components.siteExternalLinkById
@@ -102,7 +103,7 @@ fun ExternalLinksSettingsSheet(
     }
     val scrollState = rememberScrollState()
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = sheetBgColor) {
+    fr.geotower.ui.components.GeoTowerModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = sheetBgColor) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -142,7 +143,10 @@ fun ExternalLinksSettingsSheet(
             )
 
             // --- LISTE DES BLOCS INDIVIDUELS SANS CADRE EXTERIEUR ---
-            Column(verticalArrangement = Arrangement.spacedBy(spacing)) {
+            Column(
+                modifier = Modifier.reorderableContainer(reorderState),
+                verticalArrangement = Arrangement.spacedBy(spacing)
+            ) {
                 linksOrder.forEach { linkId ->
                     key(linkId) {
                         val link = siteExternalLinkById(linkId)
@@ -154,7 +158,7 @@ fun ExternalLinksSettingsSheet(
                                 prefs.edit().putBoolean(link.prefKey, isChecked).apply()
                             }
 
-                            ReorderableItemSlot(state = reorderState, item = linkId) { isDragged ->
+                            ReorderableItemSlot(state = reorderState, item = linkId, shape = cardShape) { isDragged ->
                                 Surface(
                                     modifier = Modifier
                                         .fillMaxWidth()

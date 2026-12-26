@@ -74,7 +74,7 @@ fun NavigationSheet(
 
     val safeClick = rememberSafeClick()
 
-    ModalBottomSheet(
+    fr.geotower.ui.components.GeoTowerModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = sheetBgColor

@@ -9,6 +9,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -742,6 +743,14 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val splashScreen = installSplashScreen()
+        splashScreen.setOnExitAnimationListener { splashScreenView ->
+            splashScreenView.view.animate()
+                .alpha(0f)
+                .setDuration(180L)
+                .withEndAction { splashScreenView.remove() }
+                .start()
+        }
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
@@ -917,15 +926,19 @@ class MainActivity : ComponentActivity() {
             startupRoute
         }
 
-        // 🌟 Si on vient du widget, de l'assistant, de la notification OU d'un QR CODE, on saute le Splash Screen !
-        val isUploadResultNotif = intent.getBooleanExtra(AppGlobalState.EXTRA_SHOW_UPLOAD_RESULT_POPUP, false)
-        val startRoute =
-            if ((widgetDest != null || assistantFeature != null || notifSupportId != null || notifSiteId != null || isDeepLink || sharedPhotoRoute != null || isUploadResultNotif) && !isFirstRun) destinationApresSplash else "splash"
-        // ========================================================
-
         // --- LECTURE ET DÉTECTION DE LA LANGUE DÈS LE LANCEMENT ---
         val appPrefs = getSharedPreferences(PreferenceStores.APP, Context.MODE_PRIVATE)
         AppLocale.syncApplicationLanguage(this)
+
+        val showSplashScreen = appPrefs.getBoolean(AppConfig.PREF_SHOW_SPLASH_SCREEN, true)
+        AppConfig.showSplashScreen.value = showSplashScreen
+
+        // 🌟 Si on vient du widget, de l'assistant, de la notification, d'un QR CODE, ou si l'utilisateur l'a désactivé, on saute le Splash Screen !
+        val isUploadResultNotif = intent.getBooleanExtra(AppGlobalState.EXTRA_SHOW_UPLOAD_RESULT_POPUP, false)
+        val shouldSkipSplash = !showSplashScreen || widgetDest != null || assistantFeature != null || notifSupportId != null || notifSiteId != null || isDeepLink || sharedPhotoRoute != null || isUploadResultNotif
+        val startRoute =
+            if (shouldSkipSplash && !isFirstRun) destinationApresSplash else "splash"
+        // ========================================================
 
         // ========================================================
         // NOUVEAU : CHARGEMENT DE TOUS LES AUTRES PARAMÈTRES
@@ -939,6 +952,7 @@ class MainActivity : ComponentActivity() {
             // Lancement classique : On charge ce que l'utilisateur avait choisi
             AppConfig.themeMode.intValue = appPrefs.getInt("theme_mode", AppConfig.defaultThemeMode())
         }
+        AppConfig.syncSystemNightMode(this, appPrefs, AppConfig.themeMode.intValue)
         AppConfig.isOledMode.value = appPrefs.getBoolean("is_oled_mode", true)
         AppConfig.isBlurEnabled.value = appPrefs.getBoolean("is_blur_enabled", true)
         AppConfig.uiMode.value = AppUiMode.fromStorageKey(
@@ -968,6 +982,14 @@ class MainActivity : ComponentActivity() {
             AppConfig.hasCompass.value = false
         }
         AppConfig.supports3DMap.value = fr.geotower.utils.DeviceProfile.supportsOpenGlEs3(this)
+
+        // Toujours initialiser l'icône et vérifier la BDD en tâche de fond, même si SplashScreen est désactivé ou sauté.
+        if (fr.geotower.utils.AppIconManager.currentIconRes.intValue == 0) {
+            fr.geotower.utils.AppIconManager.getLogoResId(this)
+        }
+        lifecycleScope.launch {
+            fr.geotower.ui.screens.splash.runStartupDatabaseCheck(applicationContext)
+        }
 
         setContent {
             val themeMode by AppConfig.themeMode
@@ -1417,7 +1439,10 @@ class MainActivity : ComponentActivity() {
                             fr.geotower.ui.components.LocalGeoTowerNavRailEndPadding provides (
                                 if (isFloatingRailOverlay && isNavRailRight) railReservedPadding else 0.dp
                             ),
-                            fr.geotower.ui.components.LocalGeoTowerUploadBannerBottom provides uploadBannerBottomDp
+                            fr.geotower.ui.components.LocalGeoTowerUploadBannerBottom provides uploadBannerBottomDp,
+                            // Empêche tout composant interne au NavHost de référencer par erreur le backdrop parent
+                            // (ce qui créerait un cycle RenderNode -> crash SIGSEGV dans libhwui.so).
+                            fr.geotower.ui.components.LocalLiquidGlassBackdrop provides null
                         ) {
                         NavHost(
                             navController = navController,

@@ -246,6 +246,8 @@
     <string name="appearance_in_app_logo_title">Logo affiché dans l\'application</string>
     <string name="appearance_logo_material_waves_title">Couleur d’accent des logos selon le thème</string>
     <string name="appearance_logo_material_waves_desc">Utiliser la couleur du thème Material choisie pour l’accent coloré des logos GeoTower, GeoRadio et Fun</string>
+    <string name="appearance_splash_screen_title">Écran de démarrage</string>
+    <string name="appearance_splash_screen_desc">Afficher l’écran de chargement GeoTower avec le logo et l’animation au lancement</string>
     <string name="appearance_menu_size_title">Taille du menu principal</string>
     <string name="appearance_menu_size_small">Petit</string>
     <string name="appearance_menu_size_normal">Normal</string>
@@ -3264,7 +3266,7 @@
     <string name="settings_nav_rail_side_title">Côté de la barre latérale</string>
     <string name="settings_nav_rail_side_desc">Choisir de quel côté afficher la barre de navigation verticale sur grand écran</string>
     <string name="settings_bottom_nav_liquid_glass_title">Style Liquid Glass</string>
-    <string name="settings_bottom_nav_liquid_glass_desc">Aspect verre translucide avec reflets spéculaires pour la barre flottante et le rail One UI</string>
+    <string name="settings_bottom_nav_liquid_glass_desc">Aspect verre translucide avec reflets spéculaires dans l\'interface One UI</string>
     <string name="settings_nav_rail_side_left">Gauche</string>
     <string name="settings_nav_rail_side_right">Droite</string>
 
@@ -3878,4 +3880,13 @@
     <string name="appstrings_release_v225_car_driving_safety">Android Auto : masquage automatique du bouton « Sur le tel » en conduite et sur Android Automotive OS</string>
     <string name="appstrings_release_v226_liquid_glass_and_nav">Style Liquid Glass optionnel pour la barre flottante et le rail latéral One UI, et réorganisation plus fluide des menus et onglets</string>
     <string name="appstrings_release_v226_live_tracking_and_onboarding">Affichage multi-opérateurs amélioré dans le suivi live et nouvelle étape de choix du mode de navigation au premier démarrage</string>
+    <string name="appearance_glass_effect_title">Effet de verre et de flou</string>
+    <string name="appearance_glass_effect_off">Désactivé</string>
+    <string name="appearance_glass_effect_frosted">Dépoli</string>
+    <string name="appearance_glass_effect_liquid">Liquid Glass</string>
+    <string name="appearance_glass_effect_off_desc">Surfaces opaques sans flou ni estompage au défilement (plus économe).</string>
+    <string name="appearance_glass_effect_frosted_desc">Flou GPU sobre sur les barres flottantes et estompage des bords de listes (équilibré).</string>
+    <string name="appearance_glass_effect_liquid_desc">Verre dépoli avec réfraction optique, reflets spéculaires et lentille animée (plus énergivore).</string>
+    <string name="appstrings_release_v227_glass_modes">Réglage unifié d\'effet de verre et de flou (Désactivé, Dépoli, Liquid Glass) sur les barres flottantes, l\'interface One UI et les bords de listes</string>
+    <string name="appstrings_release_v227_splash_and_ui">Option pour masquer l\'écran de démarrage (la vérification de la base continue en arrière-plan), réorganisation plus fluide et synchronisation du thème sombre système</string>
 </resources>

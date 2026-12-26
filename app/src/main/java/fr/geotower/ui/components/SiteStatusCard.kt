@@ -508,7 +508,7 @@ private fun StatusLegendDialog(onDismiss: () -> Unit) {
     val colorProject = FrequencyStatusPalette.Approved
     val colorNeutral = Color.Gray.copy(alpha = 0.45f)
 
-    AlertDialog(
+    fr.geotower.ui.components.GeoTowerAlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(

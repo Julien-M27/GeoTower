@@ -524,7 +524,7 @@ fun PhotoUploadHistoryScreen(
 
     if (showDeleteSelectedDialog && selectedIds.isNotEmpty()) {
         val count = selectedIds.size
-        AlertDialog(
+        fr.geotower.ui.components.GeoTowerAlertDialog(
             onDismissRequest = { showDeleteSelectedDialog = false },
             title = { Text(stringResource(R.string.appstrings_delete)) },
             text = { Text(pluralStringResource(R.plurals.history_delete_selected_confirm, count, count)) },
@@ -551,7 +551,7 @@ fun PhotoUploadHistoryScreen(
     }
 
     if (showClearDialog) {
-        AlertDialog(
+        fr.geotower.ui.components.GeoTowerAlertDialog(
             onDismissRequest = {
                 safeClick("photo_upload_history_clear_dismiss") {
                     showClearDialog = false

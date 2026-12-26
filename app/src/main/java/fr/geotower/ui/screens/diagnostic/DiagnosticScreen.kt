@@ -1959,7 +1959,7 @@ private fun DiagnosticLogViewerDialog(
         }
     }
 
-    AlertDialog(
+    fr.geotower.ui.components.GeoTowerAlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(stringResource(R.string.appstrings_diagnostic_log_dialog_title))

@@ -29,7 +29,6 @@ import androidx.compose.material.icons.outlined.TableView
 import androidx.compose.material3.Button
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -68,6 +67,7 @@ import fr.geotower.data.db.DatabaseSearchSuggestion
 import fr.geotower.data.db.DatabaseTablePage
 import fr.geotower.data.db.InspectableDatabase
 import fr.geotower.ui.components.GeoTowerBackTopBar
+import fr.geotower.ui.components.GeoTowerDropdownMenu
 import fr.geotower.ui.navigation.rememberSafeBackNavigation
 import fr.geotower.ui.theme.LocalGeoTowerUiStyle
 import fr.geotower.utils.PowerProfile
@@ -245,7 +245,7 @@ fun DatabaseViewerScreen(
                             }
                         },
                     )
-                    DropdownMenu(
+                    GeoTowerDropdownMenu(
                         expanded = isSuggestionMenuExpanded,
                         onDismissRequest = { dismissedSuggestionQuery = normalizedSearchQuery },
                         modifier = Modifier.fillMaxWidth(),
@@ -353,7 +353,7 @@ private fun DatabaseChoiceMenu(
             Text(label, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Start)
             Icon(Icons.Default.ArrowDropDown, contentDescription = null)
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        GeoTowerDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             InspectableDatabase.entries.forEach { database ->
                 val available = inspector.isAvailable(database)
                 DropdownMenuItem(
@@ -407,7 +407,7 @@ private fun TableChoiceMenu(
             )
             Icon(Icons.Default.ArrowDropDown, contentDescription = null)
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        GeoTowerDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             tables.forEach { table ->
                 DropdownMenuItem(
                     text = {
@@ -496,7 +496,7 @@ private fun DatabaseTableContent(tablePage: DatabaseTablePage, modifier: Modifie
     }
 
     expandedCell?.let { value ->
-        AlertDialog(
+        fr.geotower.ui.components.GeoTowerAlertDialog(
             onDismissRequest = { expandedCell = null },
             title = { Text(stringResource(R.string.database_viewer_cell_title)) },
             text = {

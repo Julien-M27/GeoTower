@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import fr.geotower.ui.theme.LocalGeoTowerUiSizing
 import androidx.compose.ui.unit.sp
 import fr.geotower.R
+import fr.geotower.ui.components.LiquidGlassSurface
 import fr.geotower.ui.theme.LocalGeoTowerUiStyle
 import fr.geotower.utils.OperatorColors
 import java.text.SimpleDateFormat
@@ -104,15 +105,18 @@ fun MapTimeSliderBar(
     val sliderValue = (currentMonth - minMonth).toFloat()
     val activeFraction = (sliderValue / monthsSpan.toFloat()).coerceIn(0f, 1f)
 
-    Surface(
+    LiquidGlassSurface(
         // Plafond de largeur : en paysage la barre ne s'etire pas sur tout l'ecran.
         modifier = modifier
             .widthIn(max = 480.dp)
             .fillMaxWidth(),
         shape = if (useOneUi) RoundedCornerShape(28.dp) else RoundedCornerShape(20.dp),
-        color = if (useOneUi) style.bubbleColor else MaterialTheme.colorScheme.surface,
-        shadowElevation = 6.dp,
-        border = if (useOneUi) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+        fallbackColor = if (useOneUi) style.bubbleColor else MaterialTheme.colorScheme.surface,
+        useLiveBackdrop = true,
+        fallbackShadowElevation = 6.dp,
+        fallbackBorder = if (useOneUi) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        glassContentColor = MaterialTheme.colorScheme.onSurface,
+        glassShadowElevation = 8.dp
     ) {
         Column(modifier = Modifier.padding(horizontal = sizing.spacing(16.dp), vertical = sizing.spacing(8.dp))) {
             Text(

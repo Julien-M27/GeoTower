@@ -2,10 +2,10 @@ package fr.geotower.ui.screens.map
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -42,6 +42,9 @@ import fr.geotower.R
 import fr.geotower.data.api.RouteApi
 import fr.geotower.data.trip.TripPlan
 import fr.geotower.data.trip.formatTripDuration
+import fr.geotower.ui.components.LiquidGlassSurface
+import fr.geotower.ui.components.LocalGeoTowerBottomBarPadding
+import fr.geotower.ui.components.geoTowerBottomContentPadding
 import fr.geotower.ui.theme.LocalGeoTowerUiStyle
 import fr.geotower.utils.formatSiteDistanceMeters
 
@@ -68,25 +71,55 @@ fun TripPlannerBar(
     insertAfterNumber: Int? = null,
     modifier: Modifier = Modifier
 ) {
-    val sizing = LocalGeoTowerUiStyle.current.sizing
+    val uiStyle = LocalGeoTowerUiStyle.current
+    val sizing = uiStyle.sizing
     val walking = plan.profile == RouteApi.PROFILE_PEDESTRIAN
+    val hasBottomNavBar = LocalGeoTowerBottomBarPadding.current > 0.dp
+    val bottomInset = geoTowerBottomContentPadding(
+        defaultBottomPadding = 0.dp,
+        bottomBarExtraPadding = sizing.spacing(8.dp)
+    )
+    val barShape = when {
+        hasBottomNavBar && uiStyle.useOneUi -> RoundedCornerShape(24.dp)
+        hasBottomNavBar -> RoundedCornerShape(16.dp)
+        uiStyle.useOneUi -> RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+        else -> RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
+    }
 
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 8.dp
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .then(
+                if (hasBottomNavBar) {
+                    Modifier.padding(
+                        start = sizing.spacing(12.dp),
+                        end = sizing.spacing(12.dp),
+                        bottom = bottomInset
+                    )
+                } else {
+                    Modifier
+                }
+            )
     ) {
-        Column(
-            // La surface va jusqu'au bas de l'écran ; c'est ici que le contenu s'écarte de la barre
-            // système, sinon les libellés passeraient sous les boutons de navigation.
-            modifier = Modifier
-                .navigationBarsPadding()
-                .padding(
-                    horizontal = sizing.spacing(14.dp),
-                    vertical = sizing.spacing(10.dp)
-                )
+        LiquidGlassSurface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = barShape,
+            fallbackColor = MaterialTheme.colorScheme.surface,
+            fallbackShadowElevation = 8.dp,
+            glassContentColor = MaterialTheme.colorScheme.onSurface,
+            glassShadowElevation = 8.dp,
+            useLiveBackdrop = true
         ) {
+            Column(
+                modifier = Modifier
+                    .then(
+                        if (hasBottomNavBar) Modifier else Modifier.padding(bottom = bottomInset)
+                    )
+                    .padding(
+                        horizontal = sizing.spacing(14.dp),
+                        vertical = sizing.spacing(10.dp)
+                    )
+            ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = plan.name.ifBlank { stringResource(R.string.trips_untitled) },
@@ -211,6 +244,7 @@ fun TripPlannerBar(
             }
         }
     }
+    }
 }
 
 @Composable
@@ -273,7 +307,7 @@ fun TripStepActionsDialog(
     onDismiss: () -> Unit
 ) {
     val sizing = LocalGeoTowerUiStyle.current.sizing
-    AlertDialog(
+    fr.geotower.ui.components.GeoTowerAlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(

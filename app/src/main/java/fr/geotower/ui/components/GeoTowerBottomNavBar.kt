@@ -63,16 +63,26 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
@@ -234,11 +244,15 @@ private fun OneUiFloatingBottomNavBar(
     val rightInset = systemNavBars.calculateRightPadding(layoutDirection)
 
     val opacity = AppConfig.floatingUiOpacityProgress
-    val useLiquidGlass = AppConfig.bottomNavLiquidGlass.value
+    val glassMode = AppConfig.glassEffectMode
+    val useLiquidGlass = glassMode == fr.geotower.utils.GlassEffectMode.LIQUID_GLASS
+    val useFrostedBlur = glassMode == fr.geotower.utils.GlassEffectMode.FROSTED
     val backdrop = LocalLiquidGlassBackdrop.current
-    val hasLiveBackdrop = useLiquidGlass && backdrop != null && backdrop.isRecordingEnabled && isLiveLiquidGlassSupported()
+    val hasLiveBackdrop = (useLiquidGlass || useFrostedBlur) && backdrop != null && backdrop.isRecordingEnabled && isLiveLiquidGlassSupported()
     val effectiveBarAlpha = AppConfig.floatingUiAlpha
-    val glassAlphaScale = 0.72f + 0.28f * opacity
+    val glassAlphaScale = 0.08f + 0.92f * opacity
+    val glassRimAlphaScale = 0.35f + 0.65f * opacity
+    val glassSheenAlphaScale = 0.18f + 0.82f * opacity
     val density = androidx.compose.ui.platform.LocalDensity.current
     val blurRadiusPx = with(density) { sizing.component(12.dp).toPx() }
 
@@ -255,8 +269,8 @@ private fun OneUiFloatingBottomNavBar(
         alphaScale = glassAlphaScale,
         hasLiveBackdrop = hasLiveBackdrop
     )
-    val barRimBrush = liquidGlassOuterRimBrush(isDark = isDark, alphaScale = glassAlphaScale)
-    val barSheenBrush = liquidGlassInnerSheenBrush(isDark = isDark)
+    val barRimBrush = liquidGlassOuterRimBrush(isDark = isDark, alphaScale = glassRimAlphaScale)
+    val barSheenBrush = liquidGlassInnerSheenBrush(isDark = isDark, alphaScale = glassSheenAlphaScale)
 
     // Géométrie concentrique exacte :
     // Hauteur totale H = 58.dp => Rayon extérieur R_outer = 29.dp.
@@ -303,17 +317,11 @@ private fun OneUiFloatingBottomNavBar(
             ),
         contentAlignment = Alignment.Center
     ) {
-        Surface(
-            modifier = Modifier
-                .widthIn(max = animatedBarWidth)
-                .fillMaxWidth()
-                .height(barHeight),
-            shape = if (useLiquidGlass) androidx.compose.ui.graphics.RectangleShape else CircleShape,
-            color = if (useLiquidGlass) Color.Transparent else floatingBarBgColor,
-            border = if (useLiquidGlass) null else BorderStroke(1.dp, floatingBarBorderColor),
-            shadowElevation = if (useLiquidGlass) 0.dp else sizing.component(4.dp * opacity),
-            tonalElevation = if (useLiquidGlass || opacity < 1f) 0.dp else 4.dp
-        ) {
+        val barModifier = Modifier
+            .widthIn(max = animatedBarWidth)
+            .fillMaxWidth()
+            .height(barHeight)
+        val barContent: @Composable () -> Unit = {
             Box(modifier = Modifier.fillMaxSize()) {
                 // Couche 1 : capsule de verre (clippée en pilule + ombre douce + flou/réfraction AGSL)
                 Box(
@@ -336,6 +344,7 @@ private fun OneUiFloatingBottomNavBar(
                             backdrop = backdrop,
                             shape = CircleShape,
                             blurRadiusPx = blurRadiusPx,
+                            withRefraction = useLiquidGlass,
                             modifier = Modifier.matchParentSize()
                         )
                     }
@@ -346,6 +355,13 @@ private fun OneUiFloatingBottomNavBar(
                                 .background(barContainerBrush)
                                 .background(barSheenBrush)
                                 .border(BorderStroke(1.dp, barRimBrush), CircleShape)
+                        )
+                    } else if (useFrostedBlur && hasLiveBackdrop) {
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .background(floatingBarBgColor.copy(alpha = (0.35f + 0.55f * opacity).coerceIn(0f, 0.90f)))
+                                .border(BorderStroke(1.dp, floatingBarBorderColor), CircleShape)
                         )
                     }
                 }
@@ -387,15 +403,33 @@ private fun OneUiFloatingBottomNavBar(
                     Color(0xFFD6D8E2).copy(alpha = (0.60f + 0.40f * opacity).coerceAtMost(1f))
                 }
                 val pillFillBrush = liquidGlassPillBrush(isDark = isDark, alphaScale = glassAlphaScale)
-                val pillRimBrush = liquidGlassPillRimBrush(isDark = isDark)
+                val pillRimBrush = liquidGlassPillRimBrush(isDark = isDark, alphaScale = glassRimAlphaScale)
 
                 // Animation GPU fluide (translationX + déformation élastique Liquid Glass liée à la vitesse)
-                if (activeIndex >= 0) {
-                    val isEcoPlus = PowerProfile.isEcoPlus
-                    val pillIndex = remember { Animatable(activeIndex.toFloat()) }
-                    val directionSign = if (isRtl) -1f else 1f
-                    var isDragging by remember { mutableStateOf(false) }
+                val itemsLayer = if (useLiquidGlass) rememberGraphicsLayer() else null
+                var pillSizePx by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+                val isEcoPlus = PowerProfile.isEcoPlus
+                val pillIndex = remember { Animatable(activeIndex.coerceAtLeast(0).toFloat()) }
+                val directionSign = if (isRtl) -1f else 1f
+                var isDragging by remember { mutableStateOf(false) }
+                val dragMorph = remember { Animatable(0f) }
+                LaunchedEffect(useLiquidGlass, isDragging, isEcoPlus) {
+                    val target = if (useLiquidGlass && !isEcoPlus && isDragging) 1f else 0f
+                    if (!useLiquidGlass || isEcoPlus) {
+                        dragMorph.snapTo(target)
+                    } else {
+                        dragMorph.animateTo(
+                            targetValue = target,
+                            animationSpec = spring(
+                                dampingRatio = 0.76f,
+                                stiffness = 440f
+                            )
+                        )
+                    }
+                }
+                val tabWidthPx = with(density) { tabWidth.toPx() }
 
+                if (activeIndex >= 0) {
                     LaunchedEffect(activeIndex, dragFraction, isEcoPlus, useLiquidGlass) {
                         val dragTarget = dragFraction
                         if (dragTarget != null) {
@@ -410,10 +444,10 @@ private fun OneUiFloatingBottomNavBar(
                                 pillIndex.animateTo(
                                     targetValue = target,
                                     animationSpec = if (useLiquidGlass) {
-                                        // Physique liquide façon iOS 26 : léger dépassement et rebond de tension de surface
+                                        // Ressort fluide iOS 26 : réactif et légèrement amorti (~0.75-0.80)
                                         spring(
-                                            dampingRatio = if (isDragging) 0.64f else 0.58f,
-                                            stiffness = if (isDragging) 360f else 310f
+                                            dampingRatio = if (isDragging) 0.78f else 0.76f,
+                                            stiffness = if (isDragging) 420f else 380f
                                         )
                                     } else {
                                         spring(
@@ -427,64 +461,74 @@ private fun OneUiFloatingBottomNavBar(
                         }
                     }
 
-                    val density = androidx.compose.ui.platform.LocalDensity.current
-                    val tabWidthPx = with(density) { tabWidth.toPx() }
-                    val dragMorph = remember { Animatable(0f) }
-                    LaunchedEffect(isDragging, useLiquidGlass, isEcoPlus) {
-                        val target = if (useLiquidGlass && !isEcoPlus && isDragging) 1f else 0f
-                        if (isEcoPlus) {
-                            dragMorph.snapTo(target)
-                        } else {
-                            dragMorph.animateTo(
-                                targetValue = target,
-                                animationSpec = spring(
-                                    dampingRatio = 0.56f,
-                                    stiffness = 380f
-                                )
-                            )
-                        }
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .width(tabWidth)
-                            .fillMaxHeight()
-                            .graphicsLayer {
-                                val velocity = pillIndex.velocity
-                                val normalizedSpeed = (kotlin.math.abs(velocity) / 10f).coerceIn(0f, 1.35f)
-                                if (useLiquidGlass) {
-                                    // Goutte Liquid Glass façon Apple iOS 26 : fort étirement fluide et rebond gélatineux
-                                    val lift = dragMorph.value
-                                    val stretch = if (isEcoPlus) 0f else normalizedSpeed * 0.34f
-                                    val bulge = if (isEcoPlus) 0f else normalizedSpeed * 0.16f
-                                    translationX = pillIndex.value * tabWidthPx * directionSign
-                                    scaleX = 1f + stretch + lift * 0.24f
-                                    scaleY = 1f + bulge + lift * 0.34f
-                                    shadowElevation = (lift * 16.dp.toPx() + normalizedSpeed * 8.dp.toPx())
-                                    shape = CircleShape
-                                } else {
-                                    val stretch = if (isEcoPlus) 0f else normalizedSpeed.coerceAtMost(1f) * 0.06f
-                                    val squash = if (isEcoPlus) 0f else normalizedSpeed.coerceAtMost(1f) * 0.04f
+                    if (!useLiquidGlass) {
+                        Box(
+                            modifier = Modifier
+                                .width(tabWidth)
+                                .fillMaxHeight()
+                                .graphicsLayer {
+                                    val velocity = pillIndex.velocity
+                                    val normalizedSpeed = (kotlin.math.abs(velocity) / 10f).coerceIn(0f, 1f)
+                                    val stretch = if (isEcoPlus) 0f else normalizedSpeed * 0.06f
+                                    val squash = if (isEcoPlus) 0f else normalizedSpeed * 0.04f
                                     translationX = pillIndex.value * tabWidthPx * directionSign
                                     scaleX = 1f + stretch
                                     scaleY = 1f - squash
                                 }
-                            }
-                            .clip(CircleShape)
-                            .then(
-                                if (useLiquidGlass) {
-                                    Modifier
-                                        .background(pillFillBrush)
-                                        .border(BorderStroke(0.9.dp, pillRimBrush), CircleShape)
-                                } else {
-                                    Modifier.background(activeItemBgColor)
-                                }
-                            )
-                    )
+                                .clip(CircleShape)
+                                .background(activeItemBgColor)
+                        )
+                    }
                 }
 
                 Row(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(
+                            if (itemsLayer != null) {
+                                Modifier
+                                    .graphicsLayer {
+                                        compositingStrategy = CompositingStrategy.Offscreen
+                                    }
+                                    .drawWithContent {
+                                        if (size.width > 0f && size.height > 0f) {
+                                            itemsLayer.record {
+                                                this@drawWithContent.drawContent()
+                                            }
+                                            drawLayer(itemsLayer)
+                                        } else {
+                                            drawContent()
+                                        }
+                                        // Efface le texte/icône situé sous la goutte Liquid Glass
+                                        // afin d'éviter tout dédoublement pendant le glissement.
+                                        if (activeIndex >= 0) {
+                                            val normalizedSpeed = if (isEcoPlus) 0f else (kotlin.math.abs(pillIndex.velocity) / 12f).coerceIn(0f, 1f)
+                                            val lift = if (isEcoPlus) 0f else dragMorph.value
+                                            val sx = 1f + normalizedSpeed * 0.14f + lift * 0.09f
+                                            val sy = 1f + normalizedSpeed * 0.06f + lift * 0.14f
+                                            val holeW = tabWidthPx * sx
+                                            val holeH = size.height * sy
+                                            val baseX = if (isRtl) {
+                                                size.width - (pillIndex.value + 1f) * tabWidthPx
+                                            } else {
+                                                pillIndex.value * tabWidthPx
+                                            }
+                                            val left = baseX + (tabWidthPx - holeW) * 0.5f
+                                            val top = (size.height - holeH) * 0.5f
+                                            val radius = minOf(holeW, holeH) * 0.5f
+                                            drawRoundRect(
+                                                color = Color.Black,
+                                                topLeft = Offset(left, top),
+                                                size = Size(holeW, holeH),
+                                                cornerRadius = CornerRadius(radius, radius),
+                                                blendMode = BlendMode.DstOut
+                                            )
+                                        }
+                                    }
+                            } else {
+                                Modifier
+                            }
+                        ),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -501,113 +545,125 @@ private fun OneUiFloatingBottomNavBar(
                         )
                     }
                 }
+
+                // Goutte Liquid Glass par-dessus les onglets : déforme et grossit réellement textes et icônes !
+                if (useLiquidGlass && activeIndex >= 0 && itemsLayer != null) {
+                    val lensEffect = remember(pillSizePx) {
+                        buildLiquidGlassLensRenderEffect(pillSizePx)
+                    }
+                    val pillBackingBrush = liquidGlassPillBrush(
+                        isDark = isDark,
+                        alphaScale = glassAlphaScale * (if (isDark) 0.55f else 0.72f)
+                    )
+                    val topSheenBrush = Brush.verticalGradient(
+                        0f to Color.White.copy(alpha = if (isDark) 0.24f else 0.42f),
+                        0.38f to Color.Transparent,
+                        1f to Color.Black.copy(alpha = if (isDark) 0.08f else 0.03f)
+                    )
+
+                    Box(
+                        modifier = Modifier
+                            .width(tabWidth)
+                            .fillMaxHeight()
+                            .onGloballyPositioned { coords ->
+                                if (coords.size != pillSizePx) {
+                                    pillSizePx = coords.size
+                                }
+                            }
+                            .graphicsLayer {
+                                val velocity = pillIndex.velocity
+                                val normalizedSpeed = (kotlin.math.abs(velocity) / 12f).coerceIn(0f, 1f)
+                                val lift = dragMorph.value
+                                val stretch = if (isEcoPlus) 0f else normalizedSpeed * 0.14f
+                                val bulge = if (isEcoPlus) 0f else normalizedSpeed * 0.06f
+                                translationX = pillIndex.value * tabWidthPx * directionSign
+                                // Léger débordement maîtrisé façon iOS 26 (~3-4 dp hors de la capsule en glissement)
+                                scaleX = 1f + stretch + lift * 0.09f
+                                scaleY = 1f + bulge + lift * 0.14f
+                                shadowElevation = (lift * 8.dp.toPx() + normalizedSpeed * 4.dp.toPx())
+                                shape = CircleShape
+                                clip = false
+                            }
+                    ) {
+                        // 1. Voile verre translucide
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .clip(CircleShape)
+                                .background(pillBackingBrush)
+                        )
+                        // 2. Contenu réel (textes + icônes) grossi et déformé par le shader AGSL de lentille
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .clip(CircleShape)
+                                .graphicsLayer {
+                                    val normalizedSpeed = if (isEcoPlus) 0f else (kotlin.math.abs(pillIndex.velocity) / 12f).coerceIn(0f, 1f)
+                                    val lensActive = !isEcoPlus && (dragMorph.value > 0.01f || normalizedSpeed > 0.02f)
+                                    if (lensActive) {
+                                        if (lensEffect != null) {
+                                            renderEffect = lensEffect
+                                            scaleX = 1f
+                                            scaleY = 1f
+                                        } else {
+                                            renderEffect = null
+                                            scaleX = 1.04f
+                                            scaleY = 1.04f
+                                        }
+                                    } else {
+                                        renderEffect = null
+                                        scaleX = 1f
+                                        scaleY = 1f
+                                    }
+                                    clip = true
+                                }
+                                .drawWithContent {
+                                    val shiftX = -pillIndex.value * tabWidthPx * directionSign
+                                    withTransform({
+                                        translate(left = shiftX, top = 0f)
+                                    }) {
+                                        drawLayer(itemsLayer)
+                                    }
+                                }
+                        )
+                        // 3. Reflet spéculaire et bordure lumineuse de la goutte
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .clip(CircleShape)
+                                .background(topSheenBrush)
+                                .border(BorderStroke(1.dp, pillRimBrush), CircleShape)
+                        )
+                    }
+                }
             }
             }
+        }
+        // En mode Liquid Glass, pas de Surface (elle clippe toujours en RectangleShape ou CircleShape,
+        // ce qui coupe soit l'ombre de la capsule soit le débordement de la goutte active).
+        if (useLiquidGlass) {
+            Box(modifier = barModifier) {
+                barContent()
+            }
+        } else {
+            val surfaceColor = if (useFrostedBlur && hasLiveBackdrop) Color.Transparent else floatingBarBgColor
+            val surfaceBorder = if (useFrostedBlur && hasLiveBackdrop) null else BorderStroke(1.dp, floatingBarBorderColor)
+            Surface(
+                modifier = barModifier,
+                shape = CircleShape,
+                color = surfaceColor,
+                border = surfaceBorder,
+                shadowElevation = sizing.component(4.dp * opacity),
+                tonalElevation = if (opacity < 1f || (useFrostedBlur && hasLiveBackdrop)) 0.dp else 4.dp,
+                content = barContent
+            )
         }
     }
 }
 
 /**
- * Styles partagés d'effet "Liquid Glass" (surface translucide, reflet spéculaire diagonal
- * et lentille active) pour la barre flottante et le rail latéral One UI.
- * Sur Android 12+ (flou GPU) et Android 13+ (réfraction AGSL), le fond s'éclaircit pour
- * laisser transparaître le contenu flouté en temps réel.
+ * Styles partagés Liquid Glass déplacés dans `LiquidGlassBackdrop.kt`.
  */
-internal fun liquidGlassOuterBrush(
-    isDark: Boolean,
-    isOled: Boolean,
-    alphaScale: Float,
-    hasLiveBackdrop: Boolean = false
-): Brush {
-    val topAlpha = (if (hasLiveBackdrop) {
-        if (isDark) 0.30f else 0.42f
-    } else {
-        if (isDark) 0.58f else 0.72f
-    }) * alphaScale
-    val bottomAlpha = (if (hasLiveBackdrop) {
-        if (isDark) 0.46f else 0.58f
-    } else {
-        if (isDark) 0.78f else 0.86f
-    }) * alphaScale
-    return when {
-        isDark && isOled -> Brush.verticalGradient(
-            colors = listOf(
-                Color(0xFF282730).copy(alpha = topAlpha),
-                Color(0xFF141319).copy(alpha = bottomAlpha)
-            )
-        )
-        isDark -> Brush.verticalGradient(
-            colors = listOf(
-                Color(0xFF34333E).copy(alpha = topAlpha),
-                Color(0xFF1E1D25).copy(alpha = bottomAlpha)
-            )
-        )
-        else -> Brush.verticalGradient(
-            colors = listOf(
-                Color(0xFFFFFFFF).copy(alpha = topAlpha),
-                Color(0xFFEEF1F7).copy(alpha = bottomAlpha)
-            )
-        )
-    }
-}
-
-internal fun liquidGlassInnerSheenBrush(isDark: Boolean): Brush = Brush.verticalGradient(
-    0f to Color.White.copy(alpha = if (isDark) 0.16f else 0.55f),
-    0.42f to Color.White.copy(alpha = if (isDark) 0.03f else 0.12f),
-    1f to Color.Black.copy(alpha = if (isDark) 0.18f else 0.04f)
-)
-
-internal fun liquidGlassOuterRimBrush(isDark: Boolean, alphaScale: Float): Brush = Brush.linearGradient(
-    colors = if (isDark) {
-        listOf(
-            Color.White.copy(alpha = 0.46f * alphaScale),
-            Color.White.copy(alpha = 0.10f * alphaScale),
-            Color.White.copy(alpha = 0.08f * alphaScale),
-            Color.White.copy(alpha = 0.28f * alphaScale)
-        )
-    } else {
-        listOf(
-            Color.White.copy(alpha = 0.92f * alphaScale),
-            Color(0xFFCFD6E4).copy(alpha = 0.45f * alphaScale),
-            Color(0xFFBFC8DA).copy(alpha = 0.35f * alphaScale),
-            Color.White.copy(alpha = 0.78f * alphaScale)
-        )
-    }
-)
-
-internal fun liquidGlassPillBrush(isDark: Boolean, alphaScale: Float): Brush = if (isDark) {
-    Brush.verticalGradient(
-        colors = listOf(
-            Color.White.copy(alpha = 0.34f * alphaScale),
-            Color.White.copy(alpha = 0.18f * alphaScale),
-            Color.White.copy(alpha = 0.12f * alphaScale)
-        )
-    )
-} else {
-    Brush.verticalGradient(
-        colors = listOf(
-            Color.White.copy(alpha = 0.96f * alphaScale),
-            Color(0xFFF3F6FC).copy(alpha = 0.80f * alphaScale),
-            Color(0xFFE5EAF4).copy(alpha = 0.72f * alphaScale)
-        )
-    )
-}
-
-internal fun liquidGlassPillRimBrush(isDark: Boolean): Brush = Brush.verticalGradient(
-    colors = if (isDark) {
-        listOf(
-            Color.White.copy(alpha = 0.68f),
-            Color.White.copy(alpha = 0.16f),
-            Color.White.copy(alpha = 0.34f)
-        )
-    } else {
-        listOf(
-            Color.White.copy(alpha = 1f),
-            Color(0xFFD7DEEC).copy(alpha = 0.45f),
-            Color.White.copy(alpha = 0.84f)
-        )
-    }
-)
 
 /**
  * Bouton individuel One UI. L'arrière-plan actif est assuré par la pastille de glissement.

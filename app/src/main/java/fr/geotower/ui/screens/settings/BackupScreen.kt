@@ -322,7 +322,7 @@ fun BackupScreen(
     }
 
     importError?.let { message ->
-        AlertDialog(
+        fr.geotower.ui.components.GeoTowerAlertDialog(
             onDismissRequest = { importError = null },
             title = { Text(stringResource(R.string.backup_import_title)) },
             text = { Text(message) },
@@ -348,7 +348,7 @@ internal fun BackupImportPreviewDialog(
     val scrollState = rememberScrollState()
     val changed = preview.sections.filter { it.hasChanges }
 
-    AlertDialog(
+    fr.geotower.ui.components.GeoTowerAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.backup_import_preview_title)) },
         text = {
@@ -428,7 +428,7 @@ internal fun BackupImportResultDialog(result: BackupImportResult, onDismiss: () 
     val sizing = LocalGeoTowerUiStyle.current.sizing
     val touched = result.outcomes.filter { it.touched > 0 }
 
-    AlertDialog(
+    fr.geotower.ui.components.GeoTowerAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.backup_import_result_title)) },
         text = {

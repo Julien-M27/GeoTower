@@ -20,7 +20,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.outlined.TableView
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LoadingIndicator
@@ -52,6 +51,7 @@ import fr.geotower.data.db.DatabaseInspector
 import fr.geotower.data.db.DatabaseNotAvailableException
 import fr.geotower.data.db.InspectableDatabase
 import fr.geotower.ui.components.GeoTowerBackTopBar
+import fr.geotower.ui.components.GeoTowerDropdownMenu
 import fr.geotower.ui.components.geoTowerFadingEdge
 import fr.geotower.ui.navigation.rememberSafeBackNavigation
 import fr.geotower.ui.theme.LocalGeoTowerUiStyle
@@ -277,7 +277,7 @@ private fun DatabaseChoiceMenu(
             Text(label, modifier = Modifier.weight(1f), textAlign = TextAlign.Start)
             androidx.compose.material3.Icon(Icons.Default.ArrowDropDown, contentDescription = null)
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        GeoTowerDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             InspectableDatabase.entries.forEach { database ->
                 val available = inspector.isAvailable(database)
                 DropdownMenuItem(
@@ -331,7 +331,7 @@ private fun TableChoiceMenu(
             )
             androidx.compose.material3.Icon(Icons.Default.ArrowDropDown, contentDescription = null)
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        GeoTowerDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             tables.forEach { table ->
                 DropdownMenuItem(
                     text = { Text(table) },

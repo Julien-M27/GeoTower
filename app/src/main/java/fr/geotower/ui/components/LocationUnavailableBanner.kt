@@ -21,8 +21,8 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -67,12 +67,17 @@ fun LocationUnavailableBanner(
         } else {
             R.string.common_authorize
         }
-        Surface(
-            color = MaterialTheme.colorScheme.tertiaryContainer,
+        LiquidGlassSurface(
+            fallbackColor = MaterialTheme.colorScheme.tertiaryContainer,
+            fallbackContentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+            fallbackShadowElevation = 2.dp,
+            glassContentColor = MaterialTheme.colorScheme.onSurface,
+            glassShadowElevation = 4.dp,
+            useLiveBackdrop = false,
             shape = RoundedCornerShape(16.dp),
-            shadowElevation = 2.dp,
             modifier = Modifier.fillMaxWidth().padding(bottom = sizing.spacing(8.dp))
         ) {
+            val contentColor = LocalContentColor.current
             Row(
                 modifier = Modifier.padding(sizing.spacing(16.dp)),
                 verticalAlignment = Alignment.CenterVertically
@@ -80,20 +85,20 @@ fun LocationUnavailableBanner(
                 Icon(
                     imageVector = Icons.Default.LocationOff,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                    tint = contentColor,
                     modifier = Modifier.size(sizing.component(24.dp))
                 )
                 Spacer(modifier = Modifier.width(sizing.spacing(12.dp)))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = stringResource(R.string.appstrings_location_disabled_title),
-                        color = MaterialTheme.colorScheme.onTertiaryContainer,
+                        color = contentColor,
                         fontWeight = FontWeight.Bold,
                         style = sizing.textStyle(MaterialTheme.typography.titleSmall)
                     )
                     Text(
                         text = stringResource(descRes),
-                        color = MaterialTheme.colorScheme.onTertiaryContainer,
+                        color = contentColor,
                         style = sizing.textStyle(MaterialTheme.typography.bodySmall)
                     )
                 }

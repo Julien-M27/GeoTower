@@ -18,6 +18,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -28,9 +31,14 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.zIndex
+import fr.geotower.ui.components.isPointInsideShape
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -110,6 +118,8 @@ class HomeMenuReorderState internal constructor() {
     fun isDragged(id: String): Boolean = draggedId == id
 
     fun isElevated(id: String): Boolean = draggedId == id || settlingId == id
+
+    fun slotSize(id: String): Size = slots[id]?.size ?: Size.Zero
 
     fun slideOffset(id: String): Offset = slideOffsets[id] ?: Offset.Zero
 
@@ -201,10 +211,27 @@ class HomeMenuReorderState internal constructor() {
         // pas celle d'origine : en grille, le dernier élément d'une liste impaire est deux fois plus
         // large que les autres, et viser à côté ferait rater la cible juste après y être entré.
         val center = grabSlot.topLeft + dragOffset + Offset(slot.width / 2f, slot.height / 2f)
-        val targetId = order.firstOrNull { it != id && slots[it]?.contains(center) == true } ?: return
         val from = order.indexOf(id)
+        if (from < 0) return
+
+        // On exige que le centre franchisse le milieu de la cible dans le sens du déplacement :
+        // avec des éléments de hauteurs très différentes (ex. « À propos » face au logo), tester
+        // seulement l'appartenance au rectangle cible provoque un va-et-vient incessant.
+        val targetId = order.firstOrNull { candidateId ->
+            if (candidateId == id) return@firstOrNull false
+            val target = slots[candidateId] ?: return@firstOrNull false
+            if (!target.contains(center)) return@firstOrNull false
+            val to = order.indexOf(candidateId)
+            if (to < 0 || to == from) return@firstOrNull false
+            val sameRow = slot.top < target.bottom && slot.bottom > target.top
+            if (sameRow) {
+                if (to > from) center.x > target.center.x else center.x < target.center.x
+            } else {
+                if (to > from) center.y > target.center.y else center.y < target.center.y
+            }
+        } ?: return
         val to = order.indexOf(targetId)
-        if (from < 0 || to < 0 || from == to) return
+        if (to < 0 || from == to) return
 
         val reordered = order.toMutableList().apply { add(to, removeAt(from)) }
         // Tenu à jour tout de suite : la recomposition arrivera après, mais le geste continue.
@@ -252,6 +279,7 @@ fun HomeMenuSlot(
     id: String,
     enabled: Boolean,
     modifier: Modifier = Modifier,
+    shape: Shape = RectangleShape,
     content: @Composable () -> Unit
 ) {
     if (!enabled) {
@@ -277,7 +305,7 @@ fun HomeMenuSlot(
         modifier = modifier
             .zIndex(if (state.isElevated(id)) 1f else 0f)
             .onGloballyPositioned { state.onSlotPositioned(id, it) }
-            .then(state.dragModifier(id))
+            .then(state.dragModifier(id, shape))
     ) {
         Box(
             modifier = Modifier.graphicsLayer {
@@ -295,8 +323,13 @@ fun HomeMenuSlot(
 }
 
 @Composable
-private fun HomeMenuReorderState.dragModifier(id: String): Modifier {
+private fun HomeMenuReorderState.dragModifier(id: String, shape: Shape): Modifier {
     val state = this
+    val density = LocalDensity.current
+    val layoutDirection = LocalLayoutDirection.current
+    val currentShape = androidx.compose.runtime.rememberUpdatedState(shape)
+    val currentDensity = androidx.compose.runtime.rememberUpdatedState(density)
+    val currentLayoutDirection = androidx.compose.runtime.rememberUpdatedState(layoutDirection)
     // Le détecteur est mémorisé, et c'est important : un déplacement recompose la page, et une
     // lambda recréée à chaque passage peut faire repartir `pointerInput` de zéro — le geste en
     // cours s'arrêterait donc au premier élément franchi. Rien de périmé n'est capturé : tout ce
@@ -306,7 +339,16 @@ private fun HomeMenuReorderState.dragModifier(id: String): Modifier {
             detectLongPressDrag(
                 onStart = { position -> state.startDrag(id, position) },
                 onDrag = { position -> state.onDrag(position) },
-                onFinish = { state.endDrag() }
+                onFinish = { state.endDrag() },
+                canStart = { position ->
+                    isPointInsideShape(
+                        point = position,
+                        size = state.slotSize(id),
+                        shape = currentShape.value,
+                        density = currentDensity.value,
+                        layoutDirection = currentLayoutDirection.value
+                    )
+                }
             )
         }
     }

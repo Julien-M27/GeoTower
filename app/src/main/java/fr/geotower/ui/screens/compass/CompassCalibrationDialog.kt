@@ -57,7 +57,7 @@ fun CompassCalibrationDialog(
             stringResource(R.string.compass_calibrate_accuracy_unreliable) to MaterialTheme.colorScheme.error
     }
 
-    AlertDialog(
+    fr.geotower.ui.components.GeoTowerAlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(

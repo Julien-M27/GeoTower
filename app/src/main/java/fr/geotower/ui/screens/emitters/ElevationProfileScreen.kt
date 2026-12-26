@@ -583,7 +583,7 @@ fun ElevationProfileScreen(
     }
 
     savedProfilePrompt?.let { savedProfile ->
-        AlertDialog(
+        fr.geotower.ui.components.GeoTowerAlertDialog(
             onDismissRequest = {
                 hasAnsweredSavedProfilePrompt = true
                 savedProfilePrompt = null

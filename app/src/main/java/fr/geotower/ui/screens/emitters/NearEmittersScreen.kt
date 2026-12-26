@@ -1238,9 +1238,11 @@ fun NearEmittersScreen(
                                                 start = sizing.spacing(16.dp),
                                                 top = sizing.spacing(16.dp),
                                                 end = sizing.spacing(16.dp),
-                                                bottom = fr.geotower.ui.components.geoTowerBottomContentPadding(
+                                                bottom = fr.geotower.ui.components.pageScrollEdgeBottomContentPadding(
+                                                    page = PageScrollPrefs.NEARBY,
                                                     defaultBottomPadding = sizing.spacing(16.dp),
-                                                    bottomBarExtraPadding = sizing.spacing(16.dp)
+                                                    bottomBarExtraPadding = sizing.spacing(16.dp),
+                                                    pillGap = sizing.spacing(12.dp)
                                                 )
                                             ),
                                             verticalArrangement = Arrangement.spacedBy(sizing.spacing(12.dp))
@@ -1283,7 +1285,7 @@ fun NearEmittersScreen(
                                                                 maxItemsToShow += NEARBY_VISIBLE_PAGE_SIZE
                                                             }
                                                         },
-                                                        modifier = Modifier.fillMaxWidth().padding(top = sizing.spacing(8.dp), bottom = sizing.spacing(24.dp)),
+                                                        modifier = Modifier.fillMaxWidth().padding(top = sizing.spacing(8.dp), bottom = sizing.spacing(8.dp)),
                                                         shape = RoundedCornerShape(16.dp),
                                                         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary)
                                                     ) {
@@ -1405,7 +1407,7 @@ private fun NearbyFrequencyFilterSheet(
     var showOnlyZbSites by AppConfig.showOnlyZbSites
     var hideUndergroundSites by AppConfig.hideUndergroundSites
 
-    ModalBottomSheet(
+    fr.geotower.ui.components.GeoTowerModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surface
@@ -1791,7 +1793,7 @@ private fun NearbyOperatorSuggestionsRow(
 @Composable
 private fun NearbySearchHelpDialog(onDismiss: () -> Unit) {
     val sizing = LocalGeoTowerUiStyle.current.sizing
-    AlertDialog(
+    fr.geotower.ui.components.GeoTowerAlertDialog(
         onDismissRequest = onDismiss,
         icon = {
             Icon(

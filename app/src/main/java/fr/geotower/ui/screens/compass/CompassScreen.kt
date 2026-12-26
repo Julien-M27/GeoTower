@@ -77,6 +77,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -103,6 +104,7 @@ import androidx.navigation.NavController
 import fr.geotower.data.config.RemoteFeatureFlags
 import fr.geotower.ui.components.SecureScreenEffect
 import fr.geotower.ui.components.GeoTowerBackTopBar
+import fr.geotower.ui.components.LiquidGlassSurface
 import fr.geotower.ui.components.LiveDatabaseUsageWarningDialog
 import fr.geotower.ui.components.LocationUnavailableBanner
 import fr.geotower.ui.components.PageScrollEdgeButtons
@@ -655,32 +657,45 @@ fun CompassScreen(
                 modifier = Modifier.fillMaxSize()
             )
         } else {
-        androidx.compose.material3.Surface(
-            onClick = {
-                manualCountry = when (manualCountry) {
-                    null -> fr.geotower.data.db.DatabaseCountry.FR
-                    fr.geotower.data.db.DatabaseCountry.FR -> fr.geotower.data.db.DatabaseCountry.CA
-                    fr.geotower.data.db.DatabaseCountry.CA -> null
-                }
-                showCompassSwitchToast = true
-                compassSwitchCheckTrigger++
-                manualCountry?.let { chosen ->
-                    if (chosen != activeCountry) {
-                        fr.geotower.data.db.DatabaseCountryStore.setActive(context, chosen)
-                    }
-                }
-            },
+        LiquidGlassSurface(
             shape = androidx.compose.foundation.shape.CircleShape,
-            color = if (isCompassUsingOnlineDb) {
+            fallbackColor = if (isCompassUsingOnlineDb) {
                 MaterialTheme.colorScheme.tertiaryContainer
             } else {
                 MaterialTheme.colorScheme.secondaryContainer
             },
-            shadowElevation = 2.dp,
+            fallbackContentColor = if (isCompassUsingOnlineDb) {
+                MaterialTheme.colorScheme.onTertiaryContainer
+            } else {
+                MaterialTheme.colorScheme.onSecondaryContainer
+            },
+            fallbackShadowElevation = 2.dp,
+            glassContentColor = if (isCompassUsingOnlineDb) {
+                MaterialTheme.colorScheme.onTertiaryContainer
+            } else {
+                MaterialTheme.colorScheme.onSecondaryContainer
+            },
+            glassShadowElevation = 2.dp,
+            useLiveBackdrop = false,
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .padding(start = 16.dp, top = 4.dp)
                 .zIndex(1f)
+                .clip(androidx.compose.foundation.shape.CircleShape)
+                .clickable {
+                    manualCountry = when (manualCountry) {
+                        null -> fr.geotower.data.db.DatabaseCountry.FR
+                        fr.geotower.data.db.DatabaseCountry.FR -> fr.geotower.data.db.DatabaseCountry.CA
+                        fr.geotower.data.db.DatabaseCountry.CA -> null
+                    }
+                    showCompassSwitchToast = true
+                    compassSwitchCheckTrigger++
+                    manualCountry?.let { chosen ->
+                        if (chosen != activeCountry) {
+                            fr.geotower.data.db.DatabaseCountryStore.setActive(context, chosen)
+                        }
+                    }
+                }
         ) {
             val countryPrefix = if (manualCountry == null) "Auto·${activeCountry.code}" else activeCountry.code
             val sourceLabel = stringResource(
@@ -897,7 +912,7 @@ fun CompassScreen(
 
             // --- PANNEAU DE DÉTAILS (BULLLE DU BAS) ---
             if (selectedClusterSites.isNotEmpty()) {
-                ModalBottomSheet(onDismissRequest = { selectedClusterSites = emptyList() }, sheetState = sheetState) {
+                fr.geotower.ui.components.GeoTowerModalBottomSheet(onDismissRequest = { selectedClusterSites = emptyList() }, sheetState = sheetState) {
                     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = sizing.spacing(16.dp)).padding(bottom = sizing.spacing(48.dp))) {
                         Text(text = stringResource(R.string.appstrings_nearby_antennas_azimuth), style = sizing.textStyle(MaterialTheme.typography.titleLarge), fontWeight = FontWeight.Bold)
                         HorizontalDivider(modifier = Modifier.padding(vertical = sizing.spacing(12.dp)), color = MaterialTheme.colorScheme.outlineVariant)
@@ -1019,15 +1034,17 @@ fun CompassScreen(
             )
 
             // Pile verticale des boutons d'action (mode AR, calibration), alignée sous le bouton paramètres.
-            androidx.compose.material3.Surface(
+            LiquidGlassSurface(
                 modifier = Modifier.align(Alignment.TopEnd),
                 shape = RoundedCornerShape(sizing.component(24.dp)),
-                color = if (isArMode) {
+                fallbackColor = if (isArMode) {
                     MaterialTheme.colorScheme.surface.copy(alpha = AppConfig.floatingUiAlpha)
                 } else {
                     Color.Transparent
                 },
-                shadowElevation = 0.dp
+                fallbackShadowElevation = 0.dp,
+                glassShadowElevation = if (isArMode) 4.dp else 0.dp,
+                useLiveBackdrop = false
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally

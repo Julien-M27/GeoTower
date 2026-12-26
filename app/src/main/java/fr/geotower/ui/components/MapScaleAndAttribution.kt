@@ -31,6 +31,12 @@ import fr.geotower.utils.MapUtils
 import kotlin.math.cos
 import kotlin.math.pow
 
+/**
+ * Espacement vertical uniforme entre les badges superposés sur les cartes
+ * (légende, compteur de vitesse, échelle, attribution des sources).
+ */
+val GEO_TOWER_MAP_OVERLAY_SPACING = 6.dp
+
 @Composable
 fun MapScaleAndAttribution(
     zoom: Double,
@@ -43,51 +49,83 @@ fun MapScaleAndAttribution(
 ) {
     if (!showScale && !showAttribution) return
     val sizing = LocalGeoTowerUiStyle.current.sizing
-    val uriHandler = LocalUriHandler.current
 
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.Start,
-        verticalArrangement = Arrangement.spacedBy(sizing.spacing(4.dp))
+        verticalArrangement = Arrangement.spacedBy(sizing.spacing(GEO_TOWER_MAP_OVERLAY_SPACING))
     ) {
         if (showScale) {
             GeoTowerMapScaleBar(zoom = zoom, latitude = latitude)
         }
 
         if (showAttribution) {
-            val attributionText = MapUtils.MapAttribution.text(effectiveProvider, ignStyle)
-            val attributionUrl = MapUtils.MapAttribution.url(effectiveProvider, ignStyle)
+            GeoTowerMapAttributionBadge(
+                attributionText = MapUtils.MapAttribution.text(effectiveProvider, ignStyle),
+                attributionUrl = MapUtils.MapAttribution.url(effectiveProvider, ignStyle),
+                showFrenchFlag = effectiveProvider == 0
+            )
+        }
+    }
+}
 
-            Surface(
-                color = Color.White.copy(alpha = 0.8f),
-                shape = RoundedCornerShape(2.dp)
-            ) {
+@Composable
+fun GeoTowerMapAttributionBadge(
+    attributionText: String,
+    attributionUrl: String,
+    showFrenchFlag: Boolean,
+    clickable: Boolean = true,
+    modifier: Modifier = Modifier
+) {
+    val uiStyle = LocalGeoTowerUiStyle.current
+    val sizing = uiStyle.sizing
+    val uriHandler = LocalUriHandler.current
+    val linkColor = if (uiStyle.isDark) Color(0xFF69C0EE) else Color(0xFF005F88)
+    val fallbackBgColor = if (uiStyle.isDark) {
+        Color(0xFF1E1D25).copy(alpha = 0.82f)
+    } else {
+        Color.White.copy(alpha = 0.85f)
+    }
+
+    LiquidGlassSurface(
+        modifier = modifier,
+        shape = RoundedCornerShape(percent = 50),
+        fallbackColor = fallbackBgColor,
+        useLiveBackdrop = true,
+        fallbackContentColor = linkColor,
+        glassContentColor = linkColor,
+        glassShadowElevation = 4.dp
+    ) {
+        Row(
+            modifier = Modifier
+                .then(
+                    if (clickable) Modifier.clickable { uriHandler.openUri(attributionUrl) }
+                    else Modifier
+                )
+                .padding(
+                    horizontal = sizing.spacing(8.dp),
+                    vertical = sizing.spacing(4.dp)
+                ),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (showFrenchFlag) {
                 Row(
-                    modifier = Modifier
-                        .clickable { uriHandler.openUri(attributionUrl) }
-                        .padding(horizontal = sizing.spacing(6.dp), vertical = sizing.spacing(4.dp)),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (effectiveProvider == 0) {
-                        Row(
-                            modifier = Modifier.size(
-                                width = sizing.component(14.dp),
-                                height = sizing.component(10.dp)
-                            )
-                        ) {
-                            Box(modifier = Modifier.weight(1f).fillMaxHeight().background(Color(0xFF002395)))
-                            Box(modifier = Modifier.weight(1f).fillMaxHeight().background(Color.White))
-                            Box(modifier = Modifier.weight(1f).fillMaxHeight().background(Color(0xFFED2939)))
-                        }
-                        Spacer(modifier = Modifier.width(sizing.spacing(6.dp)))
-                    }
-                    Text(
-                        text = attributionText,
-                        fontSize = sizing.text(11.sp),
-                        color = Color(0xFF0078A8)
+                    modifier = Modifier.size(
+                        width = sizing.component(14.dp),
+                        height = sizing.component(10.dp)
                     )
+                ) {
+                    Box(modifier = Modifier.weight(1f).fillMaxHeight().background(Color(0xFF002395)))
+                    Box(modifier = Modifier.weight(1f).fillMaxHeight().background(Color.White))
+                    Box(modifier = Modifier.weight(1f).fillMaxHeight().background(Color(0xFFED2939)))
                 }
+                Spacer(modifier = Modifier.width(sizing.spacing(6.dp)))
             }
+            Text(
+                text = attributionText,
+                fontSize = sizing.text(11.sp),
+                color = linkColor
+            )
         }
     }
 }
@@ -101,7 +139,8 @@ fun GeoTowerMapScaleBar(
     val density = LocalDensity.current
     val maxBarWidthDp = sizing.component(100.dp)
     val maxBarWidthPx = with(density) { maxBarWidthDp.toPx() }
-    val metersPerPx = 156543.03392 * cos(latitude * Math.PI / 180.0) / 2.0.pow(zoom)
+    val rawMetersPerPx = 156543.03392 * cos(latitude.coerceIn(-85.0511, 85.0511) * Math.PI / 180.0) / 2.0.pow(zoom.coerceIn(0.0, 24.0))
+    val metersPerPx = if (rawMetersPerPx.isFinite()) rawMetersPerPx.coerceAtLeast(1e-6) else 1.0
 
     val roundDistances = listOf(
         1, 2, 5, 10, 20, 50, 100, 200, 500,
@@ -111,16 +150,34 @@ fun GeoTowerMapScaleBar(
     val actualBarWidthDp = with(density) { (chosenDistance / metersPerPx).toFloat().toDp() }
     val label = if (chosenDistance >= 1000) "${chosenDistance / 1000} km" else "$chosenDistance m"
 
-    Surface(color = Color.White.copy(alpha = 0.8f), shape = RoundedCornerShape(2.dp)) {
+    val uiStyle = LocalGeoTowerUiStyle.current
+    val inkColor = if (uiStyle.isDark) Color.White else Color.Black
+    val fallbackBgColor = if (uiStyle.isDark) {
+        Color(0xFF1E1D25).copy(alpha = 0.82f)
+    } else {
+        Color.White.copy(alpha = 0.85f)
+    }
+
+    LiquidGlassSurface(
+        shape = RoundedCornerShape(sizing.component(10.dp)),
+        fallbackColor = fallbackBgColor,
+        useLiveBackdrop = true,
+        fallbackContentColor = inkColor,
+        glassContentColor = inkColor,
+        glassShadowElevation = 4.dp
+    ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.padding(horizontal = sizing.spacing(6.dp), vertical = sizing.spacing(2.dp))
+            modifier = Modifier.padding(
+                horizontal = sizing.spacing(8.dp),
+                vertical = sizing.spacing(3.dp)
+            )
         ) {
-            Text(label, fontSize = sizing.text(10.sp), fontWeight = FontWeight.Bold, color = Color.Black)
+            Text(label, fontSize = sizing.text(10.sp), fontWeight = FontWeight.Bold, color = inkColor)
             Canvas(modifier = Modifier.width(actualBarWidthDp).height(sizing.component(6.dp))) {
-                drawLine(Color.Black, Offset(0f, size.height), Offset(size.width, size.height), strokeWidth = 2.dp.toPx())
-                drawLine(Color.Black, Offset(0f, size.height), Offset(0f, 0f), strokeWidth = 2.dp.toPx())
-                drawLine(Color.Black, Offset(size.width, size.height), Offset(size.width, 0f), strokeWidth = 2.dp.toPx())
+                drawLine(inkColor, Offset(0f, size.height), Offset(size.width, size.height), strokeWidth = 2.dp.toPx())
+                drawLine(inkColor, Offset(0f, size.height), Offset(0f, 0f), strokeWidth = 2.dp.toPx())
+                drawLine(inkColor, Offset(size.width, size.height), Offset(size.width, 0f), strokeWidth = 2.dp.toPx())
             }
         }
     }

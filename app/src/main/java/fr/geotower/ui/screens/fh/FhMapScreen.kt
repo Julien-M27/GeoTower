@@ -94,6 +94,7 @@ import androidx.navigation.NavController
 import fr.geotower.data.AnfrRepository
 import fr.geotower.data.config.RemoteFeatureFlags
 import fr.geotower.ui.components.MapScaleAndAttribution
+import fr.geotower.ui.components.liquidGlassBackdropSource
 import fr.geotower.ui.navigation.rememberSafeBackNavigation
 import fr.geotower.ui.screens.changes.ChangesLocationOverlay
 import fr.geotower.ui.theme.LocalGeoTowerUiStyle
@@ -395,6 +396,13 @@ fun FhMapScreen(
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+            val useLiveFhGlass = fr.geotower.ui.components.isLiveLiquidGlassActive(useOneUi = LocalGeoTowerUiStyle.current.useOneUi)
+            val fhMapBackdrop = fr.geotower.ui.components.rememberLiquidGlassBackdropState(enabled = useLiveFhGlass)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .liquidGlassBackdropSource(fhMapBackdrop)
+            ) {
             if (useMapLibre) {
                 val fhStyleUri = fr.geotower.utils.MapEngineConfig.resolveMapLibreStyleUri(
                     prefs = prefs,
@@ -646,6 +654,7 @@ fun FhMapScreen(
                 }
             )
             }
+            }
 
             // En-tête + barre rapide des opérateurs FH
             val uploadBannerBottom = fr.geotower.ui.components.LocalGeoTowerUploadBannerBottom.current
@@ -663,11 +672,16 @@ fun FhMapScreen(
                     .padding(bottom = sizing.spacing(8.dp)),
                 verticalArrangement = Arrangement.spacedBy(sizing.spacing(8.dp))
             ) {
-                Surface(
+                androidx.compose.runtime.CompositionLocalProvider(
+                    fr.geotower.ui.components.LocalLiquidGlassBackdrop provides fhMapBackdrop
+                ) {
+                fr.geotower.ui.components.LiquidGlassSurface(
                     shape = RoundedCornerShape(18.dp),
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-                    tonalElevation = 4.dp,
-                    shadowElevation = 4.dp
+                    fallbackColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                    fallbackTonalElevation = 4.dp,
+                    fallbackShadowElevation = 4.dp,
+                    glassShadowElevation = 6.dp,
+                    useLiveBackdrop = true
                 ) {
                     Column {
                         Row(
@@ -755,9 +769,27 @@ fun FhMapScreen(
                         }
                     }
                 }
+                }
 
                 // Barre horizontale rapide pour activer/désactiver les opérateurs FH en 1 clic
                 if (operatorBuckets.isNotEmpty()) {
+                    val glassMode = AppConfig.glassEffectMode
+                    val isGlassMode = glassMode == fr.geotower.utils.GlassEffectMode.LIQUID_GLASS ||
+                        glassMode == fr.geotower.utils.GlassEffectMode.FROSTED
+                    val chipOpacity = AppConfig.floatingUiOpacityProgress
+                    val chipContainerColor = when (glassMode) {
+                        fr.geotower.utils.GlassEffectMode.LIQUID_GLASS ->
+                            MaterialTheme.colorScheme.surface.copy(alpha = (0.48f + 0.40f * chipOpacity).coerceIn(0f, 0.94f))
+                        fr.geotower.utils.GlassEffectMode.FROSTED ->
+                            MaterialTheme.colorScheme.surface.copy(alpha = (0.64f + 0.28f * chipOpacity).coerceIn(0f, 0.94f))
+                        fr.geotower.utils.GlassEffectMode.OFF ->
+                            MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
+                    }
+                    val chipSelectedContainerColor = if (isGlassMode) {
+                        MaterialTheme.colorScheme.secondaryContainer.copy(alpha = (0.72f + 0.22f * chipOpacity).coerceIn(0f, 0.96f))
+                    } else {
+                        MaterialTheme.colorScheme.secondaryContainer
+                    }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -782,8 +814,24 @@ fun FhMapScreen(
                                 )
                             },
                             colors = FilterChipDefaults.filterChipColors(
-                                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
-                            )
+                                containerColor = chipContainerColor,
+                                selectedContainerColor = chipSelectedContainerColor
+                            ),
+                            border = if (isGlassMode) {
+                                FilterChipDefaults.filterChipBorder(
+                                    enabled = true,
+                                    selected = allSelected,
+                                    borderColor = AppConfig.floatingUiBorderColor(),
+                                    selectedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.65f),
+                                    borderWidth = 1.dp,
+                                    selectedBorderWidth = 1.dp
+                                )
+                            } else {
+                                FilterChipDefaults.filterChipBorder(
+                                    enabled = true,
+                                    selected = allSelected
+                                )
+                            }
                         )
 
                         operatorBuckets.forEach { bucket ->
@@ -813,8 +861,24 @@ fun FhMapScreen(
                                     )
                                 },
                                 colors = FilterChipDefaults.filterChipColors(
-                                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
-                                )
+                                    containerColor = chipContainerColor,
+                                    selectedContainerColor = chipSelectedContainerColor
+                                ),
+                                border = if (isGlassMode) {
+                                    FilterChipDefaults.filterChipBorder(
+                                        enabled = true,
+                                        selected = isSelected,
+                                        borderColor = AppConfig.floatingUiBorderColor(),
+                                        selectedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.65f),
+                                        borderWidth = 1.dp,
+                                        selectedBorderWidth = 1.dp
+                                    )
+                                } else {
+                                    FilterChipDefaults.filterChipBorder(
+                                        enabled = true,
+                                        selected = isSelected
+                                    )
+                                }
                             )
                         }
                     }
@@ -823,42 +887,49 @@ fun FhMapScreen(
 
             // Message si aucune liaison FH disponible ou erreur
             if (!isLoading && (preparedLinks.isEmpty() || errorMessage != null)) {
-                Card(
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .padding(24.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f)
-                    )
+                androidx.compose.runtime.CompositionLocalProvider(
+                    fr.geotower.ui.components.LocalLiquidGlassBackdrop provides fhMapBackdrop
                 ) {
-                    Column(
-                        modifier = Modifier.padding(20.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    fr.geotower.ui.components.LiquidGlassSurface(
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .padding(24.dp),
+                        shape = CardDefaults.shape,
+                        fallbackColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
+                        fallbackBorder = BorderStroke(1.dp, AppConfig.floatingUiBorderColor()),
+                        fallbackShadowElevation = AppConfig.floatingUiShadowElevation(4.dp),
+                        glassShadowElevation = 6.dp,
+                        useLiveBackdrop = true
                     ) {
-                        Text(
-                            text = when {
-                                errorMessage != null -> errorMessage!!
-                                !hasFhTable -> stringResource(R.string.fh_map_no_table)
-                                isViewportScoped -> stringResource(R.string.fh_map_live_zoom_title)
-                                else -> stringResource(R.string.fh_map_empty_area)
-                            },
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = when {
-                                !hasFhTable -> stringResource(R.string.fh_map_no_table_hint)
-                                isViewportScoped -> stringResource(R.string.fh_map_live_zoom_desc)
-                                else -> stringResource(R.string.fh_map_empty_area_hint)
-                            },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        if (!hasFhTable) {
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Button(onClick = { navController.navigate("settings?section=db_mobile_fr") }) {
-                                Text(text = stringResource(R.string.database_download_antennas))
+                        Column(
+                            modifier = Modifier.padding(20.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = when {
+                                    errorMessage != null -> errorMessage!!
+                                    !hasFhTable -> stringResource(R.string.fh_map_no_table)
+                                    isViewportScoped -> stringResource(R.string.fh_map_live_zoom_title)
+                                    else -> stringResource(R.string.fh_map_empty_area)
+                                },
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = when {
+                                    !hasFhTable -> stringResource(R.string.fh_map_no_table_hint)
+                                    isViewportScoped -> stringResource(R.string.fh_map_live_zoom_desc)
+                                    else -> stringResource(R.string.fh_map_empty_area_hint)
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            if (!hasFhTable) {
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Button(onClick = { navController.navigate("settings?section=db_mobile_fr") }) {
+                                    Text(text = stringResource(R.string.database_download_antennas))
+                                }
                             }
                         }
                     }
@@ -889,14 +960,17 @@ fun FhMapScreen(
                 verticalArrangement = Arrangement.spacedBy(sizing.spacing(12.dp))
             ) {
                 val zoomControlShape = RoundedCornerShape(mapControlButtonDiameter / 2f)
-                Surface(
-                    modifier = Modifier
-                        .width(mapControlButtonDiameter)
-                        .clip(zoomControlShape),
+                androidx.compose.runtime.CompositionLocalProvider(
+                    fr.geotower.ui.components.LocalLiquidGlassBackdrop provides fhMapBackdrop
+                ) {
+                fr.geotower.ui.components.LiquidGlassSurface(
+                    modifier = Modifier.width(mapControlButtonDiameter),
                     shape = zoomControlShape,
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = AppConfig.floatingUiAlpha),
-                    shadowElevation = AppConfig.floatingUiShadowElevation(6.dp),
-                    border = BorderStroke(1.dp, AppConfig.floatingUiBorderColor())
+                    fallbackColor = MaterialTheme.colorScheme.surface.copy(alpha = AppConfig.floatingUiAlpha),
+                    fallbackShadowElevation = AppConfig.floatingUiShadowElevation(6.dp),
+                    fallbackBorder = BorderStroke(1.dp, AppConfig.floatingUiBorderColor()),
+                    glassShadowElevation = 6.dp,
+                    useLiveBackdrop = true
                 ) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -985,70 +1059,86 @@ fun FhMapScreen(
                     }
                 }
 
-                Surface(
-                    onClick = {
-                        if (useMapLibre) {
-                            val myLoc = fhMapUserLocation
-                            if (myLoc != null) {
-                                fhMapLat = myLoc.latitude
-                                fhMapLon = myLoc.longitude
-                                fhMapOsmZoom = 14.0
-                            } else {
-                                fhMapLat = prefs.getFloat("last_map_lat", 46.603354f).toDouble()
-                                fhMapLon = prefs.getFloat("last_map_lon", 1.888334f).toDouble()
-                                fhMapOsmZoom = 11.0
-                            }
-                            fhMapRecenterTrigger++
-                        } else {
-                            mapViewRef?.let { map ->
-                                val myLoc = locationOverlayRef?.myLocation
-                                if (myLoc != null) {
-                                    map.controller.animateTo(myLoc)
-                                    map.controller.setZoom(14.0)
-                                } else {
-                                    val lat = prefs.getFloat("last_map_lat", 46.603354f).toDouble()
-                                    val lon = prefs.getFloat("last_map_lon", 1.888334f).toDouble()
-                                    map.controller.animateTo(GeoPoint(lat, lon))
-                                    map.controller.setZoom(11.0)
-                                }
-                            }
-                        }
-                    },
+                fr.geotower.ui.components.LiquidGlassSurface(
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = AppConfig.floatingUiAlpha),
-                    shadowElevation = AppConfig.floatingUiShadowElevation(6.dp),
-                    border = BorderStroke(1.dp, AppConfig.floatingUiBorderColor()),
+                    fallbackColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = AppConfig.floatingUiAlpha),
+                    fallbackContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    fallbackShadowElevation = AppConfig.floatingUiShadowElevation(6.dp),
+                    fallbackBorder = BorderStroke(1.dp, AppConfig.floatingUiBorderColor()),
+                    glassContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    glassShadowElevation = 6.dp,
+                    useLiveBackdrop = true,
                     modifier = Modifier.size(mapControlButtonDiameter)
                 ) {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
+                    Surface(
+                        onClick = {
+                            if (useMapLibre) {
+                                val myLoc = fhMapUserLocation
+                                if (myLoc != null) {
+                                    fhMapLat = myLoc.latitude
+                                    fhMapLon = myLoc.longitude
+                                    fhMapOsmZoom = 14.0
+                                } else {
+                                    fhMapLat = prefs.getFloat("last_map_lat", 46.603354f).toDouble()
+                                    fhMapLon = prefs.getFloat("last_map_lon", 1.888334f).toDouble()
+                                    fhMapOsmZoom = 11.0
+                                }
+                                fhMapRecenterTrigger++
+                            } else {
+                                mapViewRef?.let { map ->
+                                    val myLoc = locationOverlayRef?.myLocation
+                                    if (myLoc != null) {
+                                        map.controller.animateTo(myLoc)
+                                        map.controller.setZoom(14.0)
+                                    } else {
+                                        val lat = prefs.getFloat("last_map_lat", 46.603354f).toDouble()
+                                        val lon = prefs.getFloat("last_map_lon", 1.888334f).toDouble()
+                                        map.controller.animateTo(GeoPoint(lat, lon))
+                                        map.controller.setZoom(11.0)
+                                    }
+                                }
+                            }
+                        },
+                        shape = CircleShape,
+                        color = Color.Transparent,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.fillMaxSize()
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.MyLocation,
-                            contentDescription = stringResource(R.string.map_my_location),
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(sizing.component(24.dp))
-                        )
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.MyLocation,
+                                contentDescription = stringResource(R.string.map_my_location),
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(sizing.component(24.dp))
+                            )
+                        }
                     }
+                }
                 }
             }
 
             // Échelle et crédits en bas à gauche (dans un scope dédié pour ne pas recomposer la carte au scroll)
-            FhScaleAndAttributionBadge(
-                scaleZoomState = scaleZoomState,
-                scaleLatState = scaleLatState,
-                effectiveProvider = effectiveProvider,
-                ignStyle = ignStyle,
-                showScale = showScale,
-                showAttribution = showAttribution,
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(
-                        start = sizing.spacing(16.dp) + navRailStartPadding,
-                        bottom = bottomControlsBadgePadding
-                    )
-            )
+            androidx.compose.runtime.CompositionLocalProvider(
+                fr.geotower.ui.components.LocalLiquidGlassBackdrop provides fhMapBackdrop
+            ) {
+                FhScaleAndAttributionBadge(
+                    scaleZoomState = scaleZoomState,
+                    scaleLatState = scaleLatState,
+                    effectiveProvider = effectiveProvider,
+                    ignStyle = ignStyle,
+                    showScale = showScale,
+                    showAttribution = showAttribution,
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(
+                            start = sizing.spacing(16.dp) + navRailStartPadding,
+                            bottom = bottomControlsBadgePadding
+                        )
+                )
+            }
 
             // Fiche du trait FH sélectionné
             selectedLink?.let { prepared ->
@@ -1062,121 +1152,128 @@ fun FhMapScreen(
                 val azAB = link.azimutAb.roundToInt()
                 val azBA = (azAB + 180) % 360
 
-                Card(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .padding(
-                            start = sizing.spacing(12.dp) + navRailStartPadding,
-                            end = sizing.spacing(72.dp) + navRailEndPadding,
-                            bottom = bottomControlsPadding
-                        ),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
+                androidx.compose.runtime.CompositionLocalProvider(
+                    fr.geotower.ui.components.LocalLiquidGlassBackdrop provides fhMapBackdrop
                 ) {
-                    Column(
-                        modifier = Modifier.padding(sizing.spacing(14.dp)),
-                        verticalArrangement = Arrangement.spacedBy(sizing.spacing(8.dp))
+                    fr.geotower.ui.components.LiquidGlassSurface(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .padding(
+                                start = sizing.spacing(12.dp) + navRailStartPadding,
+                                end = sizing.spacing(72.dp) + navRailEndPadding,
+                                bottom = bottomControlsPadding
+                            ),
+                        shape = RoundedCornerShape(20.dp),
+                        fallbackColor = MaterialTheme.colorScheme.surface,
+                        fallbackBorder = BorderStroke(1.dp, AppConfig.floatingUiBorderColor()),
+                        fallbackShadowElevation = AppConfig.floatingUiShadowElevation(8.dp),
+                        glassShadowElevation = 8.dp,
+                        useLiveBackdrop = true
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        Column(
+                            modifier = Modifier.padding(sizing.spacing(14.dp)),
+                            verticalArrangement = Arrangement.spacedBy(sizing.spacing(8.dp))
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(12.dp)
-                                    .clip(CircleShape)
-                                    .background(Color(prepared.colorInt))
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(12.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(prepared.colorInt))
+                                )
+                                Text(
+                                    text = stringResource(
+                                        R.string.fh_dialog_title,
+                                        if (prepared.operatorId == FhOperatorResolver.OTHER_OPERATOR_ID) stringResource(R.string.fh_map_other_operators) else prepared.operatorLabel
+                                    ),
+                                    style = sizing.textStyle(MaterialTheme.typography.titleSmall),
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                IconButton(
+                                    onClick = { selectedLink = null },
+                                    modifier = Modifier.size(28.dp)
+                                ) {
+                                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.appstrings_close))
+                                }
+                            }
+
                             Text(
-                                text = stringResource(
-                                    R.string.fh_dialog_title,
-                                    if (prepared.operatorId == FhOperatorResolver.OTHER_OPERATOR_ID) stringResource(R.string.fh_map_other_operators) else prepared.operatorLabel
-                                ),
-                                style = sizing.textStyle(MaterialTheme.typography.titleSmall),
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.weight(1f)
+                                text = stringResource(R.string.fh_map_distance_azimuth, distText, azAB, azBA),
+                                style = sizing.textStyle(MaterialTheme.typography.bodySmall),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            IconButton(
-                                onClick = { selectedLink = null },
-                                modifier = Modifier.size(28.dp)
-                            ) {
-                                Icon(Icons.Default.Close, contentDescription = stringResource(R.string.appstrings_close))
-                            }
-                        }
 
-                        Text(
-                            text = stringResource(R.string.fh_map_distance_azimuth, distText, azAB, azBA),
-                            style = sizing.textStyle(MaterialTheme.typography.bodySmall),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = {
+                                        mapViewRef?.controller?.animateTo(
+                                            GeoPoint(link.latA, link.lonA),
+                                            13.5,
+                                            500L
+                                        )
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                                ) {
+                                    Text(stringResource(R.string.fh_map_center_a, link.idAnfrA), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                OutlinedButton(
+                                    onClick = {
+                                        mapViewRef?.controller?.animateTo(
+                                            GeoPoint(link.latB, link.lonB),
+                                            13.5,
+                                            500L
+                                        )
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                                ) {
+                                    Text(stringResource(R.string.fh_map_center_b, link.idAnfrB), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            OutlinedButton(
-                                onClick = {
-                                    mapViewRef?.controller?.animateTo(
-                                        GeoPoint(link.latA, link.lonA),
-                                        13.5,
-                                        500L
-                                    )
-                                },
-                                modifier = Modifier.weight(1f),
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Text(stringResource(R.string.fh_map_center_a, link.idAnfrA), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                            OutlinedButton(
-                                onClick = {
-                                    mapViewRef?.controller?.animateTo(
-                                        GeoPoint(link.latB, link.lonB),
-                                        13.5,
-                                        500L
-                                    )
-                                },
-                                modifier = Modifier.weight(1f),
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
-                            ) {
-                                Text(stringResource(R.string.fh_map_center_b, link.idAnfrB), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Button(
-                                onClick = {
-                                    prefs.edit()
-                                        .putFloat("clicked_lat", link.latA.toFloat())
-                                        .putFloat("clicked_lon", link.lonA.toFloat())
-                                        .apply()
-                                    navController.navigate("site_detail/${Uri.encode(link.idAnfrA)}") {
-                                        launchSingleTop = true
-                                    }
-                                },
-                                modifier = Modifier.weight(1f),
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
-                            ) {
-                                Text(stringResource(R.string.fh_map_sheet_a), maxLines = 1)
-                            }
-                            Button(
-                                onClick = {
-                                    prefs.edit()
-                                        .putFloat("clicked_lat", link.latB.toFloat())
-                                        .putFloat("clicked_lon", link.lonB.toFloat())
-                                        .apply()
-                                    navController.navigate("site_detail/${Uri.encode(link.idAnfrB)}") {
-                                        launchSingleTop = true
-                                    }
-                                },
-                                modifier = Modifier.weight(1f),
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
-                            ) {
-                                Text(stringResource(R.string.fh_map_sheet_b), maxLines = 1)
+                                Button(
+                                    onClick = {
+                                        prefs.edit()
+                                            .putFloat("clicked_lat", link.latA.toFloat())
+                                            .putFloat("clicked_lon", link.lonA.toFloat())
+                                            .apply()
+                                        navController.navigate("site_detail/${Uri.encode(link.idAnfrA)}") {
+                                            launchSingleTop = true
+                                        }
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                                ) {
+                                    Text(stringResource(R.string.fh_map_sheet_a), maxLines = 1)
+                                }
+                                Button(
+                                    onClick = {
+                                        prefs.edit()
+                                            .putFloat("clicked_lat", link.latB.toFloat())
+                                            .putFloat("clicked_lon", link.lonB.toFloat())
+                                            .apply()
+                                        navController.navigate("site_detail/${Uri.encode(link.idAnfrB)}") {
+                                            launchSingleTop = true
+                                        }
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                                ) {
+                                    Text(stringResource(R.string.fh_map_sheet_b), maxLines = 1)
+                                }
                             }
                         }
                     }
@@ -1198,7 +1295,7 @@ fun FhMapScreen(
             }
         }
 
-        ModalBottomSheet(
+        fr.geotower.ui.components.GeoTowerModalBottomSheet(
             onDismissRequest = { showOperatorSheet = false },
             sheetState = sheetState
         ) {
@@ -1352,7 +1449,7 @@ fun FhMapScreen(
     }
 
     if (showExportDialog) {
-        AlertDialog(
+        fr.geotower.ui.components.GeoTowerAlertDialog(
             onDismissRequest = { showExportDialog = false },
             title = { Text(stringResource(R.string.fh_map_export)) },
             text = {

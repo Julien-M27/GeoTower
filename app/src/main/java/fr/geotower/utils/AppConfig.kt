@@ -21,6 +21,12 @@ import fr.geotower.data.outages.OutageLocalConfig
 import fr.geotower.data.outages.OutageSourceMode
 import fr.geotower.data.workers.OutageBackgroundScheduler
 
+enum class GlassEffectMode {
+    OFF,
+    FROSTED,
+    LIQUID_GLASS
+}
+
 object AppConfig {
     const val PREF_COLOR_PALETTE = "color_palette"
     const val DEFAULT_COLOR_PALETTE = "dynamic"
@@ -124,6 +130,22 @@ object AppConfig {
     const val PREF_BOTTOM_NAV_LIQUID_GLASS = "bottom_nav_liquid_glass"
     const val DEFAULT_BOTTOM_NAV_LIQUID_GLASS = false
     val bottomNavLiquidGlass = mutableStateOf(DEFAULT_BOTTOM_NAV_LIQUID_GLASS)
+
+    /**
+     * Niveau unifié d'effet de verre / flou :
+     * - [GlassEffectMode.OFF] : surfaces opaques, aucun flou ni estompage.
+     * - [GlassEffectMode.FROSTED] : flou GPU sobre (sans réfraction AGSL) + estompage des bords de listes.
+     * - [GlassEffectMode.LIQUID_GLASS] : flou GPU + réfraction optique AGSL, dispersion chromatique et reflets spéculaires.
+     *
+     * S'appuie sur les deux clés historiques `is_blur_enabled` et `bottom_nav_liquid_glass`
+     * pour rester 100 % compatible avec les préférences et profils existants.
+     */
+    val glassEffectMode: GlassEffectMode
+        get() = when {
+            bottomNavLiquidGlass.value -> GlassEffectMode.LIQUID_GLASS
+            isBlurEnabled.value -> GlassEffectMode.FROSTED
+            else -> GlassEffectMode.OFF
+        }
 
     // Côté de la barre verticale sur grand écran (foldable déplié, tablette, bureau)
     const val PREF_NAV_RAIL_SIDE = "nav_rail_side"
@@ -232,7 +254,6 @@ object AppConfig {
         "map",
         "trips",
         "fh_map",
-        "speedtests",
         "compass",
         "stats",
         "settings",
@@ -242,6 +263,8 @@ object AppConfig {
 
     // --- Apparence ---
     const val PREF_LOGO_MATERIAL_WAVES = "logo_material_waves"
+    const val PREF_SHOW_SPLASH_SCREEN = "show_splash_screen"
+    private const val PREF_LAST_SYNCED_SYSTEM_NIGHT_MODE = "last_synced_system_night_mode"
     fun defaultThemeMode(sdkInt: Int = Build.VERSION.SDK_INT): Int =
         if (sdkInt == 0 || sdkInt >= Build.VERSION_CODES.Q) 0 else 1
     var themeMode = mutableIntStateOf(0)
@@ -250,6 +273,7 @@ object AppConfig {
     var colorPalette = mutableStateOf(DEFAULT_COLOR_PALETTE)
     var appLogoDrawingChoice = mutableStateOf(AppLogoDrawingResources.AUTO)
     var isLogoMaterialWavesEnabled = mutableStateOf(true)
+    var showSplashScreen = mutableStateOf(true)
 
     // Style d'affichage des fiches : plein écran, ou fractionné (le contexte reste à gauche, le
     // détail s'ouvre à droite). Tant que l'utilisateur n'a rien choisi dans les réglages, on reste
@@ -1039,6 +1063,17 @@ object AppConfig {
         prefs.edit().putBoolean(PREF_BOTTOM_NAV_LIQUID_GLASS, enabled).apply()
     }
 
+    fun setGlassEffectMode(prefs: SharedPreferences, mode: GlassEffectMode) {
+        val blurOn = mode != GlassEffectMode.OFF
+        val liquidOn = mode == GlassEffectMode.LIQUID_GLASS
+        isBlurEnabled.value = blurOn
+        bottomNavLiquidGlass.value = liquidOn
+        prefs.edit()
+            .putBoolean("is_blur_enabled", blurOn)
+            .putBoolean(PREF_BOTTOM_NAV_LIQUID_GLASS, liquidOn)
+            .apply()
+    }
+
     fun setNavRailSide(prefs: SharedPreferences, side: Int) {
         val normalized = if (side == NAV_RAIL_SIDE_RIGHT) NAV_RAIL_SIDE_RIGHT else NAV_RAIL_SIDE_LEFT
         navRailSide.intValue = normalized
@@ -1049,30 +1084,6 @@ object AppConfig {
         val currentTabs = bottomNavTabs.value
         val allowedElements = allAvailableMoreElements.filter { it == "logo" || it !in currentTabs }
         val filtered = order.filter { it in allowedElements }.distinct().toMutableList()
-
-        // Si l'ancien ordre par défaut avait placé "about" avant "logo", on rétablit la disposition de l'accueil
-        val logoPos = filtered.indexOf("logo")
-        val aboutPos = filtered.indexOf("about")
-        if (logoPos >= 0 && aboutPos >= 0 && aboutPos < logoPos) {
-            filtered.removeAt(logoPos)
-            filtered.add(aboutPos, "logo")
-        }
-
-        // Si des éléments de la barre (nearby, map, trips, stats) avaient été ajoutés à la fin après settings/logo/about,
-        // on les repositionne à leur place logique selon allAvailableMoreElements (ordre de la page d'accueil)
-        val bottomNavCandidates = setOf("nearby", "map", "trips", "stats")
-        val aboutIndex = filtered.indexOf("about")
-        val logoIndex = filtered.indexOf("logo")
-        val settingsIndex = filtered.indexOf("settings")
-        val cutOff = listOf(settingsIndex, logoIndex, aboutIndex).filter { it >= 0 }.minOrNull() ?: -1
-        if (cutOff >= 0) {
-            val misplaced = filtered.filterIndexed { index, item ->
-                index > cutOff && item in bottomNavCandidates
-            }
-            if (misplaced.isNotEmpty()) {
-                filtered.removeAll(misplaced.toSet())
-            }
-        }
 
         allowedElements.forEach { item ->
             if (!filtered.contains(item)) {
@@ -1235,6 +1246,32 @@ object AppConfig {
         prefs.edit().putBoolean(PREF_LOGO_MATERIAL_WAVES, enabled).apply()
     }
 
+    fun setShowSplashScreen(prefs: SharedPreferences, enabled: Boolean) {
+        showSplashScreen.value = enabled
+        prefs.edit().putBoolean(PREF_SHOW_SPLASH_SCREEN, enabled).apply()
+    }
+
+    /**
+     * Synchronise le choix Clair / Sombre / Auto avec le système (Android 12+) afin que le
+     * splash screen système du prochain lancement utilise la bonne variante values / values-night.
+     */
+    fun syncSystemNightMode(context: Context, prefs: SharedPreferences, mode: Int = themeMode.intValue) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        val targetNightMode = when (mode) {
+            1 -> android.app.UiModeManager.MODE_NIGHT_NO
+            2 -> android.app.UiModeManager.MODE_NIGHT_YES
+            else -> android.app.UiModeManager.MODE_NIGHT_AUTO
+        }
+        val lastSynced = prefs.getInt(PREF_LAST_SYNCED_SYSTEM_NIGHT_MODE, Int.MIN_VALUE)
+        if (lastSynced == targetNightMode) return
+        val uiModeManager = context.getSystemService(Context.UI_MODE_SERVICE) as? android.app.UiModeManager
+            ?: return
+        runCatching {
+            uiModeManager.setApplicationNightMode(targetNightMode)
+            prefs.edit().putInt(PREF_LAST_SYNCED_SYSTEM_NIGHT_MODE, targetNightMode).apply()
+        }
+    }
+
     // --- FONCTION POUR CHARGER LA MÉMOIRE AU DÉMARRAGE ---
     fun loadSavedFilters(prefs: android.content.SharedPreferences) {
 
@@ -1248,6 +1285,7 @@ object AppConfig {
             prefs.getString(AppLogoDrawingResources.PREF_KEY, AppLogoDrawingResources.AUTO)
         )
         isLogoMaterialWavesEnabled.value = prefs.getBoolean(PREF_LOGO_MATERIAL_WAVES, true)
+        showSplashScreen.value = prefs.getBoolean(PREF_SHOW_SPLASH_SCREEN, true)
         //Statut
         shareSiteStatus.value = prefs.getBoolean("share_site_status", true)
         shareSiteSpeedtest.value = prefs.getBoolean("share_site_speedtest", true) // 🚨 NEW

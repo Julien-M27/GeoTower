@@ -115,7 +115,7 @@ internal fun CarControlSheet(
         mutableIntStateOf(prefs.getInt(CAR_PREF_MAP_THEME_MODE, CAR_THEME_AUTO))
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    fr.geotower.ui.components.GeoTowerModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

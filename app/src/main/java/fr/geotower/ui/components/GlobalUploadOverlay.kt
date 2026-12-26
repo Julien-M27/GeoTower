@@ -302,7 +302,14 @@ fun GlobalUploadOverlay(
                 displayedPopupWork.state != WorkInfo.State.RUNNING &&
                 workInfos.any { it.state == WorkInfo.State.RUNNING && it.id != displayedPopupWork.id }
 
-            Surface(shape = blockShape, color = sheetBgColor, shadowElevation = 8.dp, modifier = Modifier.fillMaxWidth().padding(sizing.spacing(16.dp))) {
+            LiquidGlassSurface(
+                shape = blockShape,
+                fallbackColor = sheetBgColor,
+                fallbackShadowElevation = 8.dp,
+                glassContentColor = MaterialTheme.colorScheme.onSurface,
+                glassShadowElevation = 10.dp,
+                modifier = Modifier.fillMaxWidth().padding(sizing.spacing(16.dp))
+            ) {
                 Column(modifier = Modifier.padding(sizing.spacing(24.dp)).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(sizing.spacing(20.dp))) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(sizing.spacing(4.dp))) {
                         Text(stringResource(R.string.appstrings_uploading_title), style = sizing.textStyle(MaterialTheme.typography.titleLarge), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
@@ -417,7 +424,14 @@ fun GlobalUploadOverlay(
             onDismissRequest = { /* L'utilisateur doit cliquer sur le bouton */ },
             properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false)
         ) {
-            Surface(shape = blockShape, color = sheetBgColor, shadowElevation = 8.dp, modifier = Modifier.fillMaxWidth().padding(sizing.spacing(16.dp))) {
+            LiquidGlassSurface(
+                shape = blockShape,
+                fallbackColor = sheetBgColor,
+                fallbackShadowElevation = 8.dp,
+                glassContentColor = MaterialTheme.colorScheme.onSurface,
+                glassShadowElevation = 10.dp,
+                modifier = Modifier.fillMaxWidth().padding(sizing.spacing(16.dp))
+            ) {
                 Column(modifier = Modifier.padding(sizing.spacing(24.dp)).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(sizing.spacing(16.dp))) {
                     val thumbnailPath = successThumbnailPath
                     if (thumbnailPath != null) {

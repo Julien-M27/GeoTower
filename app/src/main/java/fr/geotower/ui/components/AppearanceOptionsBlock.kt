@@ -31,6 +31,7 @@ import android.os.Build
 import fr.geotower.ui.theme.LocalGeoTowerUiStyle
 import fr.geotower.ui.theme.GEO_TOWER_UI_SCALE_PERCENT_MAX
 import fr.geotower.ui.theme.GEO_TOWER_UI_SCALE_PERCENT_MIN
+import fr.geotower.utils.GlassEffectMode
 import kotlin.math.roundToInt
 
 // Import des cartes depuis SettingsScreen
@@ -43,7 +44,14 @@ fun AppearanceOptionsBlock(
     themeMode: Int, onThemeChange: (Int) -> Unit,
     isOled: Boolean, onOledChange: (Boolean) -> Unit,
     useOneUi: Boolean, onOneUiChange: (Boolean) -> Unit,
+    liquidGlassEnabled: Boolean? = null, onLiquidGlassChange: ((Boolean) -> Unit)? = null,
     isBlur: Boolean, onBlurChange: (Boolean) -> Unit,
+    glassEffectMode: GlassEffectMode = when {
+        liquidGlassEnabled == true -> GlassEffectMode.LIQUID_GLASS
+        isBlur -> GlassEffectMode.FROSTED
+        else -> GlassEffectMode.OFF
+    },
+    onGlassEffectModeChange: ((GlassEffectMode) -> Unit)? = null,
     uiScalePercent: Int, onUiScalePercentChange: (Int) -> Unit,
     appIconRes: Int? = null, onAppIconClick: (() -> Unit)? = null,
     appLogoDrawingChoice: String? = null,
@@ -91,8 +99,73 @@ fun AppearanceOptionsBlock(
     PreferenceSwitchCard(stringResource(R.string.appearance_one_ui_title), stringResource(R.string.appearance_one_ui_desc), useOneUi, onOneUiChange, shape, border, bubbleColor, useOneUi)
     Spacer(modifier = Modifier.height(sizing.spacing(12.dp)))
 
-    // 4. Flou de navigation
-    PreferenceSwitchCard(stringResource(R.string.appearance_scroll_blur_title), stringResource(R.string.appearance_scroll_blur_desc), isBlur, onBlurChange, shape, border, bubbleColor, useOneUi)
+    // 4. Sélecteur unifié : Effet de verre et de flou (Désactivé / Dépoli / Liquid Glass)
+    val selectGlassMode: (GlassEffectMode) -> Unit = { mode ->
+        if (onGlassEffectModeChange != null) {
+            onGlassEffectModeChange(mode)
+        } else {
+            onBlurChange(mode != GlassEffectMode.OFF)
+            onLiquidGlassChange?.invoke(mode == GlassEffectMode.LIQUID_GLASS)
+        }
+    }
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = stringResource(R.string.appearance_glass_effect_title),
+            style = sizing.textStyle(MaterialTheme.typography.titleMedium),
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(start = sizing.spacing(4.dp), bottom = sizing.spacing(8.dp))
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(sizing.spacing(12.dp))
+        ) {
+            SettingsOptionCard(
+                label = stringResource(R.string.appearance_glass_effect_off),
+                icon = Icons.Default.LayersClear,
+                isSelected = glassEffectMode == GlassEffectMode.OFF,
+                onClick = { safeClick("appearance_glass_off") { selectGlassMode(GlassEffectMode.OFF) } },
+                modifier = Modifier.weight(1f),
+                shape = shape,
+                border = border,
+                bubbleColor = bubbleColor,
+                useOneUi = useOneUi
+            )
+            SettingsOptionCard(
+                label = stringResource(R.string.appearance_glass_effect_frosted),
+                icon = Icons.Default.BlurOn,
+                isSelected = glassEffectMode == GlassEffectMode.FROSTED,
+                onClick = { safeClick("appearance_glass_frosted") { selectGlassMode(GlassEffectMode.FROSTED) } },
+                modifier = Modifier.weight(1f),
+                shape = shape,
+                border = border,
+                bubbleColor = bubbleColor,
+                useOneUi = useOneUi
+            )
+            SettingsOptionCard(
+                label = stringResource(R.string.appearance_glass_effect_liquid),
+                icon = Icons.Default.AutoAwesome,
+                isSelected = glassEffectMode == GlassEffectMode.LIQUID_GLASS,
+                onClick = { safeClick("appearance_glass_liquid") { selectGlassMode(GlassEffectMode.LIQUID_GLASS) } },
+                modifier = Modifier.weight(1f),
+                shape = shape,
+                border = border,
+                bubbleColor = bubbleColor,
+                useOneUi = useOneUi
+            )
+        }
+        Spacer(modifier = Modifier.height(sizing.spacing(6.dp)))
+        Text(
+            text = when (glassEffectMode) {
+                GlassEffectMode.OFF -> stringResource(R.string.appearance_glass_effect_off_desc)
+                GlassEffectMode.FROSTED -> stringResource(R.string.appearance_glass_effect_frosted_desc)
+                GlassEffectMode.LIQUID_GLASS -> stringResource(R.string.appearance_glass_effect_liquid_desc)
+            },
+            style = sizing.textStyle(MaterialTheme.typography.bodySmall),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = sizing.spacing(4.dp))
+        )
+    }
     Spacer(modifier = Modifier.height(sizing.spacing(12.dp)))
 
     // 5. Icône de l'application

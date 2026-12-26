@@ -21,6 +21,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -31,7 +35,10 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.zIndex
@@ -68,6 +75,48 @@ val LocalSheetDragLock = compositionLocalOf<SheetDragLockState?> { null }
 @Composable
 fun rememberSheetDragLock(): SheetDragLockState = remember { SheetDragLockState() }
 
+internal fun isPointInsideShape(
+    point: Offset,
+    size: Size,
+    shape: Shape,
+    density: Density,
+    layoutDirection: LayoutDirection
+): Boolean {
+    if (size.width <= 0f || size.height <= 0f) return false
+    if (point.x < 0f || point.y < 0f || point.x > size.width || point.y > size.height) return false
+    return when (val outline = shape.createOutline(size, layoutDirection, density)) {
+        is Outline.Rectangle -> outline.rect.contains(point)
+        is Outline.Rounded -> {
+            val rrect = outline.roundRect
+            if (!Rect(rrect.left, rrect.top, rrect.right, rrect.bottom).contains(point)) return false
+            fun inCorner(cx: Float, cy: Float, rx: Float, ry: Float): Boolean {
+                if (rx <= 0f || ry <= 0f) return true
+                val dx = (point.x - cx) / rx
+                val dy = (point.y - cy) / ry
+                return dx * dx + dy * dy <= 1f
+            }
+            val tl = rrect.topLeftCornerRadius
+            if (point.x < rrect.left + tl.x && point.y < rrect.top + tl.y) {
+                return inCorner(rrect.left + tl.x, rrect.top + tl.y, tl.x, tl.y)
+            }
+            val tr = rrect.topRightCornerRadius
+            if (point.x > rrect.right - tr.x && point.y < rrect.top + tr.y) {
+                return inCorner(rrect.right - tr.x, rrect.top + tr.y, tr.x, tr.y)
+            }
+            val bl = rrect.bottomLeftCornerRadius
+            if (point.x < rrect.left + bl.x && point.y > rrect.bottom - bl.y) {
+                return inCorner(rrect.left + bl.x, rrect.bottom - bl.y, bl.x, bl.y)
+            }
+            val br = rrect.bottomRightCornerRadius
+            if (point.x > rrect.right - br.x && point.y > rrect.bottom - br.y) {
+                return inCorner(rrect.right - br.x, rrect.bottom - br.y, br.x, br.y)
+            }
+            true
+        }
+        is Outline.Generic -> outline.path.getBounds().contains(point)
+    }
+}
+
 @Stable
 class ReorderableDragState<T> internal constructor(
     items: List<T>,
@@ -81,9 +130,13 @@ class ReorderableDragState<T> internal constructor(
     private var animationScope: CoroutineScope? = null
     private var dragLock: SheetDragLockState? = null
     private var lockHeld = false
+    private var density: Density? = null
+    private var layoutDirection: LayoutDirection = LayoutDirection.Ltr
 
     /** Emplacements au repos, en coordonnées racine (jamais transformés). */
     private val slots = mutableStateMapOf<T, Rect>()
+    /** Forme de contour de chaque emplacement, pour un hit-test fidèle aux arrondis. */
+    private val slotShapes = mutableMapOf<T, Shape>()
 
     /** Décalages visuels transitoires (glissement des voisins et retombée après relâchement). */
     private val slideOffsets = mutableStateMapOf<T, Offset>()
@@ -100,6 +153,10 @@ class ReorderableDragState<T> internal constructor(
 
     private var grabSlot: Rect = Rect.Zero
     private var grabPointY: Float = 0f
+    private var containerOrigin: Offset = Offset.Zero
+    private var usingContainerGesture = false
+    internal var hasContainerGesture by mutableStateOf(false)
+        internal set
 
     /** Empêche plusieurs échanges sur des emplacements périmés dans la même image. */
     private var awaitingRelayout = false
@@ -110,17 +167,32 @@ class ReorderableDragState<T> internal constructor(
         haptic: HapticFeedback,
         animationScope: CoroutineScope,
         dragLock: SheetDragLockState?,
+        density: Density,
+        layoutDirection: LayoutDirection,
         onOrderChange: (List<T>) -> Unit
     ) {
         this.items = items
         this.stepPx = stepPx
         this.haptic = haptic
         this.animationScope = animationScope
+        this.density = density
+        this.layoutDirection = layoutDirection
         if (this.dragLock !== dragLock) {
             releaseDragLock()
             this.dragLock = dragLock
         }
         this.onOrderChange = onOrderChange
+    }
+
+    internal fun setSlotShape(item: T, shape: Shape) {
+        slotShapes[item] = shape
+    }
+
+    internal fun isPointInSlotShape(item: T, localPoint: Offset): Boolean {
+        val slot = slots[item] ?: return false
+        val shape = slotShapes[item] ?: RectangleShape
+        val d = density ?: return localPoint.x in 0f..slot.width && localPoint.y in 0f..slot.height
+        return isPointInsideShape(localPoint, slot.size, shape, d, layoutDirection)
     }
 
     internal fun releaseDragLock() {
@@ -202,14 +274,60 @@ class ReorderableDragState<T> internal constructor(
         awaitingRelayout = false
     }
 
+    internal fun onContainerPositioned(coordinates: LayoutCoordinates) {
+        containerOrigin = coordinates.positionInRoot()
+    }
+
+    internal fun startDragFromContainer(
+        position: Offset,
+        canStartItem: (T, Offset) -> Boolean
+    ): Boolean {
+        if (items.size < 2) return false
+        val rootPoint = containerOrigin + position
+        val item = items.firstOrNull { candidate ->
+            slots[candidate]?.contains(rootPoint) == true
+        } ?: return false
+        val slot = slots[item] ?: return false
+        val localPoint = rootPoint - slot.topLeft
+        if (!isPointInSlotShape(item, localPoint)) return false
+        if (!canStartItem(item, localPoint)) return false
+
+        slideJobs.remove(item)?.cancel()
+        slideOffsets.remove(item)
+        if (settlingItem == item) settlingItem = null
+        grabSlot = slot
+        grabPointY = rootPoint.y
+        usingContainerGesture = true
+        dragOffset = 0f
+        awaitingRelayout = false
+        draggedItem = item
+        if (!lockHeld) {
+            dragLock?.onDragStarted()
+            lockHeld = true
+        }
+        haptic?.performHapticFeedback(HapticFeedbackType.LongPress)
+        return true
+    }
+
+    internal fun onDragFromContainer(position: Offset) {
+        val item = draggedItem ?: return
+        if (awaitingRelayout) return
+        val slot = slots[item] ?: return
+
+        dragOffset = (containerOrigin.y + position.y) - grabPointY
+        maybeSwapDraggedItem(item, slot)
+    }
+
     internal fun startDrag(item: T, position: Offset): Boolean {
         if (items.size < 2) return false
         val slot = slots[item] ?: return false
+        if (!isPointInSlotShape(item, position)) return false
         slideJobs.remove(item)?.cancel()
         slideOffsets.remove(item)
         if (settlingItem == item) settlingItem = null
         grabSlot = slot
         grabPointY = slot.top + position.y
+        usingContainerGesture = false
         dragOffset = 0f
         awaitingRelayout = false
         draggedItem = item
@@ -227,14 +345,25 @@ class ReorderableDragState<T> internal constructor(
         val slot = slots[item] ?: return
 
         dragOffset = slot.top + position.y - grabPointY
+        maybeSwapDraggedItem(item, slot)
+    }
 
+    private fun maybeSwapDraggedItem(item: T, slot: Rect) {
         val centerY = grabSlot.top + dragOffset + slot.height / 2f
-        val targetItem = items.firstOrNull { candidate ->
-            candidate != item && slots[candidate]?.let { r -> centerY in r.top..r.bottom } == true
-        } ?: return
         val from = items.indexOf(item)
+        if (from < 0) return
+        // On exige que le centre franchisse le milieu de la cible dans le sens du déplacement :
+        // évite les va-et-vient quand les lignes ont des hauteurs différentes.
+        val targetItem = items.firstOrNull { candidate ->
+            if (candidate == item) return@firstOrNull false
+            val target = slots[candidate] ?: return@firstOrNull false
+            if (centerY !in target.top..target.bottom) return@firstOrNull false
+            val to = items.indexOf(candidate)
+            if (to < 0 || to == from) return@firstOrNull false
+            if (to > from) centerY > target.center.y else centerY < target.center.y
+        } ?: return
         val to = items.indexOf(targetItem)
-        if (from < 0 || to < 0 || from == to) return
+        if (to < 0 || from == to) return
 
         val reordered = items.toMutableList().apply { add(to, removeAt(from)) }
         items = reordered
@@ -248,6 +377,7 @@ class ReorderableDragState<T> internal constructor(
         val releaseOffset = if (item != null) dragTranslation(item) else Offset.Zero
         draggedItem = null
         dragOffset = 0f
+        usingContainerGesture = false
         awaitingRelayout = false
         releaseDragLock()
         if (item != null) {
@@ -304,19 +434,55 @@ fun <T> rememberReorderableDragState(
     itemSpacing: Dp = 0.dp,
     onOrderChange: (List<T>) -> Unit
 ): ReorderableDragState<T> {
-    val stepPx = with(LocalDensity.current) { (itemHeight + itemSpacing).toPx() }
+    val density = LocalDensity.current
+    val layoutDirection = LocalLayoutDirection.current
+    val stepPx = with(density) { (itemHeight + itemSpacing).toPx() }
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val dragLock = LocalSheetDragLock.current
     val state = remember {
         ReorderableDragState(items, stepPx, onOrderChange)
     }.also {
-        it.update(items, stepPx, haptic, scope, dragLock, onOrderChange)
+        it.update(items, stepPx, haptic, scope, dragLock, density, layoutDirection, onOrderChange)
     }
     DisposableEffect(state) {
         onDispose { state.releaseDragLock() }
     }
     return state
+}
+
+/**
+ * Pose le détecteur de glisser-déposer sur le conteneur parent (ex. `Column`) plutôt que sur
+ * chaque enfant `key(item)` : lorsqu'un enfant est déplacé dans la `Column`, son `LayoutNode`
+ * peut être détaché/réattaché, ce qui interrompait le geste après le tout premier échange.
+ * Le conteneur parent ne bouge jamais, le geste reste donc actif jusqu'au relâchement.
+ */
+@Composable
+fun <T> Modifier.reorderableContainer(
+    state: ReorderableDragState<T>,
+    canStartItem: (T, Offset) -> Boolean = { _, _ -> true }
+): Modifier {
+    val currentCanStart = androidx.compose.runtime.rememberUpdatedState(canStartItem)
+    DisposableEffect(state) {
+        state.hasContainerGesture = true
+        onDispose { state.hasContainerGesture = false }
+    }
+    val gesture: suspend PointerInputScope.() -> Unit = remember(state) {
+        {
+            detectLongPressDrag(
+                onStart = { position ->
+                    state.startDragFromContainer(position) { item, localPoint ->
+                        currentCanStart.value(item, localPoint)
+                    }
+                },
+                onDrag = { position -> state.onDragFromContainer(position) },
+                onFinish = { state.endDrag() }
+            )
+        }
+    }
+    return this
+        .onGloballyPositioned { state.onContainerPositioned(it) }
+        .pointerInput(key1 = state, block = gesture)
 }
 
 @Composable
@@ -351,10 +517,12 @@ fun <T> ReorderableItemSlot(
     state: ReorderableDragState<T>,
     item: T,
     modifier: Modifier = Modifier,
+    shape: Shape = RectangleShape,
     attachGestureToSlot: Boolean = true,
     canStartDrag: (Offset) -> Boolean = { true },
     content: @Composable (isDragged: Boolean) -> Unit
 ) {
+    state.setSlotShape(item, shape)
     val lifted = state.isDragged(item)
     val scale by animateFloatAsState(
         targetValue = if (lifted) DRAG_SCALE else 1f,
@@ -368,7 +536,11 @@ fun <T> ReorderableItemSlot(
         targetValue = if (lifted) DRAG_ALPHA else 1f,
         label = "reorderAlpha_$item"
     )
-    val gestureModifier = if (attachGestureToSlot) rememberReorderableDragGesture(state, item, canStartDrag) else Modifier
+    val gestureModifier = if (attachGestureToSlot && !state.hasContainerGesture) {
+        rememberReorderableDragGesture(state, item, canStartDrag)
+    } else {
+        Modifier
+    }
 
     Box(
         modifier = modifier

@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Timeline
 import fr.geotower.ui.screens.fh.FH_MAP_ROUTE
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -45,6 +46,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -75,6 +78,7 @@ import fr.geotower.ui.screens.home.MenuButton
 import fr.geotower.ui.screens.home.homeHelpAlignment
 import fr.geotower.ui.screens.home.homeHelpCornerPadding
 import fr.geotower.ui.screens.home.homeHelpStackOffset
+import fr.geotower.ui.screens.home.homeMenuButtonShape
 import fr.geotower.ui.screens.home.rememberHomeHelpDragState
 import fr.geotower.ui.screens.home.rememberHomeMenuReorderState
 import fr.geotower.ui.theme.LocalGeoTowerUiStyle
@@ -92,6 +96,8 @@ import kotlinx.coroutines.withContext
 
 private data class MoreMenuEntry(
     val id: String,
+    val shape: Shape = RectangleShape,
+    val slotModifier: Modifier = Modifier,
     val content: @Composable () -> Unit
 )
 
@@ -162,7 +168,6 @@ fun MoreScreen(navController: NavController) {
     val showMap by AppConfig.moreShowMap
     val showTrips by AppConfig.moreShowTrips
     val showFhMap by AppConfig.moreShowFhMap
-    val showSpeedtests by AppConfig.moreShowSpeedtests
     val showStats by AppConfig.moreShowStats
     val showSpeedtestFab = prefs.getBoolean("show_home_speedtests", true)
     val showUploadQueueFab = prefs.getBoolean("show_home_upload_queue", true)
@@ -264,30 +269,32 @@ fun MoreScreen(navController: NavController) {
     val appVersion = "$versionText ${BuildConfig.VERSION_NAME}"
 
     val entries = mutableListOf<MoreMenuEntry>()
+    val menuButtonShape = homeMenuButtonShape(sizing, uiStyle.useOneUi)
+    val logoShape = RoundedCornerShape(24.dp)
+    val aboutLinkShape = ButtonDefaults.textShape
 
     moreOrder.forEach { pageId ->
         when (pageId) {
             "logo" -> {
                 if (showLogo) {
-                    entries.add(MoreMenuEntry(pageId) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = sizing.spacing(8.dp))
+                    entries.add(
+                        MoreMenuEntry(
+                            id = pageId,
+                            shape = logoShape,
+                            slotModifier = Modifier.padding(vertical = sizing.spacing(8.dp))
                         ) {
                             AppLogoImage(
                                 resId = displayLogoResId,
                                 modifier = Modifier
                                     .size(sizing.component(150.dp))
-                                    .clip(RoundedCornerShape(24.dp))
+                                    .clip(logoShape)
                             )
                         }
-                    })
+                    )
                 }
             }
             "settings" -> {
-                entries.add(MoreMenuEntry(pageId) {
+                entries.add(MoreMenuEntry(pageId, shape = menuButtonShape) {
                     MenuButton(
                         text = stringResource(R.string.nav_settings),
                         icon = Icons.Default.Settings,
@@ -301,7 +308,7 @@ fun MoreScreen(navController: NavController) {
             }
             "about" -> {
                 if (showAbout) {
-                    entries.add(MoreMenuEntry(pageId) {
+                    entries.add(MoreMenuEntry(pageId, shape = aboutLinkShape) {
                         HomeAboutLink(fillWidth = false) {
                             navController.navigate("about")
                         }
@@ -310,7 +317,7 @@ fun MoreScreen(navController: NavController) {
             }
             "fh_map" -> {
                 if (showFhMap) {
-                    entries.add(MoreMenuEntry(pageId) {
+                    entries.add(MoreMenuEntry(pageId, shape = menuButtonShape) {
                         MenuButton(
                             text = stringResource(R.string.fh_map_title),
                             icon = Icons.Default.Timeline,
@@ -325,7 +332,7 @@ fun MoreScreen(navController: NavController) {
             }
             "compass" -> {
                 if (showCompass && AppConfig.hasCompass.value) {
-                    entries.add(MoreMenuEntry(pageId) {
+                    entries.add(MoreMenuEntry(pageId, shape = menuButtonShape) {
                         MenuButton(
                             text = stringResource(R.string.nav_compass),
                             icon = Icons.Default.Explore,
@@ -340,7 +347,7 @@ fun MoreScreen(navController: NavController) {
             }
             "nearby" -> {
                 if (showNearby) {
-                    entries.add(MoreMenuEntry(pageId) {
+                    entries.add(MoreMenuEntry(pageId, shape = menuButtonShape) {
                         MenuButton(
                             text = stringResource(R.string.bottom_nav_nearby),
                             icon = Icons.Default.MyLocation,
@@ -355,7 +362,7 @@ fun MoreScreen(navController: NavController) {
             }
             "map" -> {
                 if (showMap) {
-                    entries.add(MoreMenuEntry(pageId) {
+                    entries.add(MoreMenuEntry(pageId, shape = menuButtonShape) {
                         MenuButton(
                             text = stringResource(R.string.bottom_nav_map),
                             icon = Icons.Default.Map,
@@ -370,7 +377,7 @@ fun MoreScreen(navController: NavController) {
             }
             "trips" -> {
                 if (showTrips) {
-                    entries.add(MoreMenuEntry(pageId) {
+                    entries.add(MoreMenuEntry(pageId, shape = menuButtonShape) {
                         MenuButton(
                             text = stringResource(R.string.bottom_nav_trips),
                             icon = Icons.Default.Route,
@@ -385,7 +392,7 @@ fun MoreScreen(navController: NavController) {
             }
             "stats" -> {
                 if (showStats) {
-                    entries.add(MoreMenuEntry(pageId) {
+                    entries.add(MoreMenuEntry(pageId, shape = menuButtonShape) {
                         MenuButton(
                             text = stringResource(R.string.bottom_nav_stats),
                             icon = Icons.Default.BarChart,
@@ -482,7 +489,9 @@ fun MoreScreen(navController: NavController) {
                                 HomeMenuSlot(
                                     state = reorderState,
                                     id = entry.id,
-                                    enabled = reorderEnabled && entries.size > 1
+                                    enabled = reorderEnabled && entries.size > 1,
+                                    modifier = entry.slotModifier,
+                                    shape = entry.shape
                                 ) {
                                     entry.content()
                                 }

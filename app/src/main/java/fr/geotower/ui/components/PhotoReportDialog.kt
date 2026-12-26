@@ -78,7 +78,7 @@ fun PhotoReportDialog(
     }
 
     if (alreadyReported) {
-        AlertDialog(
+        fr.geotower.ui.components.GeoTowerAlertDialog(
             onDismissRequest = onDismiss,
             title = {
                 Text(

@@ -3,6 +3,7 @@ package fr.geotower.ui.screens.home
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -23,9 +24,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedback
@@ -35,14 +39,19 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import fr.geotower.R
+import fr.geotower.ui.components.LiquidGlassSurface
+import fr.geotower.ui.components.isLiquidGlassEnabled
+import fr.geotower.ui.components.isPointInsideShape
 import fr.geotower.ui.theme.GeoTowerUiSizing
 import fr.geotower.ui.theme.LocalGeoTowerUiStyle
 
@@ -129,6 +138,8 @@ class HomeHelpDragState internal constructor() {
 
     /** Décalage à appliquer au rendu du bouton pour qu'il suive le doigt. */
     fun dragTranslation(): Offset = if (isDragging) dragOffset else Offset.Zero
+
+    fun slotSize(): Size = slot.size
 
     internal fun startDrag(position: Offset): Boolean {
         if (contentBounds.isEmpty) return false
@@ -238,28 +249,52 @@ fun HomeHelpFab(
     label: String = stringResource(R.string.appstrings_home_help_settings)
 ) {
 
-    if (state == null || !draggable) {
-        FloatingActionButton(
-            onClick = onClick,
-            containerColor = containerColor,
-            contentColor = contentColor,
-            modifier = modifier
-        ) {
-            Icon(icon, contentDescription = label)
+    val useGlass = isLiquidGlassEnabled(LocalGeoTowerUiStyle.current.useOneUi)
+    val glassContentColor = MaterialTheme.colorScheme.onSurface
+    val fabShape = if (useGlass) CircleShape else FloatingActionButtonDefaults.shape
+
+    val fabContent: @Composable (Modifier) -> Unit = { innerModifier ->
+        if (useGlass) {
+            LiquidGlassSurface(
+                modifier = innerModifier
+                    .size(HOME_HELP_FAB_SIZE)
+                    .clip(CircleShape)
+                    .clickable(role = Role.Button, onClick = onClick),
+                shape = CircleShape,
+                glassContentColor = glassContentColor,
+                glassShadowElevation = 8.dp
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = label,
+                    modifier = Modifier.align(Alignment.Center)
+                )
+            }
+        } else {
+            FloatingActionButton(
+                onClick = onClick,
+                containerColor = containerColor,
+                contentColor = contentColor,
+                shape = fabShape,
+                modifier = innerModifier
+            ) {
+                Icon(icon, contentDescription = label)
+            }
         }
+    }
+
+    if (state == null || !draggable) {
+        fabContent(modifier)
         return
     }
 
     Box(
         modifier = modifier
             .onGloballyPositioned { state.onSlotPositioned(it) }
-            .then(state.dragModifier())
+            .then(state.dragModifier(fabShape))
     ) {
-        FloatingActionButton(
-            onClick = onClick,
-            containerColor = containerColor,
-            contentColor = contentColor,
-            modifier = Modifier.graphicsLayer {
+        fabContent(
+            Modifier.graphicsLayer {
                 val translation = state.dragTranslation()
                 translationX = translation.x
                 translationY = translation.y
@@ -268,15 +303,18 @@ fun HomeHelpFab(
                 scaleY = if (lifted) DRAG_SCALE else 1f
                 alpha = if (lifted) DRAG_ALPHA else 1f
             }
-        ) {
-            Icon(icon, contentDescription = label)
-        }
+        )
     }
 }
 
 @Composable
-private fun HomeHelpDragState.dragModifier(): Modifier {
+private fun HomeHelpDragState.dragModifier(shape: Shape): Modifier {
     val state = this
+    val density = LocalDensity.current
+    val layoutDirection = LocalLayoutDirection.current
+    val currentShape = androidx.compose.runtime.rememberUpdatedState(shape)
+    val currentDensity = androidx.compose.runtime.rememberUpdatedState(density)
+    val currentLayoutDirection = androidx.compose.runtime.rememberUpdatedState(layoutDirection)
     // Mémorisé pour les mêmes raisons que le menu : une lambda recréée peut faire repartir
     // `pointerInput` en plein geste. Rien de périmé n'est capturé, tout est relu dans l'état.
     val gesture: suspend PointerInputScope.() -> Unit = remember(state) {
@@ -284,7 +322,16 @@ private fun HomeHelpDragState.dragModifier(): Modifier {
             detectLongPressDrag(
                 onStart = { position -> state.startDrag(position) },
                 onDrag = { position -> state.onDrag(position) },
-                onFinish = { state.endDrag() }
+                onFinish = { state.endDrag() },
+                canStart = { position ->
+                    isPointInsideShape(
+                        point = position,
+                        size = state.slotSize(),
+                        shape = currentShape.value,
+                        density = currentDensity.value,
+                        layoutDirection = currentLayoutDirection.value
+                    )
+                }
             )
         }
     }
@@ -307,13 +354,16 @@ fun BoxScope.HomeHelpCornerTargets(
     corners: List<String> = homeHelpCorners,
     bottomInset: Dp = 0.dp
 ) {
-    val sizing = LocalGeoTowerUiStyle.current.sizing
+    val uiStyle = LocalGeoTowerUiStyle.current
+    val sizing = uiStyle.sizing
+    val useGlass = isLiquidGlassEnabled(uiStyle.useOneUi)
     val visibility by animateFloatAsState(if (state.isDragging) 1f else 0f, label = "helpTargets")
     if (visibility <= 0.01f) return
 
-    val restingColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val restingColor = if (useGlass && uiStyle.isDark) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
     val activeColor = MaterialTheme.colorScheme.primary
     val activeContainer = MaterialTheme.colorScheme.primaryContainer
+    val targetShape = if (useGlass) CircleShape else FloatingActionButtonDefaults.shape
 
     corners.forEach { corner ->
         val occupiedCount = occupiedCornerCounts[corner] ?: if (occupiedCorner == corner) 1 else 0
@@ -322,37 +372,66 @@ fun BoxScope.HomeHelpCornerTargets(
         for (slotIndex in 0 until slotCount) {
             val hovered = state.hoveredCorner == corner && state.hoveredSlotIndex == slotIndex
             val stackOffset = homeHelpStackOffset(slotIndex)
-            val targetShape = FloatingActionButtonDefaults.shape
-
-            Box(
-                modifier = Modifier
-                    .align(homeHelpAlignment(corner))
-                    .padding(homeHelpCornerPadding(corner, sizing, bottomInset))
-                    .padding(
-                        bottom = if (corner.startsWith("bottom")) stackOffset else 0.dp,
-                        top = if (corner.startsWith("top")) stackOffset else 0.dp
-                    )
-                    .graphicsLayer {
-                        alpha = visibility
-                    }
-                    .size(HOME_HELP_FAB_SIZE)
-                    .background(
-                        color = if (hovered) activeContainer else restingColor.copy(alpha = 0.10f),
-                        shape = targetShape
-                    )
-                    .border(
-                        width = if (hovered) 2.dp else 1.dp,
-                        color = if (hovered) activeColor else restingColor.copy(alpha = 0.35f),
-                        shape = targetShape
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = if (hovered) activeColor else restingColor.copy(alpha = 0.45f),
-                    modifier = Modifier.size(24.dp)
+            val baseModifier = Modifier
+                .align(homeHelpAlignment(corner))
+                .padding(homeHelpCornerPadding(corner, sizing, bottomInset))
+                .padding(
+                    bottom = if (corner.startsWith("bottom")) stackOffset else 0.dp,
+                    top = if (corner.startsWith("top")) stackOffset else 0.dp
                 )
+                .graphicsLayer {
+                    alpha = visibility
+                }
+                .size(HOME_HELP_FAB_SIZE)
+
+            if (useGlass && hovered) {
+                LiquidGlassSurface(
+                    modifier = baseModifier
+                        .border(width = 2.dp, color = activeColor.copy(alpha = 0.85f), shape = targetShape),
+                    shape = targetShape,
+                    glassContentColor = activeColor,
+                    glassShadowElevation = 6.dp
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = activeColor,
+                        modifier = Modifier
+                            .size(24.dp)
+                            .align(Alignment.Center)
+                    )
+                }
+            } else {
+                Box(
+                    modifier = baseModifier
+                        .background(
+                            color = when {
+                                hovered -> activeContainer
+                                useGlass && uiStyle.isDark -> Color.White.copy(alpha = 0.12f)
+                                useGlass -> Color.White.copy(alpha = 0.42f)
+                                else -> restingColor.copy(alpha = 0.10f)
+                            },
+                            shape = targetShape
+                        )
+                        .border(
+                            width = if (hovered) 2.dp else 1.dp,
+                            color = when {
+                                hovered -> activeColor
+                                useGlass && uiStyle.isDark -> Color.White.copy(alpha = 0.35f)
+                                useGlass -> Color.White.copy(alpha = 0.75f)
+                                else -> restingColor.copy(alpha = 0.35f)
+                            },
+                            shape = targetShape
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = if (hovered) activeColor else restingColor.copy(alpha = if (useGlass) 0.65f else 0.45f),
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
             }
         }
     }

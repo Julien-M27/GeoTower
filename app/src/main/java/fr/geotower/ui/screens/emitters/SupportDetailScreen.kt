@@ -55,7 +55,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -112,6 +111,7 @@ import fr.geotower.data.upload.SupportSharedPhotoUploadOperator
 import fr.geotower.data.upload.supportSharedPhotoUploadOperators
 import fr.geotower.ui.components.GeoTowerBackTopBar
 import fr.geotower.ui.components.GeoTowerBreadcrumbItem
+import fr.geotower.ui.components.GeoTowerDropdownMenu
 import fr.geotower.ui.components.GeoTowerLoadingMessage
 import fr.geotower.ui.components.GeoTowerNavigationBreadcrumbBar
 import fr.geotower.ui.components.GeoTowerPullToRefreshBox
@@ -975,7 +975,7 @@ fun SupportDetailScreen(
                                         tint = MaterialTheme.colorScheme.onSurface
                                     )
                                 }
-                                DropdownMenu(
+                                GeoTowerDropdownMenu(
                                     expanded = showCustomizationTargetMenu,
                                     onDismissRequest = { showCustomizationTargetMenu = false },
                                     // Le menu Material est presque carré (4 dp) : il détonne à côté
@@ -1685,7 +1685,7 @@ fun SupportDetailScreen(
 
         if (showImageSourceDialog && canUploadSupportPhotos) {
             val dialogBgColor = if (isDark && isOledMode) Color.Black else MaterialTheme.colorScheme.surfaceContainerLow
-            AlertDialog(
+            fr.geotower.ui.components.GeoTowerAlertDialog(
                 onDismissRequest = { showImageSourceDialog = false },
                 shape = blockShape,
                 containerColor = dialogBgColor,

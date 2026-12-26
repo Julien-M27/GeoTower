@@ -70,7 +70,7 @@ fun TechOrderSettingsSheet(
         }
     }
 
-    ModalBottomSheet(
+    fr.geotower.ui.components.GeoTowerModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = sheetBgColor

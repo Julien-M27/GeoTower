@@ -277,7 +277,7 @@ fun PhotosFavoritesScreen(
     }
 
     pendingRemoval?.let { target ->
-        AlertDialog(
+        fr.geotower.ui.components.GeoTowerAlertDialog(
             onDismissRequest = { pendingRemoval = null },
             title = { Text(stringResource(R.string.photos_favorites_remove_title)) },
             text = { Text(stringResource(R.string.photos_favorites_remove_message)) },

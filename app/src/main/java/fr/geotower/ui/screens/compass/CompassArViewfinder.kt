@@ -88,6 +88,12 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import fr.geotower.ui.components.LiquidGlassSurface
+import fr.geotower.ui.components.LocalLiquidGlassBackdrop
+import fr.geotower.ui.components.isLiveLiquidGlassActive
+import fr.geotower.ui.components.liquidGlassBackdropSource
+import fr.geotower.ui.components.rememberLiquidGlassBackdropState
+import fr.geotower.ui.theme.LocalGeoTowerUiStyle
 import fr.geotower.R
 import fr.geotower.ui.components.geoTowerBottomContentPadding
 import fr.geotower.utils.AppConfig
@@ -376,6 +382,13 @@ fun CompassArViewfinder(
             .fillMaxSize()
             .background(Color.Black)
     ) {
+        val useLiveArGlass = isLiveLiquidGlassActive(useOneUi = LocalGeoTowerUiStyle.current.useOneUi)
+        val arBackdrop = rememberLiquidGlassBackdropState(enabled = useLiveArGlass)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .liquidGlassBackdropSource(arBackdrop)
+        ) {
         if (cameraAvailable) {
             Camera2PreviewSurface(
                 onFovComputed = { h, v ->
@@ -398,6 +411,7 @@ fun CompassArViewfinder(
                     style = MaterialTheme.typography.bodyMedium
                 )
             }
+        }
         }
 
         // Subtle vignette for HUD legibility
@@ -500,19 +514,23 @@ fun CompassArViewfinder(
                 )
 
                 placedMarkers.forEach { item ->
-                    ArSitePinCard(
-                        site = item.marker.site,
-                        isAimed = item.isAimed,
-                        onClick = { onSiteClick(item.marker.site) },
-                        modifier = Modifier
-                            .zIndex(if (item.isAimed) 2f else 1f)
-                            .offset {
-                                IntOffset(
-                                    x = item.leftPx.roundToInt(),
-                                    y = item.topPx.roundToInt()
-                                )
-                            }
-                    )
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        LocalLiquidGlassBackdrop provides arBackdrop
+                    ) {
+                        ArSitePinCard(
+                            site = item.marker.site,
+                            isAimed = item.isAimed,
+                            onClick = { onSiteClick(item.marker.site) },
+                            modifier = Modifier
+                                .zIndex(if (item.isAimed) 2f else 1f)
+                                .offset {
+                                    IntOffset(
+                                        x = item.leftPx.roundToInt(),
+                                        y = item.topPx.roundToInt()
+                                    )
+                                }
+                        )
+                    }
                 }
 
                 // Off-screen guidance arrows for closest site if nothing is in FOV
@@ -520,9 +538,14 @@ fun CompassArViewfinder(
                     val closest = projected.minByOrNull { abs(it.deltaAzimuthDeg) }
                     closest?.let { target ->
                         val turnRight = target.deltaAzimuthDeg > 0f
-                        Surface(
-                            color = surfaceColor.copy(alpha = 0.85f),
+                        androidx.compose.runtime.CompositionLocalProvider(
+                            LocalLiquidGlassBackdrop provides arBackdrop
+                        ) {
+                        LiquidGlassSurface(
+                            fallbackColor = surfaceColor.copy(alpha = 0.85f),
                             shape = CircleShape,
+                            useLiveBackdrop = true,
+                            glassShadowElevation = 4.dp,
                             modifier = Modifier
                                 .align(if (turnRight) Alignment.CenterEnd else Alignment.CenterStart)
                                 .padding(horizontal = 12.dp)
@@ -547,18 +570,23 @@ fun CompassArViewfinder(
                                 }
                             }
                         }
+                        }
                     }
                 }
 
                 // Top Azimuth Tape
-                ArCompassTape(
-                    azimuthDeg = cameraAzimuth,
-                    hfovDeg = hfovDeg,
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth()
-                        .padding(top = 12.dp, start = 16.dp, end = 16.dp)
-                )
+                androidx.compose.runtime.CompositionLocalProvider(
+                    LocalLiquidGlassBackdrop provides arBackdrop
+                ) {
+                    ArCompassTape(
+                        azimuthDeg = cameraAzimuth,
+                        hfovDeg = hfovDeg,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth()
+                            .padding(top = 12.dp, start = 16.dp, end = 16.dp)
+                    )
+                }
 
                 // Aimed site card or empty/count status at bottom
                 Column(
@@ -575,16 +603,25 @@ fun CompassArViewfinder(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     aimedMarker?.let { aimed ->
-                        ArAimedSiteBanner(
-                            site = aimed.site,
-                            onClick = { onSiteClick(aimed.site) }
-                        )
+                        androidx.compose.runtime.CompositionLocalProvider(
+                            LocalLiquidGlassBackdrop provides arBackdrop
+                        ) {
+                            ArAimedSiteBanner(
+                                site = aimed.site,
+                                onClick = { onSiteClick(aimed.site) }
+                            )
+                        }
                     }
 
                     if (sites.isEmpty()) {
-                        Surface(
-                            color = surfaceColor.copy(alpha = 0.85f),
-                            shape = RoundedCornerShape(16.dp)
+                        androidx.compose.runtime.CompositionLocalProvider(
+                            LocalLiquidGlassBackdrop provides arBackdrop
+                        ) {
+                        LiquidGlassSurface(
+                            fallbackColor = surfaceColor.copy(alpha = 0.85f),
+                            shape = RoundedCornerShape(16.dp),
+                            useLiveBackdrop = true,
+                            glassShadowElevation = 4.dp
                         ) {
                             Text(
                                 text = stringResource(R.string.compass_ar_no_sites),
@@ -593,6 +630,7 @@ fun CompassArViewfinder(
                                 fontWeight = FontWeight.Medium,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                             )
+                        }
                         }
                     }
                 }
@@ -631,13 +669,19 @@ private fun ArSitePinCard(
         MaterialTheme.colorScheme.onSurfaceVariant
     }
 
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(12.dp),
-        color = bgColor,
+    val pinShape = RoundedCornerShape(12.dp)
+    LiquidGlassSurface(
+        shape = pinShape,
+        fallbackColor = bgColor,
+        fallbackContentColor = titleColor,
+        glassContentColor = titleColor,
+        glassShadowElevation = 4.dp,
+        useLiveBackdrop = true,
         modifier = modifier
             .width(118.dp)
-            .border(if (isAimed) 1.5.dp else 1.dp, borderColor, RoundedCornerShape(12.dp))
+            .clip(pinShape)
+            .border(if (isAimed) 1.5.dp else 1.dp, borderColor, pinShape)
+            .clickable(onClick = onClick)
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
@@ -703,13 +747,19 @@ private fun ArAimedSiteBanner(
         OperatorColors.specForKey(op)?.label ?: op.lowercase().replaceFirstChar { it.titlecase() }
     }.ifBlank { stringResource(R.string.appstrings_unknown) }
 
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.92f),
+    val bannerShape = RoundedCornerShape(16.dp)
+    LiquidGlassSurface(
+        shape = bannerShape,
+        fallbackColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.92f),
+        fallbackContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        glassContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        glassShadowElevation = 6.dp,
+        useLiveBackdrop = true,
         modifier = Modifier
             .fillMaxWidth()
-            .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.8f), RoundedCornerShape(16.dp))
+            .clip(bannerShape)
+            .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.8f), bannerShape)
+            .clickable(onClick = onClick)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
@@ -768,9 +818,11 @@ private fun ArCompassTape(
     val primaryColor = MaterialTheme.colorScheme.primary
     val tickColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
 
-    Surface(
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.82f),
+    LiquidGlassSurface(
+        fallbackColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.82f),
         shape = RoundedCornerShape(18.dp),
+        useLiveBackdrop = true,
+        glassShadowElevation = 4.dp,
         modifier = modifier
     ) {
         Column(

@@ -46,6 +46,10 @@ import kotlin.math.abs
 
 /** Marge basse par défaut de la pastille, au-dessus du bord inférieur du conteneur. */
 private val DefaultBottomPadding = 24.dp
+/** Hauteur minimale d'un IconButton Material 3 dans la pastille. */
+private val ScrollEdgeButtonHeight = 48.dp
+/** Marge verticale interne (haut et bas) de la pastille. */
+private val ScrollEdgePillVerticalPadding = 2.dp
 
 @Composable
 private fun defaultScrollEdgeBottomPadding(): Dp {
@@ -57,6 +61,34 @@ private fun defaultScrollEdgeBottomPadding(): Dp {
     } else {
         systemNavBarPadding + sizing.spacing(DefaultBottomPadding)
     }
+}
+
+/**
+ * Marge inférieure à réserver au bas d'un conteneur défilant pour que son dernier élément reste
+ * entièrement visible et cliquable au-dessus de [PageScrollEdgeButtons] lorsque au moins un des
+ * deux boutons est activé pour [page].
+ */
+@Composable
+fun pageScrollEdgeBottomContentPadding(
+    page: String,
+    defaultBottomPadding: Dp = 16.dp,
+    bottomBarExtraPadding: Dp = defaultBottomPadding,
+    pillGap: Dp = 12.dp
+): Dp {
+    val sizing = LocalGeoTowerUiSizing.current
+    val basePadding = geoTowerBottomContentPadding(
+        defaultBottomPadding = defaultBottomPadding,
+        bottomBarExtraPadding = bottomBarExtraPadding
+    )
+    val hasScrollEdgeButtons = PageScrollPrefs.isEnabled(PageScrollPrefs.Aid.TOP, page) ||
+        PageScrollPrefs.isEnabled(PageScrollPrefs.Aid.BOTTOM, page)
+    if (!hasScrollEdgeButtons) return basePadding
+
+    val pillTopOffset = defaultScrollEdgeBottomPadding() +
+        ScrollEdgeButtonHeight +
+        sizing.spacing(ScrollEdgePillVerticalPadding * 2) +
+        pillGap
+    return maxOf(basePadding, pillTopOffset)
 }
 
 /**
@@ -193,16 +225,19 @@ private fun ScrollEdgePill(
         exit = fadeOut() + slideOutVertically(targetOffsetY = { it }),
         modifier = modifier
     ) {
-        Surface(
+        LiquidGlassSurface(
             shape = RoundedCornerShape(sizing.component(32.dp)),
-            color = pillColor,
-            shadowElevation = 0.dp,
-            border = BorderStroke(1.dp, AppConfig.floatingUiBorderColor())
+            fallbackColor = pillColor,
+            fallbackContentColor = iconColor,
+            fallbackShadowElevation = 0.dp,
+            fallbackBorder = BorderStroke(1.dp, AppConfig.floatingUiBorderColor()),
+            glassContentColor = iconColor,
+            glassShadowElevation = 8.dp
         ) {
             Row(
                 modifier = Modifier.padding(
                     horizontal = sizing.spacing(4.dp),
-                    vertical = sizing.spacing(2.dp)
+                    vertical = sizing.spacing(ScrollEdgePillVerticalPadding)
                 ),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically

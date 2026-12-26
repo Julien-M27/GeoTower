@@ -385,7 +385,7 @@ fun NetworkLogScreen(
     }
 
     if (showExportDialog) {
-        AlertDialog(
+        fr.geotower.ui.components.GeoTowerAlertDialog(
             onDismissRequest = { showExportDialog = false },
             title = { Text(stringResource(R.string.network_log_share)) },
             text = {
@@ -421,7 +421,7 @@ fun NetworkLogScreen(
 
     // Dialogue de confirmation de vidage
     if (showClearConfirmation) {
-        AlertDialog(
+        fr.geotower.ui.components.GeoTowerAlertDialog(
             onDismissRequest = { showClearConfirmation = false },
             title = { Text(stringResource(R.string.network_log_clear_confirm_title)) },
             text = { Text(stringResource(R.string.network_log_clear_confirm_desc)) },
@@ -618,7 +618,7 @@ private fun NetworkRequestDetailDialog(
         Toast.makeText(context, R.string.network_log_copied, Toast.LENGTH_SHORT).show()
     }
 
-    AlertDialog(
+    fr.geotower.ui.components.GeoTowerAlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(

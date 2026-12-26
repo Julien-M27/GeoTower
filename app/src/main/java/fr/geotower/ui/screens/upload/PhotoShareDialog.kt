@@ -261,7 +261,7 @@ fun PhotoShareDialog(
     activeUploadIds: List<String>,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
+    fr.geotower.ui.components.GeoTowerAlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
@@ -890,7 +890,7 @@ private fun RelayShareSection(
         }
 
         if (showCameraPermDialog) {
-            AlertDialog(
+            fr.geotower.ui.components.GeoTowerAlertDialog(
                 onDismissRequest = { showCameraPermDialog = false },
                 title = {
                     Text(

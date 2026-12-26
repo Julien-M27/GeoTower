@@ -484,7 +484,7 @@ fun MapDownloadCard(
 
     // POP-UP : Suppression individuelle (Inchangé)
     if (mapToDelete != null) {
-        AlertDialog(
+        fr.geotower.ui.components.GeoTowerAlertDialog(
             onDismissRequest = { mapToDelete = null },
             title = { Text(text = stringResource(R.string.appstrings_map_delete_warning_title), fontWeight = FontWeight.Bold) },
             text = { Text(stringResource(R.string.appstrings_map_delete_warning_desc)) },
@@ -509,7 +509,7 @@ fun MapDownloadCard(
 
     // 🚀 POP-UP : Suppression de TOUTES les cartes
     if (showDeleteAllDialog) {
-        AlertDialog(
+        fr.geotower.ui.components.GeoTowerAlertDialog(
             onDismissRequest = { showDeleteAllDialog = false },
             title = { Text(text = stringResource(R.string.appstrings_delete_all_maps_warning_title), fontWeight = FontWeight.Bold) },
             text = { Text(stringResource(R.string.appstrings_delete_all_maps_warning_desc)) },
