@@ -270,7 +270,7 @@ private fun OneUiFloatingBottomNavBar(
         hasLiveBackdrop = hasLiveBackdrop
     )
     val barRimBrush = liquidGlassOuterRimBrush(isDark = isDark, alphaScale = glassRimAlphaScale)
-    val barSheenBrush = liquidGlassInnerSheenBrush(isDark = isDark, alphaScale = glassSheenAlphaScale)
+    val barSheenBrush = liquidGlassInnerSheenBrush(isDark = isDark, isOled = isOled, alphaScale = glassSheenAlphaScale)
 
     // Géométrie concentrique exacte :
     // Hauteur totale H = 58.dp => Rayon extérieur R_outer = 29.dp.
@@ -403,7 +403,7 @@ private fun OneUiFloatingBottomNavBar(
                 } else {
                     Color(0xFFD6D8E2).copy(alpha = (0.60f + 0.40f * opacity).coerceAtMost(1f))
                 }
-                val pillFillBrush = liquidGlassPillBrush(isDark = isDark, alphaScale = glassAlphaScale)
+                val pillFillBrush = liquidGlassPillBrush(isDark = isDark, alphaScale = glassAlphaScale, isOled = isOled)
                 val pillRimBrush = liquidGlassPillRimBrush(isDark = isDark, alphaScale = glassRimAlphaScale)
 
                 // Animation GPU fluide (translationX + déformation élastique Liquid Glass liée à la vitesse)
@@ -554,7 +554,8 @@ private fun OneUiFloatingBottomNavBar(
                     }
                     val pillBackingBrush = liquidGlassPillBrush(
                         isDark = isDark,
-                        alphaScale = glassAlphaScale * (if (isDark) 0.55f else 0.72f)
+                        alphaScale = glassAlphaScale * (if (isDark) 0.55f else 0.72f),
+                        isOled = isOled
                     )
                     val topSheenBrush = Brush.verticalGradient(
                         0f to Color.White.copy(alpha = if (isDark) 0.24f else 0.42f),

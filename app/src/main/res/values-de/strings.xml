@@ -3888,4 +3888,5 @@
     <string name="appstrings_release_v227_glass_modes">Einheitliche Glas- und Unschärfeeinstellung (Aus, Mattiert, Liquid Glass) für schwebende Leisten, One-UI-Oberfläche und Listenränder</string>
     <string name="appstrings_release_v227_splash_and_ui">Option zum Ausblenden des Startbildschirms (Datenbankprüfung läuft weiterhin im Hintergrund), flüssigere Neuanordnung und synchronisierter System-Nachtmodus</string>
     <string name="appstrings_release_v228_glass_and_splash_polish">Schlankere Ausblendungs- und Glaseffekte in Navigationsleisten und Pfadleiste sowie angepasster Kontrast des Startbildschirm-Logos</string>
+    <string name="appstrings_release_v229_ar_oled_and_diag">AR-Kompass: blendet verdeckte ferne Marker hinter näheren Standorten aus; tieferes OLED-/Liquid-Glass-Design; interaktive Diagnose-Abzeichen und korrigierte Berechtigungsprüfung</string>
 </resources>

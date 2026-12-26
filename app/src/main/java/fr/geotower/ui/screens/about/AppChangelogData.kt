@@ -27,10 +27,16 @@ data class ChangelogMilestone(
 object AppChangelogRepository {
     val milestones: List<ChangelogMilestone> = listOf(
         ChangelogMilestone(
-            versionName = "2.2.8",
+            versionName = "2.2.9",
             releaseDate = "2026-12-26",
             isCurrent = true,
             badge = MilestoneBadge.CURRENT,
+            summary = "Boussole AR (filtrage des marqueurs masqués en arrière-plan), rendu OLED/Liquid Glass plus profond et correctifs sur l'écran de diagnostic",
+            itemResIds = listOf(R.string.appstrings_release_v229_ar_oled_and_diag)
+        ),
+        ChangelogMilestone(
+            versionName = "2.2.8",
+            releaseDate = "2026-12-26",
             summary = "Simplification et fluidité des effets d'estompage et de verre dans la navigation, et ajustement des couleurs du logo au démarrage",
             itemResIds = listOf(R.string.appstrings_release_v228_glass_and_splash_polish)
         ),

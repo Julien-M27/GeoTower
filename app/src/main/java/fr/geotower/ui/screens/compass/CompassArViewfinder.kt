@@ -141,6 +141,30 @@ data class ArPlacedMarker(
     val isAimed: Boolean
 )
 
+internal fun filterOccludedArMarkers(
+    markers: List<ArProjectedMarker>,
+    occlusionAngleDeg: Float = 8f,
+    minDistanceRatio: Float = 1.5f,
+    minDistanceGapM: Float = 500f
+): List<ArProjectedMarker> {
+    if (markers.size <= 1) return markers
+    val kept = mutableListOf<ArProjectedMarker>()
+    for (marker in markers.sortedBy { it.site.distance }) {
+        val isOccluded = kept.any { closer ->
+            val angleDiff = abs(shortestSignedAngleDelta(marker.site.bearing, closer.site.bearing))
+            val distanceGap = marker.site.distance - closer.site.distance
+            val isSignificantlyFurther =
+                distanceGap >= minDistanceGapM ||
+                    marker.site.distance >= closer.site.distance * minDistanceRatio
+            angleDiff <= occlusionAngleDeg && isSignificantlyFurther
+        }
+        if (!isOccluded) {
+            kept.add(marker)
+        }
+    }
+    return kept
+}
+
 internal fun resolveArMarkerLayouts(
     visibleMarkers: List<ArProjectedMarker>,
     aimedSiteId: Long?,
@@ -484,7 +508,8 @@ fun CompassArViewfinder(
                 }
 
                 val visibleMarkers = projected.filter { it.inHorizontalFov }
-                val aimedMarker = visibleMarkers
+                val unoccludedMarkers = filterOccludedArMarkers(visibleMarkers)
+                val aimedMarker = unoccludedMarkers
                     .filter { abs(it.deltaAzimuthDeg) <= 7.5f }
                     .minByOrNull { abs(it.deltaAzimuthDeg) }
 
@@ -501,7 +526,7 @@ fun CompassArViewfinder(
                 val maxTopPx = (heightPx - with(density) { (136.dp + bottomOverlayPadding).toPx() }).coerceAtLeast(minTopPx)
 
                 val placedMarkers = resolveArMarkerLayouts(
-                    visibleMarkers = visibleMarkers,
+                    visibleMarkers = unoccludedMarkers,
                     aimedSiteId = aimedMarker?.site?.id,
                     widthPx = widthPx,
                     cardWidthPx = cardWidthPx,

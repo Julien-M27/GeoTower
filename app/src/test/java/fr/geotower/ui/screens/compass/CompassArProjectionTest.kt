@@ -133,4 +133,72 @@ class CompassArProjectionTest {
         assertEquals(1, placed.size)
         assertEquals(1L, placed.first().marker.site.id)
     }
+
+    @Test
+    fun filterOccludedArMarkers_hidesDistantSiteInSameDirectionEvenWhenVerticallySeparated() {
+        val mkMarker = { id: Long, dist: Float, bearing: Float, yPx: Float ->
+            ArProjectedMarker(
+                site = ArSiteItem(
+                    id = id,
+                    siteKey = "$id",
+                    operateurs = listOf("ORANGE"),
+                    distance = dist,
+                    bearing = bearing,
+                    latitude = 48.85,
+                    longitude = 2.35,
+                    technologies = listOf("5G"),
+                    isActive = true
+                ),
+                xPx = 500f,
+                yPx = yPx,
+                deltaAzimuthDeg = 0f,
+                deltaPitchDeg = 0f,
+                inHorizontalFov = true
+            )
+        }
+
+        val filtered = filterOccludedArMarkers(
+            listOf(
+                mkMarker(1L, 3000f, 182f, 1000f), // distant, almost same direction
+                mkMarker(2L, 250f, 180f, 400f),   // close foreground
+                mkMarker(3L, 2800f, 200f, 1000f), // distant, clearly different direction
+                mkMarker(4L, 320f, 183f, 550f)    // close neighbor (not occluded)
+            )
+        )
+
+        assertEquals(listOf(2L, 4L, 3L), filtered.map { it.site.id })
+    }
+
+    @Test
+    fun filterOccludedArMarkers_handlesNorthWrapAroundAndDistanceGap() {
+        val mkMarker = { id: Long, dist: Float, bearing: Float ->
+            ArProjectedMarker(
+                site = ArSiteItem(
+                    id = id,
+                    siteKey = "$id",
+                    operateurs = listOf("FREE"),
+                    distance = dist,
+                    bearing = bearing,
+                    latitude = 48.85,
+                    longitude = 2.35,
+                    technologies = listOf("4G"),
+                    isActive = true
+                ),
+                xPx = 500f,
+                yPx = 800f,
+                deltaAzimuthDeg = 0f,
+                deltaPitchDeg = 0f,
+                inHorizontalFov = true
+            )
+        }
+
+        val filtered = filterOccludedArMarkers(
+            listOf(
+                mkMarker(1L, 3000f, 358f),
+                mkMarker(2L, 4000f, 3f) // 5° away across North, 1000m further
+            )
+        )
+
+        assertEquals(listOf(1L), filtered.map { it.site.id })
+    }
 }

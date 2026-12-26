@@ -408,11 +408,39 @@ fun DiagnosticScreen(
                         ),
                     verticalArrangement = Arrangement.spacedBy(uiStyle.sizing.spacing(14.dp))
                 ) {
+    fun dispatchDiagnosticAction(action: DiagnosticAction) {
+        handleDiagnosticAction(
+            context = context,
+            navController = navController,
+            action = action,
+            onChooseApiServer = { showApiServerDialog = true },
+            onPingApiServer = {
+                pingServer = ApiEndpoints.active()
+                pingPasses = ServerReachability.DEFAULT_PING_PASSES
+                pingState = ApiServerPingState.Idle
+                showApiServerPingDialog = true
+            }
+        )
+    }
+
+    fun openErrorItem(item: DiagnosticItem) {
+        val action = item.action
+        if (action != null) {
+            dispatchDiagnosticAction(action)
+        } else {
+            pendingScrollTargetId = item.id
+        }
+    }
+
+    val firstErrorItem = currentState.items.firstOrNull { it.severity == DiagnosticSeverity.Error }
                     DiagnosticGlobalCard(
                         state = currentState,
                         isRefreshing = isRefreshing,
                         onRefresh = { refresh() },
-                        onCopyReport = { copyDiagnosticReport(context, currentState.report) }
+                        onCopyReport = { copyDiagnosticReport(context, currentState.report) },
+                        onPrimaryErrorAction = firstErrorItem?.let { errorItem ->
+                            { openErrorItem(errorItem) }
+                        }
                     )
 
                     Column(
@@ -421,7 +449,13 @@ fun DiagnosticScreen(
                     ) {
                         DiagnosticStatusGrid(
                             items = currentState.items,
-                            onItemClick = { item -> pendingScrollTargetId = item.id }
+                            onItemClick = { item ->
+                                if (item.severity == DiagnosticSeverity.Error && item.action != null) {
+                                    openErrorItem(item)
+                                } else {
+                                    pendingScrollTargetId = item.id
+                                }
+                            }
                         )
 
                         currentState.items.forEach { item ->
@@ -431,20 +465,7 @@ fun DiagnosticScreen(
                                     onPositioned = { coordinates ->
                                         diagnosticCardTopPositions[item.id] = coordinates.positionInRoot().y
                                     },
-                                    onAction = { action ->
-                                        handleDiagnosticAction(
-                                            context = context,
-                                            navController = navController,
-                                            action = action,
-                                            onChooseApiServer = { showApiServerDialog = true },
-                                            onPingApiServer = {
-                                                pingServer = ApiEndpoints.active()
-                                                pingPasses = ServerReachability.DEFAULT_PING_PASSES
-                                                pingState = ApiServerPingState.Idle
-                                                showApiServerPingDialog = true
-                                            }
-                                        )
-                                    }
+                                    onAction = ::dispatchDiagnosticAction
                                 )
                             }
                         }
@@ -654,7 +675,8 @@ private fun DiagnosticGlobalCard(
     state: DiagnosticState,
     isRefreshing: Boolean,
     onRefresh: () -> Unit,
-    onCopyReport: () -> Unit
+    onCopyReport: () -> Unit,
+    onPrimaryErrorAction: (() -> Unit)? = null
 ) {
     val uiStyle = LocalGeoTowerUiStyle.current
     val sizing = uiStyle.sizing
@@ -678,7 +700,15 @@ private fun DiagnosticGlobalCard(
     ) {
         Column(modifier = Modifier.padding(sizing.spacing(18.dp))) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(
+                        if (onPrimaryErrorAction != null) {
+                            Modifier.clickable(onClick = onPrimaryErrorAction)
+                        } else {
+                            Modifier
+                        }
+                    ),
                 verticalAlignment = Alignment.Top
             ) {
                 DiagnosticStatusOrb(state.globalSeverity, scanning = isRefreshing)
@@ -696,7 +726,10 @@ private fun DiagnosticGlobalCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(sizing.spacing(8.dp)))
-                    DiagnosticStatusBadge(state.globalSeverity)
+                    DiagnosticStatusBadge(
+                        severity = state.globalSeverity,
+                        onClick = onPrimaryErrorAction
+                    )
                 }
             }
 
@@ -900,8 +933,16 @@ private fun DiagnosticItemCard(
             }
     ) {
         Column(modifier = Modifier.padding(sizing.spacing(15.dp))) {
+            val badgeAction: (() -> Unit)? = if (item.severity == DiagnosticSeverity.Error && item.action != null) {
+                { onAction(item.action) }
+            } else {
+                null
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                DiagnosticStatusBadge(item.severity)
+                DiagnosticStatusBadge(
+                    severity = item.severity,
+                    onClick = badgeAction
+                )
                 Spacer(modifier = Modifier.width(sizing.spacing(10.dp)))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
@@ -1094,29 +1135,52 @@ private fun DiagnosticScanProgressBar(visible: Boolean) {
 }
 
 @Composable
-private fun DiagnosticStatusBadge(severity: DiagnosticSeverity) {
+private fun DiagnosticStatusBadge(
+    severity: DiagnosticSeverity,
+    onClick: (() -> Unit)? = null
+) {
     val sizing = LocalGeoTowerUiSizing.current
-    Surface(
-        color = severity.containerColor(),
-        contentColor = severity.contentColor(),
-        shape = RoundedCornerShape(999.dp)
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = sizing.spacing(10.dp), vertical = sizing.spacing(6.dp)),
-            verticalAlignment = Alignment.CenterVertically
+    val shape = RoundedCornerShape(999.dp)
+    if (onClick != null) {
+        Surface(
+            onClick = onClick,
+            color = severity.containerColor(),
+            contentColor = severity.contentColor(),
+            shape = shape
         ) {
-            Icon(
-                imageVector = severity.icon(),
-                contentDescription = null,
-                modifier = Modifier.size(sizing.component(16.dp))
-            )
-            Spacer(modifier = Modifier.width(sizing.spacing(5.dp)))
-            Text(
-                text = severity.localizedLabel(),
-                style = sizing.textStyle(MaterialTheme.typography.labelMedium),
-                fontWeight = FontWeight.Bold
-            )
+            DiagnosticStatusBadgeContent(severity, sizing)
         }
+    } else {
+        Surface(
+            color = severity.containerColor(),
+            contentColor = severity.contentColor(),
+            shape = shape
+        ) {
+            DiagnosticStatusBadgeContent(severity, sizing)
+        }
+    }
+}
+
+@Composable
+private fun DiagnosticStatusBadgeContent(
+    severity: DiagnosticSeverity,
+    sizing: fr.geotower.ui.theme.GeoTowerUiSizing
+) {
+    Row(
+        modifier = Modifier.padding(horizontal = sizing.spacing(10.dp), vertical = sizing.spacing(6.dp)),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = severity.icon(),
+            contentDescription = null,
+            modifier = Modifier.size(sizing.component(16.dp))
+        )
+        Spacer(modifier = Modifier.width(sizing.spacing(5.dp)))
+        Text(
+            text = severity.localizedLabel(),
+            style = sizing.textStyle(MaterialTheme.typography.labelMedium),
+            fontWeight = FontWeight.Bold
+        )
     }
 }
 
@@ -1404,6 +1468,17 @@ private fun buildOfflineMapsItem(context: Context): DiagnosticItem {
     )
 }
 
+internal fun resolvePermissionsDiagnosticSeverity(
+    hasLocation: Boolean,
+    liveNotificationsEnabled: Boolean
+): DiagnosticSeverity {
+    return when {
+        liveNotificationsEnabled && !hasLocation -> DiagnosticSeverity.Error
+        !hasLocation -> DiagnosticSeverity.Warning
+        else -> DiagnosticSeverity.Ok
+    }
+}
+
 private fun buildPermissionsItem(context: Context, liveNotificationsEnabled: Boolean): DiagnosticItem {
     val precise = hasPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
     val approximate = hasPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION)
@@ -1413,11 +1488,10 @@ private fun buildPermissionsItem(context: Context, liveNotificationsEnabled: Boo
         true
     }
     val hasLocation = precise || approximate
-    val severity = when {
-        liveNotificationsEnabled && (!hasLocation || !background) -> DiagnosticSeverity.Error
-        !hasLocation -> DiagnosticSeverity.Warning
-        else -> DiagnosticSeverity.Ok
-    }
+    val severity = resolvePermissionsDiagnosticSeverity(
+        hasLocation = hasLocation,
+        liveNotificationsEnabled = liveNotificationsEnabled
+    )
     val summary = when (severity) {
         DiagnosticSeverity.Ok -> context.getString(R.string.appstrings_diagnostic_summary_permissions_ok)
         DiagnosticSeverity.Error -> context.getString(R.string.appstrings_diagnostic_summary_permissions_error)

@@ -3890,4 +3890,5 @@
     <string name="appstrings_release_v227_glass_modes">Réglage unifié d\'effet de verre et de flou (Désactivé, Dépoli, Liquid Glass) sur les barres flottantes, l\'interface One UI et les bords de listes</string>
     <string name="appstrings_release_v227_splash_and_ui">Option pour masquer l\'écran de démarrage (la vérification de la base continue en arrière-plan), réorganisation plus fluide et synchronisation du thème sombre système</string>
     <string name="appstrings_release_v228_glass_and_splash_polish">Rendu plus léger de l\'estompage et des effets de verre sur les barres de navigation et le fil d\'Ariane, et contraste ajusté pour le logo de démarrage</string>
+    <string name="appstrings_release_v229_ar_oled_and_diag">Boussole AR : masquage des marqueurs éloignés derrière un site proche ; rendu OLED/Liquid Glass plus profond ; badges interactifs et sévérité des permissions corrigée dans le diagnostic</string>
 </resources>

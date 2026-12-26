@@ -3901,4 +3901,5 @@
     <string name="appstrings_release_v227_glass_modes">Unified glass and blur setting (Off, Frosted, Liquid Glass) across floating bars, One UI interface, and scrolling list edges</string>
     <string name="appstrings_release_v227_splash_and_ui">Option to hide the startup splash screen (database check still runs in the background), smoother menu reordering, and synced system night mode</string>
     <string name="appstrings_release_v228_glass_and_splash_polish">Lighter fading edges and glass rendering across navigation bars and breadcrumbs, plus updated light/dark splash screen logo contrast</string>
+    <string name="appstrings_release_v229_ar_oled_and_diag">AR compass: hides occluded distant markers behind closer sites; deeper OLED splash and Liquid Glass tuning; interactive diagnostic badges and permission severity fix</string>
 </resources>

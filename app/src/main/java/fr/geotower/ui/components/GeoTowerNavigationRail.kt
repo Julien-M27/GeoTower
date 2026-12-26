@@ -198,8 +198,8 @@ private fun OneUiFloatingNavRail(
         hasLiveBackdrop = hasLiveBackdrop
     )
     val railRimBrush = liquidGlassOuterRimBrush(isDark = isDark, alphaScale = glassRimAlphaScale)
-    val railSheenBrush = liquidGlassInnerSheenBrush(isDark = isDark, alphaScale = glassSheenAlphaScale)
-    val pillFillBrush = liquidGlassPillBrush(isDark = isDark, alphaScale = glassAlphaScale)
+    val railSheenBrush = liquidGlassInnerSheenBrush(isDark = isDark, isOled = isOled, alphaScale = glassSheenAlphaScale)
+    val pillFillBrush = liquidGlassPillBrush(isDark = isDark, alphaScale = glassAlphaScale, isOled = isOled)
     val pillRimBrush = liquidGlassPillRimBrush(isDark = isDark, alphaScale = glassRimAlphaScale)
     val selectedContentColor = if (isDark) Color.White else Color(0xFF141416)
     val unselectedContentColor = if (isDark) Color(0xFFE2E2E8) else Color(0xFF28292E)
@@ -462,7 +462,8 @@ private fun OneUiFloatingNavRail(
                     }
                     val pillBackingBrush = liquidGlassPillBrush(
                         isDark = isDark,
-                        alphaScale = glassAlphaScale * (if (isDark) 0.55f else 0.72f)
+                        alphaScale = glassAlphaScale * (if (isDark) 0.55f else 0.72f),
+                        isOled = isOled
                     )
                     val topSheenBrush = Brush.verticalGradient(
                         0f to Color.White.copy(alpha = if (isDark) 0.24f else 0.42f),

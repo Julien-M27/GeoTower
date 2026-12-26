@@ -366,7 +366,7 @@ fun LiquidGlassSurface(
         hasLiveBackdrop = hasLiveBackdrop
     )
     val rimBrush = liquidGlassOuterRimBrush(isDark = isDark, alphaScale = glassRimAlphaScale)
-    val sheenBrush = liquidGlassInnerSheenBrush(isDark = isDark, alphaScale = glassSheenAlphaScale)
+    val sheenBrush = liquidGlassInnerSheenBrush(isDark = isDark, isOled = isOled, alphaScale = glassSheenAlphaScale)
     val effectiveShadow = if (hasLiveBackdrop) glassShadowElevation else glassShadowElevation.coerceAtMost(4.dp)
 
     Box(
@@ -430,8 +430,8 @@ internal fun liquidGlassOuterBrush(
     return when {
         isDark && isOled -> Brush.verticalGradient(
             colors = listOf(
-                Color(0xFF282730).copy(alpha = topAlpha),
-                Color(0xFF141319).copy(alpha = bottomAlpha)
+                Color(0xFF09090B).copy(alpha = (topAlpha * 1.12f).coerceAtMost(0.94f)),
+                Color(0xFF000000).copy(alpha = (bottomAlpha * 1.15f).coerceAtMost(0.98f))
             )
         )
         isDark -> Brush.verticalGradient(
@@ -451,10 +451,11 @@ internal fun liquidGlassOuterBrush(
 
 internal fun liquidGlassInnerSheenBrush(
     isDark: Boolean,
+    isOled: Boolean = false,
     alphaScale: Float = 1f
 ): Brush = Brush.verticalGradient(
-    0f to Color.White.copy(alpha = (if (isDark) 0.14f else 0.45f) * alphaScale),
-    0.45f to Color.White.copy(alpha = (if (isDark) 0.02f else 0.08f) * alphaScale),
+    0f to Color.White.copy(alpha = (if (isDark && isOled) 0.06f else if (isDark) 0.14f else 0.45f) * alphaScale),
+    0.38f to Color.White.copy(alpha = (if (isDark && isOled) 0.0f else if (isDark) 0.02f else 0.08f) * alphaScale),
     1f to Color.Transparent
 )
 
@@ -476,7 +477,19 @@ internal fun liquidGlassOuterRimBrush(isDark: Boolean, alphaScale: Float): Brush
     }
 )
 
-internal fun liquidGlassPillBrush(isDark: Boolean, alphaScale: Float): Brush = if (isDark) {
+internal fun liquidGlassPillBrush(
+    isDark: Boolean,
+    alphaScale: Float,
+    isOled: Boolean = false
+): Brush = if (isDark && isOled) {
+    Brush.verticalGradient(
+        colors = listOf(
+            Color.White.copy(alpha = 0.16f * alphaScale),
+            Color.White.copy(alpha = 0.08f * alphaScale),
+            Color.White.copy(alpha = 0.04f * alphaScale)
+        )
+    )
+} else if (isDark) {
     Brush.verticalGradient(
         colors = listOf(
             Color.White.copy(alpha = 0.34f * alphaScale),

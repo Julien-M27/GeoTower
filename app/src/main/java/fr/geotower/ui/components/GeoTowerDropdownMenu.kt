@@ -75,7 +75,7 @@ fun GeoTowerDropdownMenu(
                 shape
             }
             val baseColor = when {
-                isDark && isOled -> Color(0xFF1A1920)
+                isDark && isOled -> Color(0xFF000000)
                 isDark -> Color(0xFF26252F)
                 else -> Color(0xFFF6F8FC)
             }
