@@ -3887,4 +3887,5 @@
     <string name="appearance_glass_effect_liquid_desc">Vidro fosco com refração ótica, reflexos especulares e lente animada (mais exigente para a GPU).</string>
     <string name="appstrings_release_v227_glass_modes">Definição unificada de efeito de vidro e desfoque (Desativado, Fosco, Liquid Glass) em barras flutuantes, interface One UI e margens de listas</string>
     <string name="appstrings_release_v227_splash_and_ui">Opção para ocultar o ecrã inicial (a verificação da base continua em segundo plano), reorganização mais fluida e sincronização do modo escuro do sistema</string>
+    <string name="appstrings_release_v228_glass_and_splash_polish">Renderização mais leve das margens esbatidas e efeitos de vidro nas barras de navegação e trilho, e contraste ajustado para o logótipo inicial</string>
 </resources>

@@ -247,7 +247,8 @@ private fun OneUiFloatingNavRail(
                         .then(
                             if (useLiquidGlass) {
                                 Modifier.graphicsLayer {
-                                    shadowElevation = sizing.component(10.dp * glassAlphaScale).toPx()
+                                    // Pas de shadowElevation HWUI sur une capsule translucide (évite l'ombre grise au centre).
+                                    shadowElevation = 0f
                                     shape = railShape
                                     clip = true
                                 }
@@ -488,7 +489,7 @@ private fun OneUiFloatingNavRail(
                                 // Léger débordement maîtrisé façon iOS 26 (~3-4 dp hors du rail en glissement)
                                 scaleX = 1f + bulge + lift * 0.14f
                                 scaleY = 1f + stretch + lift * 0.09f
-                                shadowElevation = (lift * 8.dp.toPx() + normalizedSpeed * 4.dp.toPx())
+                                shadowElevation = 0f
                                 shape = CircleShape
                                 clip = false
                             }
@@ -558,7 +559,7 @@ private fun OneUiFloatingNavRail(
                 shape = railShape,
                 color = surfaceColor,
                 border = surfaceBorder,
-                shadowElevation = sizing.component(4.dp * opacity),
+                shadowElevation = if (useFrostedBlur && hasLiveBackdrop) 0.dp else sizing.component(4.dp * opacity),
                 tonalElevation = if (opacity < 1f || (useFrostedBlur && hasLiveBackdrop)) 0.dp else 4.dp,
                 content = railContent
             )

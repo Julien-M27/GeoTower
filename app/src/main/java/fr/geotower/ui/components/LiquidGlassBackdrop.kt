@@ -372,7 +372,9 @@ fun LiquidGlassSurface(
     Box(
         modifier = modifier
             .graphicsLayer {
-                this.shadowElevation = uiStyle.sizing.component(effectiveShadow * glassAlphaScale).toPx()
+                // Pas de shadowElevation HWUI sur une surface vitrée translucide : l'ombre
+                // matérielle Android traverse le verre et crée une tache grise sale au centre.
+                this.shadowElevation = 0f
                 this.shape = shape
                 this.clip = true
             }
@@ -451,9 +453,9 @@ internal fun liquidGlassInnerSheenBrush(
     isDark: Boolean,
     alphaScale: Float = 1f
 ): Brush = Brush.verticalGradient(
-    0f to Color.White.copy(alpha = (if (isDark) 0.16f else 0.55f) * alphaScale),
-    0.42f to Color.White.copy(alpha = (if (isDark) 0.03f else 0.12f) * alphaScale),
-    1f to Color.Black.copy(alpha = (if (isDark) 0.18f else 0.04f) * alphaScale)
+    0f to Color.White.copy(alpha = (if (isDark) 0.14f else 0.45f) * alphaScale),
+    0.45f to Color.White.copy(alpha = (if (isDark) 0.02f else 0.08f) * alphaScale),
+    1f to Color.Transparent
 )
 
 internal fun liquidGlassOuterRimBrush(isDark: Boolean, alphaScale: Float): Brush = Brush.linearGradient(

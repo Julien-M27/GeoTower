@@ -3887,4 +3887,5 @@
     <string name="appearance_glass_effect_liquid_desc">Cristal esmerilado con refracción óptica, reflejos especulares y lente animada (mayor uso de GPU).</string>
     <string name="appstrings_release_v227_glass_modes">Ajuste unificado de efecto de cristal y desenfoque (Desactivado, Esmerilado, Liquid Glass) en barras flotantes, interfaz One UI y bordes de listas</string>
     <string name="appstrings_release_v227_splash_and_ui">Opción para ocultar la pantalla de inicio (la comprobación de la base sigue en segundo plano), reordenación más fluida y sincronización del modo oscuro del sistema</string>
+    <string name="appstrings_release_v228_glass_and_splash_polish">Renderizado más ligero de los bordes difuminados y efectos de cristal en las barras de navegación, y contraste ajustado para el logotipo de inicio</string>
 </resources>

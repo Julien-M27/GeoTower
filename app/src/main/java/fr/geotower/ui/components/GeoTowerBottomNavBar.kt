@@ -330,7 +330,8 @@ private fun OneUiFloatingBottomNavBar(
                         .then(
                             if (useLiquidGlass) {
                                 Modifier.graphicsLayer {
-                                    shadowElevation = sizing.component(10.dp * glassAlphaScale).toPx()
+                                    // Pas de shadowElevation HWUI sur une capsule translucide (évite l'ombre grise au centre).
+                                    shadowElevation = 0f
                                     shape = CircleShape
                                     clip = true
                                 }
@@ -580,7 +581,7 @@ private fun OneUiFloatingBottomNavBar(
                                 // Léger débordement maîtrisé façon iOS 26 (~3-4 dp hors de la capsule en glissement)
                                 scaleX = 1f + stretch + lift * 0.09f
                                 scaleY = 1f + bulge + lift * 0.14f
-                                shadowElevation = (lift * 8.dp.toPx() + normalizedSpeed * 4.dp.toPx())
+                                shadowElevation = 0f
                                 shape = CircleShape
                                 clip = false
                             }
@@ -653,7 +654,7 @@ private fun OneUiFloatingBottomNavBar(
                 shape = CircleShape,
                 color = surfaceColor,
                 border = surfaceBorder,
-                shadowElevation = sizing.component(4.dp * opacity),
+                shadowElevation = if (useFrostedBlur && hasLiveBackdrop) 0.dp else sizing.component(4.dp * opacity),
                 tonalElevation = if (opacity < 1f || (useFrostedBlur && hasLiveBackdrop)) 0.dp else 4.dp,
                 content = barContent
             )

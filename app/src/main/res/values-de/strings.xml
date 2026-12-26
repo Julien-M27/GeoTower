@@ -3887,4 +3887,5 @@
     <string name="appearance_glass_effect_liquid_desc">Milchglas mit optischer Brechung, Glanzlichtern und animierter Linse (höherer GPU-Verbrauch).</string>
     <string name="appstrings_release_v227_glass_modes">Einheitliche Glas- und Unschärfeeinstellung (Aus, Mattiert, Liquid Glass) für schwebende Leisten, One-UI-Oberfläche und Listenränder</string>
     <string name="appstrings_release_v227_splash_and_ui">Option zum Ausblenden des Startbildschirms (Datenbankprüfung läuft weiterhin im Hintergrund), flüssigere Neuanordnung und synchronisierter System-Nachtmodus</string>
+    <string name="appstrings_release_v228_glass_and_splash_polish">Schlankere Ausblendungs- und Glaseffekte in Navigationsleisten und Pfadleiste sowie angepasster Kontrast des Startbildschirm-Logos</string>
 </resources>

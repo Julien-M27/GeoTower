@@ -3887,4 +3887,5 @@
     <string name="appearance_glass_effect_liquid_desc">Vetro satinato con rifrazione ottica, riflessi speculari e lente animata (più impegnativo per la GPU).</string>
     <string name="appstrings_release_v227_glass_modes">Impostazione unificata effetto vetro e sfocatura (Disattivato, Satinato, Liquid Glass) su barre flottanti, interfaccia One UI e bordi degli elenchi</string>
     <string name="appstrings_release_v227_splash_and_ui">Opzione per nascondere la schermata iniziale (il controllo del database resta attivo in background), riordino più fluido e sincronizzazione del tema scuro di sistema</string>
+    <string name="appstrings_release_v228_glass_and_splash_polish">Rendering più leggero di sfumature ed effetti vetro su barre di navigazione e percorso, e contrasto aggiornato per il logo di avvio</string>
 </resources>
