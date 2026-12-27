@@ -158,6 +158,22 @@ internal enum class OnboardingStep {
 internal fun previousOnboardingStep(currentStep: Int): Int? =
     currentStep.takeIf { it > 0 }?.minus(1)
 
+internal data class OnboardingProgressIndicatorState(
+    val totalSteps: Int,
+    val currentStep: Int,
+)
+
+internal fun onboardingProgressIndicatorState(
+    totalSteps: Int,
+    currentStep: Int,
+): OnboardingProgressIndicatorState? {
+    if (currentStep <= 0 || totalSteps <= 1) return null
+    return OnboardingProgressIndicatorState(
+        totalSteps = totalSteps - 1,
+        currentStep = (currentStep - 1).coerceIn(0, totalSteps - 2),
+    )
+}
+
 internal fun buildOnboardingSteps(
     quickSetup: Boolean,
     simpleModeEnabled: Boolean,
@@ -421,7 +437,6 @@ fun FirstStartScreen(
     val themeMode by AppConfig.themeMode
     val isSystemDark = isSystemInDarkTheme()
     val isDark = (themeMode == 2) || (themeMode == 0 && isSystemDark)
-    val isOled by AppConfig.isOledMode
     val sizing = LocalGeoTowerUiStyle.current.sizing
 
     val cardShape = if (useOneUi) RoundedCornerShape(28.dp) else RoundedCornerShape(12.dp)
@@ -431,7 +446,7 @@ fun FirstStartScreen(
     } else {
         Color.Transparent
     }
-    val mainBgColor = if (isDark && isOled) Color.Black else MaterialTheme.colorScheme.background
+    val mainBgColor = if (isDark) Color.Black else MaterialTheme.colorScheme.background
 
     Scaffold(
         containerColor = mainBgColor,
@@ -447,7 +462,23 @@ fun FirstStartScreen(
                 ),
         ) {
 
-            PagerIndicator(totalSteps = totalSteps, currentStep = currentStep)
+            val progressIndicator = onboardingProgressIndicatorState(
+                totalSteps = totalSteps,
+                currentStep = currentStep,
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(sizing.component(8.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (progressIndicator != null) {
+                    PagerIndicator(
+                        totalSteps = progressIndicator.totalSteps,
+                        currentStep = progressIndicator.currentStep,
+                    )
+                }
+            }
 
             Box(
                 modifier = Modifier
@@ -528,7 +559,6 @@ fun FirstStartScreen(
                                 onOpenOperatorSheet = { showOperatorSheet = true },
                                 onOpenDefaultCountrySheet = { showDefaultCountrySheet = true },
                                 onOpenUnitSheet = { showUnitSheet = true },
-                                onOpenPreferenceProfilesSheet = { showPreferenceProfilesSheet = true },
                                 onSafeClick = safeClick
                             )
                         }
@@ -1234,7 +1264,6 @@ fun StepPreferencesDesign(
     onOpenOperatorSheet: () -> Unit,
     onOpenDefaultCountrySheet: () -> Unit,
     onOpenUnitSheet: () -> Unit,
-    onOpenPreferenceProfilesSheet: () -> Unit,
     onSafeClick: SafeClick
 ) {
     val sizing = LocalGeoTowerUiStyle.current.sizing
@@ -1256,19 +1285,6 @@ fun StepPreferencesDesign(
         Text(stringResource(R.string.onboarding_preferences_desc), textAlign = TextAlign.Center, style = sizing.textStyle(MaterialTheme.typography.bodyLarge), color = MaterialTheme.colorScheme.onSurfaceVariant)
 
         Spacer(modifier = Modifier.height(sizing.spacing(32.dp)))
-
-        // --- CARTE PROFILS DE PRÉFÉRENCES ---
-        Surface(onClick = { onSafeClick("onboarding_preference_profiles") { onOpenPreferenceProfilesSheet() } }, color = if (useOneUi) bubbleColor else Color.Transparent, border = cardBorder, shape = cardShape, modifier = Modifier.fillMaxWidth()) {
-            Row(modifier = Modifier.fillMaxWidth().padding(sizing.spacing(16.dp)), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(stringResource(R.string.preference_profiles_title), style = sizing.textStyle(MaterialTheme.typography.titleMedium), fontWeight = FontWeight.Bold)
-                    Text(stringResource(R.string.preference_profiles_card_desc), style = sizing.textStyle(MaterialTheme.typography.bodySmall), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-
-        Spacer(modifier = Modifier.height(sizing.spacing(16.dp)))
 
         Surface(onClick = { onSafeClick("onboarding_operator") { onOpenOperatorSheet() } }, color = if (useOneUi) bubbleColor else Color.Transparent, border = cardBorder, shape = cardShape, modifier = Modifier.fillMaxWidth()) {
             Row(modifier = Modifier.fillMaxWidth().padding(sizing.spacing(16.dp)), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
@@ -2127,7 +2143,6 @@ fun StepThemeDesign(useOneUi: Boolean, cardShape: Shape, cardBorder: BorderStrok
     val prefs = context.getSharedPreferences(fr.geotower.utils.PreferenceStores.APP, Context.MODE_PRIVATE)
 
     var themeMode by AppConfig.themeMode
-    var isOled by AppConfig.isOledMode
     var isBlurEnabled by AppConfig.isBlurEnabled
     val uiScalePercent by AppConfig.uiScalePercent
     val sizing = LocalGeoTowerUiStyle.current.sizing
@@ -2158,7 +2173,6 @@ fun StepThemeDesign(useOneUi: Boolean, cardShape: Shape, cardBorder: BorderStrok
                 prefs.edit().putInt("theme_mode", it).apply()
                 AppConfig.syncSystemNightMode(context, prefs, it)
             },
-            isOled = isOled, onOledChange = { isOled = it; prefs.edit().putBoolean("is_oled_mode", it).apply() },
             useOneUi = useOneUi, onOneUiChange = ::updateOneUi,
             liquidGlassEnabled = liquidGlassEnabled,
             onLiquidGlassChange = { AppConfig.setBottomNavLiquidGlass(prefs, it) },

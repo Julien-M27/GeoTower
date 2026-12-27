@@ -147,10 +147,9 @@ fun FhMapScreen(
     val showAttribution = remember { prefs.getBoolean("show_map_attribution", true) }
 
     val themeMode by AppConfig.themeMode
-    val isOledMode by AppConfig.isOledMode
     val isSystemDark = isSystemInDarkTheme()
     val isDark = (themeMode == 2) || (themeMode == 0 && isSystemDark)
-    val bgColor = if (isDark && isOledMode) Color.Black else MaterialTheme.colorScheme.background
+    val bgColor = if (isDark) Color.Black else MaterialTheme.colorScheme.background
     val primaryColorArgb = MaterialTheme.colorScheme.primary.toArgb()
 
     BackHandler {
@@ -439,7 +438,7 @@ fun FhMapScreen(
                     bearing = 0f,
                     userLatitude = fhMapUserLocation?.latitude,
                     userLongitude = fhMapUserLocation?.longitude,
-                    userHeading = 0f,
+                    userHeading = { 0f },
                     primaryColorInt = primaryColorArgb,
                     antennas = emptyList(),
                     sitesHs = emptyList(),
@@ -725,7 +724,7 @@ fun FhMapScreen(
                             IconButton(
                                 onClick = {
                                     val url = RemoteFeatureFlags.fhMapWebUrlOrNull() ?: DEFAULT_CARTE_FH_WEB_URL
-                                    uriHandler.openUri(url)
+                                    runCatching { uriHandler.openUri(url) }
                                 }
                             ) {
                                 Icon(

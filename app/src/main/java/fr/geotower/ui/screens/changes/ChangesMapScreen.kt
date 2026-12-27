@@ -107,10 +107,9 @@ fun ChangesMapScreen(
     val showAttribution = remember { prefs.getBoolean("show_map_attribution", true) }
 
     val themeMode by AppConfig.themeMode
-    val isOledMode by AppConfig.isOledMode
     val isSystemDark = isSystemInDarkTheme()
     val isDark = (themeMode == 2) || (themeMode == 0 && isSystemDark)
-    val bgColor = if (isDark && isOledMode) Color.Black else MaterialTheme.colorScheme.background
+    val bgColor = if (isDark) Color.Black else MaterialTheme.colorScheme.background
     val primaryColorArgb = MaterialTheme.colorScheme.primary.toArgb()
 
     var weeks by remember { mutableStateOf<List<ChangesWeekItem>>(emptyList()) }
@@ -685,7 +684,7 @@ fun ChangesMapScreen(
                         size = 54.dp,
                         onClick = {
                             val url = RemoteFeatureFlags.changesMapWebUrlOrNull() ?: DEFAULT_CHANGES_MAP_WEB_URL
-                            uriHandler.openUri(url)
+                            runCatching { uriHandler.openUri(url) }
                         }
                     )
 

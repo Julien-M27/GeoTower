@@ -227,7 +227,7 @@ fun createElevationProfileShareBitmap(
     canvas.drawText(texts.ignSource, footerRect.left + 28f, sourceY, smallPaint)
     canvas.drawText(texts.generatedBy, footerRect.left + 28f, sourceY + 34f, smallPaint)
 
-    val qrBitmap = generateQrCodeBitmap("geotower://site/${info.idAnfr}", 260)
+    val qrBitmap = generateQrCodeBitmap("geotower://elevation_profile/${android.net.Uri.encode(info.idAnfr)}", 260)
     if (qrBitmap != null) {
         val qrOuterSize = 132f
         val qrOuterRect = RectF(

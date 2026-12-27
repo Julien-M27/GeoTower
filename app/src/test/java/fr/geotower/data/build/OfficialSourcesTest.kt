@@ -253,7 +253,7 @@ class OfficialSourcesTest {
         assertFalse(OfficialSources.isAllowedUrl("https://custom.server.local/file.csv", allowCustom = false))
 
         assertTrue(OfficialSources.isAllowedUrl("https://custom.server.local/file.csv", allowCustom = true))
-        assertTrue(OfficialSources.isAllowedUrl("http://192.168.1.50:8000/export.zip", allowCustom = true))
+        assertFalse(OfficialSources.isAllowedUrl("http://192.168.1.50:8000/export.zip", allowCustom = true))
         assertFalse(OfficialSources.isAllowedUrl("ftp://custom.server.local/file.csv", allowCustom = true))
         assertFalse(OfficialSources.isAllowedUrl("invalid-url", allowCustom = true))
     }

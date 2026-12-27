@@ -63,15 +63,19 @@ class WearablePhoneListenerService : WearableListenerService() {
         }
 
         val payload = String(messageEvent.data, Charsets.UTF_8)
-        Log.d(TAG, "Requête reçue de la montre ($senderNodeId) : $payload")
+        fr.geotower.utils.AppLogger.d(TAG, "Requête reçue de la montre (${payload.length} octets)")
 
         serviceScope.launch {
             try {
                 val jsonReq = JSONObject(payload)
                 val lat = jsonReq.getDouble("lat")
                 val lon = jsonReq.getDouble("lon")
-                val radiusKm = jsonReq.optDouble("radiusKm", 5.0)
-                val limit = jsonReq.optInt("limit", 15)
+                if (!lat.isFinite() || !lon.isFinite() || lat !in -90.0..90.0 || lon !in -180.0..180.0) {
+                    throw IllegalArgumentException("Invalid coordinates")
+                }
+                val rawRadius = jsonReq.optDouble("radiusKm", 5.0)
+                val radiusKm = (if (rawRadius.isFinite()) rawRadius else 5.0).coerceIn(0.1, 50.0)
+                val limit = jsonReq.optInt("limit", 15).coerceIn(1, 50)
 
                 val resultsJson = queryNearbyTowers(lat, lon, radiusKm, limit)
                 val responseBytes = resultsJson.toByteArray(Charsets.UTF_8)
@@ -80,12 +84,12 @@ class WearablePhoneListenerService : WearableListenerService() {
                     .sendMessage(senderNodeId, PATH_RESPONSE_NEARBY, responseBytes)
                     .await()
 
-                Log.d(TAG, "Réponse envoyée à la montre : ${resultsJson.length} octets")
+                fr.geotower.utils.AppLogger.d(TAG, "Réponse envoyée à la montre : ${resultsJson.length} octets")
             } catch (e: Exception) {
                 Log.e(TAG, "Erreur lors du traitement de la requête Wearable", e)
                 try {
                     val errorJson = JSONObject().apply {
-                        put("error", e.message ?: "Erreur interne")
+                        put("error", "Erreur interne")
                     }.toString()
                     Wearable.getMessageClient(this@WearablePhoneListenerService)
                         .sendMessage(senderNodeId, PATH_RESPONSE_NEARBY, errorJson.toByteArray(Charsets.UTF_8))

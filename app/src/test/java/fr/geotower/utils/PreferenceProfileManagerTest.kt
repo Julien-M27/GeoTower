@@ -12,12 +12,12 @@ class PreferenceProfileManagerTest {
     fun diffValuesReturnsEmptyWhenValuesAreEqual() {
         val current = mapOf(
             "theme_mode" to PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, 1),
-            "is_oled_mode" to PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true),
+            "is_blur_enabled" to PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true),
             "app_language" to PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, "fr")
         )
         val target = mapOf(
             "theme_mode" to PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, 1),
-            "is_oled_mode" to PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true),
+            "is_blur_enabled" to PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true),
             "app_language" to PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, "fr")
         )
 
@@ -33,7 +33,7 @@ class PreferenceProfileManagerTest {
             "map_provider" to PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, 1), // OpenStreetMap (default)
             "theme_mode" to PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, 0), // Système (default)
             "app_language" to PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, "system"), // Système (default)
-            "is_oled_mode" to PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true) // Activé (default)
+            "is_blur_enabled" to PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true) // Activé (default)
         )
 
         val diff = PreferenceProfileManager.diffValues(base, profile)
@@ -66,13 +66,13 @@ class PreferenceProfileManagerTest {
     fun diffValuesIdentifiesOnlyChangedPreferences() {
         val base = mapOf(
             "theme_mode" to PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, 0),
-            "is_oled_mode" to PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true),
+            "is_blur_enabled" to PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true),
             "map_provider" to PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, 1),
             "nav_mode" to PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, 0)
         )
         val profile = mapOf(
             "theme_mode" to PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, 2), // Changed
-            "is_oled_mode" to PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true), // Unchanged
+            "is_blur_enabled" to PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true), // Unchanged
             "map_provider" to PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, 3), // Changed
             "nav_mode" to PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, 0) // Unchanged
         )
@@ -105,8 +105,8 @@ class PreferenceProfileManagerTest {
         assertEquals("Sombre", darkVal.displayValue("theme_mode"))
         assertEquals("Clair", lightVal.displayValue("theme_mode"))
         assertEquals("Système", autoVal.displayValue("theme_mode"))
-        assertEquals("Activé", trueVal.displayValue("is_oled_mode"))
-        assertEquals("Désactivé", falseVal.displayValue("is_oled_mode"))
+        assertEquals("Activé", trueVal.displayValue("is_blur_enabled"))
+        assertEquals("Désactivé", falseVal.displayValue("is_blur_enabled"))
         assertEquals("OpenStreetMap", osmVal.displayValue("map_provider"))
         assertEquals("Google Maps", gmapsVal.displayValue("map_provider"))
         assertEquals("IGN", ignVal.displayValue("map_provider"))
@@ -146,7 +146,7 @@ class PreferenceProfileManagerTest {
     fun qrProfileSerializationAndDeserializationRoundTripWithDiff() {
         val baseValues: Map<String, PreferenceProfileValue> = mapOf(
             "theme_mode" to PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, 0),
-            "is_oled_mode" to PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, false),
+            "is_blur_enabled" to PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, false),
             "map_provider" to PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, 1),
             "nav_mode" to PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, 0),
             "app_language" to PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, "system")
@@ -163,7 +163,7 @@ class PreferenceProfileManagerTest {
 
         val customProfileValues: Map<String, PreferenceProfileValue> = baseValues.toMutableMap().apply {
             put("theme_mode", PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, 2)) // Changed
-            put("is_oled_mode", PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)) // Changed
+            put("is_blur_enabled", PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)) // Changed
         }
         val customProfile = PreferenceProfile(
             id = "custom-1",
@@ -194,7 +194,7 @@ class PreferenceProfileManagerTest {
 
         // The decoded profile has both changed values and unmodified base values
         assertEquals(PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, 2), decoded?.values?.get("theme_mode"))
-        assertEquals(PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true), decoded?.values?.get("is_oled_mode"))
+        assertEquals(PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true), decoded?.values?.get("is_blur_enabled"))
         assertEquals(PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, 1), decoded?.values?.get("map_provider"))
         assertEquals(PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, 0), decoded?.values?.get("nav_mode"))
         assertEquals(PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, "system"), decoded?.values?.get("app_language"))
@@ -489,6 +489,113 @@ class PreferenceProfileManagerTest {
             }
         """.trimIndent()
         PreferenceProfileManager.extractProfilesArrayJson(backupJson)
+    }
+
+    @Test
+    fun pruneDefaultValuesStripsRevertedSettingsAndKeepsOnlyRealOverrides() {
+        val mixed = mapOf(
+            // Modifiés puis remis à leur valeur de base -> doivent être retirés
+            "theme_mode" to PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, 0),
+            "network_log_retention_days" to PreferenceProfileValue(
+                PreferenceProfileValue.TYPE_INT,
+                fr.geotower.data.netlog.NetworkLogStore.DEFAULT_RETENTION_DAYS
+            ),
+            "home_corner_stack_order" to PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, "help,speedtests,upload_queue"),
+            "car_map_refresh_interval_sec" to PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, 5),
+            "car_map_engine_maplibre" to PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true),
+            AppIconManager.PREF_APP_ICON_INDEX to PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, 0),
+            SitePagePrefs.MINI_MAP_MODE to PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, "antenna_centered"),
+            SupportPagePrefs.MINI_MAP_MODE to PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, "antenna_centered"),
+            "page_speedtests_sort_metric" to PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, "average"),
+            "page_frequency_reference_sort_order" to PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, "spectrum"),
+            "page_frequency_reference_technology_order" to PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, "2G,3G,4G,5G"),
+            "site_freq_grid_display" to PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true),
+            ThroughputPrefs.include4G.key to PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true),
+            ThroughputPrefs.include5G.key to PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true),
+            ThroughputPrefs.CUSTOM_LTE_DOWN to PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, 3),
+            ThroughputPrefs.CUSTOM_ENVIRONMENT to PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, "outdoor"),
+            ThroughputPrefs.MAX_LTE_CA_COMPONENTS to PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, 3),
+            ThroughputPrefs.MAX_NR_CA_COMPONENTS to PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, 1),
+            "throughput_band_4g_700" to PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true),
+            "community_photos_hide_duplicates" to PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true),
+            "community_orange_photos_enabled" to PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true),
+            "community_orange_photos_signalquest_fallback" to PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, false),
+            "community_orange_photos_source_order" to PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, "cellularfr,signalquest"),
+            "community_free_photos_source_order" to PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, "signalquest"),
+            "filter_default_show_techno_5g" to PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true),
+            "filter_default_show_radio_tv" to PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, false),
+            "filter_default_selected_operator_keys" to PreferenceProfileValue(
+                PreferenceProfileValue.TYPE_STRING_SET,
+                OperatorColors.defaultVisibleKeys
+            ),
+            fr.geotower.data.outages.OutageLocalConfig.KEY_BACKGROUND to PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, false),
+            fr.geotower.data.outages.OutageLocalConfig.KEY_SOURCE_MODE to PreferenceProfileValue(
+                PreferenceProfileValue.TYPE_STRING,
+                fr.geotower.data.outages.OutageSourceMode.OPERATORS.key
+            ),
+            fr.geotower.data.build.LocalBuildSourceStore.PREF_WEEKLY_PRESET to PreferenceProfileValue(
+                PreferenceProfileValue.TYPE_STRING,
+                fr.geotower.data.build.OfficialSources.WEEKLY_PRESET_DATAGOUV_ZIP
+            ),
+            fr.geotower.data.build.LocalBuildSourceStore.PREF_WEEKLY_CUSTOM_URL to PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, ""),
+            fr.geotower.services.garmin.GarminCompanionManager.PREF_GARMIN_BACKGROUND_SERVICE to PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, false),
+            fr.geotower.services.garmin.GarminCompanionManager.PREF_GARMIN_BACKGROUND_DURATION to PreferenceProfileValue(PreferenceProfileValue.TYPE_LONG, 0L),
+            // Vraies modifications -> doivent être conservées
+            "car_map_theme_mode" to PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, 2),
+            "page_speedtests_best_metric" to PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, "max"),
+            fr.geotower.data.outages.OutageLocalConfig.KEY_FREQUENCY_HOURS to PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, 12)
+        )
+
+        val pruned = PreferenceProfileManager.pruneDefaultValues(mixed)
+        assertEquals(
+            setOf(
+                "car_map_theme_mode",
+                "page_speedtests_best_metric",
+                fr.geotower.data.outages.OutageLocalConfig.KEY_FREQUENCY_HOURS
+            ),
+            pruned.keys
+        )
+    }
+
+    @Test
+    fun pruneDefaultValuesPreservesEmbeddedTrueWhenStandaloneIsHidden() {
+        val values = mapOf(
+            "page_site_operator" to PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, false),
+            "page_site_operator_simple" to PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true),
+            "page_site_address" to PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true),
+            "page_site_address_simple" to PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
+        )
+
+        val pruned = PreferenceProfileManager.pruneDefaultValues(values)
+        assertEquals(setOf("page_site_operator", "page_site_operator_simple"), pruned.keys)
+    }
+
+    @Test
+    fun backupExtraPreferencesRecognizesFactoryDefaults() {
+        assertTrue(
+            fr.geotower.data.backup.AppBackupManager.isFactoryDefaultValue(
+                fr.geotower.data.outages.OutageLocalConfig.KEY_FREQUENCY_HOURS,
+                6
+            )
+        )
+        org.junit.Assert.assertFalse(
+            fr.geotower.data.backup.AppBackupManager.isFactoryDefaultValue(
+                fr.geotower.data.outages.OutageLocalConfig.KEY_FREQUENCY_HOURS,
+                12
+            )
+        )
+        assertTrue(
+            fr.geotower.data.backup.AppBackupManager.isFactoryDefaultValue(
+                "filter_default_show_techno_4g",
+                true
+            )
+        )
+        org.junit.Assert.assertFalse(
+            fr.geotower.data.backup.AppBackupManager.isFactoryDefaultValue(
+                "filter_default_show_techno_4g",
+                false
+            )
+        )
     }
 }
 

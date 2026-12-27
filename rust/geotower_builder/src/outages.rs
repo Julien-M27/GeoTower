@@ -101,7 +101,8 @@ pub fn parse_sites_hs_geojson_to_binary(json: &str) -> Result<Vec<u8>, String> {
         .as_ref()
         .and_then(|m| value_to_opt_trimmed_string(m.generated_at.as_ref()));
 
-    let mut body = Vec::with_capacity(features.len() * 160);
+    let initial_cap = features.len().saturating_mul(160).min(8 * 1024 * 1024);
+    let mut body = Vec::with_capacity(initial_cap);
     let mut count: u32 = 0;
 
     for feat in features {

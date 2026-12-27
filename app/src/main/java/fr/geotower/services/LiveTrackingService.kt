@@ -1194,7 +1194,8 @@ class LiveTrackingService : Service() {
             val supId = supportId?.takeIf { it.isNotBlank() }
             val anfrId = antLoc?.idAnfr?.takeIf { it.isNotBlank() }
             if (supId != null) {
-                data = Uri.parse("geotower://support/${Uri.encode(supId)}")
+                val opQuery = operator?.takeIf { it.isNotBlank() }?.let { "?operator=${Uri.encode(it)}" }.orEmpty()
+                data = Uri.parse("geotower://support/${Uri.encode(supId)}$opQuery")
                 putExtra("TARGET_SUPPORT_ID", supId)
                 if (anfrId != null) putExtra("TARGET_SITE_ID", anfrId)
                 if (!operator.isNullOrBlank()) putExtra("TARGET_OPERATOR", operator)

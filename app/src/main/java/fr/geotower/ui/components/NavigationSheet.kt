@@ -62,9 +62,8 @@ fun NavigationSheet(
     val sizing = LocalGeoTowerUiStyle.current.sizing
 
     val themeMode by AppConfig.themeMode
-    val isOledMode by AppConfig.isOledMode
     val isDark = (themeMode == 2) || (themeMode == 0 && isSystemInDarkTheme())
-    val sheetBgColor = if (isDark && isOledMode) Color.Black else MaterialTheme.colorScheme.surfaceContainerLow
+    val sheetBgColor = if (isDark) Color.Black else MaterialTheme.colorScheme.surfaceContainerLow
 
     var expandWebOptions by remember { mutableStateOf(false) }
 
@@ -141,7 +140,7 @@ fun NavigationSheet(
                         onClick = {
                             safeClick {
                                 onDismiss()
-                                uriHandler.openUri("https://www.google.com/maps/search/?api=1&query=${latitude},${longitude}")
+                                runCatching { uriHandler.openUri("https://www.google.com/maps/search/?api=1&query=${latitude},${longitude}") }
                             }
                         }
                     )
@@ -156,7 +155,7 @@ fun NavigationSheet(
                             safeClick {
                                 onDismiss()
                                 // L'URL officielle pour forcer l'ouverture en mode Street View
-                                uriHandler.openUri("https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${latitude},${longitude}")
+                                runCatching { uriHandler.openUri("https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${latitude},${longitude}") }
                             }
                         }
                     )
@@ -170,7 +169,7 @@ fun NavigationSheet(
                         onClick = {
                             safeClick {
                                 onDismiss()
-                                uriHandler.openUri("https://maps.apple.com/?q=${latitude},${longitude}&ll=${latitude},${longitude}")
+                                runCatching { uriHandler.openUri("https://maps.apple.com/?q=${latitude},${longitude}&ll=${latitude},${longitude}") }
                             }
                         }
                     )
@@ -184,7 +183,7 @@ fun NavigationSheet(
                         onClick = {
                             safeClick {
                                 onDismiss()
-                                uriHandler.openUri("https://www.openstreetmap.org/?mlat=${latitude}&mlon=${longitude}#map=16/${latitude}/${longitude}")
+                                runCatching { uriHandler.openUri("https://www.openstreetmap.org/?mlat=${latitude}&mlon=${longitude}#map=16/${latitude}/${longitude}") }
                             }
                         }
                     )
@@ -198,7 +197,7 @@ fun NavigationSheet(
                         onClick = {
                             safeClick {
                                 onDismiss()
-                                uriHandler.openUri("https://www.geoportail.gouv.fr/carte?c=${longitude},${latitude}&z=16")
+                                runCatching { uriHandler.openUri("https://www.geoportail.gouv.fr/carte?c=${longitude},${latitude}&z=16") }
                             }
                         }
                     )

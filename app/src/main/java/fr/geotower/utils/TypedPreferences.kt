@@ -629,7 +629,7 @@ object HomePrefs {
  */
 object SimpleDrawerPrefs {
     const val DRAWER_ORDER = "simple_drawer_order"
-    const val DEFAULT_DRAWER_ORDER = "emitters,map,trips,stats,settings,help,simple_mode_disable,quit"
+    const val DEFAULT_DRAWER_ORDER = "emitters,map,trips,stats,changes_map,fh_map,notifications,settings,help,simple_mode_disable,quit"
     const val LONG_PRESS_REORDER = "simple_drawer_long_press_reorder"
     const val DEFAULT_LONG_PRESS_REORDER = true
 
@@ -637,6 +637,9 @@ object SimpleDrawerPrefs {
     val showMap = BooleanPreference("simple_drawer_show_map", true)
     val showTrips = BooleanPreference("simple_drawer_show_trips", true)
     val showStats = BooleanPreference("simple_drawer_show_stats", true)
+    val showChangesMap = BooleanPreference("simple_drawer_show_changes_map", true)
+    val showFhMap = BooleanPreference("simple_drawer_show_fh_map", true)
+    val showNotifications = BooleanPreference("simple_drawer_show_notifications", true)
     val showHelp = BooleanPreference("simple_drawer_show_help", true)
     val showQuit = BooleanPreference("simple_drawer_show_quit", true)
 
@@ -647,6 +650,9 @@ object SimpleDrawerPrefs {
         "map",
         "trips",
         "stats",
+        "changes_map",
+        "fh_map",
+        "notifications",
         "settings",
         "help",
         "simple_mode_disable",
@@ -658,6 +664,9 @@ object SimpleDrawerPrefs {
         "map" -> showMap.read(prefs)
         "trips" -> showTrips.read(prefs)
         "stats" -> showStats.read(prefs)
+        "changes_map" -> showChangesMap.read(prefs)
+        "fh_map" -> showFhMap.read(prefs)
+        "notifications" -> showNotifications.read(prefs)
         "help" -> showHelp.read(prefs)
         "quit" -> showQuit.read(prefs)
         else -> true
@@ -669,6 +678,9 @@ object SimpleDrawerPrefs {
             "map" -> showMap.write(editor, enabled)
             "trips" -> showTrips.write(editor, enabled)
             "stats" -> showStats.write(editor, enabled)
+            "changes_map" -> showChangesMap.write(editor, enabled)
+            "fh_map" -> showFhMap.write(editor, enabled)
+            "notifications" -> showNotifications.write(editor, enabled)
             "help" -> showHelp.write(editor, enabled)
             "quit" -> showQuit.write(editor, enabled)
         }

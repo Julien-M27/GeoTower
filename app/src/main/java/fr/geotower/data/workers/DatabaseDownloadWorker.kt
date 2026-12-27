@@ -29,8 +29,18 @@ class DatabaseDownloadWorker(
     override val featureFlagTarget = RemoteFeatureFlags.DatabaseTarget.MOBILE
     override val timingKey: String = DbOperationTimings.MOBILE_DOWNLOAD
     override val pauseOperationKey: String = OperationPauseStore.MOBILE_DB_DOWNLOAD
-    override val progressNotificationId: Int = DownloadNotificationCenter.DB_DOWNLOAD_PROGRESS_NOTIFICATION_ID
-    override val resultNotificationId: Int = DownloadNotificationCenter.DB_DOWNLOAD_RESULT_NOTIFICATION_ID
+    override val progressNotificationId: Int
+        get() = if (targetCountry() == DatabaseCountry.CA) {
+            DownloadNotificationCenter.CA_DB_DOWNLOAD_PROGRESS_NOTIFICATION_ID
+        } else {
+            DownloadNotificationCenter.DB_DOWNLOAD_PROGRESS_NOTIFICATION_ID
+        }
+    override val resultNotificationId: Int
+        get() = if (targetCountry() == DatabaseCountry.CA) {
+            DownloadNotificationCenter.CA_DB_DOWNLOAD_RESULT_NOTIFICATION_ID
+        } else {
+            DownloadNotificationCenter.DB_DOWNLOAD_RESULT_NOTIFICATION_ID
+        }
     override val historyType: String = NotificationHistoryStore.TYPE_DB_MOBILE
 
     private fun targetCountry(): DatabaseCountry =

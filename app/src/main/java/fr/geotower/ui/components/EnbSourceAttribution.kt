@@ -187,7 +187,7 @@ private fun PartnerAboutDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(modifier = Modifier.height(sizing.spacing(8.dp)))
-                TextButton(onClick = { uriHandler.openUri(websiteUrl) }) {
+                TextButton(onClick = { runCatching { uriHandler.openUri(websiteUrl) } }) {
                     Icon(
                         imageVector = Icons.Default.OpenInNew,
                         contentDescription = null,

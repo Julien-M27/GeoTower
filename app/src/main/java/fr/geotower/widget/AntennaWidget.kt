@@ -87,7 +87,6 @@ class AntennaWidget : GlanceAppWidget() {
 
         val prefs = context.getSharedPreferences(PreferenceStores.APP, Context.MODE_PRIVATE)
         val lastUpdate = prefs.getString("widget_last_update", "--:--") ?: "--:--"
-        val isOled = prefs.getBoolean("oled_mode", false)
         val useOneUi = AppUiMode.fromStorageKey(
             prefs.getString(AppConfig.PREF_UI_MODE, AppUiMode.Auto.storageKey)
         ).usesOneUi()
@@ -127,17 +126,9 @@ class AntennaWidget : GlanceAppWidget() {
             val displaySites = if (isShortWidget) realSites.take(1) else realSites
 
             GlanceTheme {
-                val mainBgColor = if (isOled) {
-                    ColorProvider(day = Color(0xFFF3F3F3), night = Color.Black)
-                } else {
-                    GlanceTheme.colors.background
-                }
+                val mainBgColor = ColorProvider(day = Color(0xFFF3F3F3), night = Color.Black)
 
-                val cardBgColor = if (isOled) {
-                    ColorProvider(day = Color.White, night = Color(0xFF121212))
-                } else {
-                    GlanceTheme.colors.surface
-                }
+                val cardBgColor = ColorProvider(day = Color.White, night = Color(0xFF121212))
 
                 val globalIntent = Intent(context, MainActivity::class.java).apply {
                     action = "ACTION_WIDGET_NEARBY"
@@ -236,7 +227,7 @@ class AntennaWidget : GlanceAppWidget() {
                         LazyColumn(modifier = GlanceModifier.fillMaxSize()) {
                             items(displaySites) { site ->
 
-                                val safeId = site.id ?: "unknown"
+                                val safeId = site.id.ifBlank { "unknown" }
                                 val itemIntent = Intent(context, MainActivity::class.java).apply {
                                     action = "ACTION_WIDGET_DETAIL_$safeId"
                                     putExtra("widget_dest", "detail")
@@ -284,7 +275,7 @@ class AntennaWidget : GlanceAppWidget() {
                                             }
                                             Spacer(modifier = GlanceModifier.height(2.dp))
                                             Text(
-                                                text = site.distance ?: "",
+                                                text = site.distance,
                                                 style = TextStyle(
                                                     color = GlanceTheme.colors.primary,
                                                     fontSize = if (isSmallWidget) 11.sp else 12.sp,
@@ -304,7 +295,7 @@ class AntennaWidget : GlanceAppWidget() {
                                             Spacer(modifier = GlanceModifier.width(12.dp))
                                             Column(modifier = GlanceModifier.defaultWeight()) {
                                                 Text(
-                                                    text = site.adresse ?: "",
+                                                    text = site.adresse,
                                                     style = TextStyle(
                                                         color = GlanceTheme.colors.onSurface,
                                                         fontSize = 14.sp,
@@ -523,11 +514,11 @@ class RefreshWidgetAction : ActionCallback {
                         OperatorColors.colorHex(ops[0], fallback = "#FFFFFF")
                     } else "#MULTI"
 
-                    val technique = dao.getTechniqueDetails(main.idAnfr.toString())
-                    val adresseAffichee = technique?.adresse ?: context.getString(R.string.site_anfr_title, main.idAnfr.toString())
+                    val technique = dao.getTechniqueDetails(main.idAnfr)
+                    val adresseAffichee = technique?.adresse ?: context.getString(R.string.site_anfr_title, main.idAnfr)
 
                     WidgetSiteData(
-                        id = main.idAnfr.toString(),
+                        id = main.idAnfr,
                         operateur = operateurText,
                         distance = distStr,
                         adresse = adresseAffichee,

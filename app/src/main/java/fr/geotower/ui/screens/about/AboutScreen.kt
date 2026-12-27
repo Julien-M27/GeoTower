@@ -181,12 +181,11 @@ fun AboutScreen(navController: NavController) {
 
     // --- 2. CONFIGURATION ONE UI DYNAMIQUE ---
     val useOneUi = AppConfig.useOneUiDesign
-    val isOled by AppConfig.isOledMode // "by" permet de réagir au changement instantanément
 
     val cardShape = if (useOneUi) RoundedCornerShape(28.dp) else RoundedCornerShape(12.dp)
 
-    // Couleur de fond dynamique pour l'écran (gère le mode OLED)
-    val mainBgColor = if (isDark && isOled) Color.Black else MaterialTheme.colorScheme.background
+    // Couleur de fond dynamique pour l'écran
+    val mainBgColor = if (isDark) Color.Black else MaterialTheme.colorScheme.background
 
     // Couleur des bulles/cartes selon le mode (One UI utilise un gris anthracite en sombre)
     val bubbleBaseColor = if (useOneUi) {
@@ -215,7 +214,8 @@ fun AboutScreen(navController: NavController) {
     val logoResId by AppIconManager.currentIconRes
     val appLogoDrawingChoice by AppConfig.appLogoDrawingChoice
     val displayLogoResId = AppLogoDrawingResources.resolve(appLogoDrawingChoice, logoResId, isDark)
-    val isWideScreen = minOf(configuration.screenWidthDp, configuration.screenHeightDp) >= 600
+    val isWideScreen = fr.geotower.ui.adaptive.LocalGeoTowerAdaptiveInfo.current.supportsSplitPane ||
+        minOf(configuration.screenWidthDp, configuration.screenHeightDp) >= 600
     val splitDisplay = AppConfig.splitDisplayEnabled(
         style = AppConfig.effectiveDisplayStyle(),
         smallestDimensionDp = minOf(configuration.screenWidthDp, configuration.screenHeightDp)

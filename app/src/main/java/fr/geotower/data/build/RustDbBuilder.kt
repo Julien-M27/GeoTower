@@ -81,9 +81,9 @@ object RustDbBuilder {
             put("departments", deptsObj)
         }
         val error = nativeBuildDatabases(json.toString(), callback)
-        return error.takeIf { it.isNotBlank() }
+        return error?.takeIf { it.isNotBlank() }
     }
 
     @JvmStatic
-    private external fun nativeBuildDatabases(configJson: String, callback: ProgressCallback): String
+    private external fun nativeBuildDatabases(configJson: String, callback: ProgressCallback): String?
 }

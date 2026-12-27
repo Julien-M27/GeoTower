@@ -189,7 +189,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** Hauteur de l'espace réservé aux chargements en mode inséré (pas de `fillMaxSize` possible). */
-private val EMBEDDED_PLACEHOLDER_HEIGHT = 160.dp
+internal val EMBEDDED_PLACEHOLDER_HEIGHT = 160.dp
 
 /**
  * Blocs de la fiche site retirés en mode inséré : la fiche support les affiche déjà une fois,
@@ -209,7 +209,7 @@ private val EMBEDDED_HIDDEN_BLOCKS = setOf(
  * se mesure en `fillMaxSize` et ajouterait une seconde barre de titre.
  */
 @Composable
-private fun SiteDetailScaffold(
+internal fun SiteDetailScaffold(
     embedded: Boolean,
     containerColor: Color,
     topBar: @Composable () -> Unit,
@@ -273,7 +273,7 @@ private fun SiteDetailScrollContainer(
     }
 }
 
-private const val TAG_SITE_DETAIL = "GeoTower"
+internal const val TAG_SITE_DETAIL = "GeoTower"
 private const val TAG_SPEEDTEST = "GeoTowerUpload"
 private const val SIGNAL_QUEST_PACKAGE_NAME = "com.sfrmap.android"
 private const val SIGNAL_QUEST_PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=com.sfrmap.android"
@@ -381,25 +381,23 @@ fun SiteDetailScreen(
 
     fun openWebsiteUrl(url: String) {
         openUrlInBrowser(context, url) {
-            uriHandler.openUri(url)
+            runCatching { uriHandler.openUri(url) }
         }
     }
 
     val themeMode by AppConfig.themeMode
-    val isOledMode by AppConfig.isOledMode
     val useOneUi = AppConfig.useOneUiDesign
 
     val isSystemDark = isSystemInDarkTheme()
     val isDark = (themeMode == 2) || (themeMode == 0 && isSystemDark)
-    val isOled = isOledMode
 
-    val mainBgColor = if (isDark && isOled) Color.Black else MaterialTheme.colorScheme.background
+    val mainBgColor = if (isDark) Color.Black else MaterialTheme.colorScheme.background
     // Même gris que la fiche support. Hors One UI cette page lisait `surfaceContainerLow`, qui est
     // le fond des cartes SECONDAIRES (uiStyle.secondaryCardColor) : à peine détaché de
     // l'arrière-plan, les blocs photos et détails du site paraissaient plus sombres que les mêmes
     // blocs sur le support. `uiStyle.cardColor` est le fond des cartes de premier plan.
     val cardBgColor = uiStyle.cardColor
-    val sheetBgColor = if (isDark && isOled) Color.Black else MaterialTheme.colorScheme.surfaceContainerLow
+    val sheetBgColor = if (isDark) Color.Black else MaterialTheme.colorScheme.surfaceContainerLow
 
     val blockShape = if (useOneUi) RoundedCornerShape(24.dp) else RoundedCornerShape(12.dp)
     val buttonShape = oneUiActionButtonShape(useOneUi)
@@ -1213,12 +1211,12 @@ fun SiteDetailScreen(
                         textAlign = TextAlign.Center,
                         modifier = Modifier.clip(CircleShape).clickable {
                             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            clipboard.setPrimaryClip(ClipData.newPlainText(txtIdSupportCopy, antennaId.toString()))
+                            clipboard.setPrimaryClip(ClipData.newPlainText(txtIdSupportCopy, antennaId))
                             ShareHistoryStore.recordFieldCopy(
                                 context = context,
                                 field = ShareHistoryStore.FIELD_ID_ANFR,
-                                value = antennaId.toString(),
-                                stationId = antennaId.toString()
+                                value = antennaId,
+                                stationId = antennaId
                             )
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             Toast.makeText(context, "$txtIdCopied : $antennaId", Toast.LENGTH_SHORT).show()
@@ -1324,9 +1322,10 @@ fun SiteDetailScreen(
             val opColor = getOperatorColor(info.operateur)
             // eNB-Analytics : table = code PLMN (MCC 208 + MNC) de l'opérateur métropolitain.
             // Orange 208-01, SFR 208-10, Free 208-15, Bouygues 208-20. null = opérateur non couvert.
+            val isCaraibeOperator = info.operateur?.contains("CARAIBE", true) == true
             val enbAnalyticsTable: Int? = when {
-                info.operateur?.contains("ORANGE", true) == true -> 20801
-                info.operateur?.contains("FREE", true) == true -> 20815
+                info.operateur?.contains("ORANGE", true) == true && !isCaraibeOperator -> 20801
+                info.operateur?.contains("FREE", true) == true && !isCaraibeOperator -> 20815
                 info.operateur?.contains("BOUYGUES", true) == true -> 20820
                 info.operateur?.contains("SFR", true) == true -> 20810
                 else -> null
@@ -1462,10 +1461,10 @@ fun SiteDetailScreen(
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress); showEnbSheet = false
                                 if (isEnbAppInstalled) {
                                     launchApp(context, "fr.enb_analytics.enb4g") {
-                                        uriHandler.openUri("https://play.google.com/store/apps/details?id=fr.enb_analytics.enb4g")
+                                        runCatching { uriHandler.openUri("https://play.google.com/store/apps/details?id=fr.enb_analytics.enb4g") }
                                     }
                                 } else {
-                                    uriHandler.openUri("https://play.google.com/store/apps/details?id=fr.enb_analytics.enb4g")
+                                    runCatching { uriHandler.openUri("https://play.google.com/store/apps/details?id=fr.enb_analytics.enb4g") }
                                 }
                             }
                         }
@@ -1492,10 +1491,10 @@ fun SiteDetailScreen(
                                 showCellularFrSheet = false
                                 if (isCellularFrInstalled) {
                                     launchApp(context, CELLULAR_FR_PACKAGE_NAME) {
-                                        uriHandler.openUri(CELLULAR_FR_PLAY_STORE_URL)
+                                        runCatching { uriHandler.openUri(CELLULAR_FR_PLAY_STORE_URL) }
                                     }
                                 } else {
-                                    uriHandler.openUri(CELLULAR_FR_PLAY_STORE_URL)
+                                    runCatching { uriHandler.openUri(CELLULAR_FR_PLAY_STORE_URL) }
                                 }
                             }
                             CommunityCard(
@@ -1509,7 +1508,7 @@ fun SiteDetailScreen(
                             ) {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 showCellularFrSheet = false
-                                openWebsiteUrl("https://cellularfr.fr/site-details.html?siteId=$supportId")
+                                openWebsiteUrl("https://cellularfr.fr/site-details.html?siteId=${android.net.Uri.encode(supportId)}")
                             }
                         }
                     )
@@ -1554,10 +1553,10 @@ fun SiteDetailScreen(
                                     showSignalQuestSheet = false
                                     if (isSignalQuestInstalled) {
                                         openSignalQuestApp(context, appDeeplinkUrl) {
-                                            uriHandler.openUri(appDeeplinkUrl)
+                                            runCatching { uriHandler.openUri(appDeeplinkUrl) }
                                         }
                                     } else {
-                                        uriHandler.openUri(SIGNAL_QUEST_PLAY_STORE_URL)
+                                        runCatching { uriHandler.openUri(SIGNAL_QUEST_PLAY_STORE_URL) }
                                     }
                                 }
                                 CommunityCard(
@@ -1597,10 +1596,10 @@ fun SiteDetailScreen(
                                 showRncSheet = false
                                 if (isRncMobileInstalled) {
                                     launchApp(context, RNC_MOBILE_PACKAGE_NAME) {
-                                        uriHandler.openUri(RNC_MOBILE_PLAY_STORE_URL)
+                                        runCatching { uriHandler.openUri(RNC_MOBILE_PLAY_STORE_URL) }
                                     }
                                 } else {
-                                    uriHandler.openUri(RNC_MOBILE_PLAY_STORE_URL)
+                                    runCatching { uriHandler.openUri(RNC_MOBILE_PLAY_STORE_URL) }
                                 }
                             }
                             CommunityCard(
@@ -1659,7 +1658,7 @@ fun SiteDetailScreen(
                 val formattedAzimuths = remember(info.azimuts) {
                     if (info.azimuts.isNullOrBlank()) ""
                     else {
-                        val angles = info.azimuts?.split(",")?.mapNotNull { it.substringBefore("°").trim().toIntOrNull() }?.map { if (it == 360) 0 else it }?.distinct()?.sorted() ?: emptyList()
+                        val angles = info.azimuts.split(",").mapNotNull { it.substringBefore("°").trim().toIntOrNull() }.map { if (it == 360) 0 else it }.distinct().sorted()
                         if (angles.isNotEmpty()) angles.joinToString("° - ") + "°" else ""
                     }
                 }
@@ -1951,7 +1950,7 @@ fun SiteDetailScreen(
                                     identifiers = networkIds,
                                     cardBgColor = cardBgColor,
                                     blockShape = blockShape,
-                                    stationId = antennaId.toString(),
+                                    stationId = antennaId,
                                     operator = info.operateur
                                 )
                             }
@@ -2115,16 +2114,19 @@ fun SiteDetailScreen(
                             }
                         }
                         "links" -> {
-                            val hasCanadaLinks = isCanadaSite && (
+                            val hasSiteExternalLinks = if (isCanadaSite) {
                                 fr.geotower.data.api.CellMapperLinks.supports(info.operateur) ||
                                     fr.geotower.data.api.SignalQuestOperators.operatorParamFor(info.operateur) != null
-                                )
-                            if (showLinks && canUseSiteExternalLinks && (enbAnalyticsTable != null || hasCanadaLinks)) {
+                            } else {
+                                true
+                            }
+                            if (showLinks && canUseSiteExternalLinks && hasSiteExternalLinks) {
                                 fr.geotower.ui.components.SiteExternalLinksBlock(
                                     info = info,
                                     cardBgColor = cardBgColor,
                                     blockShape = blockShape,
                                     buttonShape = buttonShape,
+                                    hasEnbAnalytics = enbAnalyticsTable != null,
                                     onShowCartoradio = {
                                         if (featureFlags.isFeatureEnabled(RemoteFeatureFlags.Features.EXTERNAL_LINKS_CARTORADIO)) showCartoradioSheet = true
                                     },
@@ -2560,748 +2562,7 @@ fun SiteDetailScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-fun RadioSiteDetailScreen(
-    navController: NavController,
-    radioRepository: RadioRepository,
-    stationId: String,
-    supportId: String,
-    // Mode « inséré » : la station est dépliée dans la fiche du pylône (mode simplifié). Mêmes
-    // règles que pour la fiche site — ni barre de titre, ni défilement propre, ni mini-carte.
-    embedded: Boolean = false
-) {
-    val sizing = LocalGeoTowerUiSizing.current
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val themeMode by AppConfig.themeMode
-    val isOledMode by AppConfig.isOledMode
-    val useOneUi = AppConfig.useOneUiDesign
-    val isSystemDark = isSystemInDarkTheme()
-    val isDark = (themeMode == 2) || (themeMode == 0 && isSystemDark)
-    val mainBgColor = if (isDark && isOledMode) Color.Black else MaterialTheme.colorScheme.background
-    val cardBgColor = if (useOneUi && isDark) Color(0xFF212121) else MaterialTheme.colorScheme.surfaceVariant
-    val blockShape = if (useOneUi) RoundedCornerShape(24.dp) else RoundedCornerShape(12.dp)
-    val cardBorder = if (useOneUi) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
-    val buttonShape = oneUiActionButtonShape(useOneUi)
-    val safeClick = rememberSafeClick()
-    val safeBackNavigation = rememberSafeBackNavigation(navController, fallbackRoute = "emitters")
-    val scrollState = rememberScrollState()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    var marker by remember { mutableStateOf<RadioMapMarker?>(null) }
-    var isLoading by remember { mutableStateOf(true) }
-    var userLocation by remember { mutableStateOf<Location?>(null) }
-    var showNavigationSheet by remember { mutableStateOf(false) }
-    var globalMapRef by remember { mutableStateOf<org.osmdroid.views.MapView?>(null) }
-    var globalMapLibreRef by remember { mutableStateOf<org.maplibre.android.maps.MapLibreMap?>(null) }
-
-    LaunchedEffect(stationId, supportId) {
-        isLoading = true
-        marker = withContext(Dispatchers.IO) {
-            radioRepository.getMarkerForSite(stationId, supportId)
-        }
-        isLoading = false
-    }
-
-    DisposableEffect(Unit) {
-        val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
-        val locationListener = object : android.location.LocationListener {
-            override fun onLocationChanged(location: Location) { userLocation = location }
-            override fun onProviderEnabled(provider: String) {}
-            override fun onProviderDisabled(provider: String) {}
-            @Deprecated("Deprecated in Java")
-            override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) {}
-        }
-
-        if (ActivityCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
-            userLocation = getLocalLastKnownLocation(context)
-            try {
-                locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 1f, locationListener)
-                locationManager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 1000L, 1f, locationListener)
-            } catch (e: Exception) {
-                AppLogger.w(TAG_SITE_DETAIL, "Radio detail location updates could not start", e)
-            }
-        }
-
-        onDispose { locationManager.removeUpdates(locationListener) }
-    }
-
-    val distanceUnit = AppConfig.distanceUnit.intValue
-    val locationData = remember(userLocation, marker, distanceUnit) {
-        val site = marker
-        if (userLocation != null && site != null) {
-            val res = FloatArray(2)
-            Location.distanceBetween(userLocation!!.latitude, userLocation!!.longitude, site.latitude, site.longitude, res)
-            val distance = formatSiteDistanceMeters(res[0].toDouble(), distanceUnit)
-            var bearing = res[1]
-            if (bearing < 0) bearing += 360f
-            Triple(distance, String.format(Locale.US, "%.1f%s", bearing, "\u00B0"), res[0])
-        } else {
-            Triple("--", "--", null as Float?)
-        }
-    }
-    val distanceStr = locationData.first
-    val bearingStr = locationData.second
-    val distanceMeters = locationData.third
-
-    fun openMapAt(site: RadioMapMarker) {
-        context.getSharedPreferences(fr.geotower.utils.PreferenceStores.APP, Context.MODE_PRIVATE)
-            .edit()
-            .putFloat("clicked_lat", site.latitude.toFloat())
-            .putFloat("clicked_lon", site.longitude.toFloat())
-            .putFloat("last_map_lat", site.latitude.toFloat())
-            .putFloat("last_map_lon", site.longitude.toFloat())
-            .putFloat("last_map_zoom", 18f)
-            .apply()
-        val route = "map?focusLat=${site.latitude}&focusLon=${site.longitude}"
-        if (AppConfig.isBottomNavActive()) {
-            val poppedToEmitters = runCatching {
-                navController.popBackStack("emitters", inclusive = false)
-            }.getOrDefault(false)
-            if (poppedToEmitters) {
-                navController.navigate(route) { launchSingleTop = true }
-            } else {
-                runCatching { navController.popBackStack("map", inclusive = false) }
-                navController.navigate(route) { launchSingleTop = true }
-            }
-        } else {
-            navController.navigate(route)
-        }
-    }
-
-    SiteDetailScaffold(
-        embedded = embedded,
-        containerColor = mainBgColor,
-        topBar = {
-            GeoTowerBackTopBar(
-                title = stringResource(R.string.appstrings_radio_detail_title),
-                onBack = { safeBackNavigation.navigateBack() },
-                backgroundColor = mainBgColor,
-                backEnabled = !safeBackNavigation.isLocked
-            )
-        }
-    ) { padding ->
-        val isPlaceholder = isLoading || marker == null
-        Box(
-            modifier = when {
-                // Inséré : hauteur bornée pour l'attente, un fillMaxSize se mesurerait à l'infini
-                // dans le défilement de la fiche du pylône.
-                embedded && isPlaceholder -> Modifier.fillMaxWidth().height(EMBEDDED_PLACEHOLDER_HEIGHT)
-                embedded -> Modifier.fillMaxWidth()
-                else -> Modifier
-                    .padding(top = padding.calculateTopPadding())
-                    .fillMaxSize()
-                    .background(mainBgColor)
-            }
-        ) {
-            val site = marker
-            when {
-                isLoading -> LoadingIndicator(modifier = Modifier.align(Alignment.Center))
-                site == null -> Text(
-                    text = stringResource(R.string.appstrings_no_data_found),
-                    modifier = Modifier.align(Alignment.Center),
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                else -> Column(
-                    modifier = (
-                        if (embedded) {
-                            Modifier.fillMaxWidth()
-                        } else {
-                            Modifier
-                                .fillMaxSize()
-                                .geoTowerFadingEdge(scrollState)
-                                .pageScrollbar(PageScrollPrefs.SITE, scrollState)
-                                .verticalScroll(scrollState)
-                        }
-                        ).padding(
-                            start = sizing.spacing(16.dp),
-                            top = sizing.spacing(12.dp),
-                            end = sizing.spacing(16.dp),
-                            bottom = sizing.spacing(12.dp) + if (embedded) 0.dp else fr.geotower.ui.components.geoTowerBottomContentPadding()
-                        ),
-                    verticalArrangement = Arrangement.spacedBy(sizing.spacing(12.dp))
-                ) {
-                    // Inséré : la ligne dépliable de la carte « Autres usages » porte déjà la même
-                    // icône, le même nom de réseau et le même résumé — l'en-tête ferait doublon.
-                    if (!embedded) {
-                        RadioSiteHeaderCard(site, cardBgColor, blockShape)
-                    }
-
-                    RadioSiteBearingHeightRow(
-                        marker = site,
-                        bearingStr = bearingStr,
-                        cardBgColor = cardBgColor,
-                        blockShape = blockShape
-                    )
-
-                    // Inséré : la fiche du pylône a déjà sa carte au-dessus, et une MapView par
-                    // station dépliée coûterait cher pour montrer le même point.
-                    if (!embedded) {
-                        fr.geotower.ui.components.SharedMiniMapCard(
-                            modifier = Modifier.fillMaxWidth(),
-                            centerLat = site.latitude,
-                            centerLon = site.longitude,
-                            mappedAntennas = emptyList(),
-                            radioMarkers = listOf(site),
-                            sitesHs = emptyList(),
-                            blockShape = blockShape,
-                            cardBorder = cardBorder,
-                            onMapReady = { globalMapRef = it },
-                            onMapLibreReady = { globalMapLibreRef = it },
-                            focusOperator = null,
-                            userLocation = userLocation,
-                            defaultViewMode = MiniMapViewMode.AntennaCentered,
-                            showViewModeToggle = true
-                        )
-                    }
-
-                    RadioSiteSupportDetailsCard(
-                        marker = site,
-                        distanceStr = distanceStr,
-                        bearingStr = bearingStr,
-                        cardBgColor = cardBgColor,
-                        blockShape = blockShape
-                    )
-
-                    RadioSiteActionButtons(
-                        buttonShape = buttonShape,
-                        onOpenMap = { safeClick { openMapAt(site) } },
-                        onNavigate = { safeClick { showNavigationSheet = true } },
-                        shareButton = {
-                            RadioShareMenu(
-                                marker = site,
-                                distanceStr = distanceStr,
-                                bearingStr = bearingStr,
-                                useOneUi = useOneUi,
-                                buttonShape = buttonShape,
-                                globalMapRef = globalMapRef,
-                                globalMapLibreRef = globalMapLibreRef,
-                                outlinedButton = true
-                            )
-                        }
-                    )
-
-                    RadioSiteIdentifiersCard(
-                        marker = site,
-                        cardBgColor = cardBgColor,
-                        blockShape = blockShape
-                    )
-
-                    RadioSiteAddressCard(
-                        marker = site,
-                        distanceStr = distanceStr,
-                        cardBgColor = cardBgColor,
-                        blockShape = blockShape
-                    )
-
-                    RadioSiteInfoCard(
-                        title = stringResource(R.string.appstrings_radio_share_radio_title),
-                        icon = Icons.Default.Info,
-                        cardBgColor = cardBgColor,
-                        blockShape = blockShape,
-                        leadingContent = {
-                            RadioUsageIcon(
-                                serviceMask = site.serviceMask,
-                                systemMask = site.systemMask,
-                                size = 22.dp
-                            )
-                        }
-                    ) {
-                        RadioSiteInfoLine(stringResource(R.string.appstrings_radio_share_categories), radioSiteUsageSummary(site))
-                        RadioSiteInfoLine(stringResource(R.string.appstrings_radio_family), stringResource(RadioServiceMasks.labelRes(site.serviceMask)))
-                        RadioSiteInfoLine(stringResource(R.string.appstrings_radio_share_network), site.networkName(context))
-                        RadioSiteInfoLine(stringResource(R.string.appstrings_radio_share_systems), site.systemSummary)
-                        RadioSiteInfoLine(stringResource(R.string.appstrings_frequencies_title), site.frequencySummary)
-                        RadioSiteInfoLine(stringResource(R.string.appstrings_radio_share_emitters), site.emitterCount.takeIf { it > 0 }?.toString())
-                        RadioSiteInfoLine(stringResource(R.string.appstrings_radio_share_antennas), site.antennaCount.takeIf { it > 0 }?.toString())
-                    }
-
-                    val broadcastPrograms = remember(site) { site.broadcastPrograms }
-                    if (broadcastPrograms.isNotEmpty()) {
-                        RadioSiteBroadcastProgramsCard(
-                            marker = site,
-                            programs = broadcastPrograms,
-                            cardBgColor = cardBgColor,
-                            blockShape = blockShape
-                        )
-                    }
-
-                    if (site.antennaLines.isNotEmpty()) {
-                        RadioSiteInfoCard(
-                            title = stringResource(R.string.appstrings_radio_share_block_azimuths),
-                            icon = Icons.Default.Navigation,
-                            cardBgColor = cardBgColor,
-                            blockShape = blockShape
-                        ) {
-                            site.antennaLines.forEach { line ->
-                                RadioAntennaInfoLine(line)
-                            }
-                        }
-                    }
-
-                    val extraDetails = remember(site) { radioSiteExtraDetailLines(site) }
-                    if (extraDetails.isNotEmpty()) {
-                        RadioSiteInfoCard(
-                            title = stringResource(R.string.appstrings_radio_share_block_extra),
-                            icon = Icons.Default.Info,
-                            cardBgColor = cardBgColor,
-                            blockShape = blockShape
-                        ) {
-                            extraDetails.forEach { (label, value) ->
-                                RadioSiteInfoLine(label, value)
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(sizing.spacing(20.dp)))
-                }
-            }
-
-            if (showNavigationSheet && site != null) {
-                fr.geotower.ui.components.NavigationSheet(
-                    latitude = site.latitude,
-                    longitude = site.longitude,
-                    onDismiss = { showNavigationSheet = false },
-                    sheetState = sheetState,
-                    useOneUi = useOneUi
-                )
-            }
-            // Inséré : les boutons de bord appartiennent à la page hôte, qui porte le défilement.
-            if (!embedded) {
-                PageScrollEdgeButtons(PageScrollPrefs.SITE, scrollState)
-            }
-        }
-    }
-}
-
-@Composable
-private fun RadioSiteHeaderCard(
-    marker: RadioMapMarker,
-    cardBgColor: Color,
-    blockShape: RoundedCornerShape
-) {
-    val sizing = LocalGeoTowerUiSizing.current
-    val context = androidx.compose.ui.platform.LocalContext.current
-    Card(
-        shape = blockShape,
-        colors = CardDefaults.cardColors(containerColor = cardBgColor),
-        elevation = CardDefaults.cardElevation(0.dp),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier.padding(sizing.spacing(16.dp)).fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            val logoRes = fr.geotower.utils.OperatorLogos.drawableRes(marker.actorLabel)
-            Box(
-                modifier = Modifier
-                    .size(sizing.component(72.dp))
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(
-                        if (logoRes != null) Color.Transparent
-                        else MaterialTheme.colorScheme.surface.copy(alpha = 0.62f)
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                if (logoRes != null) {
-                    androidx.compose.foundation.Image(
-                        painter = androidx.compose.ui.res.painterResource(id = logoRes),
-                        contentDescription = marker.actorLabel,
-                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clip(RoundedCornerShape(8.dp))
-                    )
-                } else {
-                    RadioUsageIcon(
-                        serviceMask = marker.serviceMask,
-                        systemMask = marker.systemMask,
-                        size = 48.dp
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.width(sizing.spacing(16.dp)))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = marker.networkName(context),
-                    style = sizing.textStyle(MaterialTheme.typography.titleLarge),
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Spacer(modifier = Modifier.height(sizing.spacing(3.dp)))
-                Text(
-                    text = marker.systemSummary ?: stringResource(RadioServiceMasks.labelRes(marker.serviceMask)),
-                    style = sizing.textStyle(MaterialTheme.typography.bodyMedium),
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun RadioSiteInfoCard(
-    title: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    cardBgColor: Color,
-    blockShape: RoundedCornerShape,
-    leadingContent: (@Composable () -> Unit)? = null,
-    content: @Composable () -> Unit
-) {
-    val sizing = LocalGeoTowerUiSizing.current
-    Card(
-        shape = blockShape,
-        colors = CardDefaults.cardColors(containerColor = cardBgColor),
-        elevation = CardDefaults.cardElevation(0.dp),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(modifier = Modifier.padding(sizing.spacing(16.dp)).fillMaxWidth()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (leadingContent != null) {
-                    leadingContent()
-                } else {
-                    Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                }
-                Spacer(modifier = Modifier.width(sizing.spacing(8.dp)))
-                Text(text = title, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-            }
-            HorizontalDivider(
-                modifier = Modifier.padding(vertical = sizing.spacing(12.dp)),
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-            )
-            content()
-        }
-    }
-}
-
-@Composable
-private fun RadioSiteBroadcastProgramsCard(
-    marker: RadioMapMarker,
-    programs: List<RadioBroadcastProgram>,
-    cardBgColor: Color,
-    blockShape: RoundedCornerShape
-) {
-    RadioSiteInfoCard(
-        title = stringResource(R.string.appstrings_radio_share_block_programs),
-        icon = Icons.Default.Info,
-        cardBgColor = cardBgColor,
-        blockShape = blockShape,
-        leadingContent = {
-            RadioUsageIcon(
-                serviceMask = marker.serviceMask,
-                systemMask = marker.systemMask,
-                size = 22.dp
-            )
-        }
-    ) {
-        programs.forEach { program ->
-            RadioSiteInfoLine(
-                label = program.serviceName,
-                value = program.detailLabel ?: stringResource(R.string.appstrings_radio_share_program_fallback)
-            )
-        }
-    }
-}
-
-@Composable
-private fun RadioSiteBearingHeightRow(
-    marker: RadioMapMarker,
-    bearingStr: String,
-    cardBgColor: Color,
-    blockShape: RoundedCornerShape
-) {
-    val sizing = LocalGeoTowerUiSizing.current
-    Row(
-        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
-        horizontalArrangement = Arrangement.spacedBy(sizing.spacing(16.dp))
-    ) {
-        val rotation = bearingStr.removeSuffix("\u00B0").toFloatOrNull() ?: 0f
-        Card(
-            modifier = Modifier.weight(1f).fillMaxHeight(),
-            shape = blockShape,
-            colors = CardDefaults.cardColors(containerColor = cardBgColor),
-            elevation = CardDefaults.cardElevation(0.dp)
-        ) {
-            Column(
-                modifier = Modifier.padding(sizing.spacing(16.dp)).fillMaxSize(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(stringResource(R.string.appstrings_radio_share_cap_measured_short), style = sizing.textStyle(MaterialTheme.typography.labelMedium), textAlign = TextAlign.Center)
-                Spacer(Modifier.height(sizing.spacing(8.dp)))
-                Icon(
-                    Icons.Default.Navigation,
-                    contentDescription = null,
-                    modifier = Modifier.size(sizing.component(40.dp)).rotate(rotation),
-                    tint = MaterialTheme.colorScheme.primary
-                )
-                Spacer(Modifier.height(sizing.spacing(8.dp)))
-                Text(bearingStr, fontWeight = FontWeight.Bold)
-            }
-        }
-
-        Card(
-            modifier = Modifier.weight(1f).fillMaxHeight(),
-            shape = blockShape,
-            colors = CardDefaults.cardColors(containerColor = cardBgColor),
-            elevation = CardDefaults.cardElevation(0.dp)
-        ) {
-            Column(
-                modifier = Modifier.padding(sizing.spacing(16.dp)).fillMaxSize(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(stringResource(R.string.appstrings_radio_share_support_height_short), style = sizing.textStyle(MaterialTheme.typography.labelMedium), textAlign = TextAlign.Center)
-                Spacer(Modifier.height(sizing.spacing(8.dp)))
-                Icon(
-                    Icons.Default.VerticalAlignTop,
-                    contentDescription = null,
-                    modifier = Modifier.size(sizing.component(40.dp)),
-                    tint = MaterialTheme.colorScheme.primary
-                )
-                Spacer(Modifier.height(sizing.spacing(8.dp)))
-                Text(marker.supportHeightSummary ?: "--", fontWeight = FontWeight.Bold)
-            }
-        }
-    }
-}
-
-@Composable
-private fun RadioSiteSupportDetailsCard(
-    marker: RadioMapMarker,
-    distanceStr: String,
-    bearingStr: String,
-    cardBgColor: Color,
-    blockShape: RoundedCornerShape
-) {
-    RadioSiteInfoCard(
-        title = stringResource(R.string.appstrings_radio_support_details_title),
-        icon = Icons.Default.Info,
-        cardBgColor = cardBgColor,
-        blockShape = blockShape
-    ) {
-        RadioSiteInfoLine(stringResource(R.string.appstrings_support_nature), marker.supportNatureSummary)
-        RadioSiteInfoLine(stringResource(R.string.appstrings_owner), marker.supportOwnerSummary)
-        RadioSiteInfoLine(stringResource(R.string.appstrings_report_label_distance), "$distanceStr ${stringResource(R.string.appstrings_from_my_position)}")
-        RadioSiteInfoLine(stringResource(R.string.appstrings_radio_share_cap_measured_short), bearingStr)
-    }
-}
-
-@Composable
-private fun RadioSiteActionButtons(
-    buttonShape: androidx.compose.ui.graphics.Shape,
-    onOpenMap: () -> Unit,
-    onNavigate: () -> Unit,
-    shareButton: @Composable () -> Unit
-) {
-    val sizing = LocalGeoTowerUiSizing.current
-    Column(verticalArrangement = Arrangement.spacedBy(sizing.spacing(10.dp))) {
-        Button(
-            onClick = onOpenMap,
-            modifier = Modifier.fillMaxWidth().height(sizing.component(56.dp)),
-            shape = buttonShape,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-            )
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Map, contentDescription = null, modifier = Modifier.size(sizing.component(24.dp)))
-                Spacer(modifier = Modifier.width(sizing.spacing(12.dp)))
-                Text(stringResource(R.string.appstrings_open_map), fontWeight = FontWeight.Bold, fontSize = sizing.text(16.sp))
-            }
-        }
-
-        Button(
-            onClick = onNavigate,
-            modifier = Modifier.fillMaxWidth().height(sizing.component(56.dp)),
-            shape = buttonShape,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
-            )
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Navigation, contentDescription = null, modifier = Modifier.size(sizing.component(24.dp)))
-                Spacer(modifier = Modifier.width(sizing.spacing(12.dp)))
-                Text(stringResource(R.string.appstrings_nav_to_site), fontWeight = FontWeight.Bold, fontSize = sizing.text(16.sp))
-            }
-        }
-
-        shareButton()
-    }
-}
-
-@Composable
-private fun RadioSiteIdentifiersCard(
-    marker: RadioMapMarker,
-    cardBgColor: Color,
-    blockShape: RoundedCornerShape
-) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val resources = androidx.compose.ui.platform.LocalResources.current
-
-    RadioSiteInfoCard(
-        title = stringResource(R.string.appstrings_site_ids_option),
-        icon = Icons.Default.Tag,
-        cardBgColor = cardBgColor,
-        blockShape = blockShape
-    ) {
-        RadioSiteInfoLine(
-            label = stringResource(R.string.appstrings_id_support_copy),
-            value = marker.supportId,
-            onCopy = {
-                copyRadioSiteValue(
-                    context = context,
-                    label = resources.getString(R.string.appstrings_id_support_copy),
-                    value = marker.supportId,
-                    toastMessage = resources.getString(R.string.appstrings_id_copied),
-                    field = ShareHistoryStore.FIELD_ID_SUPPORT,
-                    marker = marker
-                )
-            }
-        )
-        RadioSiteInfoLine(
-            label = stringResource(R.string.appstrings_station_anfr_number),
-            value = marker.stationId,
-            onCopy = {
-                copyRadioSiteValue(
-                    context = context,
-                    label = resources.getString(R.string.appstrings_station_anfr),
-                    value = marker.stationId,
-                    toastMessage = resources.getString(R.string.appstrings_id_copied),
-                    field = ShareHistoryStore.FIELD_ID_ANFR,
-                    marker = marker
-                )
-            }
-        )
-    }
-}
-
-@Composable
-private fun RadioSiteAddressCard(
-    marker: RadioMapMarker,
-    distanceStr: String,
-    cardBgColor: Color,
-    blockShape: RoundedCornerShape
-) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val resources = androidx.compose.ui.platform.LocalResources.current
-    val gpsCoords = formatRadioSiteGps(marker.latitude, marker.longitude)
-    val cleanGpsCoords = String.format(Locale.US, "%.5f, %.5f", marker.latitude, marker.longitude)
-
-    RadioSiteInfoCard(
-        title = stringResource(R.string.appstrings_address_copy),
-        icon = Icons.Default.Info,
-        cardBgColor = cardBgColor,
-        blockShape = blockShape
-    ) {
-        RadioSiteInfoLine(
-            label = stringResource(R.string.appstrings_address_copy),
-            value = marker.addressSummary,
-            onCopy = {
-                copyRadioSiteValue(
-                    context = context,
-                    label = resources.getString(R.string.appstrings_address_copy),
-                    value = marker.addressSummary,
-                    toastMessage = resources.getString(R.string.appstrings_address_copied),
-                    field = ShareHistoryStore.FIELD_ADDRESS,
-                    marker = marker
-                )
-            }
-        )
-        RadioSiteInfoLine(
-            label = "GPS",
-            value = gpsCoords,
-            onCopy = {
-                copyRadioSiteValue(
-                    context = context,
-                    label = resources.getString(R.string.appstrings_gps_coords_copy),
-                    value = cleanGpsCoords,
-                    toastMessage = resources.getString(R.string.appstrings_coords_copied),
-                    field = ShareHistoryStore.FIELD_GPS,
-                    marker = marker
-                )
-            }
-        )
-        RadioSiteInfoLine(stringResource(R.string.appstrings_report_label_distance), "$distanceStr ${stringResource(R.string.appstrings_from_my_position)}")
-    }
-}
-
-@Composable
-private fun RadioSiteInfoLine(label: String, value: String?, onCopy: (() -> Unit)? = null) {
-    val cleanValue = value?.takeIf { it.isNotBlank() } ?: return
-    fr.geotower.ui.components.InfoLine(label = "$label : ", value = cleanValue, onCopy = onCopy)
-}
-
-@Composable
-private fun RadioAntennaInfoLine(line: String) {
-    val antennaFallback = stringResource(R.string.appstrings_antenna)
-    val label = line.substringBefore(":", missingDelimiterValue = antennaFallback).trim()
-    val value = line.substringAfter(":", missingDelimiterValue = line).trim()
-    RadioSiteInfoLine(label.ifBlank { antennaFallback }, value)
-}
-
-private fun formatRadioSiteGps(latitude: Double, longitude: Double): String {
-    return String.format(Locale.US, "%.5f%s, %.5f%s", latitude, "\u00B0", longitude, "\u00B0")
-}
-
-private fun copyRadioSiteValue(
-    context: Context,
-    label: String,
-    value: String?,
-    toastMessage: String,
-    field: String,
-    marker: RadioMapMarker
-) {
-    val cleanValue = value?.takeIf { it.isNotBlank() } ?: return
-    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-    clipboard.setPrimaryClip(ClipData.newPlainText(label, cleanValue))
-    ShareHistoryStore.recordFieldCopy(
-        context = context,
-        field = field,
-        value = cleanValue,
-        stationId = marker.stationId,
-        supportId = marker.supportId,
-        latitude = marker.latitude,
-        longitude = marker.longitude,
-        kind = ShareHistoryStore.KIND_RADIO_FIELD_COPY
-    )
-    Toast.makeText(context, toastMessage, Toast.LENGTH_SHORT).show()
-}
-
-private fun radioSiteUsageSummary(marker: RadioMapMarker): String {
-    return buildList {
-        if ((marker.systemMask and RadioSystemMasks.TV) != 0) add("TV")
-        if ((marker.systemMask and RadioSystemMasks.RADIO) != 0) add("Radio")
-        if ((marker.serviceMask and (RadioServiceMasks.PRIVATE or RadioServiceMasks.RAIL or RadioServiceMasks.TRANSPORT)) != 0) {
-            add("Reseaux mobiles prives")
-        }
-        if ((marker.serviceMask and RadioServiceMasks.FH) != 0) add("Faisceaux hertziens")
-        if ((marker.serviceMask and (RadioServiceMasks.SATELLITE or RadioServiceMasks.RADAR or RadioServiceMasks.OTHER)) != 0 || isEmpty()) {
-            add("Autres stations")
-        }
-    }.distinct().joinToString(", ")
-}
-
-private fun radioSiteExtraDetailLines(marker: RadioMapMarker): List<Pair<String, String>> {
-    val alreadyDisplayed = setOf("adresse", "support", "systemes", "frequences", "programmes", "antennes")
-    return marker.detailText
-        ?.lineSequence()
-        ?.mapNotNull { rawLine ->
-            val label = rawLine.substringBefore(":", missingDelimiterValue = "").trim()
-            val value = rawLine.substringAfter(":", missingDelimiterValue = "").trim()
-            if (label.isBlank() || value.isBlank() || label.lowercase(Locale.ROOT) in alreadyDisplayed) {
-                null
-            } else {
-                label to value
-            }
-        }
-        ?.distinct()
-        ?.toList()
-        .orEmpty()
-}
 
 @Composable
 private fun ExternalOpenOnSheetContent(
@@ -3665,7 +2926,7 @@ private fun String.matchesRequestedAnfrId(requested: String): Boolean {
 }
 
 @SuppressLint("MissingPermission")
-private fun getLocalLastKnownLocation(context: Context): Location? {
+internal fun getLocalLastKnownLocation(context: Context): Location? {
     val locManager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
     return try { locManager.getProviders(true).mapNotNull { locManager.getLastKnownLocation(it) }.maxByOrNull { it.time } } catch (e: Exception) { null }
 }

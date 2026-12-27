@@ -18,6 +18,28 @@ class FirstStartScreenTest {
     }
 
     @Test
+    fun progressIndicatorIsHiddenOnWelcomeStep() {
+        assertNull(onboardingProgressIndicatorState(totalSteps = 5, currentStep = 0))
+        assertNull(onboardingProgressIndicatorState(totalSteps = 13, currentStep = 0))
+    }
+
+    @Test
+    fun progressIndicatorStartsFromSecondPageAndTracksRemainingSteps() {
+        assertEquals(
+            OnboardingProgressIndicatorState(totalSteps = 4, currentStep = 0),
+            onboardingProgressIndicatorState(totalSteps = 5, currentStep = 1),
+        )
+        assertEquals(
+            OnboardingProgressIndicatorState(totalSteps = 4, currentStep = 3),
+            onboardingProgressIndicatorState(totalSteps = 5, currentStep = 4),
+        )
+        assertEquals(
+            OnboardingProgressIndicatorState(totalSteps = 12, currentStep = 0),
+            onboardingProgressIndicatorState(totalSteps = 13, currentStep = 1),
+        )
+    }
+
+    @Test
     fun quickSetupIncludesWelcomePermissionsAndDatabaseOnAndroid12AndAbove() {
         val steps = buildOnboardingSteps(
             quickSetup = true,

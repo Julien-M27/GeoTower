@@ -766,7 +766,7 @@ fun HomeAnnouncementBanner(
                     }
                     if (actionUrl != null) {
                         TextButton(
-                            onClick = { uriHandler.openUri(actionUrl) },
+                            onClick = { runCatching { uriHandler.openUri(actionUrl) } },
                             colors = ButtonDefaults.textButtonColors(contentColor = contentColor),
                             contentPadding = PaddingValues(horizontal = sizing.spacing(0.dp), vertical = sizing.spacing(4.dp))
                         ) {

@@ -64,9 +64,8 @@ fun MapFiltersDefaultsSheet(
     onBack: (() -> Unit)? = null
 ) {
     val themeMode by AppConfig.themeMode
-    val isOledMode by AppConfig.isOledMode
     val isDark = (themeMode == 2) || (themeMode == 0 && isSystemInDarkTheme())
-    val bg = if (isDark && isOledMode) Color.Black else MaterialTheme.colorScheme.surfaceContainerLow
+    val bg = if (isDark) Color.Black else MaterialTheme.colorScheme.surfaceContainerLow
 
     fr.geotower.ui.components.GeoTowerModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = bg) {
         ModalSheetSystemBars()

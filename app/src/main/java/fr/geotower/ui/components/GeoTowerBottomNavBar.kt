@@ -233,7 +233,6 @@ private fun OneUiFloatingBottomNavBar(
     val uiStyle = LocalGeoTowerUiStyle.current
     val sizing = uiStyle.sizing
     val isDark = uiStyle.isDark
-    val isOled = uiStyle.isOled
     val layoutDirection = LocalLayoutDirection.current
     val haptic = LocalHapticFeedback.current
     val isRtl = layoutDirection == LayoutDirection.Rtl
@@ -256,21 +255,16 @@ private fun OneUiFloatingBottomNavBar(
     val density = androidx.compose.ui.platform.LocalDensity.current
     val blurRadiusPx = with(density) { sizing.component(12.dp).toPx() }
 
-    val floatingBarBgColor = when {
-        isDark && isOled -> Color(0xFF201F23)
-        isDark -> Color(0xFF28272C)
-        else -> Color(0xFFF3F4F7)
-    }.copy(alpha = effectiveBarAlpha)
+    val floatingBarBgColor = (if (isDark) Color(0xFF201F23) else Color(0xFFF3F4F7)).copy(alpha = effectiveBarAlpha)
     val floatingBarBorderColor = AppConfig.floatingUiBorderColor()
 
     val barContainerBrush = liquidGlassOuterBrush(
         isDark = isDark,
-        isOled = isOled,
         alphaScale = glassAlphaScale,
         hasLiveBackdrop = hasLiveBackdrop
     )
     val barRimBrush = liquidGlassOuterRimBrush(isDark = isDark, alphaScale = glassRimAlphaScale)
-    val barSheenBrush = liquidGlassInnerSheenBrush(isDark = isDark, isOled = isOled, alphaScale = glassSheenAlphaScale)
+    val barSheenBrush = liquidGlassInnerSheenBrush(isDark = isDark, alphaScale = glassSheenAlphaScale)
 
     // Géométrie concentrique exacte :
     // Hauteur totale H = 58.dp => Rayon extérieur R_outer = 29.dp.
@@ -403,7 +397,7 @@ private fun OneUiFloatingBottomNavBar(
                 } else {
                     Color(0xFFD6D8E2).copy(alpha = (0.60f + 0.40f * opacity).coerceAtMost(1f))
                 }
-                val pillFillBrush = liquidGlassPillBrush(isDark = isDark, alphaScale = glassAlphaScale, isOled = isOled)
+                val pillFillBrush = liquidGlassPillBrush(isDark = isDark, alphaScale = glassAlphaScale)
                 val pillRimBrush = liquidGlassPillRimBrush(isDark = isDark, alphaScale = glassRimAlphaScale)
 
                 // Animation GPU fluide (translationX + déformation élastique Liquid Glass liée à la vitesse)
@@ -554,8 +548,7 @@ private fun OneUiFloatingBottomNavBar(
                     }
                     val pillBackingBrush = liquidGlassPillBrush(
                         isDark = isDark,
-                        alphaScale = glassAlphaScale * (if (isDark) 0.55f else 0.72f),
-                        isOled = isOled
+                        alphaScale = glassAlphaScale * (if (isDark) 0.55f else 0.72f)
                     )
                     val topSheenBrush = Brush.verticalGradient(
                         0f to Color.White.copy(alpha = if (isDark) 0.24f else 0.42f),

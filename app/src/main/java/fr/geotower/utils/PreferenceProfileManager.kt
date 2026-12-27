@@ -15,9 +15,25 @@ import androidx.core.content.FileProvider
 import fr.geotower.R
 import fr.geotower.data.backup.AppBackupManager
 import fr.geotower.data.backup.BackupSection
+import fr.geotower.data.build.LocalBuildSourceStore
+import fr.geotower.data.build.OfficialSources
+import fr.geotower.data.community.CommunityDataPreferences
+import fr.geotower.data.netlog.NetworkLogStore
+import fr.geotower.data.outages.OutageLocalConfig
+import fr.geotower.data.outages.OutageSourceMode
 import fr.geotower.data.share.ShareHistoryStore
+import fr.geotower.data.workers.OutageBackgroundScheduler
 import fr.geotower.data.workers.UpdateCheckScheduler
 import fr.geotower.services.LiveTrackingController
+import fr.geotower.services.garmin.GarminCompanionManager
+import fr.geotower.ui.components.MiniMapViewMode
+import fr.geotower.ui.screens.car.CAR_PREF_MAP_ENGINE_MAPLIBRE
+import fr.geotower.ui.screens.car.CAR_PREF_MAP_REFRESH_INTERVAL_SEC
+import fr.geotower.ui.screens.car.CAR_PREF_MAP_THEME_MODE
+import fr.geotower.ui.screens.car.CAR_THEME_AUTO
+import fr.geotower.ui.screens.car.DEFAULT_CAR_MAP_REFRESH_SEC
+import fr.geotower.ui.screens.settings.FrequencyReferencePagePreferences
+import fr.geotower.ui.screens.settings.SiteSpeedtestsPagePreferences
 import fr.geotower.widget.WidgetUpdateScheduler
 import org.json.JSONArray
 import org.json.JSONObject
@@ -123,14 +139,34 @@ object PreferenceProfileManager {
     private const val PROFILE_EXPORT_FILE_PREFIX = "geotower_profil_"
     private const val PROFILES_EXPORT_FILE_PREFIX = "geotower_profils_"
 
+    private const val GARMIN_PREFS_NAME = "geotower_prefs"
+
+    private val externalStoreKeyMap: Map<String, String> = mapOf(
+        OutageLocalConfig.KEY_FREQUENCY_HOURS to OutageLocalConfig.PREFS_NAME,
+        OutageLocalConfig.KEY_BACKGROUND to OutageLocalConfig.PREFS_NAME,
+        OutageLocalConfig.KEY_SOURCE_MODE to OutageLocalConfig.PREFS_NAME,
+        LocalBuildSourceStore.PREF_WEEKLY_PRESET to LocalBuildSourceStore.PREFS_NAME,
+        LocalBuildSourceStore.PREF_WEEKLY_CUSTOM_URL to LocalBuildSourceStore.PREFS_NAME,
+        LocalBuildSourceStore.PREF_MONTHLY_PRESET to LocalBuildSourceStore.PREFS_NAME,
+        LocalBuildSourceStore.PREF_MONTHLY_CUSTOM_URL to LocalBuildSourceStore.PREFS_NAME,
+        LocalBuildSourceStore.PREF_QUARTERLY_PRESET to LocalBuildSourceStore.PREFS_NAME,
+        LocalBuildSourceStore.PREF_QUARTERLY_CUSTOM_URL to LocalBuildSourceStore.PREFS_NAME,
+        GarminCompanionManager.PREF_GARMIN_BACKGROUND_SERVICE to GARMIN_PREFS_NAME,
+        GarminCompanionManager.PREF_GARMIN_BACKGROUND_DURATION to GARMIN_PREFS_NAME,
+        GarminCompanionManager.PREF_GARMIN_PREFERRED_WATCH_ID to GARMIN_PREFS_NAME
+    )
+
+    private val externalStoreKeysByStore: Map<String, Set<String>> =
+        externalStoreKeyMap.entries.groupBy({ it.value }, { it.key }).mapValues { it.value.toSet() }
+
     private var listener: SharedPreferences.OnSharedPreferenceChangeListener? = null
+    private val externalListeners = mutableListOf<Pair<SharedPreferences, SharedPreferences.OnSharedPreferenceChangeListener>>()
     private var suppressProfileSync = false
     private val compactPersonalizedNameRegex = Regex("^Personnalisé(\\d+)$")
     val personalizedNameRegex = Regex("^Personnalisé(\\s*\\d+)?$", RegexOption.IGNORE_CASE)
 
     private val explicitVisibleKeys = setOf(
         "theme_mode",
-        "is_oled_mode",
         "is_blur_enabled",
         AppConfig.PREF_UI_SCALE_PERCENT,
         "app_language",
@@ -233,7 +269,24 @@ object PreferenceProfileManager {
         AppConfig.PREF_LOCAL_MODE_LEVEL,
         AppConfig.PREF_OUTAGE_SOURCE_MODE,
         "api_server_mode",
-        "network_log_retention_days"
+        "network_log_retention_days",
+        "home_corner_stack_order",
+        CAR_PREF_MAP_THEME_MODE,
+        CAR_PREF_MAP_REFRESH_INTERVAL_SEC,
+        CAR_PREF_MAP_ENGINE_MAPLIBRE,
+        AppIconManager.PREF_APP_ICON_INDEX,
+        OutageLocalConfig.KEY_FREQUENCY_HOURS,
+        OutageLocalConfig.KEY_BACKGROUND,
+        OutageLocalConfig.KEY_SOURCE_MODE,
+        LocalBuildSourceStore.PREF_WEEKLY_PRESET,
+        LocalBuildSourceStore.PREF_WEEKLY_CUSTOM_URL,
+        LocalBuildSourceStore.PREF_MONTHLY_PRESET,
+        LocalBuildSourceStore.PREF_MONTHLY_CUSTOM_URL,
+        LocalBuildSourceStore.PREF_QUARTERLY_PRESET,
+        LocalBuildSourceStore.PREF_QUARTERLY_CUSTOM_URL,
+        GarminCompanionManager.PREF_GARMIN_BACKGROUND_SERVICE,
+        GarminCompanionManager.PREF_GARMIN_BACKGROUND_DURATION,
+        GarminCompanionManager.PREF_GARMIN_PREFERRED_WATCH_ID
     )
 
     private val visiblePrefixes = setOf(
@@ -258,7 +311,8 @@ object PreferenceProfileManager {
         "scrollbar_page_",
         "scroll_top_page_",
         "scroll_bottom_page_",
-        "local_build_source_"
+        "local_build_source_",
+        MapFilterDefaults.PREFIX
     )
 
     private val excludedPrefixes = setOf(
@@ -293,7 +347,6 @@ object PreferenceProfileManager {
 
     private val keySections = mapOf(
         "theme_mode" to "Apparence",
-        "is_oled_mode" to "Apparence",
         "is_blur_enabled" to "Apparence",
         AppConfig.PREF_UI_SCALE_PERCENT to "Apparence",
         AppConfig.PREF_COLOR_PALETTE to "Apparence",
@@ -339,12 +392,22 @@ object PreferenceProfileManager {
         "link_cellmapper" to "Liens externes",
         "link_rncmobile" to "Liens externes",
         "link_enbanalytics" to "Liens externes",
-        "show_anfr" to "Liens externes"
+        "show_anfr" to "Liens externes",
+        "home_corner_stack_order" to "Pages",
+        CAR_PREF_MAP_THEME_MODE to "Cartographie",
+        CAR_PREF_MAP_REFRESH_INTERVAL_SEC to "Cartographie",
+        CAR_PREF_MAP_ENGINE_MAPLIBRE to "Cartographie",
+        AppIconManager.PREF_APP_ICON_INDEX to "Apparence",
+        OutageLocalConfig.KEY_FREQUENCY_HOURS to "Suivi et arrière-plan",
+        OutageLocalConfig.KEY_BACKGROUND to "Suivi et arrière-plan",
+        OutageLocalConfig.KEY_SOURCE_MODE to "Suivi et arrière-plan",
+        GarminCompanionManager.PREF_GARMIN_BACKGROUND_SERVICE to "Suivi et arrière-plan",
+        GarminCompanionManager.PREF_GARMIN_BACKGROUND_DURATION to "Suivi et arrière-plan",
+        GarminCompanionManager.PREF_GARMIN_PREFERRED_WATCH_ID to "Suivi et arrière-plan"
     )
 
     private val keyLabels = mapOf(
         "theme_mode" to "Thème",
-        "is_oled_mode" to "Mode OLED",
         "is_blur_enabled" to "Flou",
         AppConfig.PREF_UI_SCALE_PERCENT to "Taille de l'interface",
         AppConfig.PREF_COLOR_PALETTE to "Palette de couleurs",
@@ -389,18 +452,40 @@ object PreferenceProfileManager {
         "link_cellmapper" to "CellMapper",
         "link_rncmobile" to "RNC Mobile",
         "link_enbanalytics" to "eNB-Analytics",
-        "show_anfr" to "data.gouv.fr"
+        "show_anfr" to "data.gouv.fr",
+        "home_corner_stack_order" to "Ordre des raccourcis de l'accueil",
+        CAR_PREF_MAP_THEME_MODE to "Thème carte Android Auto",
+        CAR_PREF_MAP_REFRESH_INTERVAL_SEC to "Rafraîchissement Android Auto",
+        CAR_PREF_MAP_ENGINE_MAPLIBRE to "Moteur MapLibre Android Auto",
+        AppIconManager.PREF_APP_ICON_INDEX to "Icône de l'application",
+        OutageLocalConfig.KEY_FREQUENCY_HOURS to "Fréquence des pannes locales",
+        OutageLocalConfig.KEY_BACKGROUND to "Actualisation des pannes en arrière-plan",
+        OutageLocalConfig.KEY_SOURCE_MODE to "Source locale des pannes",
+        GarminCompanionManager.PREF_GARMIN_BACKGROUND_SERVICE to "Service arrière-plan Garmin",
+        GarminCompanionManager.PREF_GARMIN_BACKGROUND_DURATION to "Durée arrière-plan Garmin",
+        GarminCompanionManager.PREF_GARMIN_PREFERRED_WATCH_ID to "Montre Garmin préférée"
     )
 
     fun install(context: Context) {
-        val prefs = appPrefs(context)
-        ensureProfiles(context)
+        val appContext = context.applicationContext
+        val prefs = appPrefs(appContext)
+        ensureProfiles(appContext)
         if (listener != null) return
-        listener = SharedPreferences.OnSharedPreferenceChangeListener { sharedPrefs, key ->
+        listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             if (key == null || suppressProfileSync || !isVisiblePreferenceKey(key)) return@OnSharedPreferenceChangeListener
-            updateActiveProfileFromCurrentPrefs(sharedPrefs)
+            updateActiveProfileFromCurrentPrefs(appContext)
         }
         prefs.registerOnSharedPreferenceChangeListener(listener)
+
+        externalStoreKeysByStore.forEach { (storeName, watchedKeys) ->
+            val externalPrefs = appContext.getSharedPreferences(storeName, Context.MODE_PRIVATE)
+            val extListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+                if (key == null || suppressProfileSync || key !in watchedKeys) return@OnSharedPreferenceChangeListener
+                updateActiveProfileFromCurrentPrefs(appContext)
+            }
+            externalPrefs.registerOnSharedPreferenceChangeListener(extListener)
+            externalListeners += externalPrefs to extListener
+        }
     }
 
     fun ensureProfiles(context: Context): List<PreferenceProfile> {
@@ -416,7 +501,7 @@ object PreferenceProfileManager {
             }
             if (spuriousProfiles.isNotEmpty()) {
                 spuriousProfiles.forEach { profile ->
-                    profile.imagePath?.let { runCatching { File(it).delete() } }
+                    deleteSafeProfileImage(context, profile.imagePath)
                     clearProfileImages(context, profile.id)
                 }
             }
@@ -430,8 +515,9 @@ object PreferenceProfileManager {
                     }
                 } else {
                     val normalizedName = normalizedProfileName(profile)
-                    if (profile.name != normalizedName) {
-                        profile.copy(name = normalizedName, updatedAt = now)
+                    val prunedValues = pruneDefaultValues(profile.values)
+                    if (profile.name != normalizedName || profile.values != prunedValues) {
+                        profile.copy(name = normalizedName, values = prunedValues, updatedAt = now)
                     } else {
                         profile
                     }
@@ -494,7 +580,7 @@ object PreferenceProfileManager {
             icon = icon,
             createdAt = now,
             updatedAt = now,
-            values = currentVisibleValues(prefs)
+            values = currentVisibleValues(context)
         )
         writeProfiles(prefs, existingProfiles + profile)
         prefs.edit().putString(ACTIVE_PROFILE_ID_KEY, profile.id).apply()
@@ -508,7 +594,7 @@ object PreferenceProfileManager {
         if (profiles.none { it.id == profileId }) return false
 
         profiles.firstOrNull { it.id == profileId }?.imagePath?.let { path ->
-            runCatching { File(path).delete() }
+            deleteSafeProfileImage(context, path)
         }
         clearProfileImages(context, profileId)
         val remaining = profiles.filterNot { it.id == profileId }
@@ -555,7 +641,7 @@ object PreferenceProfileManager {
     }
 
     fun profileChanges(context: Context, profile: PreferenceProfile): List<PreferenceProfileChange> {
-        return diffValues(currentVisibleValues(appPrefs(context)), profile.values, context)
+        return diffValues(currentVisibleValues(context), profile.values, context)
     }
 
     fun defaultProfile(context: Context): PreferenceProfile? {
@@ -575,22 +661,44 @@ object PreferenceProfileManager {
     }
 
     fun applyProfile(context: Context, profileId: String): List<PreferenceProfileChange> {
-        val prefs = appPrefs(context)
-        val profile = ensureProfiles(context).firstOrNull { it.id == profileId } ?: return emptyList()
-        val changes = profileChanges(context, profile)
+        val appContext = context.applicationContext
+        val prefs = appPrefs(appContext)
+        val profile = ensureProfiles(appContext).firstOrNull { it.id == profileId } ?: return emptyList()
+        val changes = profileChanges(appContext, profile)
+        val effectiveProfileValues = if (profile.isDefault) profile.values else pruneDefaultValues(profile.values)
         suppressProfileSync = true
         try {
-            val editor = prefs.edit()
-            val currentKeys = currentVisibleValues(prefs).keys
-            currentKeys
-                .filterNot { it in profile.values.keys }
-                .forEach { editor.remove(it) }
-            profile.values.forEach { (key, value) -> value.put(editor, key) }
-            editor.putString(ACTIVE_PROFILE_ID_KEY, profile.id).apply()
+            val appEditor = prefs.edit()
+            val currentAppKeys = prefs.all.keys.filter { isVisiblePreferenceKey(it) && it !in externalStoreKeyMap }
+            val profileAppValues = effectiveProfileValues.filterKeys { it !in externalStoreKeyMap }
+            currentAppKeys
+                .filterNot { it in profileAppValues.keys }
+                .forEach { appEditor.remove(it) }
+            profileAppValues.forEach { (key, value) -> value.put(appEditor, key) }
+            appEditor.putString(ACTIVE_PROFILE_ID_KEY, profile.id).apply()
+
+            externalStoreKeysByStore.forEach { (storeName, storeKeys) ->
+                val extPrefs = appContext.getSharedPreferences(storeName, Context.MODE_PRIVATE)
+                val extEditor = extPrefs.edit()
+                var touched = false
+                storeKeys.forEach { key ->
+                    val targetVal = effectiveProfileValues[key]
+                    if (targetVal == null) {
+                        if (extPrefs.contains(key)) {
+                            extEditor.remove(key)
+                            touched = true
+                        }
+                    } else {
+                        targetVal.put(extEditor, key)
+                        touched = true
+                    }
+                }
+                if (touched) extEditor.apply()
+            }
         } finally {
             suppressProfileSync = false
         }
-        refreshRuntimePreferences(context)
+        refreshRuntimePreferences(appContext)
         return changes
     }
 
@@ -732,9 +840,13 @@ object PreferenceProfileManager {
         return byteStream.toByteArray()
     }
 
+    private const val MAX_DECOMPRESSED_PROFILE_BYTES = 1L * 1024L * 1024L
+
     fun decompressGzip(compressed: ByteArray): String {
-        val inputStream = GZIPInputStream(ByteArrayInputStream(compressed))
-        return inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        GZIPInputStream(ByteArrayInputStream(compressed)).use { inputStream ->
+            val bytes = SafeFilePaths.readBytesBounded(inputStream, MAX_DECOMPRESSED_PROFILE_BYTES)
+            return bytes.toString(Charsets.UTF_8)
+        }
     }
 
     private const val BASE64_URL_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
@@ -795,7 +907,6 @@ object PreferenceProfileManager {
 
     private val keyToAlias = mapOf(
         "theme_mode" to "tm",
-        "is_oled_mode" to "om",
         "is_blur_enabled" to "be",
         AppConfig.PREF_UI_SCALE_PERCENT to "us",
         "app_language" to "al",
@@ -899,7 +1010,24 @@ object PreferenceProfileManager {
         AppConfig.PREF_LOCAL_MODE_LEVEL to "lml",
         AppConfig.PREF_OUTAGE_SOURCE_MODE to "osm",
         "api_server_mode" to "asm",
-        "network_log_retention_days" to "nlr"
+        "network_log_retention_days" to "nlr",
+        "home_corner_stack_order" to "hcso",
+        CAR_PREF_MAP_THEME_MODE to "cmtm",
+        CAR_PREF_MAP_REFRESH_INTERVAL_SEC to "cmri",
+        CAR_PREF_MAP_ENGINE_MAPLIBRE to "cmml",
+        AppIconManager.PREF_APP_ICON_INDEX to "aii",
+        OutageLocalConfig.KEY_FREQUENCY_HOURS to "olfh",
+        OutageLocalConfig.KEY_BACKGROUND to "olbg",
+        OutageLocalConfig.KEY_SOURCE_MODE to "olsm",
+        LocalBuildSourceStore.PREF_WEEKLY_PRESET to "lbwp",
+        LocalBuildSourceStore.PREF_WEEKLY_CUSTOM_URL to "lbwu",
+        LocalBuildSourceStore.PREF_MONTHLY_PRESET to "lbmp",
+        LocalBuildSourceStore.PREF_MONTHLY_CUSTOM_URL to "lbmu",
+        LocalBuildSourceStore.PREF_QUARTERLY_PRESET to "lbqp",
+        LocalBuildSourceStore.PREF_QUARTERLY_CUSTOM_URL to "lbqu",
+        GarminCompanionManager.PREF_GARMIN_BACKGROUND_SERVICE to "gbs",
+        GarminCompanionManager.PREF_GARMIN_BACKGROUND_DURATION to "gbd",
+        GarminCompanionManager.PREF_GARMIN_PREFERRED_WATCH_ID to "gpw"
     )
     private val aliasToKey = keyToAlias.entries.associate { (k, v) -> v to k }
 
@@ -1310,7 +1438,6 @@ object PreferenceProfileManager {
         AppLocale.applyApplicationLocale(context, AppConfig.appLanguage.value)
         AppConfig.themeMode.intValue = prefs.getInt("theme_mode", AppConfig.defaultThemeMode())
         AppConfig.syncSystemNightMode(context, prefs, AppConfig.themeMode.intValue)
-        AppConfig.isOledMode.value = prefs.getBoolean("is_oled_mode", true)
         AppConfig.isBlurEnabled.value = prefs.getBoolean("is_blur_enabled", true)
         AppConfig.uiMode.value = AppUiMode.fromStorageKey(
             prefs.getString(AppConfig.PREF_UI_MODE, AppUiMode.Auto.storageKey)
@@ -1337,7 +1464,18 @@ object PreferenceProfileManager {
         // (l'ordre de l'accueil et ses réglages repassent par loadSavedFilters, juste au-dessus)
         PageCustomizationPrefs.load(prefs)
 
+        val targetIconIndex = prefs.getInt(AppIconManager.PREF_APP_ICON_INDEX, 0).coerceIn(0, 2)
+        if (AppIconManager.getActiveIconIndex(context) != targetIconIndex) {
+            suppressProfileSync = true
+            try {
+                AppIconManager.setIcon(context, targetIconIndex)
+            } finally {
+                suppressProfileSync = false
+            }
+        }
+
         UpdateCheckScheduler.onNotificationsPreferenceChanged(context, AppConfig.enableUpdateNotifications.value)
+        OutageBackgroundScheduler.reconcile(context)
         if (AppConfig.enableLiveTracking.value) {
             LiveTrackingController.startIfEligible(context)
         } else {
@@ -1359,11 +1497,12 @@ object PreferenceProfileManager {
         }
     }
 
-    private fun updateActiveProfileFromCurrentPrefs(prefs: SharedPreferences) {
+    private fun updateActiveProfileFromCurrentPrefs(context: Context) {
+        val prefs = appPrefs(context)
         val profiles = readProfiles(prefs)
         val activeId = prefs.getString(ACTIVE_PROFILE_ID_KEY, DEFAULT_PROFILE_ID) ?: DEFAULT_PROFILE_ID
         val now = System.currentTimeMillis()
-        val currentValues = currentVisibleValues(prefs)
+        val currentValues = currentVisibleValues(context)
         val activeProfile = profiles.firstOrNull { it.id == activeId }
         val baseDefaults = factoryDefaultValues()
         val diffFromBase = diffValues(baseDefaults, currentValues)
@@ -1372,7 +1511,7 @@ object PreferenceProfileManager {
             if (diffFromBase.isEmpty()) {
                 val updated = profiles.map { profile ->
                     if (profile.id == activeId) {
-                        profile.copy(values = currentValues, updatedAt = now)
+                        profile.copy(values = baseDefaults, updatedAt = now)
                     } else {
                         profile
                     }
@@ -1397,7 +1536,7 @@ object PreferenceProfileManager {
 
         if (activeProfile != null && !activeProfile.isDefault && activeProfile.name.matches(personalizedNameRegex)) {
             if (diffFromBase.isEmpty()) {
-                activeProfile.imagePath?.let { runCatching { File(it).delete() } }
+                deleteSafeProfileImage(context, activeProfile.imagePath)
                 val remaining = profiles.filterNot { it.id == activeId }
                 writeProfiles(prefs, remaining)
                 prefs.edit().putString(ACTIVE_PROFILE_ID_KEY, DEFAULT_PROFILE_ID).apply()
@@ -1415,13 +1554,58 @@ object PreferenceProfileManager {
         writeProfiles(prefs, updated)
     }
 
-    private fun currentVisibleValues(prefs: SharedPreferences): Map<String, PreferenceProfileValue> {
-        return prefs.all
+    private fun currentVisibleValues(context: Context): Map<String, PreferenceProfileValue> {
+        val appContext = context.applicationContext
+        val prefs = appPrefs(appContext)
+        val combined = LinkedHashMap<String, PreferenceProfileValue>()
+        prefs.all
             .asSequence()
-            .filter { (key, _) -> isVisiblePreferenceKey(key) }
+            .filter { (key, _) -> isVisiblePreferenceKey(key) && key !in externalStoreKeyMap }
             .mapNotNull { (key, value) -> preferenceValueFromAny(value)?.let { key to it } }
-            .sortedBy { it.first }
-            .toMap()
+            .forEach { (key, value) -> combined[key] = value }
+
+        externalStoreKeysByStore.forEach { (storeName, storeKeys) ->
+            val extPrefs = appContext.getSharedPreferences(storeName, Context.MODE_PRIVATE)
+            val allExt = extPrefs.all
+            storeKeys.forEach { key ->
+                if (extPrefs.contains(key)) {
+                    preferenceValueFromAny(allExt[key])?.let { combined[key] = it }
+                }
+            }
+        }
+
+        return pruneDefaultValues(combined)
+    }
+
+    /**
+     * Retire les clés dont la valeur est identique à la valeur d'usine afin qu'une modification
+     * suivie d'un retour à la valeur de base n'alourdisse jamais un profil ni une sauvegarde.
+     */
+    fun pruneDefaultValues(values: Map<String, PreferenceProfileValue>): Map<String, PreferenceProfileValue> {
+        return values
+            .asSequence()
+            .filter { (key, value) ->
+                if (!isVisiblePreferenceKey(key)) return@filter false
+                val defaultVal = factoryDefaultValue(key) ?: return@filter true
+                if (value != defaultVal) return@filter true
+
+                // Cas particulier des blocs embarqués du mode simplifié : si le bloc autonome
+                // correspondant est masqué (false), un override explicite à true sur la version
+                // embarquée ne doit pas être supprimé (sinon readEmbedded retomberait sur false).
+                if (key.startsWith("page_site_") && key.endsWith(SitePagePrefs.EMBEDDED_SUFFIX)) {
+                    val blockId = key.removePrefix("page_site_").removeSuffix(SitePagePrefs.EMBEDDED_SUFFIX)
+                    if (blockId !in SitePagePrefs.embeddedHiddenByDefault) {
+                        val standaloneKey = key.removeSuffix(SitePagePrefs.EMBEDDED_SUFFIX)
+                        val standaloneVal = values[standaloneKey]
+                        if (standaloneVal != null && standaloneVal.value == false) {
+                            return@filter true
+                        }
+                    }
+                }
+                false
+            }
+            .sortedBy { it.key }
+            .associate { it.key to it.value }
     }
 
     private fun isVisiblePreferenceKey(key: String): Boolean {
@@ -1448,7 +1632,6 @@ object PreferenceProfileManager {
     fun factoryDefaultValue(key: String): PreferenceProfileValue? {
         return when (key) {
             "theme_mode" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, AppConfig.defaultThemeMode())
-            "is_oled_mode" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
             "is_blur_enabled" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
             AppConfig.PREF_UI_SCALE_PERCENT -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, 100)
             AppConfig.PREF_COLOR_PALETTE -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, AppConfig.DEFAULT_COLOR_PALETTE)
@@ -1532,7 +1715,7 @@ object PreferenceProfileManager {
             AppConfig.PREF_BOTTOM_NAV_OPACITY -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, AppConfig.DEFAULT_BOTTOM_NAV_OPACITY)
             AppConfig.PREF_BOTTOM_NAV_LIQUID_GLASS -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, AppConfig.DEFAULT_BOTTOM_NAV_LIQUID_GLASS)
             AppConfig.PREF_BOTTOM_NAV_TABS -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, AppConfig.DEFAULT_BOTTOM_NAV_TABS)
-            AppConfig.PREF_NAV_RAIL_SIDE -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, AppConfig.NAV_RAIL_SIDE_LEFT)
+            AppConfig.PREF_NAV_RAIL_SIDE -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, AppConfig.DEFAULT_NAV_RAIL_SIDE)
             AppConfig.PREF_MORE_ORDER -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, AppConfig.DEFAULT_MORE_ORDER)
             SimpleDrawerPrefs.DRAWER_ORDER -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, SimpleDrawerPrefs.DEFAULT_DRAWER_ORDER)
             AppConfig.PREF_SIMPLE_MODE -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, false)
@@ -1540,14 +1723,77 @@ object PreferenceProfileManager {
             AppConfig.PREF_HOME_UPLOAD_QUEUE_POSITION -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, AppConfig.DEFAULT_HOME_UPLOAD_QUEUE_POSITION)
             "home_corner_secondary" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, "speedtests")
             AppConfig.PREF_LOGO_MATERIAL_WAVES -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
-            AppConfig.PREF_PHOTO_CAROUSEL_INFINITE_LOOP -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, false)
+            AppConfig.PREF_PHOTO_CAROUSEL_INFINITE_LOOP -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
             "elevation_profile_include_obstacles" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, false)
             "map_3d_style_id" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, -1)
             "fh_map_excluded_operators" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING_SET, emptySet<String>())
             AppConfig.PREF_LOCAL_MODE_LEVEL -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, AppConfig.LOCAL_MODE_SERVER)
             AppConfig.PREF_OUTAGE_SOURCE_MODE -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, fr.geotower.data.outages.OutageSourceMode.OPERATORS.key)
             "api_server_mode" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, fr.geotower.data.api.ApiServerMode.AUTO.name)
-            "network_log_retention_days" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, 7)
+            "network_log_retention_days" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, NetworkLogStore.DEFAULT_RETENTION_DAYS)
+            "home_corner_stack_order" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, "help,speedtests,upload_queue")
+            CAR_PREF_MAP_THEME_MODE -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, CAR_THEME_AUTO)
+            CAR_PREF_MAP_REFRESH_INTERVAL_SEC -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, DEFAULT_CAR_MAP_REFRESH_SEC)
+            CAR_PREF_MAP_ENGINE_MAPLIBRE -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
+            AppIconManager.PREF_APP_ICON_INDEX -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, 0)
+            OutageLocalConfig.KEY_FREQUENCY_HOURS -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, OutageLocalConfig.DEFAULT_FREQUENCY_HOURS)
+            OutageLocalConfig.KEY_BACKGROUND -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, false)
+            OutageLocalConfig.KEY_SOURCE_MODE -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, OutageSourceMode.OPERATORS.key)
+            LocalBuildSourceStore.PREF_WEEKLY_PRESET -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, OfficialSources.WEEKLY_PRESET_DATAGOUV_ZIP)
+            LocalBuildSourceStore.PREF_WEEKLY_CUSTOM_URL -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, "")
+            LocalBuildSourceStore.PREF_MONTHLY_PRESET -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, OfficialSources.MONTHLY_PRESET_DATAGOUV_MONTHLY)
+            LocalBuildSourceStore.PREF_MONTHLY_CUSTOM_URL -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, "")
+            LocalBuildSourceStore.PREF_QUARTERLY_PRESET -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, OfficialSources.QUARTERLY_PRESET_ARCEP_LAST)
+            LocalBuildSourceStore.PREF_QUARTERLY_CUSTOM_URL -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, "")
+            GarminCompanionManager.PREF_GARMIN_BACKGROUND_SERVICE -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, false)
+            GarminCompanionManager.PREF_GARMIN_BACKGROUND_DURATION -> PreferenceProfileValue(PreferenceProfileValue.TYPE_LONG, 0L)
+            GarminCompanionManager.PREF_GARMIN_PREFERRED_WATCH_ID -> PreferenceProfileValue(PreferenceProfileValue.TYPE_LONG, -1L)
+            "site_freq_grid_display" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
+            SitePagePrefs.MINI_MAP_MODE,
+            SupportPagePrefs.MINI_MAP_MODE -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, MiniMapViewMode.AntennaCentered.storageKey)
+            SiteSpeedtestsPagePreferences.BEST_METRIC -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, SiteSpeedtestsPagePreferences.DEFAULT_BEST_METRIC)
+            SiteSpeedtestsPagePreferences.SORT_METRIC -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, SiteSpeedtestsPagePreferences.DEFAULT_SORT_METRIC)
+            FrequencyReferencePagePreferences.SORT_ORDER -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, FrequencyReferencePagePreferences.DEFAULT_SORT_ORDER)
+            FrequencyReferencePagePreferences.TECHNOLOGY_ORDER -> PreferenceProfileValue(
+                PreferenceProfileValue.TYPE_STRING,
+                FrequencyReferencePagePreferences.DEFAULT_TECHNOLOGY_ORDER.joinToString(",")
+            )
+            ThroughputPrefs.include4G.key,
+            ThroughputPrefs.include5G.key -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
+            ThroughputPrefs.CUSTOM_LTE_DOWN,
+            ThroughputPrefs.CUSTOM_NR_DOWN -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, 3)
+            ThroughputPrefs.CUSTOM_LTE_UP,
+            ThroughputPrefs.CUSTOM_NR_UP -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, 2)
+            ThroughputPrefs.CUSTOM_LTE_RSRP -> PreferenceProfileValue(PreferenceProfileValue.TYPE_FLOAT, -95f)
+            ThroughputPrefs.CUSTOM_LTE_SINR -> PreferenceProfileValue(PreferenceProfileValue.TYPE_FLOAT, 15f)
+            ThroughputPrefs.CUSTOM_NR_RSRP -> PreferenceProfileValue(PreferenceProfileValue.TYPE_FLOAT, -92f)
+            ThroughputPrefs.CUSTOM_NR_SINR -> PreferenceProfileValue(PreferenceProfileValue.TYPE_FLOAT, 18f)
+            ThroughputPrefs.CUSTOM_ENVIRONMENT -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, "outdoor")
+            ThroughputPrefs.CUSTOM_POSITION,
+            ThroughputPrefs.CUSTOM_NETWORK_LOAD,
+            ThroughputPrefs.CUSTOM_BACKHAUL -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, "unknown")
+            ThroughputPrefs.CUSTOM_LTE_AGGREGATION -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, "realistic")
+            ThroughputPrefs.CUSTOM_RECEIVER_HEIGHT -> PreferenceProfileValue(PreferenceProfileValue.TYPE_FLOAT, 2f)
+            ThroughputPrefs.BAND_OVERRIDES -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, "")
+            ThroughputPrefs.MAX_LTE_CA_COMPONENTS -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, 3)
+            ThroughputPrefs.MAX_NR_CA_COMPONENTS -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, 1)
+            "community_photos_hide_duplicates" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
+            MapFilterDefaults.PREFIX + AppConfig.PREF_SELECTED_OPERATORS -> PreferenceProfileValue(
+                PreferenceProfileValue.TYPE_STRING_SET,
+                OperatorColors.defaultVisibleKeys
+            )
+            MapFilterDefaults.PREFIX + AppConfig.PREF_SIGNALQUEST_COVERAGE_OPERATOR_KEYS -> PreferenceProfileValue(
+                PreferenceProfileValue.TYPE_STRING_SET,
+                AppConfig.defaultSignalQuestCoverageOperatorKeys
+            )
+            MapFilterDefaults.PREFIX + AppConfig.PREF_MOBILE_TECHNOLOGY_ONLY -> PreferenceProfileValue(
+                PreferenceProfileValue.TYPE_STRING,
+                MobileTechnologyOnly.NONE.preferenceValue
+            )
+            MapFilterDefaults.PREFIX + AppConfig.PREF_SHOW_SIGNALQUEST_COVERAGE_POINTS -> PreferenceProfileValue(
+                PreferenceProfileValue.TYPE_BOOLEAN,
+                false
+            )
             ScreenPageTarget.GLOBAL.prefKey -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, TechFrequencyOrder.DESCENDING.id)
             ScreenPageTarget.SITE_DETAIL.prefKey,
             ScreenPageTarget.MAP.prefKey,
@@ -1631,9 +1877,34 @@ object PreferenceProfileManager {
                     PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, false)
                 key.startsWith("show_") ->
                     PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
+                key.startsWith("throughput_band_") ->
+                    PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
+                key.startsWith("community_") && key.endsWith("_fallback") ->
+                    PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, false)
+                key.startsWith("community_") && key.endsWith("_source_order") -> {
+                    val defaultOrder = defaultCommunitySourceOrderForKey(key)
+                    defaultOrder?.let { PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, it) }
+                }
+                key.startsWith("community_") ->
+                    PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
+                key.startsWith(MapFilterDefaults.PREFIX + "show_radio_") ->
+                    PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, false)
+                key.startsWith(MapFilterDefaults.PREFIX) ->
+                    PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
                 else -> null
             }
         }
+    }
+
+    private fun defaultCommunitySourceOrderForKey(key: String): String? {
+        CommunityDataPreferences.operators.forEach { operator ->
+            operator.features.forEach { feature ->
+                if (CommunityDataPreferences.sourceOrderPrefKey(operator.key, feature.id) == key) {
+                    return feature.sources.joinToString(",") { it.id }
+                }
+            }
+        }
+        return null
     }
 
     fun factoryDefaultValues(): Map<String, PreferenceProfileValue> {
@@ -1845,6 +2116,7 @@ object PreferenceProfileManager {
     }
 
     private fun profileToJson(profile: PreferenceProfile, includeImageData: Boolean = false): JSONObject {
+        val valuesToSerialize = if (profile.isDefault) profile.values else pruneDefaultValues(profile.values)
         return JSONObject()
             .put("id", profile.id)
             .put("name", profile.name)
@@ -1854,7 +2126,7 @@ object PreferenceProfileManager {
             .put("updatedAt", profile.updatedAt)
             .put("imagePath", profile.imagePath ?: JSONObject.NULL)
             .put("values", JSONObject().also { valuesJson ->
-                profile.values.toSortedMap().forEach { (key, value) ->
+                valuesToSerialize.toSortedMap().forEach { (key, value) ->
                     valuesJson.put(key, valueToJson(value))
                 }
             })
@@ -1898,6 +2170,7 @@ object PreferenceProfileManager {
         val id = json.optString("id")
             .takeIf { it.isNotBlank() && it != "null" }
             ?: UUID.randomUUID().toString()
+        val normalizedValues = if (id == DEFAULT_PROFILE_ID) values else pruneDefaultValues(values)
         return PreferenceProfile(
             id = id,
             name = json.optString("name").takeIf { it.isNotBlank() && it != "null" } ?: "Profil importé",
@@ -1905,7 +2178,7 @@ object PreferenceProfileManager {
             icon = json.optString("icon").takeIf { it.isNotBlank() } ?: "settings",
             createdAt = json.optLong("createdAt", now),
             updatedAt = json.optLong("updatedAt", now),
-            values = values,
+            values = normalizedValues,
             imagePath = json.optString("imagePath").takeIf { it.isNotBlank() && it != "null" },
             pendingImageBase64 = json.optString("imageBase64").takeIf { it.isNotBlank() && it != "null" },
             pendingImageMimeType = json.optString("imageMimeType").takeIf { it.isNotBlank() && it != "null" }
@@ -1999,9 +2272,20 @@ object PreferenceProfileManager {
         return PROFILES_EXPORT_FILE_PREFIX + joinedNames.ifBlank { "${profiles.size}_profils" }
     }
 
+    private fun deleteSafeProfileImage(context: Context, imagePath: String?) {
+        val path = imagePath?.takeIf { it.isNotBlank() } ?: return
+        val file = File(path)
+        if (SafeFilePaths.isInsideDirectory(profileImageDir(context), file)) {
+            runCatching { file.delete() }
+        }
+    }
+
     private fun PreferenceProfile.forStorage(context: Context, profileId: String): PreferenceProfile {
         val storedImagePath = materializePendingImage(context, profileId)
-            ?: imagePath?.takeIf { File(it).exists() }
+            ?: imagePath?.takeIf { path ->
+                val file = File(path)
+                file.isFile && SafeFilePaths.isInsideDirectory(profileImageDir(context), file)
+            }
         return copy(
             id = profileId,
             imagePath = storedImagePath,
@@ -2011,8 +2295,9 @@ object PreferenceProfileManager {
     }
 
     private fun PreferenceProfile.materializePendingImage(context: Context, profileId: String): String? {
-        val base64 = pendingImageBase64?.takeIf { it.isNotBlank() } ?: return null
+        val base64 = pendingImageBase64?.takeIf { it.isNotBlank() && it.length <= 14 * 1024 * 1024 } ?: return null
         val imageBytes = runCatching { Base64.decode(base64, Base64.DEFAULT) }.getOrNull() ?: return null
+        if (imageBytes.isEmpty() || imageBytes.size > 10 * 1024 * 1024) return null
         val file = profileImageFile(context, profileId, extensionForMimeType(pendingImageMimeType))
         return runCatching {
             clearProfileImages(context, profileId)
@@ -2024,6 +2309,8 @@ object PreferenceProfileManager {
 
     private fun PreferenceProfile.encodedImageForExport(): Pair<String, String>? {
         val imageFile = imagePath?.let(::File)?.takeIf { it.exists() && it.isFile } ?: return null
+        val parentName = runCatching { imageFile.canonicalFile.parentFile?.name }.getOrNull()
+        if (parentName != "preference_profile_images") return null
         return runCatching {
             Base64.encodeToString(imageFile.readBytes(), Base64.NO_WRAP) to mimeTypeForExtension(imageFile.extension)
         }.getOrNull()

@@ -136,11 +136,10 @@ fun ElevationProfileScreen(
     val sizing = LocalGeoTowerUiStyle.current.sizing
     val context = LocalContext.current
     val themeMode by AppConfig.themeMode
-    val isOledMode by AppConfig.isOledMode
     val useOneUi = AppConfig.useOneUiDesign
     val isSystemDark = isSystemInDarkTheme()
     val isDark = (themeMode == 2) || (themeMode == 0 && isSystemDark)
-    val mainBgColor = if (isDark && isOledMode) Color.Black else MaterialTheme.colorScheme.background
+    val mainBgColor = if (isDark) Color.Black else MaterialTheme.colorScheme.background
     val cardBgColor = if (useOneUi) {
         if (isDark) Color(0xFF212121) else MaterialTheme.colorScheme.surfaceVariant
     } else {

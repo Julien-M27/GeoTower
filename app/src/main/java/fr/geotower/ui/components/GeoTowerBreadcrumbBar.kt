@@ -497,13 +497,16 @@ private fun NavBackStackEntry.toGeoTowerBreadcrumbItem(
             onClick,
             "stats/departments/detail"
         )
-        "settings?section={section}&target_map={targetMapFilename}" -> GeoTowerBreadcrumbItem(labels.settings, Icons.Default.Settings, onClick, "settings")
+        "settings?section={section}&target_map={targetMapFilename}",
+        "settings?section={section}&target_map={targetMapFilename}&profile_data={profileData}" ->
+            GeoTowerBreadcrumbItem(labels.settings, Icons.Default.Settings, onClick, "settings")
         "about" -> GeoTowerBreadcrumbItem(labels.about, Icons.Default.Home, onClick, "about")
         "diagnostic" -> GeoTowerBreadcrumbItem(labels.diagnostic, Icons.Default.Info, onClick, "diagnostic")
         "photo_upload_history" -> GeoTowerBreadcrumbItem(labels.uploadHistory, Icons.Default.History, onClick, "photo_upload_history")
         "share_history" -> GeoTowerBreadcrumbItem(labels.shareHistory, Icons.Default.History, onClick, "share_history")
         "notification_history" -> GeoTowerBreadcrumbItem(labels.notificationHistory, Icons.Default.History, onClick, "notification_history")
-        "histories" -> GeoTowerBreadcrumbItem(labels.histories, Icons.Default.History, onClick, "histories")
+        "histories",
+        "histories?pane={pane}" -> GeoTowerBreadcrumbItem(labels.histories, Icons.Default.History, onClick, "histories")
         "support_detail/{id}?operator={operator}&fromMap={fromMap}&photoDraftId={photoDraftId}",
         "support_detail/{id}?operator={operator}&fromMap={fromMap}&photoDraftId={photoDraftId}&expand={expand}" ->
             GeoTowerBreadcrumbItem(labels.support, Icons.Default.VerticalAlignTop, onClick, "support_detail")

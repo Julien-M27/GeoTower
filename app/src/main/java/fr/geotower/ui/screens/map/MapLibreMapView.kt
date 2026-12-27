@@ -154,9 +154,6 @@ private const val TRIP_ARROWS_LAYER_ID = "geotower-trip-arrows-layer"
 private const val TRIP_STEPS_SOURCE_ID = "geotower-trip-steps-source"
 private const val TRIP_STEPS_LAYER_ID = "geotower-trip-steps-layer"
 
-private const val TRIP_FLOW_CYCLE_MS = 3200
-private const val TRIP_FLOW_STRIDE = 28
-
 private data class TripRenderData(
     val approachCollection: FeatureCollection,
     val routeCollection: FeatureCollection,
@@ -1068,7 +1065,7 @@ fun MapLibreMapView(
     bearing: Float,
     userLatitude: Double?,
     userLongitude: Double?,
-    userHeading: Float,
+    userHeading: () -> Float,
     primaryColorInt: Int,
     antennas: List<LocalisationEntity>,
     sitesHs: List<SiteHsEntity> = emptyList(),
@@ -2032,24 +2029,26 @@ fun MapLibreMapView(
     }
 
     val currentUserHeading by rememberUpdatedState(userHeading)
-    LaunchedEffect(userLatitude, userLongitude, userHeading, isStyleLoaded, styleGeneration, mapLibreMapInstance) {
+    LaunchedEffect(userLatitude, userLongitude, isStyleLoaded, styleGeneration, mapLibreMapInstance) {
         val map = mapLibreMapInstance ?: return@LaunchedEffect
-        val style = map.style ?: return@LaunchedEffect
         if (!isStyleLoaded) return@LaunchedEffect
 
-        smoothWakeChannel?.trySend(Unit)
+        androidx.compose.runtime.snapshotFlow { currentUserHeading() }.collect { heading ->
+            val style = map.style ?: return@collect
+            smoothWakeChannel?.trySend(Unit)
 
-        val source = style.getSourceAs<GeoJsonSource>(USER_LOCATION_SOURCE_ID) ?: return@LaunchedEffect
-        val smoothPos = smoothLocationEngine?.sample(android.os.SystemClock.elapsedRealtime())
-        val lat = smoothPos?.latitude ?: userLatitude
-        val lon = smoothPos?.longitude ?: userLongitude
-        if (lat != null && lon != null) {
-            val pt = Point.fromLngLat(lon, lat)
-            val feature = Feature.fromGeometry(pt)
-            feature.addNumberProperty("bearing", userHeading)
-            source.setGeoJson(FeatureCollection.fromFeatures(listOf(feature)))
-        } else {
-            source.setGeoJson(FeatureCollection.fromFeatures(emptyList()))
+            val source = style.getSourceAs<GeoJsonSource>(USER_LOCATION_SOURCE_ID) ?: return@collect
+            val smoothPos = smoothLocationEngine?.sample(android.os.SystemClock.elapsedRealtime())
+            val lat = smoothPos?.latitude ?: userLatitude
+            val lon = smoothPos?.longitude ?: userLongitude
+            if (lat != null && lon != null) {
+                val pt = Point.fromLngLat(lon, lat)
+                val feature = Feature.fromGeometry(pt)
+                feature.addNumberProperty("bearing", heading)
+                source.setGeoJson(FeatureCollection.fromFeatures(listOf(feature)))
+            } else {
+                source.setGeoJson(FeatureCollection.fromFeatures(emptyList()))
+            }
         }
     }
 
@@ -2094,7 +2093,7 @@ fun MapLibreMapView(
             withFrameNanos { }
             val nowMs = android.os.SystemClock.elapsedRealtime()
             val pos = engine.sample(nowMs) ?: continue
-            val heading = currentUserHeading
+            val heading = currentUserHeading()
             val latChanged = lastPushedLat.isNaN() || kotlin.math.abs(pos.latitude - lastPushedLat) > 5e-7
             val lonChanged = lastPushedLon.isNaN() || kotlin.math.abs(pos.longitude - lastPushedLon) > 5e-7
             val headingDiff = if (lastPushedHeading.isNaN()) 180f else {
@@ -2350,21 +2349,23 @@ fun MapLibreMapView(
     }
 
     // Alignement continu sur la boussole (appui long sur la boussole)
-    LaunchedEffect(followOrientation, userHeading, tripMode, isStyleLoaded, styleGeneration, mapLibreMapInstance) {
+    LaunchedEffect(followOrientation, tripMode, isStyleLoaded, styleGeneration, mapLibreMapInstance) {
         if (!isStyleLoaded || !followOrientation || tripMode == TRIP_MODE_FOLLOW) return@LaunchedEffect
-        if (isSwoopActive || isRecenterAnimating) return@LaunchedEffect
         val map = mapLibreMapInstance ?: return@LaunchedEffect
-        val cam = map.cameraPosition
-        val targetBearing = userHeading.toDouble()
-        val delta = kotlin.math.abs(((targetBearing - cam.bearing + 540.0) % 360.0) - 180.0)
-        if (delta > 1.0) {
-            map.moveCamera(
-                CameraUpdateFactory.newCameraPosition(
-                    CameraPosition.Builder(cam)
-                        .bearing(targetBearing)
-                        .build()
+        androidx.compose.runtime.snapshotFlow { currentUserHeading() }.collect { heading ->
+            if (isSwoopActive || isRecenterAnimating) return@collect
+            val cam = map.cameraPosition
+            val targetBearing = heading.toDouble()
+            val delta = kotlin.math.abs(((targetBearing - cam.bearing + 540.0) % 360.0) - 180.0)
+            if (delta > 1.0) {
+                map.moveCamera(
+                    CameraUpdateFactory.newCameraPosition(
+                        CameraPosition.Builder(cam)
+                            .bearing(targetBearing)
+                            .build()
+                    )
                 )
-            )
+            }
         }
     }
 
@@ -2388,7 +2389,7 @@ fun MapLibreMapView(
     }
 
     // Suivi GPS de navigation en mode 3D cockpit
-    LaunchedEffect(userLatitude, userLongitude, userHeading, navCameraLocked, tripMode, isStyleLoaded, styleGeneration, mapLibreMapInstance) {
+    LaunchedEffect(userLatitude, userLongitude, navCameraLocked, tripMode, isStyleLoaded, styleGeneration, mapLibreMapInstance) {
         if (!isStyleLoaded || tripMode != TRIP_MODE_FOLLOW || !navCameraLocked) return@LaunchedEffect
         if (isSwoopActive || isRecenterAnimating) return@LaunchedEffect
         if (smoothLocationEngine != null) return@LaunchedEffect
@@ -2401,7 +2402,7 @@ fun MapLibreMapView(
                 CameraPosition.Builder()
                     .target(LatLng(userLatitude, userLongitude))
                     .zoom(targetZoom)
-                    .bearing(userHeading.toDouble())
+                    .bearing(currentUserHeading().toDouble())
                     .tilt(targetTilt)
                     .padding(0.0, 0.0, currentRightPaddingPx(), 0.0)
                     .build()

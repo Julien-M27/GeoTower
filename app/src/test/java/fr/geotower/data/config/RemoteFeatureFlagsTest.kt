@@ -331,19 +331,31 @@ class RemoteFeatureFlagsTest {
             """
             {
               "appUpdate": {
-                "apkDownloadUrl": "https://example.org/geotower/latest.apk"
+                "apkDownloadUrl": "https://api.geotower.fr/downloads/geotower/latest.apk"
               }
             }
             """.trimIndent()
         )
         requireNotNull(valid)
-        assertEquals("https://example.org/geotower/latest.apk", valid.appUpdate.apkDownloadUrl)
+        assertEquals("https://api.geotower.fr/downloads/geotower/latest.apk", valid.appUpdate.apkDownloadUrl)
+
+        val untrustedHost = RemoteFeatureFlags.parseConfig(
+            """
+            {
+              "appUpdate": {
+                "apkDownloadUrl": "https://example.org/geotower/latest.apk"
+              }
+            }
+            """.trimIndent()
+        )
+        requireNotNull(untrustedHost)
+        assertEquals("", untrustedHost.appUpdate.apkDownloadUrl)
 
         val insecure = RemoteFeatureFlags.parseConfig(
             """
             {
               "appUpdate": {
-                "apkDownloadUrl": "http://example.org/geotower/latest.apk"
+                "apkDownloadUrl": "http://api.geotower.fr/downloads/geotower/latest.apk"
               }
             }
             """.trimIndent()
@@ -358,21 +370,35 @@ class RemoteFeatureFlagsTest {
             """
             {
               "mapLinks": {
+                "changesMapWebUrl": "https://api.geotower.fr/changes/",
+                "fhMapWebUrl": "https://geotower.cajejuma.fr/fh/"
+              }
+            }
+            """.trimIndent()
+        )
+        requireNotNull(valid)
+        assertEquals("https://api.geotower.fr/changes/", valid.mapLinks.changesMapWebUrl)
+        assertEquals("https://geotower.cajejuma.fr/fh/", valid.mapLinks.fhMapWebUrl)
+
+        val untrustedHost = RemoteFeatureFlags.parseConfig(
+            """
+            {
+              "mapLinks": {
                 "changesMapWebUrl": "https://example.org/changes/",
                 "fhMapWebUrl": "https://example.org/fh/"
               }
             }
             """.trimIndent()
         )
-        requireNotNull(valid)
-        assertEquals("https://example.org/changes/", valid.mapLinks.changesMapWebUrl)
-        assertEquals("https://example.org/fh/", valid.mapLinks.fhMapWebUrl)
+        requireNotNull(untrustedHost)
+        assertEquals("", untrustedHost.mapLinks.changesMapWebUrl)
+        assertEquals("", untrustedHost.mapLinks.fhMapWebUrl)
 
         val insecure = RemoteFeatureFlags.parseConfig(
             """
             {
               "mapLinks": {
-                "changesMapWebUrl": "http://example.org/changes/",
+                "changesMapWebUrl": "http://api.geotower.fr/changes/",
                 "fhMapWebUrl": "javascript:alert(1)"
               }
             }

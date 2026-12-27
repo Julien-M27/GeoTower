@@ -285,7 +285,7 @@ fun SharedMiniMapCard(
                 bearing = 0f,
                 userLatitude = if (showUserToAntenna) userLocation?.latitude else null,
                 userLongitude = if (showUserToAntenna) userLocation?.longitude else null,
-                userHeading = 0f,
+                userHeading = { 0f },
                 primaryColorInt = MaterialTheme.colorScheme.primary.toArgb(),
                 antennas = mappedAntennas,
                 sitesHs = sitesHs,

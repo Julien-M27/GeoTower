@@ -236,8 +236,6 @@
     <string name="appearance_theme_light">Clair</string>
     <string name="appearance_theme_dark">Sombre</string>
     <string name="appearance_theme_title">Thème</string>
-    <string name="appearance_oled_title">Mode OLED (noir pur)</string>
-    <string name="appearance_oled_desc">Économise de la batterie</string>
     <string name="appearance_one_ui_title">Interface One UI</string>
     <string name="appearance_one_ui_desc">Utiliser l\'affichage One UI (bulles arrondies)</string>
     <string name="appearance_scroll_blur_title">Flou de défilement</string>
@@ -246,8 +244,6 @@
     <string name="appearance_in_app_logo_title">Logo affiché dans l\'application</string>
     <string name="appearance_logo_material_waves_title">Couleur d’accent des logos selon le thème</string>
     <string name="appearance_logo_material_waves_desc">Utiliser la couleur du thème Material choisie pour l’accent coloré des logos GeoTower, GeoRadio et Fun</string>
-    <string name="appearance_splash_screen_title">Écran de démarrage</string>
-    <string name="appearance_splash_screen_desc">Afficher l’écran de chargement GeoTower avec le logo et l’animation au lancement</string>
     <string name="appearance_menu_size_title">Taille de l\'interface</string>
     <string name="appearance_menu_size_small">Petit</string>
     <string name="appearance_menu_size_normal">Normal</string>
@@ -1833,7 +1829,7 @@
     <string name="help_section_body_ecosystem_watches">GeoTower fonctionne avec les montres Wear OS (application compagnon) et Garmin (suivi en direct des antennes proches avec notification dédiée ; nécessite l\'autorisation Appareils à proximité).</string>
     <string name="help_section_body_ecosystem_car">En voiture, Android Auto propose une carte interactive des antennes, la liste des sites à proximité et des fiches techniques simplifiées adaptées à l\'écran du véhicule.</string>
     <string name="help_section_body_ecosystem_voice_widgets">Tu peux interroger GeoTower à la voix via l\'Assistant pour trouver les antennes proches, ou ajouter des widgets sur ton écran d\'accueil (avec localisation en arrière-plan si activée).</string>
-    <string name="help_section_body_settings_general">Sur téléphone, les paramètres s\'affichent par sections claires (ou en page unique) avec une barre de recherche intégrée. On y règle le thème, OLED, One UI, la langue, le pays (France/Canada), l\'opérateur par défaut et les unités.</string>
+    <string name="help_section_body_settings_general">Sur téléphone, les paramètres s\'affichent par sections claires (ou en page unique) avec une barre de recherche intégrée. On y règle le thème, One UI, la langue, le pays (France/Canada), l\'opérateur par défaut et les unités.</string>
     <string name="help_section_body_settings_split">Le mode page rend les réglages plus compartimentés. Le split screen affiche les écrans compatibles en deux panneaux : contexte à gauche, détail ou outil à droite.</string>
     <string name="help_section_body_settings_pages">Ce menu permet d\'afficher, masquer ou réordonner les blocs des pages, de personnaliser le tiroir latéral et le bouton Aides de l\'accueil, et d\'activer les aides au défilement (barre latérale glissable, barre de dates et boutons haut/bas de page).</string>
     <string name="help_section_body_settings_profiles_histories">Les paramètres incluent les Profils de préférences (pour comparer ou basculer de configuration), la Sauvegarde/Restauration complète, la gestion des Sites masqués et les Historiques (partages, notifications, envois de photos et favoris).</string>
@@ -3896,4 +3892,6 @@
     <string name="appstrings_release_v229_ar_oled_and_diag">Boussole AR : masquage des marqueurs éloignés derrière un site proche ; rendu OLED/Liquid Glass plus profond ; badges interactifs et sévérité des permissions corrigée dans le diagnostic</string>
     <string name="appstrings_release_v2210_size_and_perf">Optimisation majeure de la taille et des performances : images WebP, nettoyage des thèmes inutilisés, stabilité Compose et ProfileInstaller</string>
     <string name="appstrings_release_v2210_canada_carousel_ui">Suggestions par province/territoire au Canada, boucle infinie optionnelle du carrousel photo plein écran et libellés d\'interface clarifiés</string>
+    <string name="appstrings_release_v2211_security_hardening">Renforcement de la sécurité : séparation stricte des signatures, permissions et règles réseau durcies, et journaux allégés</string>
+    <string name="appstrings_release_v2211_dark_theme_and_cleanup">Thème sombre noir pur unifié, suppression de l\'ancien écran de démarrage intégré, nettoyage des dépendances inutilisées et refactorisation interne</string>
 </resources>

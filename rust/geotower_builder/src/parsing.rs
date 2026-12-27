@@ -435,13 +435,21 @@ pub fn stream_csv_reader<R: Read, F>(reader: R, mut on_row: F) -> Result<(), Str
 where
     F: FnMut(&CsvTable, &csv::StringRecord) -> Result<(), String>,
 {
-    let mut buf = BufReader::with_capacity(128 * 1024, reader);
+    const MAX_CSV_STREAM_BYTES: u64 = 2 * 1024 * 1024 * 1024;
+    const MAX_CSV_LINE_BYTES: usize = 2 * 1024 * 1024;
+
+    let mut buf = BufReader::with_capacity(128 * 1024, reader.take(MAX_CSV_STREAM_BYTES));
     let mut header_bytes = Vec::new();
     let n = buf
+        .by_ref()
+        .take(MAX_CSV_LINE_BYTES as u64)
         .read_until(b'\n', &mut header_bytes)
         .map_err(|e| format!("CSV header read error: {e}"))?;
     if n == 0 {
         return Ok(());
+    }
+    if header_bytes.len() >= MAX_CSV_LINE_BYTES && !header_bytes.ends_with(b"\n") {
+        return Err("CSV header exceeds maximum line size".to_string());
     }
     let header_str = decode_bytes_lossy(&header_bytes);
     let delim = detect_delimiter(&header_str);
@@ -452,10 +460,15 @@ where
     loop {
         line_bytes.clear();
         let bytes_read = buf
+            .by_ref()
+            .take(MAX_CSV_LINE_BYTES as u64)
             .read_until(b'\n', &mut line_bytes)
             .map_err(|e| format!("CSV line read error: {e}"))?;
         if bytes_read == 0 {
             break;
+        }
+        if line_bytes.len() >= MAX_CSV_LINE_BYTES && !line_bytes.ends_with(b"\n") {
+            return Err("CSV line exceeds maximum size".to_string());
         }
         while matches!(line_bytes.last(), Some(b'\n' | b'\r')) {
             line_bytes.pop();

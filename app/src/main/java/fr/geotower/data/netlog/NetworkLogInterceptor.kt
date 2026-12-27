@@ -9,7 +9,7 @@ class NetworkLogInterceptor(private val contextProvider: () -> Context?) : Inter
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
         val startNs = System.nanoTime()
-        val url = request.url.toString()
+        val url = sanitizeUrlForLog(request.url)
         val host = request.url.host
         val path = request.url.encodedPath
         val method = request.method
@@ -56,6 +56,30 @@ class NetworkLogInterceptor(private val contextProvider: () -> Context?) : Inter
             contextProvider()?.let { ctx ->
                 NetworkLogStore.record(ctx, entry)
             }
+        }
+    }
+
+    companion object {
+        private val SENSITIVE_QUERY_KEYS = setOf(
+            "lat", "lon", "lng", "latitude", "longitude",
+            "bbox", "minlat", "maxlat", "minlon", "maxlon",
+            "min_lat", "max_lat", "min_lon", "max_lon",
+            "q", "point", "key", "token", "api_key", "apikey", "access_token"
+        )
+
+        internal fun sanitizeUrlForLog(httpUrl: okhttp3.HttpUrl): String {
+            if (httpUrl.querySize == 0) return httpUrl.toString()
+            val builder = httpUrl.newBuilder().query(null)
+            for (i in 0 until httpUrl.querySize) {
+                val name = httpUrl.queryParameterName(i)
+                val value = httpUrl.queryParameterValue(i)
+                if (name.lowercase() in SENSITIVE_QUERY_KEYS) {
+                    builder.addQueryParameter(name, "[REDACTED]")
+                } else {
+                    builder.addQueryParameter(name, value)
+                }
+            }
+            return builder.build().toString()
         }
     }
 }

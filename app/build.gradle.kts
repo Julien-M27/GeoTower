@@ -38,8 +38,8 @@ android {
         targetSdk = 37
         // Google Play ne compare QUE versionCode : il doit augmenter a chaque envoi et un numero
         // deja envoye ne peut jamais etre reutilise. versionName n'est qu'un libelle d'affichage.
-        versionCode = 215
-        versionName = "2.2.10"
+        versionCode = 216
+        versionName = "2.2.11"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         val manifestPublicKeys = providers
@@ -92,9 +92,7 @@ android {
 
     buildTypes {
         debug {
-            if (keystorePropertiesFile.exists()) {
-                signingConfig = signingConfigs.findByName("release")
-            }
+            // Ne jamais signer le build debug (android:debuggable="true") avec la cle release.
         }
         release {
             signingConfig = signingConfigs.findByName("release")
@@ -153,7 +151,7 @@ dependencies {
     // Carte 3D MapLibre
     implementation(libs.maplibre.android)
     // CLUSTERS D'ANTENNES
-    implementation(libs.osmbonuspack)
+
     // Pont Osmdroid Mapsforge
     implementation(libs.osmdroid.mapsforge)
     // Moteur Mapsforge

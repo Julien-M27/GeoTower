@@ -20,14 +20,15 @@ import kotlinx.coroutines.launch
 class GeminiAntennaReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent?) {
+        if (intent?.action != ACTION_VOICE_QUERY) return
         val pendingResult = goAsync()
         val receiverScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         val appContext = context.applicationContext as GeoTowerApp
 
         // Récupération souple de l'opérateur (différentes clés selon Assistant / Gemini / BII)
-        val rawOperator = intent?.getStringExtra(EXTRA_OPERATOR_NAME)
-            ?: intent?.getStringExtra(EXTRA_QUERY)
-            ?: intent?.getStringExtra(EXTRA_THING_NAME)
+        val rawOperator = intent.getStringExtra(EXTRA_OPERATOR_NAME)
+            ?: intent.getStringExtra(EXTRA_QUERY)
+            ?: intent.getStringExtra(EXTRA_THING_NAME)
 
         receiverScope.launch {
             try {
@@ -39,7 +40,7 @@ class GeminiAntennaReceiver : BroadcastReceiver() {
                     limit = 1
                 )
 
-                Log.i(TAG, "Requête vocale traitée : op='$rawOperator', réponse='$speechText'")
+                fr.geotower.utils.AppLogger.d(TAG, "Requête vocale traitée (${results.size} résultat)")
 
                 val resultBundle = Bundle().apply {
                     putString(KEY_SPEECH_RESPONSE, speechText)

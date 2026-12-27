@@ -216,9 +216,8 @@ fun PhotoShareScreen(
     val safeClick = rememberSafeClick()
     val sizing = LocalGeoTowerUiStyle.current.sizing
     val themeMode by AppConfig.themeMode
-    val isOledMode by AppConfig.isOledMode
     val isDark = (themeMode == 2) || (themeMode == 0 && isSystemInDarkTheme())
-    val bgColor = if (isDark && isOledMode) Color.Black else MaterialTheme.colorScheme.background
+    val bgColor = if (isDark) Color.Black else MaterialTheme.colorScheme.background
     val navBottomPadding = geoTowerBottomContentPadding()
 
     Scaffold(

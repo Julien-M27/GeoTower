@@ -66,3 +66,5 @@ venv/
 
 # Instructions locales d'agent
 /AGENTS.md
+
+/.agents/

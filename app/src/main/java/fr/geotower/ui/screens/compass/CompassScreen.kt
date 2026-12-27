@@ -182,14 +182,9 @@ fun CompassScreen(
     val themeMode by AppConfig.themeMode
     val isSystemDark = isSystemInDarkTheme()
     val isDark = (themeMode == 2) || (themeMode == 0 && isSystemDark)
-    val isOledMode by AppConfig.isOledMode
 
     // Couleurs de fond adaptatives
-    val compassBg = if (isDark) {
-        if (isOledMode) Color.Black else Color(0xFF121212)
-    } else {
-        MaterialTheme.colorScheme.background
-    }
+    val compassBg = if (isDark) Color.Black else MaterialTheme.colorScheme.background
 
     // Couleurs de texte adaptatives
     val oncompassBg = if (isDark) Color.White else MaterialTheme.colorScheme.onBackground

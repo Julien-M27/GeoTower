@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.NewReleases
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Timeline
@@ -36,6 +37,7 @@ import fr.geotower.ui.screens.changes.CHANGES_MAP_ROUTE
 import fr.geotower.ui.screens.fh.FH_MAP_ROUTE
 import androidx.compose.material.icons.filled.SystemUpdateAlt
 import androidx.compose.material.icons.filled.ToggleOff
+import androidx.compose.material3.Badge
 import androidx.compose.material3.DrawerDefaults
 import androidx.compose.material3.DrawerState
 import androidx.compose.material3.HorizontalDivider
@@ -50,11 +52,20 @@ import androidx.compose.material3.Text
 import android.content.Context
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import fr.geotower.data.notifications.NotificationHistoryStore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -130,10 +141,9 @@ fun SimpleModeDrawer(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val isDark = LocalGeoTowerUiStyle.current.isDark
-    val isOledMode by AppConfig.isOledMode
     val glassMode = AppConfig.glassEffectMode
     val isGlassEnabled = glassMode != GlassEffectMode.OFF
-    val baseSheetColor = if (isDark && isOledMode) Color.Black else MaterialTheme.colorScheme.surfaceContainerLow
+    val baseSheetColor = if (isDark) Color.Black else MaterialTheme.colorScheme.surfaceContainerLow
     val sheetColor = if (isGlassEnabled) {
         val alpha = if (glassMode == GlassEffectMode.LIQUID_GLASS) {
             0.84f + 0.12f * AppConfig.floatingUiOpacityProgress
@@ -243,10 +253,35 @@ private fun SimpleModeDrawerContent(
     val showMap by AppConfig.simpleDrawerShowMap
     val showTrips by AppConfig.simpleDrawerShowTrips
     val showStats by AppConfig.simpleDrawerShowStats
+    val showChangesMap by AppConfig.simpleDrawerShowChangesMap
+    val showFhMap by AppConfig.simpleDrawerShowFhMap
+    val showNotifications by AppConfig.simpleDrawerShowNotifications
     val showHelp by AppConfig.simpleDrawerShowHelp
     val showQuit by AppConfig.simpleDrawerShowQuit
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val scope = rememberCoroutineScope()
+    var unreadNotifications by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(currentRoute) {
+        unreadNotifications = withContext(Dispatchers.IO) {
+            NotificationHistoryStore.unreadCount(context)
+        }
+    }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                scope.launch {
+                    unreadNotifications = withContext(Dispatchers.IO) {
+                        NotificationHistoryStore.unreadCount(context)
+                    }
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     val buttons = remember(
         simpleDrawerOrder,
@@ -254,6 +289,10 @@ private fun SimpleModeDrawerContent(
         showMap,
         showTrips,
         showStats,
+        showChangesMap,
+        showFhMap,
+        showNotifications,
+        unreadNotifications,
         showHelp,
         showQuit,
         currentRoute
@@ -339,7 +378,10 @@ private fun SimpleModeDrawerContent(
                                 }
                             )
                         })
-
+                    }
+                }
+                "changes_map" -> {
+                    if (showChangesMap) {
                         list.add(SimpleDrawerButtonEntry("changes_map") {
                             val isChanges = currentRoute?.startsWith(CHANGES_MAP_ROUTE) == true
                             NavigationDrawerItem(
@@ -356,7 +398,10 @@ private fun SimpleModeDrawerContent(
                                 }
                             )
                         })
-
+                    }
+                }
+                "fh_map" -> {
+                    if (showFhMap) {
                         list.add(SimpleDrawerButtonEntry("fh_map") {
                             val isFhMap = currentRoute?.startsWith(FH_MAP_ROUTE) == true
                             NavigationDrawerItem(
@@ -368,6 +413,35 @@ private fun SimpleModeDrawerContent(
                                         onCloseDrawer()
                                         if (!isFhMap) {
                                             navController.navigate(FH_MAP_ROUTE) { launchSingleTop = true }
+                                        }
+                                    }
+                                }
+                            )
+                        })
+                    }
+                }
+                "notifications" -> {
+                    if (showNotifications) {
+                        list.add(SimpleDrawerButtonEntry("notifications") {
+                            val isNotifications = currentRoute?.startsWith("notification_history") == true
+                            NavigationDrawerItem(
+                                icon = { Icon(Icons.Default.Notifications, contentDescription = null) },
+                                label = { Text(stringResource(R.string.notification_history_title)) },
+                                badge = if (unreadNotifications > 0) {
+                                    {
+                                        Badge {
+                                            Text(if (unreadNotifications > 99) "99+" else unreadNotifications.toString())
+                                        }
+                                    }
+                                } else {
+                                    null
+                                },
+                                selected = isNotifications,
+                                onClick = {
+                                    safeClick {
+                                        onCloseDrawer()
+                                        if (!isNotifications) {
+                                            navController.navigate("notification_history") { launchSingleTop = true }
                                         }
                                     }
                                 }
@@ -436,7 +510,7 @@ private fun SimpleModeDrawerContent(
                                 safeClick {
                                     AppConfig.setSimpleMode(context, false)
                                     onCloseDrawer()
-                                    navController.navigate(AppConfig.homeRoute()) {
+                                    navController.navigate(AppConfig.homeRoute(context)) {
                                         launchSingleTop = true
                                         popUpTo(navController.graph.id) { inclusive = true }
                                     }
@@ -492,7 +566,7 @@ private fun SimpleModeDrawerContent(
                 onClick = {
                     safeClick {
                         onCloseDrawer()
-                        uriHandler.openUri(release.downloadUrl)
+                        runCatching { uriHandler.openUri(release.downloadUrl) }
                     }
                 },
                 modifier = Modifier

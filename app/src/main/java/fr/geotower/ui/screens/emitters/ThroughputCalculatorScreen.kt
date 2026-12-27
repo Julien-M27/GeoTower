@@ -209,11 +209,10 @@ fun ThroughputCalculatorScreen(
         incomingConfig
     }
     val themeMode by AppConfig.themeMode
-    val isOledMode by AppConfig.isOledMode
     val useOneUiDesign = AppConfig.useOneUiDesign
     val isSystemDark = isSystemInDarkTheme()
     val isDark = themeMode == 2 || (themeMode == 0 && isSystemDark)
-    val mainBgColor = if (isDark && isOledMode) Color.Black else MaterialTheme.colorScheme.background
+    val mainBgColor = if (isDark) Color.Black else MaterialTheme.colorScheme.background
     val cardBgColor = if (useOneUiDesign) {
         if (isDark) Color(0xFF212121) else MaterialTheme.colorScheme.surfaceVariant
     } else {

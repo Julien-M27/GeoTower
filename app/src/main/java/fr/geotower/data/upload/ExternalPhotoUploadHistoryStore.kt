@@ -189,7 +189,7 @@ object ExternalPhotoUploadHistoryStore {
         if (removedEntries.isEmpty()) return
 
         removedEntries.forEach { entry ->
-            entry.thumbnailPath?.let { File(it).delete() }
+            deleteSafeThumbnail(context, entry.thumbnailPath)
         }
         saveInternal(context, entries.filterNot { it.uploadId == uploadId })
     }
@@ -204,7 +204,7 @@ object ExternalPhotoUploadHistoryStore {
         if (removedEntries.isEmpty()) return
 
         removedEntries.forEach { entry ->
-            entry.thumbnailPath?.let { File(it).delete() }
+            deleteSafeThumbnail(context, entry.thumbnailPath)
         }
         val nextEntries = entries.filterNot { it.id in ids }
         saveInternal(context, nextEntries)
@@ -256,19 +256,33 @@ object ExternalPhotoUploadHistoryStore {
         return incoming.size
     }
 
+    private fun deleteSafeThumbnail(context: Context, thumbnailPath: String?) {
+        val path = thumbnailPath?.takeIf { it.isNotBlank() } ?: return
+        val file = File(path)
+        if (fr.geotower.utils.SafeFilePaths.isInsideDirectory(thumbnailDir(context.applicationContext), file)) {
+            runCatching { file.delete() }
+        }
+    }
+
     /** Chemin de la vignette d'une entrée importée, ou `null` si l'écriture échoue. */
     fun writeThumbnail(context: Context, entryId: String, bytes: ByteArray): String? {
-        if (entryId.isBlank() || bytes.isEmpty()) return null
+        val safeId = fr.geotower.utils.SafeFilePaths.safeFileId(entryId) ?: return null
+        if (bytes.isEmpty() || bytes.size > 5 * 1024 * 1024) return null
         return runCatching {
-            val targetFile = File(thumbnailDir(context.applicationContext).apply { mkdirs() }, "$entryId.jpg")
+            val baseDir = thumbnailDir(context.applicationContext).apply { mkdirs() }
+            val targetFile = fr.geotower.utils.SafeFilePaths.safeChildFile(baseDir, "$safeId.jpg")
+                ?: return@runCatching null
             targetFile.writeBytes(bytes)
             targetFile.absolutePath
         }.getOrNull()
     }
 
     /** Contenu de la vignette d'une entrée, pour la joindre à une sauvegarde. */
-    fun readThumbnailBytes(entry: ExternalPhotoUploadHistoryEntry): ByteArray? {
+    fun readThumbnailBytes(context: Context, entry: ExternalPhotoUploadHistoryEntry): ByteArray? {
         val file = entry.thumbnailPath?.let(::File)?.takeIf { it.isFile } ?: return null
+        if (!fr.geotower.utils.SafeFilePaths.isInsideDirectory(thumbnailDir(context.applicationContext), file)) {
+            return null
+        }
         return runCatching { file.readBytes() }.getOrNull()
     }
 

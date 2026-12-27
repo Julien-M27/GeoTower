@@ -99,7 +99,7 @@ fun GeoTowerMapAttributionBadge(
         Row(
             modifier = Modifier
                 .then(
-                    if (clickable) Modifier.clickable { uriHandler.openUri(attributionUrl) }
+                    if (clickable) Modifier.clickable { runCatching { uriHandler.openUri(attributionUrl) } }
                     else Modifier
                 )
                 .padding(

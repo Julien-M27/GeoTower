@@ -344,14 +344,13 @@ pub fn run_build_canada(req: &BuildRequest, sink: &mut dyn ProgressSink) -> BRes
         let _ = std::fs::create_dir_all(parent);
     }
     let conn = Connection::open(&req.built_mobile_path)?;
-    conn.execute_batch(&format!(
+    conn.execute_batch(
         "PRAGMA journal_mode = OFF;
          PRAGMA synchronous = OFF;
          PRAGMA temp_store = FILE;
-         PRAGMA cache_size = -16384;
-         ATTACH DATABASE '{}' AS stg;",
-        req.staging_mobile_path
-    ))?;
+         PRAGMA cache_size = -16384;"
+    )?;
+    conn.execute("ATTACH DATABASE ?1 AS stg", [&req.staging_mobile_path])?;
     for sql in MOBILE_CREATE_TABLES {
         conn.execute(sql, [])?;
     }

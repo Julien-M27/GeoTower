@@ -384,6 +384,7 @@ fun SettingsScreen(
     val initialDatabaseCardAnchor = when (initialSection) {
         "db_mobile_fr" -> ANCHOR_DB_MOBILE
         "db_mobile_ca" -> ANCHOR_DB_MOBILE_CA
+        ANCHOR_DB_APP_UPDATE_ALT -> ANCHOR_DB_APP_UPDATE
         else -> initialSection?.takeIf { it in DATABASE_CARD_ANCHORS }
     }
     val databaseCardRequesters = remember { DATABASE_CARD_ANCHORS.associateWith { BringIntoViewRequester() } }
@@ -394,7 +395,6 @@ fun SettingsScreen(
     var hasAppliedInitialSection by rememberSaveable(initialSection) { mutableStateOf(false) }
 
     var themeMode by AppConfig.themeMode
-    var isOledMode by AppConfig.isOledMode
     var logoMaterialWavesEnabled by AppConfig.isLogoMaterialWavesEnabled
     val prefs = context.getSharedPreferences(PreferenceStores.APP, Context.MODE_PRIVATE)
     val featureFlags by RemoteFeatureFlags.config
@@ -429,14 +429,15 @@ fun SettingsScreen(
 
     val packageInfo = remember { try { context.packageManager.getPackageInfo(context.packageName, 0) } catch (e: Exception) { null } }
     val versionName = packageInfo?.versionName ?: "1.0.0"
-    val isWideScreen = minOf(configuration.screenWidthDp, configuration.screenHeightDp) >= 600
+    val adaptiveInfoForSplit = LocalGeoTowerAdaptiveInfo.current
+    val isWideScreen = adaptiveInfoForSplit.supportsSplitPane ||
+        minOf(configuration.screenWidthDp, configuration.screenHeightDp) >= 600
     val splitDisplay = AppConfig.splitDisplayEnabled(
         style = AppConfig.effectiveDisplayStyle(),
         smallestDimensionDp = minOf(configuration.screenWidthDp, configuration.screenHeightDp)
     )
     var activeSidePane by rememberSaveable { mutableStateOf<SettingsSidePane?>(null) }
     val isSidePaneActive = activeSidePane != null && splitDisplay
-    val adaptiveInfoForSplit = LocalGeoTowerAdaptiveInfo.current
     val preferredLeftFraction = if (adaptiveInfoForSplit.isBookPosture || adaptiveInfoForSplit.isSeparatingFold) {
         adaptiveInfoForSplit.preferredLeftPaneFraction(0.5f)
     } else {
@@ -612,6 +613,15 @@ fun SettingsScreen(
             shouldBringDatabaseIntoView = initialSection == "database"
             shouldBringOfflineMapsIntoView = initialSection == "offline_maps"
             pendingDatabaseCardAnchor = initialDatabaseCardAnchor
+            if (
+                !useSectionsHome &&
+                !shouldBringDatabaseIntoView &&
+                !shouldBringOfflineMapsIntoView &&
+                pendingDatabaseCardAnchor == null &&
+                target != SECTION_APPEARANCE
+            ) {
+                pendingSearchScrollSection = target
+            }
         }
     }
 
@@ -940,7 +950,10 @@ fun SettingsScreen(
         pageSpeedtestsSortDescending = SiteSpeedtestsPagePreferences.DEFAULT_SORT_DESCENDING
     }
 
+    var hasAppliedInitialSectionSheet by rememberSaveable(initialSection) { mutableStateOf(false) }
     LaunchedEffect(initialSection) {
+        if (hasAppliedInitialSectionSheet) return@LaunchedEffect
+        hasAppliedInitialSectionSheet = true
         when (initialSection) {
             // Roue dentée d'une page : on se pose sur la section « Pages », d'où la feuille est
             // issue, pour que la refermer laisse sous les yeux les réglages des pages voisines.
@@ -969,7 +982,6 @@ fun SettingsScreen(
                     "site" -> showSiteSettingsSheet = true
                     "frequency_reference" -> showFrequencyReferenceSettingsSheet = true
                     "throughput" -> showThroughputCalculatorSettingsSheet = true
-                    "preference_profiles" -> showPreferenceProfilesSheet = true
                 }
             }
             "garmin", "garmin_companion" -> {
@@ -1148,7 +1160,6 @@ fun SettingsScreen(
                 entry(resources.getString(R.string.settings_bottom_nav_opacity_title), "transparence flou blur opacite barre navigation bas selection one ui", SECTION_APPEARANCE)
             }
             entry(resources.getString(R.string.appstrings_color_palette_title), "palette couleur color accent teinte material", SECTION_APPEARANCE) { showColorPalettePage = true }
-            entry(resources.getString(R.string.appearance_oled_title), "oled noir pur black amoled sombre economie", SECTION_APPEARANCE)
             entry(resources.getString(R.string.appearance_one_ui_title), "one ui oneui samsung style interface bulle", SECTION_APPEARANCE)
             entry(resources.getString(R.string.appearance_scroll_blur_title), "flou blur defilement transparence effet", SECTION_APPEARANCE)
             entry(resources.getString(R.string.appearance_app_icon_title), "icone icon launcher logo application accueil", SECTION_APPEARANCE) { showIconSheet = true }
@@ -1337,33 +1348,36 @@ fun SettingsScreen(
 
     if (isWideScreen && navMode == 0) {
         LaunchedEffect(
-            scrollState.value,
-            scrollState.maxValue,
+            scrollState,
             sectionRootSnapshot,
             scrollViewportTop
         ) {
-            if (sectionRootSnapshot.size >= menuItems.size) {
-                val activationLine = scrollViewportTop + 24f
-                val databaseSectionIndex = menuItems.last().third
-                val regularSectionIndices = menuItems.dropLast(1).map { it.third }.toSet()
-                // La dernière section est difficile à « activer » au défilement : on l'autorise
-                // quand on y arrive par un lien profond.
-                val allowDatabaseSelectionBeforeEnd =
-                    initialSection == "database" || initialDatabaseCardAnchor != null
-                val selectableSectionRoots = sectionRootSnapshot.filterKeys {
-                    it in regularSectionIndices || (allowDatabaseSelectionBeforeEnd && it == databaseSectionIndex)
+            androidx.compose.runtime.snapshotFlow {
+                Triple(scrollState.value, scrollState.maxValue, scrollState.canScrollForward)
+            }.collect { (_, maxValue, canScrollForward) ->
+                if (sectionRootSnapshot.size >= menuItems.size) {
+                    val activationLine = scrollViewportTop + 24f
+                    val databaseSectionIndex = menuItems.last().third
+                    val regularSectionIndices = menuItems.dropLast(1).map { it.third }.toSet()
+                    // La dernière section est difficile à « activer » au défilement : on l'autorise
+                    // quand on y arrive par un lien profond.
+                    val allowDatabaseSelectionBeforeEnd =
+                        initialSection == "database" || initialDatabaseCardAnchor != null
+                    val selectableSectionRoots = sectionRootSnapshot.filterKeys {
+                        it in regularSectionIndices || (allowDatabaseSelectionBeforeEnd && it == databaseSectionIndex)
+                    }
+                    val isAtScrollEnd = maxValue > 0 && !canScrollForward
+                    val nextSection = if (isAtScrollEnd) {
+                        databaseSectionIndex
+                    } else {
+                        selectableSectionRoots.entries
+                            .filter { it.value <= activationLine }
+                            .maxByOrNull { it.value }
+                            ?.key
+                            ?: selectableSectionRoots.minByOrNull { it.value }?.key
+                    }
+                    if (nextSection != null) activeSectionIndex = nextSection
                 }
-                val isAtScrollEnd = scrollState.maxValue > 0 && !scrollState.canScrollForward
-                val nextSection = if (isAtScrollEnd) {
-                    databaseSectionIndex
-                } else {
-                    selectableSectionRoots.entries
-                        .filter { it.value <= activationLine }
-                        .maxByOrNull { it.value }
-                        ?.key
-                        ?: selectableSectionRoots.minByOrNull { it.value }?.key
-                }
-                if (nextSection != null) activeSectionIndex = nextSection
             }
         }
     }
@@ -1485,11 +1499,16 @@ fun SettingsScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             IconButton(
-                                // Comme sur téléphone : la recherche se referme avant de quitter.
+                                // Comme sur téléphone : la recherche se referme avant de quitter,
+                                // et en mode pages on revient d'abord à l'accueil des sections.
                                 onClick = {
-                                    if (isSearchActive) settingsSearchQuery = "" else safeBackNavigation.navigateBack()
+                                    when {
+                                        isSearchActive -> settingsSearchQuery = ""
+                                        useWideSections && openedSection != null -> openSection(null)
+                                        else -> safeBackNavigation.navigateBack()
+                                    }
                                 },
-                                enabled = isSearchActive || !safeBackNavigation.isLocked,
+                                enabled = isSearchActive || (useWideSections && openedSection != null) || !safeBackNavigation.isLocked,
                                 modifier = Modifier.padding(start = sizing.spacing(8.dp))
                             ) {
                                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
@@ -1749,7 +1768,7 @@ fun SettingsScreen(
                                         // qui n'existe plus en mode simplifié. On repose donc la
                                         // bonne racine, puis les réglages par-dessus pour laisser
                                         // l'utilisateur là où il est.
-                                        navController.navigate(AppConfig.homeRoute()) {
+                                        navController.navigate(AppConfig.homeRoute(context)) {
                                             popUpTo(navController.graph.id) { inclusive = true }
                                         }
                                         navController.navigate("settings")
@@ -1826,8 +1845,6 @@ fun SettingsScreen(
                                         prefs.edit().putInt("theme_mode", it).apply()
                                         AppConfig.syncSystemNightMode(context, prefs, it)
                                     },
-                                    oled = isOledMode,
-                                    onOled = { isOledMode = it; prefs.edit().putBoolean("is_oled_mode", it).apply() },
                                     oneUi = useOneUi,
                                     onOneUi = ::updateOneUi,
                                     blur = isBlurEnabled,
@@ -1873,8 +1890,8 @@ fun SettingsScreen(
                                     offlineMapsSectionModifier = offlineMapsAnchorModifier,
                                     viewportTop = scrollViewportTop,
                                     viewportBottom = scrollViewportBottom,
-                                    scrollValue = scrollState.value,
-                                    scrollMaxValue = scrollState.maxValue,
+                                    scrollValueProvider = { scrollState.value },
+                                    scrollMaxValueProvider = { scrollState.maxValue },
                                     targetMapFilename = offlineMapsTargetFilename,
                                     onTargetMapPositioned = { top, height -> offlineMapsTargetBounds = SettingsSectionBounds(top = top, height = height) },
                                     onOpenDiagnostic = { openDiagnostic() },
@@ -1935,8 +1952,6 @@ fun SettingsScreen(
                                             prefs.edit().putInt("theme_mode", it).apply()
                                             AppConfig.syncSystemNightMode(context, prefs, it)
                                         },
-                                        isOledMode,
-                                        { isOledMode = it; prefs.edit().putBoolean("is_oled_mode", it).apply() },
                                         useOneUi,
                                         ::updateOneUi,
                                         isBlurEnabled,
@@ -1968,8 +1983,8 @@ fun SettingsScreen(
                                         offlineMapsModifier = offlineMapsAnchorModifier,
                                         viewportTop = scrollViewportTop,
                                         viewportBottom = scrollViewportBottom,
-                                        scrollValue = scrollState.value,
-                                        scrollMaxValue = scrollState.maxValue,
+                                        scrollValueProvider = { scrollState.value },
+                                        scrollMaxValueProvider = { scrollState.maxValue },
                                         targetMapFilename = offlineMapsTargetFilename,
                                         onTargetMapPositioned = { top, height ->
                                             offlineMapsTargetBounds = SettingsSectionBounds(top = top, height = height)
@@ -2252,7 +2267,7 @@ fun SettingsScreen(
         if (showNavModeSheet) {
             val navModeScrollState = rememberScrollState()
             val isBottomNav = AppConfig.isBottomNavActive()
-            val navModeSheetBg = if (isDark && isOledMode) Color.Black else MaterialTheme.colorScheme.surfaceContainerLow
+            val navModeSheetBg = if (isDark) Color.Black else MaterialTheme.colorScheme.surfaceContainerLow
             fr.geotower.ui.components.GeoTowerModalBottomSheet(
                 onDismissRequest = { showNavModeSheet = false },
                 containerColor = navModeSheetBg
@@ -2960,7 +2975,7 @@ fun SettingsScreen(
         // --- SOUS-MENU DE SÉLECTION DU PARTAGE ---
         if (showShareSelectorSheet && featureFlags.isMenuEnabled(RemoteFeatureFlags.Menus.SHARE_SETTINGS)) {
             val sheetBgColor2 =
-                if (isDark && isOledMode) Color.Black else MaterialTheme.colorScheme.surfaceContainerLow
+                if (isDark) Color.Black else MaterialTheme.colorScheme.surfaceContainerLow
             val shareSelectorScrollState = rememberScrollState()
             fr.geotower.ui.components.GeoTowerModalBottomSheet(
                 onDismissRequest = { showShareSelectorSheet = false },

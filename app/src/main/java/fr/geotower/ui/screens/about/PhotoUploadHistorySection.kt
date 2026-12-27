@@ -234,10 +234,9 @@ fun PhotoUploadHistoryScreen(
     }
 
     val themeMode by AppConfig.themeMode
-    val isOled by AppConfig.isOledMode
     val appLanguage = AppConfig.appLanguage.value
     val isDark = themeMode == 2 || (themeMode == 0 && isSystemInDarkTheme())
-    val pageColor = if (isDark && isOled) Color.Black else MaterialTheme.colorScheme.background
+    val pageColor = if (isDark) Color.Black else MaterialTheme.colorScheme.background
     val cardColor = if (AppConfig.useOneUiDesign) {
         if (isDark) Color(0xFF212121) else MaterialTheme.colorScheme.surfaceVariant
     } else {

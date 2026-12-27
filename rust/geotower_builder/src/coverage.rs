@@ -220,7 +220,8 @@ pub fn parse_bdtopo_buildings_to_binary(json: &str) -> Result<Vec<u8>, String> {
         }
     };
 
-    let mut body = Vec::with_capacity(features.len() * 128);
+    let initial_cap = features.len().saturating_mul(128).min(8 * 1024 * 1024);
+    let mut body = Vec::with_capacity(initial_cap);
     let mut count: u32 = 0;
     let mut rings_buf: Vec<Vec<(f64, f64)>> = Vec::with_capacity(2);
     let mut pts_tmp: Vec<(f64, f64)> = Vec::with_capacity(16);

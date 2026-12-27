@@ -51,11 +51,13 @@ object DownloadManifestVerifier {
     private const val EXPECTED_SIGNED_SCHEMA_VERSION = 1
     private const val EXPECTED_PAYLOAD_SCHEMA_VERSION = 1
     private const val EXPECTED_ALGORITHM = "SHA256withECDSA"
+    private const val MAX_MANIFEST_LIFETIME_SECONDS = 90L * 24L * 3600L
 
     fun verifyAndParse(
         rawJson: String,
         publicKeys: Map<String, String> = configuredPublicKeys(),
-        nowEpochSeconds: Long = System.currentTimeMillis() / 1000L
+        nowEpochSeconds: Long = System.currentTimeMillis() / 1000L,
+        minGeneratedAt: Long = 0L
     ): DownloadManifest? {
         val signed = runCatching { JsonParser.parseString(rawJson).asJsonObject }.getOrNull() ?: return null
         if (signed.intOrNull("schemaVersion") != EXPECTED_SIGNED_SCHEMA_VERSION) return null
@@ -76,6 +78,9 @@ object DownloadManifestVerifier {
         if (payload.intOrNull("schemaVersion") != EXPECTED_PAYLOAD_SCHEMA_VERSION) return null
         val generatedAt = payload.longOrNull("generatedAt") ?: return null
         val expiresAt = payload.longOrNull("expiresAt") ?: return null
+        if (generatedAt > expiresAt) return null
+        if (expiresAt - generatedAt > MAX_MANIFEST_LIFETIME_SECONDS) return null
+        if (generatedAt < minGeneratedAt) return null
         if (expiresAt < nowEpochSeconds) return null
 
         return DownloadManifest(

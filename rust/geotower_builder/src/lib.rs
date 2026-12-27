@@ -361,6 +361,7 @@ pub extern "system" fn Java_fr_geotower_data_RustNativeEngine_nativeBuildSiteDot
         };
         let jstr = JString::from(obj);
         let s: String = env.get_string(&jstr).map(Into::into).unwrap_or_default();
+        let _ = env.delete_local_ref(jstr);
         ids.push(s);
     }
 

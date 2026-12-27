@@ -123,7 +123,6 @@ import fr.geotower.services.LiveTrackingController
 
 
 // --- ÉCRANS ---
-import fr.geotower.ui.screens.splash.SplashScreen
 import fr.geotower.ui.screens.onboarding.FirstStartScreen
 import fr.geotower.ui.screens.home.HomeScreen
 import fr.geotower.ui.screens.help.HelpScreen
@@ -528,7 +527,15 @@ class MainActivity : ComponentActivity() {
         }.orEmpty()
 
         return (fromStream + fromClipData)
+            .filter { uri -> isSafeExternalShareUri(uri) }
             .distinctBy { it.toString() }
+    }
+
+    private fun isSafeExternalShareUri(uri: Uri): Boolean {
+        if (!uri.scheme.equals("content", ignoreCase = true)) return false
+        val ownFileProvider = "$packageName.fileprovider"
+        if (uri.authority.equals(ownFileProvider, ignoreCase = true)) return false
+        return true
     }
 
     private fun Intent.streamExtraUri(): Uri? {
@@ -588,6 +595,7 @@ class MainActivity : ComponentActivity() {
             if (uri.scheme == "geotower") {
                 // On récupère le navController depuis notre NavHost (via navigateToSiteFlow ou accès direct)
                 navigateToSiteFlow.tryEmit(uri.toString())
+                return
             }
         }
 
@@ -596,11 +604,15 @@ class MainActivity : ComponentActivity() {
         val siteIdFromNotif = intent.getStringExtra("TARGET_SITE_ID")
         val operatorFromNotif = intent.getStringExtra("TARGET_OPERATOR")
         val widgetDest = intent.getStringExtra("widget_dest")
+        val widgetSiteId = intent.getStringExtra("widget_site_id")
+        val assistantFeature = intent.getStringExtra("app_feature")
         if (supportIdFromNotif != null && intent.data == null) {
             val op = operatorFromNotif?.let { "?operator=${Uri.encode(it)}" }.orEmpty()
-            navigateToSiteFlow.tryEmit("support_detail/$supportIdFromNotif$op")
+            navigateToSiteFlow.tryEmit("support_detail/${Uri.encode(supportIdFromNotif)}$op")
         } else if (siteIdFromNotif != null && intent.data == null) {
-            navigateToSiteFlow.tryEmit("site_detail/$siteIdFromNotif")
+            navigateToSiteFlow.tryEmit("site_detail/${Uri.encode(siteIdFromNotif)}")
+        } else if (widgetDest == "detail" && widgetSiteId != null) {
+            navigateToSiteFlow.tryEmit("support_detail/${Uri.encode(widgetSiteId)}")
         } else if (widgetDest == "map") {
             applyWidgetMapTarget(intent)
             navigateToSiteFlow.tryEmit("map")
@@ -610,6 +622,8 @@ class MainActivity : ComponentActivity() {
             navigateToSiteFlow.tryEmit("settings?section=background_disclosure")
         } else if (widgetDest == "garmin" || intent.action == "ACTION_SHOW_GARMIN_SETTINGS" || intent.data?.getQueryParameter("section") == "garmin") {
             navigateToSiteFlow.tryEmit("settings?section=garmin")
+        } else if (assistantFeature != null) {
+            navigateToSiteFlow.tryEmit("map")
         }
     }
 
@@ -627,25 +641,30 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleGlobalPopupIntent(intent: Intent?) {
-        if (intent?.getBooleanExtra("SHOW_DB_SUCCESS_POPUP", false) == true) {
+        if (intent == null) return
+        if (intent.categories?.contains(Intent.CATEGORY_BROWSABLE) == true) return
+        if (intent.component?.packageName != packageName) return
+
+        if (intent.getBooleanExtra("SHOW_DB_SUCCESS_POPUP", false)) {
             AppGlobalState.dbSuccessPopupName.value =
                 intent.getStringExtra(fr.geotower.data.workers.DownloadNotificationCenter.EXTRA_DATABASE_DISPLAY_NAME)
+                    ?.take(120)
             AppGlobalState.dbSuccessPopupIsGeneration.value =
                 intent.getBooleanExtra(fr.geotower.data.workers.DownloadNotificationCenter.EXTRA_IS_GENERATION, false)
             AppGlobalState.showDbSuccessPopup.value = true
         }
 
-        if (intent?.getBooleanExtra(AppGlobalState.EXTRA_SHOW_UPLOAD_RESULT_POPUP, false) == true) {
+        if (intent.getBooleanExtra(AppGlobalState.EXTRA_SHOW_UPLOAD_RESULT_POPUP, false)) {
             AppGlobalState.uploadResultPopupMessage.value =
-                intent.getStringExtra(AppGlobalState.EXTRA_UPLOAD_RESULT_MESSAGE)
+                intent.getStringExtra(AppGlobalState.EXTRA_UPLOAD_RESULT_MESSAGE)?.take(240)
             AppGlobalState.uploadResultPopupSuccessCount.intValue =
-                intent.getIntExtra(AppGlobalState.EXTRA_UPLOAD_RESULT_SUCCESS_COUNT, 0)
+                intent.getIntExtra(AppGlobalState.EXTRA_UPLOAD_RESULT_SUCCESS_COUNT, 0).coerceAtLeast(0)
             AppGlobalState.uploadResultPopupTotal.intValue =
-                intent.getIntExtra(AppGlobalState.EXTRA_UPLOAD_RESULT_TOTAL, 0)
+                intent.getIntExtra(AppGlobalState.EXTRA_UPLOAD_RESULT_TOTAL, 0).coerceAtLeast(0)
             AppGlobalState.uploadResultPopupHasErrors.value =
                 intent.getBooleanExtra(AppGlobalState.EXTRA_UPLOAD_RESULT_HAS_ERRORS, false)
             AppGlobalState.uploadResultPopupUploadId.value =
-                intent.getStringExtra(AppGlobalState.EXTRA_UPLOAD_RESULT_UPLOAD_ID)
+                intent.getStringExtra(AppGlobalState.EXTRA_UPLOAD_RESULT_UPLOAD_ID)?.take(120)
             AppGlobalState.showUploadResultPopup.value = true
         }
     }
@@ -654,6 +673,7 @@ class MainActivity : ComponentActivity() {
 
     private fun handleVoiceAntennaIntent(intent: Intent?): Boolean {
         if (intent == null) return false
+        if (intent.categories?.contains(Intent.CATEGORY_BROWSABLE) == true) return false
         val uri = intent.data
         val isVoiceUri = uri != null && uri.scheme == "geotower" && uri.host == "voice"
         val isActionGetThing = intent.action == "actions.intent.GET_THING"
@@ -722,7 +742,7 @@ class MainActivity : ComponentActivity() {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_DOWN && event.isCtrlPressed && !event.isAltPressed && !event.isShiftPressed) {
             val route = when (event.keyCode) {
-                KeyEvent.KEYCODE_H -> "home"
+                KeyEvent.KEYCODE_H -> AppConfig.homeRoute(this)
                 KeyEvent.KEYCODE_M -> "map"
                 KeyEvent.KEYCODE_E -> "emitters"
                 KeyEvent.KEYCODE_S -> "stats"
@@ -760,11 +780,6 @@ class MainActivity : ComponentActivity() {
         AndroidGraphicFactory.createInstance(this.application)
         handleGlobalPopupIntent(intent)
         handleVoiceAntennaIntent(intent)
-
-        // ✅ ÉTAPE 2 : Vérifie si on a cliqué sur la notif quand l'app était fermée
-        if (intent?.getBooleanExtra("SHOW_DB_SUCCESS_POPUP", false) == true) {
-            AppGlobalState.showDbSuccessPopup.value = true
-        }
 
         // --- Réutilisation du Repository partagé de GeoTowerApp ---
         val repository = (application as GeoTowerApp).repository
@@ -871,13 +886,13 @@ class MainActivity : ComponentActivity() {
             }
         } else if (notifSupportId != null) {
             val op = notifOperator?.let { "?operator=${Uri.encode(it)}" }.orEmpty()
-            "support_detail/$notifSupportId$op"
+            "support_detail/${Uri.encode(notifSupportId)}$op"
         } else if (notifSiteId != null) {
-            "site_detail/$notifSiteId" // 🌟 Ouvre le détail si on vient de la notif
+            "site_detail/${Uri.encode(notifSiteId)}" // 🌟 Ouvre le détail si on vient de la notif
         } else if (widgetDest == "nearby") {
             "emitters" // Ouvre la page NearEmittersScreen
         } else if (widgetDest == "detail" && widgetSiteId != null) {
-            "support_detail/$widgetSiteId" // Ouvre la page SupportDetailScreen du pylône sélectionné
+            "support_detail/${Uri.encode(widgetSiteId)}" // Ouvre la page SupportDetailScreen du pylône sélectionné
         } else if (widgetDest == "map") {
             "map"
         } else if (widgetDest == "bg_location_disclosure" || intent.action == "ACTION_SHOW_BG_LOCATION_DISCLOSURE") {
@@ -895,14 +910,7 @@ class MainActivity : ComponentActivity() {
         val appPrefs = getSharedPreferences(PreferenceStores.APP, Context.MODE_PRIVATE)
         AppLocale.syncApplicationLanguage(this)
 
-        val showSplashScreen = appPrefs.getBoolean(AppConfig.PREF_SHOW_SPLASH_SCREEN, true)
-        AppConfig.showSplashScreen.value = showSplashScreen
-
-        // 🌟 Si on vient du widget, de l'assistant, de la notification, d'un QR CODE, ou si l'utilisateur l'a désactivé, on saute le Splash Screen !
-        val isUploadResultNotif = intent.getBooleanExtra(AppGlobalState.EXTRA_SHOW_UPLOAD_RESULT_POPUP, false)
-        val shouldSkipSplash = !showSplashScreen || widgetDest != null || assistantFeature != null || notifSupportId != null || notifSiteId != null || isDeepLink || sharedPhotoRoute != null || isUploadResultNotif
-        val startRoute =
-            if (shouldSkipSplash && !isFirstRun) destinationApresSplash else "splash"
+        val startRoute = destinationApresSplash
         // ========================================================
 
         // ========================================================
@@ -918,7 +926,6 @@ class MainActivity : ComponentActivity() {
             AppConfig.themeMode.intValue = appPrefs.getInt("theme_mode", AppConfig.defaultThemeMode())
         }
         AppConfig.syncSystemNightMode(this, appPrefs, AppConfig.themeMode.intValue)
-        AppConfig.isOledMode.value = appPrefs.getBoolean("is_oled_mode", true)
         AppConfig.isBlurEnabled.value = appPrefs.getBoolean("is_blur_enabled", true)
         AppConfig.uiMode.value = AppUiMode.fromStorageKey(
             appPrefs.getString(AppConfig.PREF_UI_MODE, AppUiMode.Auto.storageKey)
@@ -950,17 +957,16 @@ class MainActivity : ComponentActivity() {
             AppConfig.hasCompass.value = false
         }
 
-        // Toujours initialiser l'icône et vérifier la BDD en tâche de fond, même si SplashScreen est désactivé ou sauté.
+        // Initialiser l'icône et vérifier la BDD en tâche de fond dès le lancement.
         if (fr.geotower.utils.AppIconManager.currentIconRes.intValue == 0) {
             fr.geotower.utils.AppIconManager.getLogoResId(this)
         }
         lifecycleScope.launch {
-            fr.geotower.ui.screens.splash.runStartupDatabaseCheck(applicationContext)
+            fr.geotower.data.db.runStartupDatabaseCheck(applicationContext)
         }
 
         setContent {
             val themeMode by AppConfig.themeMode
-            val isOled by AppConfig.isOledMode
             val selectedPaletteKey by AppConfig.colorPalette
             val context = LocalContext.current
             val txtPhotoPrepareError = stringResource(R.string.signalquest_prepare_photos_failed)
@@ -1035,8 +1041,8 @@ class MainActivity : ComponentActivity() {
             }
 
             val accessibleColorScheme = appAccessibleDarkColorScheme(baseColorScheme, isDark)
-            val colorScheme = if (isDark && isOled) {
-                // Le mode OLED reste une surcouche : il conserve l'accent choisi et force les fonds en noir pur.
+            val colorScheme = if (isDark) {
+                // Le thème sombre conserve l'accent choisi et utilise des fonds en noir pur.
                 accessibleColorScheme.copy(
                     background = Color.Black,
                     surface = Color.Black,
@@ -1062,16 +1068,22 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(Unit) {
                     launch {
                         fr.geotower.services.CarPhoneSyncBridge.phoneOpenRequests.collect { route ->
-                            navController.navigate(route)
+                            runCatching {
+                                navController.navigate(route) { launchSingleTop = true }
+                            }
                         }
                     }
                     navigateToSiteFlow.collect { destination ->
-                        if (destination.startsWith("geotower://")) {
-                            // ✅ C'est un Deep Link (QR Code ou Notif moderne)
-                            navController.handleDeepLink(Intent(Intent.ACTION_VIEW, Uri.parse(destination)))
-                        } else {
-                            // ✅ C'est une route interne (Widget ou ancien code)
-                            navController.navigate(destination)
+                        runCatching {
+                            if (destination.startsWith("geotower://")) {
+                                // ✅ C'est un Deep Link (QR Code ou Notif moderne)
+                                navController.handleDeepLink(Intent(Intent.ACTION_VIEW, Uri.parse(destination)))
+                            } else if (destination == "map") {
+                                navController.navigate(destination) { launchSingleTop = true }
+                            } else {
+                                // ✅ C'est une route interne (Widget ou ancien code)
+                                navController.navigate(destination)
+                            }
                         }
                     }
                 }
@@ -1113,7 +1125,6 @@ class MainActivity : ComponentActivity() {
                 val isNotificationHistoryRoute = currentRoute == "notification_history"
                 val isDiagnosticRoute = currentRoute == "diagnostic"
                 val isNonRailRoute = currentRoute == null ||
-                    currentRoute == "splash" ||
                     currentRoute == "first_start" ||
                     currentRoute == "home" ||
                     currentRoute == "share_router"
@@ -1348,8 +1359,7 @@ class MainActivity : ComponentActivity() {
                             .getWorkInfosByTagFlow(fr.geotower.data.workers.SignalQuestUploadScheduler.GLOBAL_TAG)
                     }.collectAsStateWithLifecycle(initialValue = emptyList())
                     var uploadBannerBottomDp by remember { mutableStateOf(0.dp) }
-                    val isUploadBannerRoute = currentRoute != "splash" &&
-                        currentRoute != "first_start" &&
+                    val isUploadBannerRoute = currentRoute != "first_start" &&
                         currentRoute != "upload_queue"
                     val effectiveScreenTopPadding by androidx.compose.animation.core.animateDpAsState(
                         targetValue = if (isUploadBannerRoute && uploadBannerBottomDp > 0.dp) {
@@ -1467,14 +1477,6 @@ class MainActivity : ComponentActivity() {
                             }
                         ) {
 
-                            // Splash
-                            composable("splash") {
-                                SplashScreen(
-                                    navController = navController,
-                                    nextDestination = destinationApresSplash // Utilise bien la destination finale
-                                )
-                            }
-
                             // Tuto
                             composable("first_start") {
                                 Box(modifier = Modifier.padding(screenPadding)) {
@@ -1486,7 +1488,7 @@ class MainActivity : ComponentActivity() {
                                                     .apply()
                                                 // Le tuto propose le mode simplifié : on relit le
                                                 // choix ici pour atterrir sur la bonne racine.
-                                                navController.navigate(AppConfig.homeRoute()) {
+                                                navController.navigate(AppConfig.homeRoute(this@MainActivity)) {
                                                     popUpTo("first_start") { inclusive = true }
                                                 }
                                             }
@@ -1494,7 +1496,7 @@ class MainActivity : ComponentActivity() {
                                     } else {
                                         LaunchedEffect(Unit) {
                                             sharedPref.edit().putBoolean("isFirstRun", false).apply()
-                                            navController.navigate(AppConfig.homeRoute()) {
+                                            navController.navigate(AppConfig.homeRoute(this@MainActivity)) {
                                                 popUpTo("first_start") { inclusive = true }
                                             }
                                         }
@@ -1803,12 +1805,22 @@ class MainActivity : ComponentActivity() {
                                 val section = backStackEntry.arguments?.getString("section")
                                 val targetMapFilename = backStackEntry.arguments?.getString("targetMapFilename")
                                 val profileData = backStackEntry.arguments?.getString("profileData")
+                                @Suppress("DEPRECATION")
+                                val matchedDeepLinkHost = backStackEntry.arguments
+                                    ?.getParcelable<Intent>(androidx.navigation.NavController.KEY_DEEP_LINK_INTENT)
+                                    ?.data
+                                    ?.host
+                                val effectiveSection = section ?: when {
+                                    profileData != null -> "preference_profiles"
+                                    matchedDeepLinkHost == "profile" || matchedDeepLinkHost == "preference_profiles" -> "preference_profiles"
+                                    else -> null
+                                }
                                 Box(modifier = Modifier.padding(screenPadding)) {
                                     if (featureFlags.isScreenEnabled(RemoteFeatureFlags.Screens.SETTINGS)) {
                                         SettingsScreen(
                                             navController = navController,
                                             repository = repository,
-                                            initialSection = section ?: if (profileData != null) "preference_profiles" else null,
+                                            initialSection = effectiveSection,
                                             targetOfflineMapFilename = targetMapFilename,
                                             initialProfileData = profileData
                                         )
@@ -2064,6 +2076,150 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
 
+                            val openPhotoUploadSite: (String, String) -> Unit = { supportId, operator ->
+                                lifecycleScope.launch {
+                                    val targetAntenna = withContext(Dispatchers.IO) {
+                                        val operatorKey = OperatorColors.keyFor(operator)
+                                        val antennas = repository.getAntennasByExactId(supportId)
+                                        antennas.firstOrNull { antenna ->
+                                            val antennaKeys = OperatorColors.keysFor(antenna.operateur)
+                                            val signalQuestOperator = SignalQuestOperators.operatorParamFor(antenna.operateur)
+                                            (operatorKey != null && operatorKey in antennaKeys) ||
+                                                signalQuestOperator.equals(operator, ignoreCase = true)
+                                        } ?: antennas.firstOrNull()
+                                    }
+
+                                    if (targetAntenna != null) {
+                                        getSharedPreferences(PreferenceStores.APP, Context.MODE_PRIVATE)
+                                            .edit()
+                                            .putFloat("clicked_lat", targetAntenna.latitude.toFloat())
+                                            .putFloat("clicked_lon", targetAntenna.longitude.toFloat())
+                                            .apply()
+                                        navController.navigate("site_detail/${Uri.encode(targetAntenna.idAnfr)}")
+                                    } else {
+                                        val operatorParam = OperatorColors.keyFor(operator)
+                                            ?.let { "?operator=${Uri.encode(it)}" }
+                                            .orEmpty()
+                                        navController.navigate("support_detail/${Uri.encode(supportId)}$operatorParam")
+                                    }
+                                }
+                            }
+
+                            val openShareHistoryEntry: (fr.geotower.data.share.ShareHistoryEntry) -> Unit = { entry ->
+                                val isMapEntry = entry.kind == ShareHistoryStore.KIND_MAP
+                                if (!isMapEntry && entry.latitude != null && entry.longitude != null) {
+                                    getSharedPreferences(PreferenceStores.APP, Context.MODE_PRIVATE)
+                                        .edit()
+                                        .putFloat("clicked_lat", entry.latitude.toFloat())
+                                        .putFloat("clicked_lon", entry.longitude.toFloat())
+                                        .apply()
+                                }
+                                if (isMapEntry && entry.latitude != null && entry.longitude != null) {
+                                    val editor = getSharedPreferences(PreferenceStores.APP, Context.MODE_PRIVATE)
+                                        .edit()
+                                        .putFloat("last_map_lat", entry.latitude.toFloat())
+                                        .putFloat("last_map_lon", entry.longitude.toFloat())
+                                    entry.mapZoom?.let { zoom ->
+                                        editor.putFloat(
+                                            "last_map_zoom",
+                                            zoom.coerceIn(MAP_DEEP_LINK_MIN_ZOOM, MAP_DEEP_LINK_MAX_ZOOM).toFloat()
+                                        )
+                                    }
+                                    editor.apply()
+                                }
+                                val route = when (entry.kind) {
+                                    ShareHistoryStore.KIND_MAP ->
+                                        "map".takeIf { entry.latitude != null && entry.longitude != null }
+                                    ShareHistoryStore.KIND_MOBILE_SITE,
+                                    ShareHistoryStore.KIND_FIELD_COPY ->
+                                        entry.stationId.takeIf { it.isNotBlank() }
+                                            ?.let { "site_detail/${Uri.encode(it)}" }
+                                            ?: entry.supportId.takeIf { it.isNotBlank() }
+                                                ?.let { "support_detail/${Uri.encode(it)}" }
+                                    ShareHistoryStore.KIND_RADIO_SITE,
+                                    ShareHistoryStore.KIND_RADIO_FIELD_COPY ->
+                                        entry.stationId.takeIf { it.isNotBlank() }
+                                            ?.let { "radio_site_detail/${Uri.encode(it)}/${Uri.encode(entry.supportId)}" }
+                                            ?: entry.supportId.takeIf { it.isNotBlank() }
+                                                ?.let { "support_detail/${Uri.encode(it)}" }
+                                    else ->
+                                        entry.supportId.takeIf { it.isNotBlank() }
+                                            ?.let { "support_detail/${Uri.encode(it)}" }
+                                }
+                                if (route != null) {
+                                    navController.navigate(route)
+                                } else {
+                                    Toast.makeText(
+                                        this@MainActivity,
+                                        getString(R.string.share_history_open_unavailable),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            }
+
+                            val openNotificationHistoryEntry: (fr.geotower.data.notifications.NotificationHistoryEntry) -> Unit = { entry ->
+                                val target = entry.target
+                                val opened = when {
+                                    target.isBlank() -> false
+
+                                    target.startsWith("geotower://") -> {
+                                        val uri = Uri.parse(target)
+                                        val internalRoute = when (uri.host) {
+                                            "settings" -> {
+                                                val sec = uri.getQueryParameter("section")
+                                                val mapFile = uri.getQueryParameter("target_map")
+                                                val params = buildList {
+                                                    if (!sec.isNullOrBlank()) add("section=${Uri.encode(sec)}")
+                                                    if (!mapFile.isNullOrBlank()) add("target_map=${Uri.encode(mapFile)}")
+                                                }
+                                                if (params.isEmpty()) "settings" else "settings?${params.joinToString("&")}"
+                                            }
+                                            "local_mode" -> "local_mode"
+                                            "trips" -> "trips"
+                                            "photo_reports" -> "photo_reports"
+                                            "support" -> uri.pathSegments.firstOrNull()?.takeIf { it.isNotBlank() }?.let { sup ->
+                                                val op = uri.getQueryParameter("operator")?.takeIf { it.isNotBlank() }
+                                                    ?.let { "?operator=${Uri.encode(it)}" }.orEmpty()
+                                                "support_detail/${Uri.encode(sup)}$op"
+                                            }
+                                            "site" -> uri.pathSegments.firstOrNull()?.takeIf { it.isNotBlank() }?.let { site ->
+                                                "site_detail/${Uri.encode(site)}"
+                                            }
+                                            else -> null
+                                        }
+                                        if (internalRoute != null) {
+                                            runCatching { navController.navigate(internalRoute) }.isSuccess
+                                        } else {
+                                            navController.handleDeepLink(Intent(Intent.ACTION_VIEW, uri))
+                                        }
+                                    }
+
+                                    entry.type == NotificationHistoryStore.TYPE_PDF_REPORT ->
+                                        runCatching {
+                                            startActivity(
+                                                Intent(Intent.ACTION_VIEW).apply {
+                                                    setDataAndType(Uri.parse(target), "application/pdf")
+                                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                                }
+                                            )
+                                        }.isSuccess
+
+                                    target.startsWith("http") ->
+                                        runCatching {
+                                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(target)))
+                                        }.isSuccess
+
+                                    else -> runCatching { navController.navigate(target) }.isSuccess
+                                }
+                                if (!opened) {
+                                    Toast.makeText(
+                                        this@MainActivity,
+                                        getString(R.string.notification_history_open_unavailable),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            }
+
                             composable(
                                 route = "histories?pane={pane}",
                                 arguments = listOf(
@@ -2096,11 +2252,7 @@ class MainActivity : ComponentActivity() {
                                                                     launchSingleTop = true
                                                                 }
                                                             },
-                                                            onOpenSite = { _, _ ->
-                                                                navController.navigate("photo_upload_history") {
-                                                                    launchSingleTop = true
-                                                                }
-                                                            },
+                                                            onOpenSite = openPhotoUploadSite,
                                                             allowSplitPane = false
                                                         )
                                                     }
@@ -2116,21 +2268,13 @@ class MainActivity : ComponentActivity() {
                                                 fr.geotower.ui.screens.settings.HistoriesPane.SHARE_HISTORY -> {
                                                     ShareHistoryScreen(
                                                         onNavigateBack = onClose,
-                                                        onOpenEntry = {
-                                                            navController.navigate("share_history") {
-                                                                launchSingleTop = true
-                                                            }
-                                                        }
+                                                        onOpenEntry = openShareHistoryEntry
                                                     )
                                                 }
                                                 fr.geotower.ui.screens.settings.HistoriesPane.NOTIFICATION_HISTORY -> {
                                                     NotificationHistoryScreen(
                                                         onNavigateBack = onClose,
-                                                        onOpenEntry = {
-                                                            navController.navigate("notification_history") {
-                                                                launchSingleTop = true
-                                                            }
-                                                        }
+                                                        onOpenEntry = openNotificationHistoryEntry
                                                     )
                                                 }
                                                 fr.geotower.ui.screens.settings.HistoriesPane.TRIP_HISTORY -> {
@@ -2163,65 +2307,7 @@ class MainActivity : ComponentActivity() {
                                 Box(modifier = Modifier.padding(screenPadding)) {
                                     ShareHistoryScreen(
                                         onNavigateBack = { navController.popBackStack() },
-                                        onOpenEntry = { entry ->
-                                            val isMapEntry = entry.kind == ShareHistoryStore.KIND_MAP
-                                            // La fiche affiche la distance depuis le dernier point cliqué :
-                                            // on le repositionne sur l'élément rouvert. Une carte, elle,
-                                            // ne vise aucun site : elle ne doit pas déplacer ce repère.
-                                            if (!isMapEntry && entry.latitude != null && entry.longitude != null) {
-                                                getSharedPreferences(PreferenceStores.APP, Context.MODE_PRIVATE)
-                                                    .edit()
-                                                    .putFloat("clicked_lat", entry.latitude.toFloat())
-                                                    .putFloat("clicked_lon", entry.longitude.toFloat())
-                                                    .apply()
-                                            }
-                                            // Même mécanique que le lien profond `geotower://map` de
-                                            // l'image partagée : on repose le cadrage puis on ouvre la carte.
-                                            if (isMapEntry && entry.latitude != null && entry.longitude != null) {
-                                                val editor = getSharedPreferences(PreferenceStores.APP, Context.MODE_PRIVATE)
-                                                    .edit()
-                                                    .putFloat("last_map_lat", entry.latitude.toFloat())
-                                                    .putFloat("last_map_lon", entry.longitude.toFloat())
-                                                entry.mapZoom?.let { zoom ->
-                                                    editor.putFloat(
-                                                        "last_map_zoom",
-                                                        zoom.coerceIn(MAP_DEEP_LINK_MIN_ZOOM, MAP_DEEP_LINK_MAX_ZOOM).toFloat()
-                                                    )
-                                                }
-                                                editor.apply()
-                                            }
-                                            val route = when (entry.kind) {
-                                                ShareHistoryStore.KIND_MAP ->
-                                                    "map".takeIf { entry.latitude != null && entry.longitude != null }
-                                                ShareHistoryStore.KIND_MOBILE_SITE,
-                                                ShareHistoryStore.KIND_FIELD_COPY ->
-                                                    entry.stationId.takeIf { it.isNotBlank() }
-                                                        ?.let { "site_detail/${Uri.encode(it)}" }
-                                                        ?: entry.supportId.takeIf { it.isNotBlank() }
-                                                            ?.let { "support_detail/${Uri.encode(it)}" }
-                                                ShareHistoryStore.KIND_RADIO_SITE,
-                                                ShareHistoryStore.KIND_RADIO_FIELD_COPY ->
-                                                    entry.stationId.takeIf { it.isNotBlank() }
-                                                        ?.let { "radio_site_detail/${Uri.encode(it)}/${Uri.encode(entry.supportId)}" }
-                                                        ?: entry.supportId.takeIf { it.isNotBlank() }
-                                                            ?.let { "support_detail/${Uri.encode(it)}" }
-                                                // Supports et copies faites sur une fiche support :
-                                                // la station est connue mais n'est pas le sujet, la
-                                                // fiche à rouvrir est bien celle du support.
-                                                else ->
-                                                    entry.supportId.takeIf { it.isNotBlank() }
-                                                        ?.let { "support_detail/${Uri.encode(it)}" }
-                                            }
-                                            if (route != null) {
-                                                navController.navigate(route)
-                                            } else {
-                                                Toast.makeText(
-                                                    this@MainActivity,
-                                                    getString(R.string.share_history_open_unavailable),
-                                                    Toast.LENGTH_SHORT
-                                                ).show()
-                                            }
-                                        }
+                                        onOpenEntry = openShareHistoryEntry
                                     )
                                 }
                             }
@@ -2232,46 +2318,7 @@ class MainActivity : ComponentActivity() {
                                 Box(modifier = Modifier.padding(screenPadding)) {
                                     NotificationHistoryScreen(
                                         onNavigateBack = { navController.popBackStack() },
-                                        onOpenEntry = { entry ->
-                                            val target = entry.target
-                                            // Trois formes de cible, voir NotificationHistoryEntry :
-                                            // lien profond rejoué tel quel, fichier confié à une
-                                            // application tierce, ou route interne.
-                                            val opened = when {
-                                                target.isBlank() -> false
-
-                                                target.startsWith("geotower://") ->
-                                                    navController.handleDeepLink(
-                                                        Intent(Intent.ACTION_VIEW, Uri.parse(target))
-                                                    )
-
-                                                entry.type == NotificationHistoryStore.TYPE_PDF_REPORT ->
-                                                    // Le PDF a pu être supprimé depuis : sans ce
-                                                    // filet on ouvrirait une visionneuse vide.
-                                                    runCatching {
-                                                        startActivity(
-                                                            Intent(Intent.ACTION_VIEW).apply {
-                                                                setDataAndType(Uri.parse(target), "application/pdf")
-                                                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                                            }
-                                                        )
-                                                    }.isSuccess
-
-                                                target.startsWith("http") ->
-                                                    runCatching {
-                                                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(target)))
-                                                    }.isSuccess
-
-                                                else -> runCatching { navController.navigate(target) }.isSuccess
-                                            }
-                                            if (!opened) {
-                                                Toast.makeText(
-                                                    this@MainActivity,
-                                                    getString(R.string.notification_history_open_unavailable),
-                                                    Toast.LENGTH_SHORT
-                                                ).show()
-                                            }
-                                        }
+                                        onOpenEntry = openNotificationHistoryEntry
                                     )
                                 }
                             }
@@ -2296,34 +2343,7 @@ class MainActivity : ComponentActivity() {
                                                 }
                                             },
                                             initialShowQueuePane = openQueue,
-                                            onOpenSite = { supportId, operator ->
-                                                lifecycleScope.launch {
-                                                    val targetAntenna = withContext(Dispatchers.IO) {
-                                                        val operatorKey = OperatorColors.keyFor(operator)
-                                                        val antennas = repository.getAntennasByExactId(supportId)
-                                                        antennas.firstOrNull { antenna ->
-                                                            val antennaKeys = OperatorColors.keysFor(antenna.operateur)
-                                                            val signalQuestOperator = SignalQuestOperators.operatorParamFor(antenna.operateur)
-                                                            (operatorKey != null && operatorKey in antennaKeys) ||
-                                                                signalQuestOperator.equals(operator, ignoreCase = true)
-                                                        } ?: antennas.firstOrNull()
-                                                    }
-
-                                                    if (targetAntenna != null) {
-                                                        getSharedPreferences(PreferenceStores.APP, Context.MODE_PRIVATE)
-                                                            .edit()
-                                                            .putFloat("clicked_lat", targetAntenna.latitude.toFloat())
-                                                            .putFloat("clicked_lon", targetAntenna.longitude.toFloat())
-                                                            .apply()
-                                                        navController.navigate("site_detail/${Uri.encode(targetAntenna.idAnfr)}")
-                                                    } else {
-                                                        val operatorParam = OperatorColors.keyFor(operator)
-                                                            ?.let { "?operator=${Uri.encode(it)}" }
-                                                            .orEmpty()
-                                                        navController.navigate("support_detail/${Uri.encode(supportId)}$operatorParam")
-                                                    }
-                                                }
-                                            }
+                                            onOpenSite = openPhotoUploadSite
                                         )
                                     } else {
                                         DisabledFeatureRoute(navController, txtUnavailable)
@@ -2357,7 +2377,10 @@ class MainActivity : ComponentActivity() {
                                         defaultValue = null
                                     }
                                 ),
-                                deepLinks = listOf(navDeepLink { uriPattern = "geotower://support/{id}" })
+                                deepLinks = listOf(
+                                    navDeepLink { uriPattern = "geotower://support/{id}?operator={operator}" },
+                                    navDeepLink { uriPattern = "geotower://support/{id}" }
+                                )
                             ) { backStackEntry ->
                                 val id = backStackEntry.arguments?.getString("id") ?: ""
                                 val highlightedOperatorKey = backStackEntry.arguments?.getString("operator")
@@ -2408,7 +2431,11 @@ class MainActivity : ComponentActivity() {
                                 val id = backStackEntry.arguments?.getString("id") ?: ""
                                 Box(modifier = Modifier.padding(screenPadding)) {
                                     if (featureFlags.isScreenEnabled(RemoteFeatureFlags.Screens.SITE_DETAIL)) {
-                                        SiteDetailToolWrapperScreen(navController, repository, id, applyMapFilters = true)
+                                        if (AppConfig.simpleModeActive()) {
+                                            SiteDetailSimpleModeRoute(navController, repository, id, applyMapFilters = true)
+                                        } else {
+                                            SiteDetailToolWrapperScreen(navController, repository, id, applyMapFilters = true)
+                                        }
                                     } else {
                                         DisabledFeatureRoute(navController, txtUnavailable)
                                     }
@@ -2504,7 +2531,8 @@ class MainActivity : ComponentActivity() {
                             }
                             composable(
                                 route = "elevation_profile/{id}",
-                                arguments = listOf(navArgument("id") { type = NavType.StringType })
+                                arguments = listOf(navArgument("id") { type = NavType.StringType }),
+                                deepLinks = listOf(navDeepLink { uriPattern = "geotower://elevation_profile/{id}" })
                             ) { backStackEntry ->
                                 val id = backStackEntry.arguments?.getString("id") ?: ""
                                 Box(modifier = Modifier.padding(screenPadding)) {

@@ -170,7 +170,7 @@ class TypedPreferencesTest {
         val prefs = FakeSharedPreferences()
 
         assertEquals(
-            listOf("emitters", "map", "trips", "stats", "settings", "help", "simple_mode_disable", "quit"),
+            listOf("emitters", "map", "trips", "stats", "changes_map", "fh_map", "notifications", "settings", "help", "simple_mode_disable", "quit"),
             SimpleDrawerPrefs.normalizedDrawerOrder(prefs)
         )
     }
@@ -180,7 +180,7 @@ class TypedPreferencesTest {
         val prefs = FakeSharedPreferences(SimpleDrawerPrefs.DRAWER_ORDER to "settings,map,quit")
 
         assertEquals(
-            listOf("settings", "map", "quit", "emitters", "trips", "stats", "help", "simple_mode_disable"),
+            listOf("settings", "map", "quit", "emitters", "trips", "stats", "changes_map", "fh_map", "notifications", "help", "simple_mode_disable"),
             SimpleDrawerPrefs.normalizedDrawerOrder(prefs)
         )
     }
@@ -190,7 +190,7 @@ class TypedPreferencesTest {
         val prefs = FakeSharedPreferences(SimpleDrawerPrefs.DRAWER_ORDER to "map,compass,settings")
 
         assertEquals(
-            listOf("map", "trips", "settings", "emitters", "stats", "help", "simple_mode_disable", "quit"),
+            listOf("map", "trips", "settings", "emitters", "stats", "changes_map", "fh_map", "notifications", "help", "simple_mode_disable", "quit"),
             SimpleDrawerPrefs.normalizedDrawerOrder(prefs)
         )
     }
@@ -198,12 +198,12 @@ class TypedPreferencesTest {
     @Test
     fun simpleDrawerOrderKeepsHiddenElementsNextToTheirVisibleNeighbour() {
         val merged = SimpleDrawerPrefs.reorderVisible(
-            fullOrder = listOf("emitters", "map", "trips", "stats", "settings", "help", "simple_mode_disable", "quit"),
-            visibleOrder = listOf("quit", "emitters", "map", "stats", "settings", "help", "simple_mode_disable")
+            fullOrder = listOf("emitters", "map", "trips", "stats", "changes_map", "fh_map", "notifications", "settings", "help", "simple_mode_disable", "quit"),
+            visibleOrder = listOf("quit", "emitters", "map", "stats", "changes_map", "fh_map", "notifications", "settings", "help", "simple_mode_disable")
         )
 
         assertEquals(
-            listOf("quit", "emitters", "map", "trips", "stats", "settings", "help", "simple_mode_disable"),
+            listOf("quit", "emitters", "map", "trips", "stats", "changes_map", "fh_map", "notifications", "settings", "help", "simple_mode_disable"),
             merged
         )
     }
@@ -216,6 +216,9 @@ class TypedPreferencesTest {
         assertTrue(SimpleDrawerPrefs.isElementEnabled(prefs, "map"))
         assertTrue(SimpleDrawerPrefs.isElementEnabled(prefs, "trips"))
         assertTrue(SimpleDrawerPrefs.isElementEnabled(prefs, "stats"))
+        assertTrue(SimpleDrawerPrefs.isElementEnabled(prefs, "changes_map"))
+        assertTrue(SimpleDrawerPrefs.isElementEnabled(prefs, "fh_map"))
+        assertTrue(SimpleDrawerPrefs.isElementEnabled(prefs, "notifications"))
         assertTrue(SimpleDrawerPrefs.isElementEnabled(prefs, "help"))
         assertTrue(SimpleDrawerPrefs.isElementEnabled(prefs, "quit"))
         assertTrue(SimpleDrawerPrefs.isElementEnabled(prefs, "settings"))

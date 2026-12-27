@@ -444,7 +444,7 @@ fun MapShareMenu(
     currentSpeed: String,
     currentZoom: Double,
     currentLat: Double,
-    azimuth: Float,
+    azimuth: () -> Float,
     measureOverlay: org.osmdroid.views.overlay.FolderOverlay? = null, // ✅ AJOUT : Le calque des mesures
     measureDistanceLabel: String? = null,
     timeSliderDateLabel: String? = null,
@@ -467,9 +467,8 @@ fun MapShareMenu(
     val shareCaptureScope = rememberCoroutineScope()
 
     val themeMode by AppConfig.themeMode
-    val isOledMode by AppConfig.isOledMode
     val isDark = (themeMode == 2) || (themeMode == 0 && isSystemInDarkTheme())
-    val sheetBgColor = if (isDark && isOledMode) Color.Black else MaterialTheme.colorScheme.surfaceContainerLow
+    val sheetBgColor = if (isDark) Color.Black else MaterialTheme.colorScheme.surfaceContainerLow
 
     val safeClick = rememberSafeClick()
 

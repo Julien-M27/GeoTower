@@ -223,11 +223,11 @@ pub fn run_build(req: &BuildRequest, sink: &mut dyn ProgressSink) -> BResult<()>
         "PRAGMA journal_mode = OFF;
          PRAGMA synchronous = OFF;
          PRAGMA temp_store = FILE;
-         PRAGMA cache_size = -{cache_kb};
-         ATTACH DATABASE '{}' AS stg;",
-        req.staging_mobile_path
+         PRAGMA cache_size = -{cache_kb};"
     ))
-    .map_err(|e| format!("mobile pragmas/attach: {e}"))?;
+    .map_err(|e| format!("mobile pragmas: {e}"))?;
+    conn.execute("ATTACH DATABASE ?1 AS stg", [&req.staging_mobile_path])
+        .map_err(|e| format!("mobile attach: {e}"))?;
 
     for sql in MOBILE_CREATE_TABLES {
         conn.execute(sql, []).map_err(|e| format!("mobile ddl: {e}"))?;

@@ -318,9 +318,8 @@ fun DepartmentStatsScreen(
     val showSummary = DepartmentStatsPreferences.isOptionEnabled(prefs, DepartmentStatsPreferences.PREF_SHOW_SUMMARY)
 
     val themeMode by AppConfig.themeMode
-    val isOled by AppConfig.isOledMode
     val isDark = themeMode == 2 || (themeMode == 0 && isSystemInDarkTheme())
-    val pageColor = if (isDark && isOled) Color.Black else MaterialTheme.colorScheme.background
+    val pageColor = if (isDark) Color.Black else MaterialTheme.colorScheme.background
     val cardColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
     val cardShape = if (AppConfig.useOneUiDesign) RoundedCornerShape(24.dp) else RoundedCornerShape(12.dp)
 
@@ -706,9 +705,8 @@ fun DepartmentStatDetailScreen(
     val blockOrder = DepartmentStatsPreferences.blockOrder(prefs)
 
     val themeMode by AppConfig.themeMode
-    val isOled by AppConfig.isOledMode
     val isDark = themeMode == 2 || (themeMode == 0 && isSystemInDarkTheme())
-    val pageColor = if (isDark && isOled) Color.Black else MaterialTheme.colorScheme.background
+    val pageColor = if (isDark) Color.Black else MaterialTheme.colorScheme.background
     val cardColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
     val cardShape = if (AppConfig.useOneUiDesign) RoundedCornerShape(24.dp) else RoundedCornerShape(12.dp)
 

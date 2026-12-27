@@ -142,7 +142,8 @@ fun BackupScreen(
             val result = withContext(Dispatchers.IO) {
                 runCatching {
                     val text = context.contentResolver.openInputStream(uri)?.use { stream ->
-                        stream.readBytes().toString(Charsets.UTF_8)
+                        fr.geotower.utils.SafeFilePaths.readBytesBounded(stream, 100L * 1024L * 1024L)
+                            .toString(Charsets.UTF_8)
                     } ?: error("fichier illisible")
                     AppBackupManager.preview(context, text)
                 }

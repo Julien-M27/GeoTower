@@ -76,9 +76,8 @@ fun ExternalLinksSettingsSheet(
     val featureFlags by RemoteFeatureFlags.config
 
     val themeMode by AppConfig.themeMode
-    val isOledMode by AppConfig.isOledMode
     val isDark = (themeMode == 2) || (themeMode == 0 && isSystemInDarkTheme())
-    val sheetBgColor = if (isDark && isOledMode) Color.Black else MaterialTheme.colorScheme.surfaceContainerLow
+    val sheetBgColor = if (isDark) Color.Black else MaterialTheme.colorScheme.surfaceContainerLow
     val sizing = LocalGeoTowerUiStyle.current.sizing
 
     // Design des petits blocs individuels

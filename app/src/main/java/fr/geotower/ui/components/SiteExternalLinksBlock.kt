@@ -51,6 +51,7 @@ fun SiteExternalLinksBlock(
     cardBgColor: Color,
     blockShape: Shape,
     buttonShape: Shape,
+    hasEnbAnalytics: Boolean = true,
     onShowCartoradio: () -> Unit,
     onShowCellularFr: () -> Unit,
     onShowSignalQuest: () -> Unit,
@@ -156,6 +157,7 @@ fun SiteExternalLinksBlock(
                         "enbanalytics" -> {
                             if (
                                 !isCanadaSite &&
+                                hasEnbAnalytics &&
                                 showEnbAnalytics &&
                                 featureFlags.isFeatureEnabled(RemoteFeatureFlags.Features.EXTERNAL_LINKS_ENB_ANALYTICS) &&
                                 featureFlags.isProviderEnabled(RemoteFeatureFlags.Providers.ENB_ANALYTICS) &&

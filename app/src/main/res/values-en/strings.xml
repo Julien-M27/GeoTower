@@ -202,8 +202,6 @@
     <string name="appearance_theme_light">Light</string>
     <string name="appearance_theme_dark">Dark</string>
     <string name="appearance_theme_title">Theme</string>
-    <string name="appearance_oled_title">OLED Mode (Pure Black)</string>
-    <string name="appearance_oled_desc">Saves battery</string>
     <string name="appearance_one_ui_title">One UI Interface</string>
     <string name="appearance_one_ui_desc">Use One UI display (rounded bubbles)</string>
     <string name="appearance_scroll_blur_title">Scroll Blur</string>
@@ -212,8 +210,6 @@
     <string name="appearance_in_app_logo_title">In-application logo</string>
     <string name="appearance_logo_material_waves_title">Material logo accent</string>
     <string name="appearance_logo_material_waves_desc">Use the selected Material theme color for the colored accent of GeoTower, GeoRadio, and Fun logos</string>
-    <string name="appearance_splash_screen_title">Startup splash screen</string>
-    <string name="appearance_splash_screen_desc">Show the GeoTower loading screen with logo and animation after launch</string>
     <string name="appearance_menu_size_title">Interface size</string>
     <string name="appearance_menu_size_small">Small</string>
     <string name="appearance_menu_size_normal">Normal</string>
@@ -1797,7 +1793,7 @@
     <string name="help_section_body_ecosystem_watches">GeoTower works with Wear OS watches (companion app) and Garmin watches (live tracking of nearby antennas with a dedicated notification; requires Nearby devices permission).</string>
     <string name="help_section_body_ecosystem_car">In the car, Android Auto provides an interactive antenna map, a list of nearby sites and simplified technical cards tailored for the vehicle display.</string>
     <string name="help_section_body_ecosystem_voice_widgets">You can ask GeoTower by voice via Assistant to find nearby antennas, or add home screen widgets (with background location if enabled).</string>
-    <string name="help_section_body_settings_general">On phones, settings are organized into clear sections (or a single page) with built-in search. Configure theme, OLED, One UI, language, country (France/Canada), default operator and units.</string>
+    <string name="help_section_body_settings_general">On phones, settings are organized into clear sections (or a single page) with built-in search. Configure theme, One UI, language, country (France/Canada), default operator and units.</string>
     <string name="help_section_body_settings_split">Page mode makes settings more compartmentalized. Split screen shows compatible screens in two panels: context on the left, detail or tool on the right.</string>
     <string name="help_section_body_settings_pages">This menu lets you show, hide or reorder page blocks, customize the side drawer and Home Help button, and enable scroll helpers (draggable scrollbar, date scrollbar and top/bottom page buttons).</string>
     <string name="help_section_body_settings_profiles_histories">Settings include Preference profiles (to compare or switch configurations), full Backup/Restore, Hidden sites management and Histories (shares, notifications, photo uploads and favorites).</string>
@@ -3894,4 +3890,6 @@
     <string name="appstrings_release_v229_ar_oled_and_diag">AR compass: hides occluded distant markers behind closer sites; deeper OLED splash and Liquid Glass tuning; interactive diagnostic badges and permission severity fix</string>
     <string name="appstrings_release_v2210_size_and_perf">Major size and performance optimization: WebP assets, removed unused map themes, Compose stability tuning, and ProfileInstaller</string>
     <string name="appstrings_release_v2210_canada_carousel_ui">Canada province/territory search suggestions, optional infinite loop for the fullscreen photo carousel, and clearer interface labels</string>
+    <string name="appstrings_release_v2211_security_hardening">Security hardening: stricter signing separation, tightened permissions and network rules, and reduced sensitive details in logs</string>
+    <string name="appstrings_release_v2211_dark_theme_and_cleanup">Unified true-black dark theme, removal of the legacy in-app splash screen, unused dependency cleanup, and internal refactoring</string>
 </resources>

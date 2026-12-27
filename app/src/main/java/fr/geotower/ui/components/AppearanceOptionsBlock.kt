@@ -43,7 +43,6 @@ import fr.geotower.ui.screens.settings.SettingsOptionCard
 @Composable
 fun AppearanceOptionsBlock(
     themeMode: Int, onThemeChange: (Int) -> Unit,
-    isOled: Boolean, onOledChange: (Boolean) -> Unit,
     useOneUi: Boolean, onOneUiChange: (Boolean) -> Unit,
     liquidGlassEnabled: Boolean? = null, onLiquidGlassChange: ((Boolean) -> Unit)? = null,
     isBlur: Boolean, onBlurChange: (Boolean) -> Unit,
@@ -88,15 +87,7 @@ fun AppearanceOptionsBlock(
         Spacer(modifier = Modifier.height(sizing.spacing(12.dp)))
     }
 
-    // 2. Mode OLED
-    AnimatedVisibility(visible = themeMode == 2 || (themeMode == 0 && isSystemInDarkTheme())) {
-        Column {
-            PreferenceSwitchCard(stringResource(R.string.appearance_oled_title), stringResource(R.string.appearance_oled_desc), isOled, onOledChange, shape, border, bubbleColor, useOneUi)
-            Spacer(modifier = Modifier.height(sizing.spacing(12.dp)))
-        }
-    }
-
-    // 3. Mode One UI
+    // 2. Mode One UI
     PreferenceSwitchCard(stringResource(R.string.appearance_one_ui_title), stringResource(R.string.appearance_one_ui_desc), useOneUi, onOneUiChange, shape, border, bubbleColor, useOneUi)
     Spacer(modifier = Modifier.height(sizing.spacing(12.dp)))
 

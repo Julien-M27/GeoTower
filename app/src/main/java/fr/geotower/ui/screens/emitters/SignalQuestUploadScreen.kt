@@ -409,7 +409,6 @@ fun SignalQuestUploadScreen(
 
     // Thème et couleurs
     val themeMode by AppConfig.themeMode
-    val isOledMode by AppConfig.isOledMode
     val useOneUi = AppConfig.useOneUiDesign
     val isDark = (themeMode == 2) || (themeMode == 0 && androidx.compose.foundation.isSystemInDarkTheme())
 
@@ -419,15 +418,10 @@ fun SignalQuestUploadScreen(
     val buttonShape = oneUiActionButtonShape(useOneUi, RoundedCornerShape(16.dp))
     val mapShape = if (useOneUi) RoundedCornerShape(24.dp) else RoundedCornerShape(12.dp)
 
-    val effectiveOled = isOledMode && isDark
     val activeColor = MaterialTheme.colorScheme.primary
-    val backgroundColor = when { effectiveOled -> Color.Black; isDark -> Color(0xFF141414); else -> MaterialTheme.colorScheme.background }
-    val surfaceColor = when { effectiveOled -> Color(0xFF222222); isDark -> Color(0xFF2C2C2C); else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f) }
-    val dialogContainerColor = when {
-        effectiveOled -> Color(0xFF222222)
-        isDark -> Color(0xFF2C2C2C)
-        else -> MaterialTheme.colorScheme.surfaceContainerHigh
-    }
+    val backgroundColor = if (isDark) Color.Black else MaterialTheme.colorScheme.background
+    val surfaceColor = if (isDark) Color(0xFF222222) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+    val dialogContainerColor = if (isDark) Color(0xFF222222) else MaterialTheme.colorScheme.surfaceContainerHigh
     val textColor = if (isDark) Color.White else MaterialTheme.colorScheme.onSurface
 
     var isExternalDragHovering by remember { mutableStateOf(false) }
@@ -1202,7 +1196,7 @@ fun SignalQuestUploadScreen(
                                     bearing = 0f,
                                     userLatitude = null,
                                     userLongitude = null,
-                                    userHeading = 0f,
+                                    userHeading = { 0f },
                                     primaryColorInt = safePrimaryColor,
                                     antennas = mappedAntennas,
                                     sitesHs = emptyList(),

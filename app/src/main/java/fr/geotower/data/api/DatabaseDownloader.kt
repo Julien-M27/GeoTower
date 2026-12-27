@@ -382,25 +382,6 @@ object DatabaseDownloader {
         }
     }
 
-    private fun readRemoteDatabaseInfo(): org.json.JSONObject? {
-        val request = Request.Builder()
-            .url(DB_INFO_URL)
-            .header("Accept-Encoding", "identity")
-            .build()
-
-        return try {
-            RetrofitClient.currentClient.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return null
-                val body = response.body?.string() ?: return null
-                val json = org.json.JSONObject(body)
-
-                if (isValidRemoteDatabaseInfo(json)) json else null
-            }
-        } catch (e: Exception) {
-            null
-        }
-    }
-
     internal fun isOfficialDatabaseDownloadUrl(
         url: String,
         expectedCountry: DatabaseCountry = DatabaseCountryStore.getActive()

@@ -38,7 +38,7 @@ internal object RustNativeEngine {
     ): Pair<List<SiteHsEntity>, String?>? {
         if (!loaded) return null
         val bytes = runCatching { nativeParseSitesHsGeoJson(jsonString) }.getOrNull() ?: return null
-        return decodeSitesHsBinary(bytes, sourceLastUpdate, normalizeOperator)
+        return runCatching { decodeSitesHsBinary(bytes, sourceLastUpdate, normalizeOperator) }.getOrNull()
     }
 
     internal fun decodeSitesHsBinary(
@@ -52,9 +52,9 @@ internal object RustNativeEngine {
 
         val generatedAtIso = readOptString(buf)
         val count = buf.int
-        if (count < 0) return null
+        if (count < 0 || count > 500_000) return null
 
-        val result = ArrayList<SiteHsEntity>(count)
+        val result = ArrayList<SiteHsEntity>(count.coerceAtMost(4096))
         for (i in 0 until count) {
             val lat = buf.double
             val lon = buf.double
@@ -125,7 +125,7 @@ internal object RustNativeEngine {
     fun parseBdTopoBuildings(json: String): List<BdTopoBuilding>? {
         if (!loaded) return null
         val bytes = runCatching { nativeParseBdTopoBuildings(json) }.getOrNull() ?: return null
-        return decodeBuildingsBinary(bytes)
+        return runCatching { decodeBuildingsBinary(bytes) }.getOrNull()
     }
 
     internal fun decodeBuildingsBinary(bytes: ByteArray): List<BdTopoBuilding>? {
@@ -134,8 +134,8 @@ internal object RustNativeEngine {
         if (buf.int != BUILDINGS_MAGIC) return null
 
         val count = buf.int
-        if (count < 0) return null
-        val out = ArrayList<BdTopoBuilding>(count)
+        if (count < 0 || count > 500_000) return null
+        val out = ArrayList<BdTopoBuilding>(count.coerceAtMost(4096))
         for (i in 0 until count) {
             val rawRoof = buf.double
             val rawHeight = buf.double
@@ -144,10 +144,12 @@ internal object RustNativeEngine {
             val maxLon = buf.double
             val maxLat = buf.double
             val ringCount = buf.int
-            val rings = ArrayList<List<DoubleArray>>(ringCount.coerceAtLeast(0))
+            if (ringCount < 0 || ringCount > 100_000) return null
+            val rings = ArrayList<List<DoubleArray>>(ringCount.coerceAtMost(64))
             for (r in 0 until ringCount) {
                 val ptCount = buf.int
-                val pts = ArrayList<DoubleArray>(ptCount.coerceAtLeast(0))
+                if (ptCount < 0 || ptCount > 500_000) return null
+                val pts = ArrayList<DoubleArray>(ptCount.coerceAtMost(256))
                 for (p in 0 until ptCount) {
                     val lon = buf.double
                     val lat = buf.double
@@ -259,6 +261,7 @@ internal object RustNativeEngine {
     private fun readReqString(buf: ByteBuffer): String {
         val len = buf.int
         if (len <= 0) return ""
+        if (len > buf.remaining()) throw java.nio.BufferUnderflowException()
         val bytes = ByteArray(len)
         buf.get(bytes)
         return String(bytes, Charsets.UTF_8)
@@ -268,6 +271,7 @@ internal object RustNativeEngine {
         val len = buf.int
         if (len < 0) return null
         if (len == 0) return ""
+        if (len > buf.remaining()) throw java.nio.BufferUnderflowException()
         val bytes = ByteArray(len)
         buf.get(bytes)
         return String(bytes, Charsets.UTF_8)

@@ -7,6 +7,7 @@ import android.os.Build
 import androidx.compose.runtime.mutableIntStateOf
 
 object AppIconManager {
+    const val PREF_APP_ICON_INDEX = "app_icon_index"
     private const val COMPONENT_DEFAULT = "fr.geotower.MainActivityDefault"
     private const val COMPONENT_ALT = "fr.geotower.MainActivityAlt"
     private const val COMPONENT_ALT2 = "fr.geotower.MainActivityAlt2" // NOUVEAU : Le 3ème alias
@@ -79,6 +80,12 @@ object AppIconManager {
                 2 -> fr.geotower.R.mipmap.ic_launcher_funny // Le nouveau logo !
                 else -> fr.geotower.R.mipmap.ic_launcher_geotower
             }
+
+            context.applicationContext
+                .getSharedPreferences(PreferenceStores.APP, Context.MODE_PRIVATE)
+                .edit()
+                .putInt(PREF_APP_ICON_INDEX, normalizedIndex)
+                .apply()
 
         } catch (e: Exception) {
             AppLogger.w(TAG, "App icon update failed", e)

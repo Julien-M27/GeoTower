@@ -202,8 +202,6 @@
     <string name="appearance_theme_light">Hell</string>
     <string name="appearance_theme_dark">Dunkel</string>
     <string name="appearance_theme_title">Design</string>
-    <string name="appearance_oled_title">OLED-Modus (reines Schwarz)</string>
-    <string name="appearance_oled_desc">Spart Akku</string>
     <string name="appearance_one_ui_title">One-UI-Oberfläche</string>
     <string name="appearance_one_ui_desc">One-UI-Darstellung verwenden (runde Blasen)</string>
     <string name="appearance_scroll_blur_title">Scroll-Unschärfe</string>
@@ -212,8 +210,6 @@
     <string name="appearance_in_app_logo_title">Logo in der Anwendung</string>
     <string name="appearance_logo_material_waves_title">Material-Logoakzent</string>
     <string name="appearance_logo_material_waves_desc">Die ausgewählte Material-Design-Farbe für den farbigen Akzent der GeoTower-, GeoRadio- und Fun-Logos verwenden</string>
-    <string name="appearance_splash_screen_title">Startbildschirm</string>
-    <string name="appearance_splash_screen_desc">Den GeoTower-Ladebildschirm mit Logo und Animation beim Start anzeigen</string>
     <string name="appearance_menu_size_title">Oberflächengröße</string>
     <string name="appearance_menu_size_small">Klein</string>
     <string name="appearance_menu_size_normal">Normal</string>
@@ -1797,7 +1793,7 @@
     <string name="help_section_body_ecosystem_watches">GeoTower unterstützt Wear OS-Uhren (Begleit-App) und Garmin-Uhren (Live-Tracking mit Benachrichtigung; erfordert Berechtigung Geräte in der Nähe).</string>
     <string name="help_section_body_ecosystem_car">Im Auto bietet Android Auto eine interaktive Antennenkarte, nahe Standorte und vereinfachte Detailkarten.</string>
     <string name="help_section_body_ecosystem_voice_widgets">Frage GeoTower per Sprachbefehl über den Assistant nach nahen Antennen oder nutze Startbildschirm-Widgets.</string>
-    <string name="help_section_body_settings_general">Auf Smartphones sind die Einstellungen in klare Bereiche (oder eine Seite) mit Suche unterteilt: Design, OLED, One UI, Sprache, Land (Frankreich/Kanada), Standardbetreiber und Einheiten.</string>
+    <string name="help_section_body_settings_general">Auf Smartphones sind die Einstellungen in klare Bereiche (oder eine Seite) mit Suche unterteilt: Design, One UI, Sprache, Land (Frankreich/Kanada), Standardbetreiber und Einheiten.</string>
     <string name="help_section_body_settings_split">Der Seitenmodus unterteilt die Einstellungen übersichtlicher. Der geteilte Bildschirm zeigt kompatible Ansichten in zwei Bereichen: Kontext links, Detail oder Werkzeug rechts.</string>
     <string name="help_section_body_settings_pages">Blöcke ein-/ausblenden oder neu ordnen, Seitenleiste und Hilfe-Schaltfläche anpassen sowie Scrollhilfen (ziehbarer Scrollbalken, Datumsleiste, Hoch/Runter-Buttons) aktivieren.</string>
     <string name="help_section_body_settings_profiles_histories">Enthält Einstellungsprofile (vergleichen/wechseln), vollständiges Backup/Wiederherstellen, ausgeblendete Standorte sowie Verläufe (Freigaben, Benachrichtigungen, Foto-Uploads, Favoriten).</string>
@@ -3894,4 +3890,6 @@
     <string name="appstrings_release_v229_ar_oled_and_diag">AR-Kompass: blendet verdeckte ferne Marker hinter näheren Standorten aus; tieferes OLED-/Liquid-Glass-Design; interaktive Diagnose-Abzeichen und korrigierte Berechtigungsprüfung</string>
     <string name="appstrings_release_v2210_size_and_perf">Große Größen- und Leistungsoptimierung: WebP-Bilder, Entfernen ungenutzter Kartenthemen, Compose-Stabilität und ProfileInstaller</string>
     <string name="appstrings_release_v2210_canada_carousel_ui">Suchvorschläge für Provinzen/Territorien in Kanada, optionale Endlosschleife im Vollbild-Fotokarussell und klarere Beschriftungen</string>
+    <string name="appstrings_release_v2211_security_hardening">Erhöhte Sicherheit: striktere Signaturtrennung, verschärfte Berechtigungen und Netzwerkregeln sowie reduzierte sensible Angaben in Logs</string>
+    <string name="appstrings_release_v2211_dark_theme_and_cleanup">Vereinheitlichtes tiefschwarzes Dunkeldesign, Entfernen des alten In-App-Startbildschirms, Bereinigung ungenutzter Abhängigkeiten und Refactoring</string>
 </resources>

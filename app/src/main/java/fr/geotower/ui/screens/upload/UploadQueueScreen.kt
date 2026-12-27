@@ -115,10 +115,9 @@ fun UploadQueueScreen(
     val sizing = LocalGeoTowerUiStyle.current.sizing
     val useOneUi = AppConfig.useOneUiDesign
     val themeMode by AppConfig.themeMode
-    val isOledMode by AppConfig.isOledMode
     val isDark = (themeMode == 2) || (themeMode == 0 && isSystemInDarkTheme())
-    val bgColor = if (isDark && isOledMode) Color.Black else MaterialTheme.colorScheme.background
-    val cardColor = if (isDark && isOledMode) Color(0xFF141414) else MaterialTheme.colorScheme.surfaceContainerLow
+    val bgColor = if (isDark) Color.Black else MaterialTheme.colorScheme.background
+    val cardColor = if (isDark) Color(0xFF141414) else MaterialTheme.colorScheme.surfaceContainerLow
     val cardShape = if (useOneUi) RoundedCornerShape(22.dp) else RoundedCornerShape(14.dp)
 
     val safeClick = rememberSafeClick()

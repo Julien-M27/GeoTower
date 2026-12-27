@@ -63,6 +63,9 @@ class LocalDbBuildPipeline(
             ).joinToString("+").ifEmpty { "aucun" }
     }
 
+    private val maxExtractedCsvBytes = 1_024L * 1024L * 1024L
+    private val maxExtractedCsvEntries = 64
+
     private fun extractFirstCsvFromZip(zipFile: File, destCsv: File): Boolean {
         return runCatching {
             java.util.zip.ZipFile(zipFile).use { zip ->
@@ -71,7 +74,7 @@ class LocalDbBuildPipeline(
                 } ?: return false
                 zip.getInputStream(entry).use { input ->
                     destCsv.outputStream().use { output ->
-                        input.copyTo(output)
+                        fr.geotower.utils.SafeFilePaths.copyBounded(input, output, maxExtractedCsvBytes)
                     }
                 }
                 true
@@ -81,15 +84,18 @@ class LocalDbBuildPipeline(
 
     private fun extractAllCsvsFromZip(zipFile: File, destDir: File): Int {
         var count = 0
+        var totalBytes = 0L
         runCatching {
             java.util.zip.ZipFile(zipFile).use { zip ->
                 zip.entries().asSequence().filter {
                     !it.isDirectory && it.name.lowercase().endsWith(".csv")
-                }.forEach { entry ->
+                }.take(maxExtractedCsvEntries).forEach { entry ->
+                    val remaining = (maxExtractedCsvBytes - totalBytes).coerceAtLeast(0L)
+                    if (remaining == 0L) return@forEach
                     val outFile = File(destDir, "arcep_$count.csv")
                     zip.getInputStream(entry).use { input ->
                         outFile.outputStream().use { output ->
-                            input.copyTo(output)
+                            totalBytes += fr.geotower.utils.SafeFilePaths.copyBounded(input, output, remaining)
                         }
                     }
                     count++

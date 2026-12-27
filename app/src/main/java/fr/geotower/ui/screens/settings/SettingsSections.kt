@@ -248,7 +248,7 @@ fun SectionTitle(title: String) {
 
 @Composable
 fun AllSettingsContent(
-    isWide: Boolean, theme: Int, onTheme: (Int) -> Unit, oled: Boolean, onOled: (Boolean) -> Unit, oneUi: Boolean, onOneUi: (Boolean) -> Unit, blur: Boolean, onBlur: (Boolean) -> Unit, logo: Int, onIcon: () -> Unit, onLogoDrawing: () -> Unit, logoMaterialWavesEnabled: Boolean, onLogoMaterialWavesChange: (Boolean) -> Unit, op: String, onOp: () -> Unit, lang: String, onLang: () -> Unit,
+    isWide: Boolean, theme: Int, onTheme: (Int) -> Unit, oneUi: Boolean, onOneUi: (Boolean) -> Unit, blur: Boolean, onBlur: (Boolean) -> Unit, logo: Int, onIcon: () -> Unit, onLogoDrawing: () -> Unit, logoMaterialWavesEnabled: Boolean, onLogoMaterialWavesChange: (Boolean) -> Unit, op: String, onOp: () -> Unit, lang: String, onLang: () -> Unit,
     onUnitSettings: () -> Unit,
     onTechOrderSettings: () -> Unit = {},
     pagesActions: PagesSectionActions,
@@ -280,8 +280,8 @@ fun AllSettingsContent(
     offlineMapsSectionModifier: Modifier = Modifier,
     viewportTop: Float = Float.NaN,
     viewportBottom: Float = Float.NaN,
-    scrollValue: Int = 0,
-    scrollMaxValue: Int = 0,
+    scrollValueProvider: () -> Int = { 0 },
+    scrollMaxValueProvider: () -> Int = { 0 },
     targetMapFilename: String? = null,
     onTargetMapPositioned: (Float, Int) -> Unit = { _, _ -> },
     onOpenDiagnostic: () -> Unit = {},
@@ -306,7 +306,7 @@ fun AllSettingsContent(
 ) {
     val sizing = LocalGeoTowerUiStyle.current.sizing
     Column(modifier = appearanceSectionModifier.fillMaxWidth()) {
-        SectionApparence(theme, onTheme, oled, onOled, oneUi, onOneUi, blur, onBlur, logo, onIcon, onLogoDrawing, logoMaterialWavesEnabled, onLogoMaterialWavesChange, shape, border, bubbleColor, useOneUi, safeClick, onColorPaletteClick, onNavModeClick = onNavModeClick, isWide = isWide)
+        SectionApparence(theme, onTheme, oneUi, onOneUi, blur, onBlur, logo, onIcon, onLogoDrawing, logoMaterialWavesEnabled, onLogoMaterialWavesChange, shape, border, bubbleColor, useOneUi, safeClick, onColorPaletteClick, onNavModeClick = onNavModeClick, isWide = isWide)
     }
     Spacer(Modifier.height(sizing.spacing(32.dp)))
     Column(modifier = mappingSectionModifier.fillMaxWidth()) {
@@ -315,8 +315,8 @@ fun AllSettingsContent(
             offlineMapsModifier = offlineMapsSectionModifier,
             viewportTop = viewportTop,
             viewportBottom = viewportBottom,
-            scrollValue = scrollValue,
-            scrollMaxValue = scrollMaxValue,
+            scrollValueProvider = scrollValueProvider,
+            scrollMaxValueProvider = scrollMaxValueProvider,
             targetMapFilename = targetMapFilename,
             onTargetMapPositioned = onTargetMapPositioned
         )
@@ -388,7 +388,7 @@ fun AllSettingsContent(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SectionApparence(
-    theme: Int, onTheme: (Int) -> Unit, oled: Boolean, onOled: (Boolean) -> Unit,
+    theme: Int, onTheme: (Int) -> Unit,
     oneUi: Boolean, onOneUi: (Boolean) -> Unit, blur: Boolean, onBlur: (Boolean) -> Unit,
     logo: Int, onIcon: () -> Unit, onLogoDrawing: () -> Unit,
     logoMaterialWavesEnabled: Boolean, onLogoMaterialWavesChange: (Boolean) -> Unit,
@@ -405,8 +405,7 @@ fun SectionApparence(
     val uiScalePercent by AppConfig.uiScalePercent
     val logoDrawingChoice by AppConfig.appLogoDrawingChoice
     val isDark = LocalGeoTowerUiStyle.current.isDark
-    val isOledMode by AppConfig.isOledMode
-    val sheetBgColor = if (isDark && isOledMode) Color.Black else MaterialTheme.colorScheme.surfaceContainerLow
+    val sheetBgColor = if (isDark) Color.Black else MaterialTheme.colorScheme.surfaceContainerLow
     val logoDrawingRes = AppLogoDrawingResources.resolve(logoDrawingChoice, logo, isDark)
     // État partagé, pas la préférence brute : sans choix explicite on est en AUTO, et cette carte
     // n'est visible que sur grand écran — donc AUTO s'y lit « Fractionné », ce qui est bien ce que
@@ -420,7 +419,6 @@ fun SectionApparence(
     val glassEffectMode = AppConfig.glassEffectMode
     fr.geotower.ui.components.AppearanceOptionsBlock(
         themeMode = theme, onThemeChange = onTheme,
-        isOled = oled, onOledChange = onOled,
         useOneUi = oneUi, onOneUiChange = onOneUi,
         liquidGlassEnabled = liquidGlassEnabled,
         onLiquidGlassChange = { AppConfig.setBottomNavLiquidGlass(prefs, it) },
@@ -441,23 +439,6 @@ fun SectionApparence(
         onLogoMaterialWavesChange = onLogoMaterialWavesChange,
         onColorPaletteClick = onColorPaletteClick,
         shape = shape, border = border, bubbleColor = bubbleColor, safeClick = safeClick
-    )
-
-    val showSplashScreen by AppConfig.showSplashScreen
-    Spacer(Modifier.height(sizing.spacing(12.dp)))
-    PreferenceSwitchCard(
-        title = stringResource(R.string.appearance_splash_screen_title),
-        desc = stringResource(R.string.appearance_splash_screen_desc),
-        checked = showSplashScreen,
-        onCheckedChange = { enabled ->
-            safeClick("appearance_splash_screen") {
-                AppConfig.setShowSplashScreen(prefs, enabled)
-            }
-        },
-        shape = shape,
-        border = border,
-        bubbleColor = bubbleColor,
-        useOneUi = useOneUi
     )
 
     // Le mode simplifié n'est plus ici : il change toute la navigation de l'app, il est donc
@@ -588,8 +569,8 @@ fun SectionCartographie(
     offlineMapsModifier: Modifier = Modifier,
     viewportTop: Float = Float.NaN,
     viewportBottom: Float = Float.NaN,
-    scrollValue: Int = 0,
-    scrollMaxValue: Int = 0,
+    scrollValueProvider: () -> Int = { 0 },
+    scrollMaxValueProvider: () -> Int = { 0 },
     targetMapFilename: String? = null,
     onTargetMapPositioned: (Float, Int) -> Unit = { _, _ -> }
 ) {
@@ -762,8 +743,8 @@ fun SectionCartographie(
             bubbleColor = bubbleColor,
             viewportTop = viewportTop,
             viewportBottom = viewportBottom,
-            scrollValue = scrollValue,
-            scrollMaxValue = scrollMaxValue,
+            scrollValueProvider = scrollValueProvider,
+            scrollMaxValueProvider = scrollMaxValueProvider,
             targetMapFilename = targetMapFilename,
             onTargetMapPositioned = onTargetMapPositioned
         )
@@ -1136,9 +1117,8 @@ internal fun WidgetFormatPickerSheet(
     onDismiss: () -> Unit
 ) {
     val themeMode by AppConfig.themeMode
-    val isOledMode by AppConfig.isOledMode
     val isDark = (themeMode == 2) || (themeMode == 0 && isSystemInDarkTheme())
-    val sheetBgColor = if (isDark && isOledMode) Color.Black else MaterialTheme.colorScheme.surfaceContainerLow
+    val sheetBgColor = if (isDark) Color.Black else MaterialTheme.colorScheme.surfaceContainerLow
     val sizing = LocalGeoTowerUiStyle.current.sizing
 
     val formats = listOf(

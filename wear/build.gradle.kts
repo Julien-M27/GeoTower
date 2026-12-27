@@ -44,7 +44,7 @@ android {
                 storePassword = keystoreProperties.getProperty("storePassword")
                 keyAlias = keystoreProperties.getProperty("keyAlias")
                 keyPassword = keystoreProperties.getProperty("keyPassword")
-                enableV1Signing = true
+                enableV1Signing = false
                 enableV2Signing = true
             }
         }
@@ -52,9 +52,7 @@ android {
 
     buildTypes {
         debug {
-            if (keystorePropertiesFile.exists()) {
-                signingConfig = signingConfigs.findByName("release")
-            }
+            // Ne jamais signer un build debug avec la cle release de production.
         }
         release {
             signingConfig = signingConfigs.findByName("release")

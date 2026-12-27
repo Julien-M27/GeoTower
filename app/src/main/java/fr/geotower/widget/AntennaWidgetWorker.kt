@@ -227,11 +227,11 @@ class AntennaWidgetWorker(
                     "#MULTI"
                 }
 
-                val technique = dao.getTechniqueDetails(main.idAnfr.toString())
-                val adresseAffichee = technique?.adresse ?: context.getString(R.string.site_anfr_title, main.idAnfr.toString())
+                val technique = dao.getTechniqueDetails(main.idAnfr)
+                val adresseAffichee = technique?.adresse ?: context.getString(R.string.site_anfr_title, main.idAnfr)
 
                 WidgetSiteData(
-                    id = main.idAnfr.toString(),
+                    id = main.idAnfr,
                     operateur = operateurText,
                     distance = distStr,
                     adresse = adresseAffichee,
@@ -249,7 +249,7 @@ class AntennaWidgetWorker(
                     .sortedBy { op -> OperatorColors.orderedKeys.indexOf(op).takeIf { it >= 0 } ?: 99 }
 
                 WidgetMapSiteData(
-                    id = main.idAnfr.toString(),
+                    id = main.idAnfr,
                     operatorKeys = ops,
                     distanceMeters = distance,
                     distanceLabel = formatWidgetDistance(distance, mapIsMi),
@@ -258,7 +258,7 @@ class AntennaWidgetWorker(
                     hasOutage = hasWidgetHsOperator(siteAntennas, hsOperatorMap),
                     antennas = siteAntennas.map { antenna ->
                         WidgetMapAntennaData(
-                            id = antenna.idAnfr.toString(),
+                            id = antenna.idAnfr,
                             operatorName = antenna.operateur,
                             azimuts = antenna.azimuts,
                             azimutsFh = antenna.azimutsFh

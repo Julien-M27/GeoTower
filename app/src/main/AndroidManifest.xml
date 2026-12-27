@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
@@ -261,12 +261,6 @@
                     android:pathPrefix="/geotower"
                     android:scheme="wear" />
             </intent-filter>
-            <intent-filter>
-                <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
-                <data
-                    android:host="*"
-                    android:pathPrefix="/geotower" />
-            </intent-filter>
         </service>
 
         <!-- Android Auto must discover this exported CarAppService; release hosts are restricted in createHostValidator(). -->
@@ -284,7 +278,7 @@
         <!-- RÃ©cepteur vocal pour l'Assistant Android / Gemini (App Actions / Shortcuts) -->
         <receiver
             android:name=".assistant.GeminiAntennaReceiver"
-            android:permission="android.permission.ACCESS_FINE_LOCATION"
+            android:permission="android.permission.ACCESS_BACKGROUND_LOCATION"
             android:exported="true">
             <intent-filter>
                 <action android:name="fr.geotower.action.VOICE_QUERY_ANTENNA" />

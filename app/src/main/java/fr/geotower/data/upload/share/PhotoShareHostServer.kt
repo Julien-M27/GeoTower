@@ -128,7 +128,8 @@ object PhotoShareHostServer {
         coordinator.setManifests(manifests)
 
         return try {
-            val socket = ServerSocket(0)
+            val bindAddress = java.net.InetAddress.getByName(localIp)
+            val socket = ServerSocket(0, 16, bindAddress)
             val token = PhotoShareProtocol.generateToken()
             val keyBase64 = PhotoShareProtocol.generateKeyBase64()
             val keyBytes = PhotoShareProtocol.decodeBase64Url(keyBase64)
@@ -155,6 +156,7 @@ object PhotoShareHostServer {
             )
             _state.value = initialState
 
+            val connectionLimiter = kotlinx.coroutines.sync.Semaphore(8)
             acceptJob = scope.launch {
                 while (isActive && !socket.isClosed) {
                     val client = try {
@@ -162,7 +164,17 @@ object PhotoShareHostServer {
                     } catch (_: Exception) {
                         break
                     }
-                    launch { handleClient(ctx, client, token, keyBytes) }
+                    if (!connectionLimiter.tryAcquire()) {
+                        runCatching { client.close() }
+                        continue
+                    }
+                    launch {
+                        try {
+                            handleClient(ctx, client, token, keyBytes)
+                        } finally {
+                            connectionLimiter.release()
+                        }
+                    }
                 }
             }
 

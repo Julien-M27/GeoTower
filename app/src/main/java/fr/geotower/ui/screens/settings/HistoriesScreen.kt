@@ -27,9 +27,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -78,15 +80,28 @@ fun HistoriesScreen(
     val adaptiveInfo = LocalGeoTowerAdaptiveInfo.current
     val isSplitPane = allowSplitPane && adaptiveInfo.supportsSplitPane && splitPaneContent != null
     var activePane by remember { mutableStateOf(initialPane) }
+    var hasForwardedInitialPane by rememberSaveable(initialPane) { mutableStateOf(false) }
     var showSettingsSheet by remember { mutableStateOf(false) }
     val settingsSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    LaunchedEffect(initialPane, isSplitPane) {
+        if (!isSplitPane && initialPane != null && !hasForwardedInitialPane) {
+            hasForwardedInitialPane = true
+            when (initialPane) {
+                HistoriesPane.PHOTO_UPLOAD_HISTORY -> onOpenPhotoUploadHistory()
+                HistoriesPane.PHOTO_REPORTS -> onOpenPhotoReports()
+                HistoriesPane.SHARE_HISTORY -> onOpenShareHistory()
+                HistoriesPane.NOTIFICATION_HISTORY -> onOpenNotificationHistory()
+                HistoriesPane.TRIP_HISTORY -> onOpenTripHistory()
+            }
+        }
+    }
 
     BackHandler { safeClick("histories_back") { onNavigateBack() } }
 
     val themeMode by AppConfig.themeMode
-    val isOled by AppConfig.isOledMode
     val isDark = themeMode == 2 || (themeMode == 0 && isSystemInDarkTheme())
-    val pageColor = if (isDark && isOled) Color.Black else MaterialTheme.colorScheme.background
+    val pageColor = if (isDark) Color.Black else MaterialTheme.colorScheme.background
     val cardColor = if (AppConfig.useOneUiDesign) {
         if (isDark) Color(0xFF212121) else MaterialTheme.colorScheme.surfaceVariant
     } else {

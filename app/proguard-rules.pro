@@ -97,3 +97,9 @@
 -keep class fr.geotower.data.build.RustDbBuilder* { *; }
 -keep class * implements fr.geotower.data.build.RustDbBuilder$ProgressCallback { *; }
 -keep class fr.geotower.data.RustNativeEngine { *; }
+
+# Supprimer les journaux debug/verbose en release
+-assumenosideeffects class android.util.Log {
+    public static int v(...);
+    public static int d(...);
+}

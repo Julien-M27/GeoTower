@@ -163,9 +163,8 @@ fun CustomSliderCard(
 fun OperatorSheet(current: String, onSelect: (String) -> Unit, onDismiss: () -> Unit, sheetState: SheetState, useOneUi: Boolean, bubbleColor: Color) {
     var tempOp by remember { mutableStateOf(current) }
     val themeMode by AppConfig.themeMode
-    val isOledMode by AppConfig.isOledMode
     val isDark = (themeMode == 2) || (themeMode == 0 && isSystemInDarkTheme())
-    val sheetBgColor = if (isDark && isOledMode) Color.Black else MaterialTheme.colorScheme.surfaceContainerLow
+    val sheetBgColor = if (isDark) Color.Black else MaterialTheme.colorScheme.surfaceContainerLow
     val scrollState = rememberScrollState()
     val sizing = LocalGeoTowerUiStyle.current.sizing
 
@@ -364,12 +363,11 @@ fun OperatorItem(
 fun LanguageSheet(current: String, onSelect: (String) -> Unit, onDismiss: () -> Unit, sheetState: SheetState, useOneUi: Boolean, bubbleColor: Color) {
     var tempLang by remember(current) { mutableStateOf(current) }
     val themeMode by AppConfig.themeMode
-    val isOledMode by AppConfig.isOledMode
     val isDark = (themeMode == 2) || (themeMode == 0 && isSystemInDarkTheme())
 
     // ✅ MODIFICATION : On utilise la couleur primaire vibrante
     val activeColor = MaterialTheme.colorScheme.primary
-    val sheetBgColor = if (isDark && isOledMode) Color.Black else MaterialTheme.colorScheme.surfaceContainerLow
+    val sheetBgColor = if (isDark) Color.Black else MaterialTheme.colorScheme.surfaceContainerLow
     val scrollState = rememberScrollState()
     val context = LocalContext.current
     val sizing = LocalGeoTowerUiStyle.current.sizing

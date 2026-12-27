@@ -28,6 +28,10 @@ class RawSourceDownloader(private val client: OkHttpClient = defaultClient()) {
         require(OfficialSources.isAllowedUrl(url, allowCustomHosts)) { "Hote non autorise: $url" }
         val request = Request.Builder().url(url).build()
         client.newCall(request).execute().use { response ->
+            val finalUrl = response.request.url.toString()
+            if (!OfficialSources.isAllowedUrl(finalUrl, allowCustomHosts)) {
+                throw IOException("Redirection vers un hote non autorise: $finalUrl")
+            }
             if (!response.isSuccessful) throw IOException("HTTP ${response.code} pour $url")
             val body = response.body ?: throw IOException("Reponse sans corps: $url")
             return body.byteStream().use { block(it) }
@@ -39,6 +43,10 @@ class RawSourceDownloader(private val client: OkHttpClient = defaultClient()) {
         require(OfficialSources.isAllowedUrl(url, allowCustomHosts)) { "Hote non autorise: $url" }
         val request = Request.Builder().url(url).header("Accept-Encoding", "identity").build()
         client.newCall(request).execute().use { response ->
+            val finalUrl = response.request.url.toString()
+            if (!OfficialSources.isAllowedUrl(finalUrl, allowCustomHosts)) {
+                throw IOException("Redirection vers un hote non autorise: $finalUrl")
+            }
             if (!response.isSuccessful) throw IOException("HTTP ${response.code} pour $url")
             val body = response.body ?: throw IOException("Reponse sans corps: $url")
             return readCapped(body.byteStream(), maxBytes).toString(Charsets.UTF_8)
@@ -60,6 +68,10 @@ class RawSourceDownloader(private val client: OkHttpClient = defaultClient()) {
         require(OfficialSources.isAllowedUrl(url, allowCustomHosts)) { "Hote non autorise: $url" }
         val request = Request.Builder().url(url).header("Accept-Encoding", "identity").build()
         client.newCall(request).execute().use { response ->
+            val finalUrl = response.request.url.toString()
+            if (!OfficialSources.isAllowedUrl(finalUrl, allowCustomHosts)) {
+                throw IOException("Redirection vers un hote non autorise: $finalUrl")
+            }
             if (!response.isSuccessful) throw IOException("HTTP ${response.code} pour $url")
             val body = response.body ?: throw IOException("Reponse sans corps: $url")
             val total = body.contentLength()

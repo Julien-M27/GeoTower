@@ -38,14 +38,21 @@ object SpeedtestImageAnalyzer {
 
     private const val DIR_NAME = "speedtests"
 
+    private const val MAX_IMAGE_BYTES = 30L * 1024L * 1024L
+
     fun speedtestsDir(context: Context): File {
         return File(context.applicationContext.filesDir, DIR_NAME).apply {
             if (!exists()) mkdirs()
         }
     }
 
+    fun safeImageFile(context: Context, imageFileName: String): File? {
+        return fr.geotower.utils.SafeFilePaths.safeChildFile(speedtestsDir(context), imageFileName)
+    }
+
     fun imageFile(context: Context, imageFileName: String): File {
-        return File(speedtestsDir(context), imageFileName)
+        return safeImageFile(context, imageFileName)
+            ?: throw IllegalArgumentException("Invalid speedtest image filename")
     }
 
     suspend fun copyImageToInternalStorage(context: Context, sourceUri: Uri): String? =
@@ -60,7 +67,7 @@ object SpeedtestImageAnalyzer {
             val copied = runCatching {
                 resolver.openInputStream(effectiveUri)?.use { input ->
                     targetFile.outputStream().use { output ->
-                        input.copyTo(output)
+                        fr.geotower.utils.SafeFilePaths.copyBounded(input, output, MAX_IMAGE_BYTES)
                     }
                     true
                 } ?: false
@@ -69,7 +76,7 @@ object SpeedtestImageAnalyzer {
                     runCatching {
                         resolver.openInputStream(sourceUri)?.use { input ->
                             targetFile.outputStream().use { output ->
-                                input.copyTo(output)
+                                fr.geotower.utils.SafeFilePaths.copyBounded(input, output, MAX_IMAGE_BYTES)
                             }
                             true
                         } ?: false

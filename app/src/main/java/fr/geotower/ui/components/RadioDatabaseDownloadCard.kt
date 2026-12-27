@@ -292,7 +292,7 @@ fun RadioDatabaseDownloadCard(
                             safeClick("radio_database_cancel_download") {
                                 OperationPauseStore.clear(context, OperationPauseStore.RADIO_DB_DOWNLOAD)
                                 pauseStateVersion++
-                                currentWork?.id?.let(workManager::cancelWorkById)
+                                workManager.cancelWorkById(currentWork.id)
                             }
                         },
                         modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = sizing.component(50.dp)),

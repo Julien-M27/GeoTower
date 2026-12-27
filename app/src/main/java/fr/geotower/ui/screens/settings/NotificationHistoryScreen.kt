@@ -246,10 +246,9 @@ fun NotificationHistoryScreen(
     }
 
     val themeMode by AppConfig.themeMode
-    val isOled by AppConfig.isOledMode
     val appLanguage = AppConfig.appLanguage.value
     val isDark = themeMode == 2 || (themeMode == 0 && isSystemInDarkTheme())
-    val pageColor = if (isDark && isOled) Color.Black else MaterialTheme.colorScheme.background
+    val pageColor = if (isDark) Color.Black else MaterialTheme.colorScheme.background
     val cardColor = if (AppConfig.useOneUiDesign) {
         if (isDark) Color(0xFF212121) else MaterialTheme.colorScheme.surfaceVariant
     } else {
@@ -831,13 +830,13 @@ private fun notificationEntryTitle(item: NotificationHistoryEntry): String {
     val base = notificationTypeLabel(item.type)
     return when (item.type) {
         NotificationHistoryStore.TYPE_DB_MOBILE,
-        NotificationHistoryStore.TYPE_DB_UPDATE -> {
+        NotificationHistoryStore.TYPE_DB_UPDATE,
+        NotificationHistoryStore.TYPE_DB_LOCAL_BUILD -> {
             val country = if (item.target.contains("db_mobile_ca")) "Canada" else "France"
             "$base ($country)"
         }
         NotificationHistoryStore.TYPE_DB_RADIO,
         NotificationHistoryStore.TYPE_DB_ENB,
-        NotificationHistoryStore.TYPE_DB_LOCAL_BUILD,
         NotificationHistoryStore.TYPE_OUTAGES -> "$base (France)"
         else -> base
     }

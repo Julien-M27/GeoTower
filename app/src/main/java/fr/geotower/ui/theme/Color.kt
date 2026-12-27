@@ -84,7 +84,7 @@ fun appStaticColorScheme(palette: AppColorPalette, darkTheme: Boolean): ColorSch
 
 /**
  * Renforce automatiquement l'accent des thèmes sombres quand Material You fournit un bleu trop
- * profond. Les textes d'accent sont souvent posés directement sur un fond noir/OLED : une couleur
+ * profond. Les textes d'accent sont souvent posés directement sur un fond noir : une couleur
  * qui reste correcte sur une dalle peu réfléchissante devient vite difficile à lire en extérieur.
  *
  * On conserve la teinte et la saturation de la palette. Seule la luminosité est relevée, et le

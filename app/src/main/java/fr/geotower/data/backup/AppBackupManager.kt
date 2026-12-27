@@ -24,6 +24,7 @@ import fr.geotower.data.upload.ExternalPhotoUploadHistoryStore
 import fr.geotower.utils.MapFilterDefaults
 import fr.geotower.utils.PreferenceProfileImportResolution
 import fr.geotower.utils.PreferenceProfileManager
+import fr.geotower.utils.PreferenceProfileValue
 import fr.geotower.utils.PreferenceStores
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -135,7 +136,7 @@ object AppBackupManager {
                     ExternalPhotoUploadHistoryStore.read(context).map { entry ->
                         AppBackupCodec.uploadEntryToJson(
                             entry = entry,
-                            thumbnailBase64 = if (includeThumbnails) encodedThumbnail(entry) else null
+                            thumbnailBase64 = if (includeThumbnails) encodedThumbnail(context, entry) else null
                         )
                     }
                 )
@@ -542,7 +543,7 @@ object AppBackupManager {
         val appPrefs = prefs(context)
         val filterDefaults = JSONObject()
         appPrefs.all.forEach { (key, value) ->
-            if (key.startsWith(MapFilterDefaults.PREFIX)) {
+            if (key.startsWith(MapFilterDefaults.PREFIX) && !isFactoryDefaultValue(key, value)) {
                 encodePrefValue(value)?.let { filterDefaults.put(key, it) }
             }
         }
@@ -556,7 +557,10 @@ object AppBackupManager {
             OutageLocalConfig.KEY_SOURCE_MODE
         ).forEach { key ->
             if (outagePrefs.contains(key)) {
-                encodePrefValue(outagePrefs.all[key])?.let { outageObj.put(key, it) }
+                val value = outagePrefs.all[key]
+                if (!isFactoryDefaultValue(key, value)) {
+                    encodePrefValue(value)?.let { outageObj.put(key, it) }
+                }
             }
         }
         if (outageObj.length() > 0) root.put("outageConfig", outageObj)
@@ -572,7 +576,10 @@ object AppBackupManager {
             LocalBuildSourceStore.PREF_QUARTERLY_CUSTOM_URL
         ).forEach { key ->
             if (localBuildPrefs.contains(key)) {
-                encodePrefValue(localBuildPrefs.all[key])?.let { localBuildObj.put(key, it) }
+                val value = localBuildPrefs.all[key]
+                if (!isFactoryDefaultValue(key, value)) {
+                    encodePrefValue(value)?.let { localBuildObj.put(key, it) }
+                }
             }
         }
         if (localBuildObj.length() > 0) root.put("localBuildSources", localBuildObj)
@@ -585,7 +592,10 @@ object AppBackupManager {
             "garmin_preferred_watch_id"
         ).forEach { key ->
             if (garminPrefs.contains(key)) {
-                encodePrefValue(garminPrefs.all[key])?.let { garminObj.put(key, it) }
+                val value = garminPrefs.all[key]
+                if (!isFactoryDefaultValue(key, value)) {
+                    encodePrefValue(value)?.let { garminObj.put(key, it) }
+                }
             }
         }
         if (garminObj.length() > 0) root.put("garminConfig", garminObj)
@@ -593,24 +603,90 @@ object AppBackupManager {
         return root
     }
 
+    private val outageAllowedKeys = setOf(
+        OutageLocalConfig.KEY_FREQUENCY_HOURS,
+        OutageLocalConfig.KEY_BACKGROUND,
+        OutageLocalConfig.KEY_SOURCE_MODE
+    )
+
+    private val localBuildAllowedKeys = setOf(
+        LocalBuildSourceStore.PREF_WEEKLY_PRESET,
+        LocalBuildSourceStore.PREF_WEEKLY_CUSTOM_URL,
+        LocalBuildSourceStore.PREF_MONTHLY_PRESET,
+        LocalBuildSourceStore.PREF_MONTHLY_CUSTOM_URL,
+        LocalBuildSourceStore.PREF_QUARTERLY_PRESET,
+        LocalBuildSourceStore.PREF_QUARTERLY_CUSTOM_URL
+    )
+
+    private val localBuildCustomUrlKeys = setOf(
+        LocalBuildSourceStore.PREF_WEEKLY_CUSTOM_URL,
+        LocalBuildSourceStore.PREF_MONTHLY_CUSTOM_URL,
+        LocalBuildSourceStore.PREF_QUARTERLY_CUSTOM_URL
+    )
+
+    private val garminAllowedKeys = setOf(
+        "garmin_background_service_enabled",
+        "garmin_background_duration_ms",
+        "garmin_preferred_watch_id"
+    )
+
+    private fun isAllowedExtraKey(
+        key: String,
+        entry: JSONObject?,
+        predicate: (String) -> Boolean
+    ): Boolean {
+        if (!predicate(key)) return false
+        if (key in localBuildCustomUrlKeys) {
+            val url = entry?.optString("value").orEmpty().trim()
+            if (url.isNotEmpty() && !fr.geotower.data.build.OfficialSources.isAllowedUrl(url, allowCustom = true)) {
+                return false
+            }
+        }
+        return true
+    }
+
     private fun countMissingExtraPreferences(context: Context, extra: JSONObject?): Int {
         if (extra == null) return 0
         var count = 0
         extra.optJSONObject("mapFilterDefaults")?.let { obj ->
             val target = prefs(context)
-            obj.keys().forEach { key -> if (!target.contains(key)) count++ }
+            obj.keys().forEach { key ->
+                val entry = obj.optJSONObject(key)
+                if (isAllowedExtraKey(key, entry) { it.startsWith(MapFilterDefaults.PREFIX) } &&
+                    !target.contains(key) &&
+                    !isIncomingEntryFactoryDefault(key, entry)
+                ) count++
+            }
         }
         extra.optJSONObject("outageConfig")?.let { obj ->
             val target = context.applicationContext.getSharedPreferences(OutageLocalConfig.PREFS_NAME, Context.MODE_PRIVATE)
-            obj.keys().forEach { key -> if (!target.contains(key)) count++ }
+            obj.keys().forEach { key ->
+                val entry = obj.optJSONObject(key)
+                if (isAllowedExtraKey(key, entry) { it in outageAllowedKeys } &&
+                    !target.contains(key) &&
+                    !isIncomingEntryFactoryDefault(key, entry)
+                ) count++
+            }
         }
         extra.optJSONObject("localBuildSources")?.let { obj ->
             val target = context.applicationContext.getSharedPreferences(LocalBuildSourceStore.PREFS_NAME, Context.MODE_PRIVATE)
-            obj.keys().forEach { key -> if (!target.contains(key)) count++ }
+            obj.keys().forEach { key ->
+                val entry = obj.optJSONObject(key)
+                if (isAllowedExtraKey(key, entry) { it in localBuildAllowedKeys } &&
+                    !target.contains(key) &&
+                    !isIncomingEntryFactoryDefault(key, entry)
+                ) count++
+            }
         }
         extra.optJSONObject("garminConfig")?.let { obj ->
             val target = context.applicationContext.getSharedPreferences("geotower_prefs", Context.MODE_PRIVATE)
-            obj.keys().forEach { key -> if (!target.contains(key)) count++ }
+            obj.keys().forEach { key ->
+                val entry = obj.optJSONObject(key)
+                if (isAllowedExtraKey(key, entry) { it in garminAllowedKeys } &&
+                    !target.contains(key) &&
+                    !isIncomingEntryFactoryDefault(key, entry)
+                ) count++
+            }
         }
         return count
     }
@@ -618,29 +694,37 @@ object AppBackupManager {
     private fun importExtraPreferences(context: Context, extra: JSONObject?): Int {
         if (extra == null) return 0
         var added = 0
-        added += applyMissingPrefs(prefs(context), extra.optJSONObject("mapFilterDefaults"))
+        added += applyMissingPrefs(prefs(context), extra.optJSONObject("mapFilterDefaults")) {
+            it.startsWith(MapFilterDefaults.PREFIX)
+        }
         added += applyMissingPrefs(
             context.applicationContext.getSharedPreferences(OutageLocalConfig.PREFS_NAME, Context.MODE_PRIVATE),
             extra.optJSONObject("outageConfig")
-        )
+        ) { it in outageAllowedKeys }
         added += applyMissingPrefs(
             context.applicationContext.getSharedPreferences(LocalBuildSourceStore.PREFS_NAME, Context.MODE_PRIVATE),
             extra.optJSONObject("localBuildSources")
-        )
+        ) { it in localBuildAllowedKeys }
         added += applyMissingPrefs(
             context.applicationContext.getSharedPreferences("geotower_prefs", Context.MODE_PRIVATE),
             extra.optJSONObject("garminConfig")
-        )
+        ) { it in garminAllowedKeys }
         return added
     }
 
-    private fun applyMissingPrefs(target: SharedPreferences, obj: JSONObject?): Int {
+    private fun applyMissingPrefs(
+        target: SharedPreferences,
+        obj: JSONObject?,
+        keyPredicate: (String) -> Boolean
+    ): Int {
         if (obj == null || obj.length() == 0) return 0
         val editor = target.edit()
         var added = 0
         obj.keys().forEach { key ->
             if (target.contains(key)) return@forEach
             val entry = obj.optJSONObject(key) ?: return@forEach
+            if (!isAllowedExtraKey(key, entry, keyPredicate)) return@forEach
+            if (isIncomingEntryFactoryDefault(key, entry)) return@forEach
             val type = entry.optString("type")
             when (type) {
                 "boolean" -> { editor.putBoolean(key, entry.optBoolean("value")); added++ }
@@ -660,6 +744,40 @@ object AppBackupManager {
         }
         if (added > 0) editor.apply()
         return added
+    }
+
+    internal fun isFactoryDefaultValue(key: String, rawValue: Any?): Boolean {
+        val defaultVal = PreferenceProfileManager.factoryDefaultValue(key) ?: return false
+        val profileVal = when (rawValue) {
+            is Boolean -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, rawValue)
+            is Int -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, rawValue)
+            is Long -> PreferenceProfileValue(PreferenceProfileValue.TYPE_LONG, rawValue)
+            is Float -> PreferenceProfileValue(PreferenceProfileValue.TYPE_FLOAT, rawValue)
+            is String -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, rawValue)
+            is Set<*> -> PreferenceProfileValue(
+                PreferenceProfileValue.TYPE_STRING_SET,
+                rawValue.mapNotNull { it as? String }.toSet()
+            )
+            else -> return false
+        }
+        return profileVal == defaultVal
+    }
+
+    internal fun isIncomingEntryFactoryDefault(key: String, entry: JSONObject?): Boolean {
+        if (entry == null) return false
+        val rawValue: Any? = when (entry.optString("type")) {
+            "boolean" -> entry.optBoolean("value")
+            "int" -> entry.optInt("value")
+            "long" -> entry.optLong("value")
+            "float" -> entry.optDouble("value").toFloat()
+            "string" -> entry.optString("value")
+            "string_set" -> {
+                val arr = entry.optJSONArray("value") ?: JSONArray()
+                buildSet { for (i in 0 until arr.length()) add(arr.optString(i)) }
+            }
+            else -> null
+        }
+        return isFactoryDefaultValue(key, rawValue)
     }
 
     private fun encodePrefValue(value: Any?): JSONObject? = when (value) {
@@ -715,14 +833,14 @@ object AppBackupManager {
         return CommunityDataPreferences.sitePhotoFavoritePrefKey(siteId, bucketId)
     }
 
-    private fun encodedThumbnail(entry: ExternalPhotoUploadHistoryEntry): String? {
-        val bytes = ExternalPhotoUploadHistoryStore.readThumbnailBytes(entry) ?: return null
+    private fun encodedThumbnail(context: Context, entry: ExternalPhotoUploadHistoryEntry): String? {
+        val bytes = ExternalPhotoUploadHistoryStore.readThumbnailBytes(context, entry) ?: return null
         return Base64.encodeToString(bytes, Base64.NO_WRAP)
     }
 
     private fun encodedSpeedtestImage(context: Context, entry: SpeedtestEntryEntity): String? {
-        val file = SpeedtestImageAnalyzer.imageFile(context, entry.imageFileName)
-        if (!file.exists()) return null
+        val file = SpeedtestImageAnalyzer.safeImageFile(context, entry.imageFileName) ?: return null
+        if (!file.isFile) return null
         return runCatching { Base64.encodeToString(file.readBytes(), Base64.NO_WRAP) }.getOrNull()
     }
 
@@ -732,14 +850,17 @@ object AppBackupManager {
         val toAdd = mutableListOf<SpeedtestEntryEntity>()
         entries.forEach { json ->
             val entry = AppBackupCodec.speedtestFromJson(json) ?: return@forEach
+            val targetFile = SpeedtestImageAnalyzer.safeImageFile(context, entry.imageFileName)
+                ?: return@forEach
             if (!known.add(entry.id)) return@forEach
             val base64 = AppBackupCodec.speedtestImageBase64(json)
-            if (!base64.isNullOrBlank()) {
-                val targetFile = SpeedtestImageAnalyzer.imageFile(context, entry.imageFileName)
+            if (!base64.isNullOrBlank() && base64.length <= 42 * 1024 * 1024) {
                 if (!targetFile.exists()) {
                     runCatching {
                         val bytes = Base64.decode(base64, Base64.DEFAULT)
-                        targetFile.writeBytes(bytes)
+                        if (bytes.size <= 30 * 1024 * 1024) {
+                            targetFile.writeBytes(bytes)
+                        }
                     }
                 }
             }

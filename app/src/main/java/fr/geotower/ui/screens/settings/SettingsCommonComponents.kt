@@ -698,11 +698,9 @@ fun IconSheet(
     // 2. On crée une variable temporaire pour stocker le clic avant la validation
     var tempIconIndex by remember { mutableIntStateOf(initialIndex) }
 
-    // --- AJOUTS POUR OLED ---
     val themeMode by AppConfig.themeMode
-    val isOledMode by AppConfig.isOledMode
     val isDark = (themeMode == 2) || (themeMode == 0 && isSystemInDarkTheme())
-    val sheetBgColor = if (isDark && isOledMode) Color.Black else MaterialTheme.colorScheme.surfaceContainerLow
+    val sheetBgColor = if (isDark) Color.Black else MaterialTheme.colorScheme.surfaceContainerLow
     val scrollState = rememberScrollState()
     val sizing = LocalGeoTowerUiStyle.current.sizing
 

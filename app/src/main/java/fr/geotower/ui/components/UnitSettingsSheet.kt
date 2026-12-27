@@ -40,9 +40,8 @@ fun UnitSettingsSheet(
     val prefs = remember(context) { context.getSharedPreferences(fr.geotower.utils.PreferenceStores.APP, Context.MODE_PRIVATE) }
 
     val themeMode by AppConfig.themeMode
-    val isOledMode by AppConfig.isOledMode
     val isDark = (themeMode == 2) || (themeMode == 0 && isSystemInDarkTheme())
-    val sheetBgColor = if (isDark && isOledMode) Color.Black else MaterialTheme.colorScheme.surfaceContainerLow
+    val sheetBgColor = if (isDark) Color.Black else MaterialTheme.colorScheme.surfaceContainerLow
 
     var currentDistance by remember { mutableIntStateOf(AppConfig.distanceUnit.intValue) }
     var currentSpeed by remember { mutableIntStateOf(AppConfig.speedUnit.intValue) }

@@ -354,10 +354,23 @@ object GarminCompanionManager {
                         intent.getParcelableExtra("com.garmin.android.connectiq.EXTRA_REMOTE_APPLICATION")
                     }
                     val payloadBytes = intent.getByteArrayExtra("com.garmin.android.connectiq.EXTRA_PAYLOAD")
-                    if (dev != null && app != null && payloadBytes != null) {
+                    if (dev != null && app != null && payloadBytes != null && payloadBytes.size <= 64 * 1024) {
+                        val expectedUuid = GARMIN_APP_UUID.replace("-", "")
+                        val actualUuid = app.applicationId?.replace("-", "")
+                        if (!expectedUuid.equals(actualUuid, ignoreCase = true)) {
+                            return
+                        }
+                        val ciq = connectIQ ?: return
+                        val knownIds = buildSet {
+                            runCatching { ciq.connectedDevices }.getOrNull()?.forEach { add(it.deviceIdentifier) }
+                            runCatching { ciq.knownDevices }.getOrNull()?.forEach { add(it.deviceIdentifier) }
+                        }
+                        if (dev.deviceIdentifier !in knownIds) {
+                            return
+                        }
                         updateActiveWatchFromDevice(dev)
                         val deserialized = Serializer.deserialize(payloadBytes)
-                        log("GarminBridge", "Broadcast direct reçu de ${dev.friendlyName}: ${deserialized.size} élément(s)")
+                        log("GarminBridge", "Broadcast direct reçu: ${deserialized.size} élément(s)")
                         for (item in deserialized) {
                             if (item is Map<*, *>) {
                                 handleWatchMessage(dev, app, item)
@@ -546,19 +559,19 @@ object GarminCompanionManager {
                         ?: data["lat"]?.toString()?.toDoubleOrNull()
                     val lon = (data["lon"] as? Number)?.toDouble()
                         ?: data["lon"]?.toString()?.toDoubleOrNull()
-                    val radiusKm = (data["radius_km"] as? Number)?.toDouble()
+                    val radiusKm = ((data["radius_km"] as? Number)?.toDouble()
                         ?: data["radius_km"]?.toString()?.toDoubleOrNull()
-                        ?: 10.0
-                    val limit = (data["limit"] as? Number)?.toInt()
-                        ?: data["limit"]?.toString()?.toIntOrNull()?.coerceIn(1, 50)
-                        ?: 10
+                        ?: 10.0).coerceIn(0.1, 50.0)
+                    val limit = ((data["limit"] as? Number)?.toInt()
+                        ?: data["limit"]?.toString()?.toIntOrNull()
+                        ?: 10).coerceIn(1, 50)
 
-                    if (lat == null || lon == null) {
-                        log("GarminBridge", "Coordonnées invalides reçues de la montre: lat=$lat, lon=$lon")
+                    if (lat == null || lon == null || !lat.isFinite() || !lon.isFinite() || lat !in -90.0..90.0 || lon !in -180.0..180.0) {
+                        log("GarminBridge", "Coordonnées invalides reçues de la montre")
                         return
                     }
 
-                    log("GarminBridge", "Requête 'nearby' : lat=$lat, lon=$lon, rayon=${radiusKm}km, max=$limit sites")
+                    log("GarminBridge", "Requête 'nearby' : rayon=${radiusKm}km, max=$limit sites")
                     val powerManager = appContext?.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
                     val wakeLock = powerManager?.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "geotower:garmin_bridge")
                     wakeLock?.acquire(15_000L)

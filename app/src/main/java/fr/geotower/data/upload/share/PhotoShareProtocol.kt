@@ -119,7 +119,7 @@ data class PhotoShareInvite(
             if (colonIndex <= 0 || colonIndex >= hostPort.lastIndex) return null
             val host = hostPort.substring(0, colonIndex).trim('[', ']', ' ')
             val port = hostPort.substring(colonIndex + 1).toIntOrNull() ?: return null
-            if (host.isBlank() || port !in 1..65535) return null
+            if (!isPrivateLanIpv4(host) || port !in 1..65535) return null
 
             val token = parts[2].trim()
             val keyBase64 = parts[3].trim()
@@ -137,6 +137,19 @@ data class PhotoShareInvite(
                 keyBase64 = keyBase64
             )
         }
+
+        /** N'autorise que les adresses IPv4 privees RFC1918 ou link-local (169.254.x.x). */
+        fun isPrivateLanIpv4(host: String): Boolean {
+            val octets = host.split('.')
+            if (octets.size != 4) return false
+            val nums = octets.map { it.toIntOrNull() ?: return false }
+            if (nums.any { it !in 0..255 }) return false
+            val (a, b) = nums[0] to nums[1]
+            return a == 10 ||
+                (a == 172 && b in 16..31) ||
+                (a == 192 && b == 168) ||
+                (a == 169 && b == 254)
+        }
     }
 }
 
@@ -144,6 +157,7 @@ object PhotoShareCrypto {
     private const val TRANSFORMATION = "AES/GCM/NoPadding"
     private const val IV_LENGTH_BYTES = 12
     private const val TAG_LENGTH_BITS = 128
+    const val MAX_CONTROL_FRAME_BYTES = 256 * 1024
 
     fun encrypt(keyBytes: ByteArray, plaintext: ByteArray): ByteArray {
         val iv = ByteArray(IV_LENGTH_BYTES)
@@ -180,13 +194,18 @@ object PhotoShareCrypto {
     }
 
     @Throws(IOException::class)
-    fun readFrame(input: DataInputStream, keyBytes: ByteArray): ByteArray {
+    fun readFrame(
+        input: DataInputStream,
+        keyBytes: ByteArray,
+        maxFrameBytes: Int = PhotoShareProtocol.MAX_FRAME_BYTES
+    ): ByteArray {
         val size = try {
             input.readInt()
         } catch (e: EOFException) {
             throw e
         }
-        if (size <= 0 || size > PhotoShareProtocol.MAX_FRAME_BYTES) {
+        val effectiveMax = maxFrameBytes.coerceIn(1, PhotoShareProtocol.MAX_FRAME_BYTES)
+        if (size <= 0 || size > effectiveMax) {
             throw IOException("Invalid frame size: $size")
         }
         val encrypted = ByteArray(size)
@@ -206,7 +225,7 @@ object PhotoShareCrypto {
 
     @Throws(IOException::class)
     fun <T> readJsonFrame(input: DataInputStream, keyBytes: ByteArray, clazz: Class<T>): T {
-        val bytes = readFrame(input, keyBytes)
+        val bytes = readFrame(input, keyBytes, MAX_CONTROL_FRAME_BYTES)
         return PhotoShareProtocol.gson.fromJson(bytes.toString(Charsets.UTF_8), clazz)
     }
 }

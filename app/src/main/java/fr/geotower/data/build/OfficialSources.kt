@@ -196,14 +196,14 @@ object OfficialSources {
             .toList()
     }
 
-    /** Vrai si `url` est valide (HTTPS officiel par défaut, ou HTTP/HTTPS si hôte personnalisé). */
+    /** Vrai si `url` est valide (HTTPS officiel par défaut, ou HTTPS personnalisé si autorisé). */
     fun isAllowedUrl(url: String, allowCustom: Boolean = false): Boolean {
         return try {
             val uri = URI(url.trim())
             val scheme = uri.scheme?.lowercase() ?: return false
             if (uri.userInfo != null) return false
             if (allowCustom) {
-                (scheme == "https" || scheme == "http") && !uri.host.isNullOrBlank()
+                scheme == "https" && !uri.host.isNullOrBlank()
             } else {
                 scheme == "https" && (uri.host?.lowercase() in ALLOWED_HOSTS)
             }

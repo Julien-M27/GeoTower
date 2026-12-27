@@ -693,14 +693,16 @@ object PhotoShareNearbyManager {
         scope.launch {
             val tempUploadId = "nearby_${UUID.randomUUID()}"
             val tempDir = File(context.noBackupFilesDir, "sq_upload/$tempUploadId").apply { mkdirs() }
-            val localFile = File(tempDir, task.sourceFileName)
+            val safeExt = fr.geotower.utils.SafeFilePaths.safeExtensionFromName(task.sourceFileName, "jpg")
+            val safeLocalFileName = "nearby_${UUID.randomUUID()}.$safeExt"
+            val localFile = File(tempDir, safeLocalFileName)
             var preparedFile: File? = null
 
             val resultStatus = try {
                 copyPayloadFile(payload, localFile)
                 if (PhotoShareRelayClient.dryRun.value || task.uploadId.startsWith(PhotoShareHostServer.TEST_UPLOAD_PREFIX)) {
                     delay(400L)
-                    AppLogger.i(TAG, "[DRY RUN] Simulated Nearby upload OK for ${task.sourceFileName} (${localFile.length()} bytes)")
+                    AppLogger.i(TAG, "[DRY RUN] Simulated Nearby upload OK for ${safeLocalFileName} (${localFile.length()} bytes)")
                     Triple(
                         SignalQuestUploadFileStatus.UPLOADED,
                         "dryrun_${System.currentTimeMillis()}",
@@ -715,7 +717,7 @@ object PhotoShareNearbyManager {
                     createdAtMillis = System.currentTimeMillis(),
                     files = listOf(
                         SignalQuestUploadFile(
-                            sourceFileName = task.sourceFileName,
+                            sourceFileName = safeLocalFileName,
                             sourceMimeType = task.sourceMimeType,
                             sourceSizeBytes = localFile.length(),
                             userRotationDegrees = task.userRotationDegrees
@@ -827,11 +829,15 @@ object PhotoShareNearbyManager {
 
     private fun copyPayloadFile(payload: Payload, destination: File) {
         val pFile = payload.asFile() ?: throw IOException("Missing Nearby file payload")
-        val pfd = pFile.asParcelFileDescriptor() ?: throw IOException("Missing ParcelFileDescriptor")
+        val pfd = pFile.asParcelFileDescriptor()
         pfd.use { descriptor ->
             FileInputStream(descriptor.fileDescriptor).use { input ->
                 FileOutputStream(destination).use { output ->
-                    input.copyTo(output)
+                    fr.geotower.utils.SafeFilePaths.copyBounded(
+                        input,
+                        output,
+                        fr.geotower.data.upload.SignalQuestUploadRules.MAX_SOURCE_BYTES
+                    )
                 }
             }
         }

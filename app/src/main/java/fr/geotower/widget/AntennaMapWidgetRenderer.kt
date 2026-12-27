@@ -490,8 +490,7 @@ object AntennaMapWidgetRenderer {
         AppFileLog.i(
             MAP_RENDER_LOG_TAG,
             "Viewport calculé: source=${tileSource.cacheKey}, zoom=${viewport.zoom}, " +
-                "zoomLogique=${viewport.logicalZoom}, centre=${viewport.centerLat},${viewport.centerLon}, " +
-                "topLeft=${viewport.topLeftPixelX},${viewport.topLeftPixelY}, " +
+                "zoomLogique=${viewport.logicalZoom}, " +
                 "pixelsSourceParPixel=${viewport.sourcePixelsPerOutputPixel}"
         )
 

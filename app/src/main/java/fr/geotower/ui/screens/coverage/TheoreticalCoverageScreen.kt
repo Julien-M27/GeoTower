@@ -151,10 +151,9 @@ fun TheoreticalCoverageScreen(
     }
 
     val themeMode by fr.geotower.utils.AppConfig.themeMode
-    val isOledMode by fr.geotower.utils.AppConfig.isOledMode
     val useOneUi = fr.geotower.utils.AppConfig.useOneUiDesign
     val isDark = (themeMode == 2) || (themeMode == 0 && androidx.compose.foundation.isSystemInDarkTheme())
-    val mainBgColor = if (isDark && isOledMode) androidx.compose.ui.graphics.Color.Black else MaterialTheme.colorScheme.background
+    val mainBgColor = if (isDark) androidx.compose.ui.graphics.Color.Black else MaterialTheme.colorScheme.background
     val cardBgColor = if (useOneUi) {
         if (isDark) androidx.compose.ui.graphics.Color(0xFF212121) else MaterialTheme.colorScheme.surfaceVariant
     } else {

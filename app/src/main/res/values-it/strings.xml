@@ -202,8 +202,6 @@
     <string name="appearance_theme_light">Chiaro</string>
     <string name="appearance_theme_dark">Scuro</string>
     <string name="appearance_theme_title">Tema</string>
-    <string name="appearance_oled_title">Modalità OLED (nero puro)</string>
-    <string name="appearance_oled_desc">Risparmia batteria</string>
     <string name="appearance_one_ui_title">Interfaccia One UI</string>
     <string name="appearance_one_ui_desc">Usa la visualizzazione One UI (bolle arrotondate)</string>
     <string name="appearance_scroll_blur_title">Sfocatura di scorrimento</string>
@@ -212,8 +210,6 @@
     <string name="appearance_in_app_logo_title">Logo nell\'applicazione</string>
     <string name="appearance_logo_material_waves_title">Accento colore dei loghi con Material</string>
     <string name="appearance_logo_material_waves_desc">Usa il colore del tema Material selezionato per l’accento colorato dei loghi GeoTower, GeoRadio e Fun</string>
-    <string name="appearance_splash_screen_title">Schermata iniziale</string>
-    <string name="appearance_splash_screen_desc">Mostra la schermata di caricamento di GeoTower con logo e animazione all’avvio</string>
     <string name="appearance_menu_size_title">Dimensione dell\'interfaccia</string>
     <string name="appearance_menu_size_small">Piccolo</string>
     <string name="appearance_menu_size_normal">Normale</string>
@@ -1797,7 +1793,7 @@
     <string name="help_section_body_ecosystem_watches">GeoTower funziona con orologi Wear OS (app companion) e Garmin (tracciamento live con notifica; richiede permesso Dispositivi nelle vicinanze).</string>
     <string name="help_section_body_ecosystem_car">In auto, Android Auto offre mappa interattiva delle antenne, siti vicini e schede tecniche semplificate per lo schermo del veicolo.</string>
     <string name="help_section_body_ecosystem_voice_widgets">Puoi chiedere a GeoTower tramite Assistente vocale o aggiungere widget sulla schermata home (con posizione in background se attivata).</string>
-    <string name="help_section_body_settings_general">Su smartphone le impostazioni sono divise in sezioni chiare (o pagina unica) con ricerca integrata: tema, OLED, One UI, lingua, paese (Francia/Canada), operatore predefinito e unità.</string>
+    <string name="help_section_body_settings_general">Su smartphone le impostazioni sono divise in sezioni chiare (o pagina unica) con ricerca integrata: tema, One UI, lingua, paese (Francia/Canada), operatore predefinito e unità.</string>
     <string name="help_section_body_settings_split">La modalità pagina rende le impostazioni più compartimentate. Lo split screen mostra le schermate compatibili in due pannelli: contesto a sinistra, dettaglio o strumento a destra.</string>
     <string name="help_section_body_settings_pages">Permette di mostrare, nascondere o riordinare blocchi, personalizzare il cassetto laterale e il pulsante Aiuto, e attivare gli aiuti allo scorrimento (barra laterale trascinabile, barra date, pulsanti inizio/fine).</string>
     <string name="help_section_body_settings_profiles_histories">Include Profili preferenze (confronto/cambio), Backup/Ripristino completo, Siti nascosti e Cronologie (condivisioni, notifiche, invii foto e preferiti).</string>
@@ -3894,4 +3890,6 @@
     <string name="appstrings_release_v229_ar_oled_and_diag">Bussola AR: nasconde i marker lontani coperti da siti più vicini; resa OLED/Liquid Glass più profonda; badge interattivi e gravità dei permessi corretta nella diagnostica</string>
     <string name="appstrings_release_v2210_size_and_perf">Ampia ottimizzazione di dimensioni e prestazioni: immagini WebP, rimozione dei temi inutilizzati, stabilità Compose e ProfileInstaller</string>
     <string name="appstrings_release_v2210_canada_carousel_ui">Suggerimenti per provincia/territorio in Canada, ciclo infinito opzionale per il carosello foto a schermo intero ed etichette più chiare</string>
+    <string name="appstrings_release_v2211_security_hardening">Rafforzamento della sicurezza: separazione rigorosa delle firme, permessi e regole di rete più restrittivi e log ridotti</string>
+    <string name="appstrings_release_v2211_dark_theme_and_cleanup">Tema scuro nero puro unificato, rimozione della vecchia schermata iniziale interna, pulizia delle dipendenze inutilizzate e refactoring</string>
 </resources>

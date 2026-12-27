@@ -999,7 +999,7 @@ private fun SpeedtestEvolutionChart(
                 }
 
                 if (bestEntry != null && bestDistance <= maxHitDistancePx) {
-                    onPointClick(bestEntry!!)
+                    onPointClick(bestEntry)
                 }
             }
         }

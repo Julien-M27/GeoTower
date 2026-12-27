@@ -314,7 +314,6 @@ fun LiquidGlassSurface(
     }
 
     val isDark = uiStyle.isDark
-    val isOled = uiStyle.isOled
     val opacity = AppConfig.floatingUiOpacityProgress
     val backdrop = if (useLiveBackdrop) LocalLiquidGlassBackdrop.current else null
     val systemBlurEnabled = isSystemCrossWindowBlurEnabled()
@@ -361,12 +360,11 @@ fun LiquidGlassSurface(
     val blurRadiusPx = if (scaledBlurPx.isFinite()) scaledBlurPx.coerceAtLeast(1f) else 1f
     val outerBrush = liquidGlassOuterBrush(
         isDark = isDark,
-        isOled = isOled,
         alphaScale = glassAlphaScale,
         hasLiveBackdrop = hasLiveBackdrop
     )
     val rimBrush = liquidGlassOuterRimBrush(isDark = isDark, alphaScale = glassRimAlphaScale)
-    val sheenBrush = liquidGlassInnerSheenBrush(isDark = isDark, isOled = isOled, alphaScale = glassSheenAlphaScale)
+    val sheenBrush = liquidGlassInnerSheenBrush(isDark = isDark, alphaScale = glassSheenAlphaScale)
     val effectiveShadow = if (hasLiveBackdrop) glassShadowElevation else glassShadowElevation.coerceAtMost(4.dp)
 
     Box(
@@ -409,7 +407,6 @@ fun LiquidGlassSurface(
  */
 internal fun liquidGlassOuterBrush(
     isDark: Boolean,
-    isOled: Boolean,
     alphaScale: Float,
     hasLiveBackdrop: Boolean = false
 ): Brush {
@@ -427,20 +424,15 @@ internal fun liquidGlassOuterBrush(
     // At 100% slider (t = 1f), reach full opacity (1f) like the opaque bars and buttons.
     val topAlpha = (if (t >= 0.999f) 1f else baseTop * t + (1f - baseTop) * (t * t)).coerceIn(0f, 1f)
     val bottomAlpha = (if (t >= 0.999f) 1f else baseBottom * t + (1f - baseBottom) * (t * t)).coerceIn(0f, 1f)
-    return when {
-        isDark && isOled -> Brush.verticalGradient(
+    return if (isDark) {
+        Brush.verticalGradient(
             colors = listOf(
                 Color(0xFF09090B).copy(alpha = (topAlpha * 1.12f).coerceAtMost(0.94f)),
                 Color(0xFF000000).copy(alpha = (bottomAlpha * 1.15f).coerceAtMost(0.98f))
             )
         )
-        isDark -> Brush.verticalGradient(
-            colors = listOf(
-                Color(0xFF34333E).copy(alpha = topAlpha),
-                Color(0xFF1E1D25).copy(alpha = bottomAlpha)
-            )
-        )
-        else -> Brush.verticalGradient(
+    } else {
+        Brush.verticalGradient(
             colors = listOf(
                 Color(0xFFFFFFFF).copy(alpha = topAlpha),
                 Color(0xFFEEF1F7).copy(alpha = bottomAlpha)
@@ -451,11 +443,10 @@ internal fun liquidGlassOuterBrush(
 
 internal fun liquidGlassInnerSheenBrush(
     isDark: Boolean,
-    isOled: Boolean = false,
     alphaScale: Float = 1f
 ): Brush = Brush.verticalGradient(
-    0f to Color.White.copy(alpha = (if (isDark && isOled) 0.06f else if (isDark) 0.14f else 0.45f) * alphaScale),
-    0.38f to Color.White.copy(alpha = (if (isDark && isOled) 0.0f else if (isDark) 0.02f else 0.08f) * alphaScale),
+    0f to Color.White.copy(alpha = (if (isDark) 0.06f else 0.45f) * alphaScale),
+    0.38f to Color.White.copy(alpha = (if (isDark) 0.0f else 0.08f) * alphaScale),
     1f to Color.Transparent
 )
 
@@ -479,22 +470,13 @@ internal fun liquidGlassOuterRimBrush(isDark: Boolean, alphaScale: Float): Brush
 
 internal fun liquidGlassPillBrush(
     isDark: Boolean,
-    alphaScale: Float,
-    isOled: Boolean = false
-): Brush = if (isDark && isOled) {
+    alphaScale: Float
+): Brush = if (isDark) {
     Brush.verticalGradient(
         colors = listOf(
             Color.White.copy(alpha = 0.16f * alphaScale),
             Color.White.copy(alpha = 0.08f * alphaScale),
             Color.White.copy(alpha = 0.04f * alphaScale)
-        )
-    )
-} else if (isDark) {
-    Brush.verticalGradient(
-        colors = listOf(
-            Color.White.copy(alpha = 0.34f * alphaScale),
-            Color.White.copy(alpha = 0.18f * alphaScale),
-            Color.White.copy(alpha = 0.12f * alphaScale)
         )
     )
 } else {

@@ -51,6 +51,42 @@ private fun isOfficialAnnouncementUrl(rawUrl: String): Boolean {
     }
 }
 
+private val OFFICIAL_APK_DOWNLOAD_HOSTS = setOf(
+    "api.geotower.fr",
+    "geotower.cajejuma.fr",
+    "cajejuma.fr",
+    "www.cajejuma.fr",
+    "kdrive.infomaniak.com",
+    "github.com"
+)
+
+private val OFFICIAL_MAP_LINK_HOSTS = setOf(
+    "api.geotower.fr",
+    "geotower.cajejuma.fr",
+    "cajejuma.fr",
+    "www.cajejuma.fr",
+    "geotower.fr",
+    "www.geotower.fr",
+    "fraetech.github.io",
+    "julierose23.github.io"
+)
+
+private fun isOfficialApkDownloadUrl(rawUrl: String): Boolean {
+    val uri = runCatching { URI(rawUrl.trim()) }.getOrNull() ?: return false
+    if (!uri.scheme.equals("https", ignoreCase = true)) return false
+    if (uri.userInfo != null) return false
+    val host = uri.host?.lowercase(Locale.ROOT) ?: return false
+    return host in OFFICIAL_APK_DOWNLOAD_HOSTS
+}
+
+private fun isOfficialMapLinkUrl(rawUrl: String): Boolean {
+    val uri = runCatching { URI(rawUrl.trim()) }.getOrNull() ?: return false
+    if (!uri.scheme.equals("https", ignoreCase = true)) return false
+    if (uri.userInfo != null) return false
+    val host = uri.host?.lowercase(Locale.ROOT) ?: return false
+    return host in OFFICIAL_MAP_LINK_HOSTS
+}
+
 private fun isSafeHttpsUrl(rawUrl: String): Boolean {
     val uri = runCatching { URI(rawUrl.trim()) }.getOrNull() ?: return false
     if (!uri.scheme.equals("https", ignoreCase = true)) return false
@@ -806,15 +842,15 @@ object RemoteFeatureFlags {
     fun isScreenEnabled(screenId: String): Boolean = currentConfig.value.isScreenEnabled(screenId)
 
     fun apkDownloadUrlOrNull(): String? {
-        return currentConfig.value.appUpdate.apkDownloadUrl.takeIf(::isSafeHttpsUrl)
+        return currentConfig.value.appUpdate.apkDownloadUrl.takeIf(::isOfficialApkDownloadUrl)
     }
 
     fun changesMapWebUrlOrNull(): String? {
-        return currentConfig.value.mapLinks.changesMapWebUrl.takeIf(::isSafeHttpsUrl)
+        return currentConfig.value.mapLinks.changesMapWebUrl.takeIf(::isOfficialMapLinkUrl)
     }
 
     fun fhMapWebUrlOrNull(): String? {
-        return currentConfig.value.mapLinks.fhMapWebUrl.takeIf(::isSafeHttpsUrl)
+        return currentConfig.value.mapLinks.fhMapWebUrl.takeIf(::isOfficialMapLinkUrl)
     }
 
     fun isMenuEnabled(menuId: String): Boolean = currentConfig.value.isMenuEnabled(menuId)
@@ -1001,14 +1037,14 @@ object RemoteFeatureFlags {
 
     private fun JsonObject.appUpdateOrDefault(): RemoteAppUpdateConfig {
         val obj = get("appUpdate")?.asJsonObjectOrNull() ?: return defaultConfig.appUpdate
-        val apkDownloadUrl = obj.stringOrBlank("apkDownloadUrl", 500).takeIf(::isSafeHttpsUrl) ?: ""
+        val apkDownloadUrl = obj.stringOrBlank("apkDownloadUrl", 500).takeIf(::isOfficialApkDownloadUrl) ?: ""
         return RemoteAppUpdateConfig(apkDownloadUrl = apkDownloadUrl)
     }
 
     private fun JsonObject.mapLinksOrDefault(): RemoteMapLinksConfig {
         val obj = get("mapLinks")?.asJsonObjectOrNull() ?: return defaultConfig.mapLinks
-        val changesMapWebUrl = obj.stringOrBlank("changesMapWebUrl", 500).takeIf(::isSafeHttpsUrl) ?: ""
-        val fhMapWebUrl = obj.stringOrBlank("fhMapWebUrl", 500).takeIf(::isSafeHttpsUrl) ?: ""
+        val changesMapWebUrl = obj.stringOrBlank("changesMapWebUrl", 500).takeIf(::isOfficialMapLinkUrl) ?: ""
+        val fhMapWebUrl = obj.stringOrBlank("fhMapWebUrl", 500).takeIf(::isOfficialMapLinkUrl) ?: ""
         return RemoteMapLinksConfig(
             changesMapWebUrl = changesMapWebUrl,
             fhMapWebUrl = fhMapWebUrl

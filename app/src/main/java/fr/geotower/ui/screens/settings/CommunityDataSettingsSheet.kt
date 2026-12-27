@@ -74,9 +74,8 @@ fun CommunityDataSettingsSheet(
     val featureFlags by RemoteFeatureFlags.config
 
     val themeMode = AppConfig.themeMode.value
-    val isOledMode = AppConfig.isOledMode.value
     val isDark = (themeMode == 2) || (themeMode == 0 && isSystemInDarkTheme())
-    val sheetBgColor = if (isDark && isOledMode) Color.Black else MaterialTheme.colorScheme.surfaceContainerLow
+    val sheetBgColor = if (isDark) Color.Black else MaterialTheme.colorScheme.surfaceContainerLow
     val sizing = LocalGeoTowerUiStyle.current.sizing
     val cardShape = if (useOneUi) RoundedCornerShape(sizing.component(24.dp)) else RoundedCornerShape(sizing.component(12.dp))
     val cardBorder = if (useOneUi) null else BorderStroke(sizing.component(1.dp), MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))

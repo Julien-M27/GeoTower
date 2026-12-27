@@ -108,8 +108,8 @@ fun MapDownloadCard(
     bubbleColor: Color,
     viewportTop: Float = Float.NaN,
     viewportBottom: Float = Float.NaN,
-    scrollValue: Int = 0,
-    scrollMaxValue: Int = 0,
+    scrollValueProvider: () -> Int = { 0 },
+    scrollMaxValueProvider: () -> Int = { 0 },
     targetMapFilename: String? = null,
     onTargetMapPositioned: (Float, Int) -> Unit = { _, _ -> },
     onExpandedChange: (Boolean) -> Unit = {},
@@ -310,9 +310,13 @@ fun MapDownloadCard(
                         OfflineMapDownloadValidator.safeMapFile(mapsDir, map.mapFilename)?.exists() == true
                     }
 
-                    LaunchedEffect(map.mapFilename, rowBounds, viewportTop, viewportBottom, scrollValue, scrollMaxValue, fadeInsetPx) {
-                        if (isMapRowAtBestViewportPosition(rowBounds, viewportTop, viewportBottom, scrollValue, scrollMaxValue, fadeInsetPx)) {
-                            DownloadNotificationCenter.clearOfflineMapResultNotification(context, map.mapFilename)
+                    LaunchedEffect(map.mapFilename, rowBounds, viewportTop, viewportBottom, fadeInsetPx) {
+                        androidx.compose.runtime.snapshotFlow {
+                            scrollValueProvider() to scrollMaxValueProvider()
+                        }.collect { (scrollValue, scrollMaxValue) ->
+                            if (isMapRowAtBestViewportPosition(rowBounds, viewportTop, viewportBottom, scrollValue, scrollMaxValue, fadeInsetPx)) {
+                                DownloadNotificationCenter.clearOfflineMapResultNotification(context, map.mapFilename)
+                            }
                         }
                     }
 

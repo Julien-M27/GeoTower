@@ -152,7 +152,8 @@ object AppConfig {
     const val PREF_NAV_RAIL_SIDE = "nav_rail_side"
     const val NAV_RAIL_SIDE_LEFT = 0
     const val NAV_RAIL_SIDE_RIGHT = 1
-    val navRailSide = mutableIntStateOf(NAV_RAIL_SIDE_LEFT)
+    const val DEFAULT_NAV_RAIL_SIDE = NAV_RAIL_SIDE_RIGHT
+    val navRailSide = mutableIntStateOf(DEFAULT_NAV_RAIL_SIDE)
 
     /**
      * Progression d'opacité normalisée entre 0f et 1f pour les éléments flottants de l'UI.
@@ -264,17 +265,14 @@ object AppConfig {
 
     // --- Apparence ---
     const val PREF_LOGO_MATERIAL_WAVES = "logo_material_waves"
-    const val PREF_SHOW_SPLASH_SCREEN = "show_splash_screen"
     private const val PREF_LAST_SYNCED_SYSTEM_NIGHT_MODE = "last_synced_system_night_mode"
     fun defaultThemeMode(sdkInt: Int = Build.VERSION.SDK_INT): Int =
         if (sdkInt == 0 || sdkInt >= Build.VERSION_CODES.Q) 0 else 1
     var themeMode = mutableIntStateOf(0)
-    var isOledMode = mutableStateOf(true)
     var isBlurEnabled = mutableStateOf(true)
     var colorPalette = mutableStateOf(DEFAULT_COLOR_PALETTE)
     var appLogoDrawingChoice = mutableStateOf(AppLogoDrawingResources.AUTO)
     var isLogoMaterialWavesEnabled = mutableStateOf(true)
-    var showSplashScreen = mutableStateOf(true)
 
     // Style d'affichage des fiches : plein écran, ou fractionné (le contexte reste à gauche, le
     // détail s'ouvre à droite). Tant que l'utilisateur n'a rien choisi dans les réglages, on reste
@@ -643,6 +641,9 @@ object AppConfig {
     val simpleDrawerShowMap = mutableStateOf(true)
     val simpleDrawerShowTrips = mutableStateOf(true)
     val simpleDrawerShowStats = mutableStateOf(true)
+    val simpleDrawerShowChangesMap = mutableStateOf(true)
+    val simpleDrawerShowFhMap = mutableStateOf(true)
+    val simpleDrawerShowNotifications = mutableStateOf(true)
     val simpleDrawerShowHelp = mutableStateOf(true)
     val simpleDrawerShowQuit = mutableStateOf(true)
 
@@ -662,7 +663,7 @@ object AppConfig {
     var siteShowSignalQuestPhotos = mutableStateOf(true)
     var siteShowSchemes = mutableStateOf(true)
     var siteShowPhotoExif = mutableStateOf(true)
-    var photoCarouselInfiniteLoop = mutableStateOf(false)
+    var photoCarouselInfiniteLoop = mutableStateOf(true)
 
     fun loadMapDisplayPreferences(prefs: SharedPreferences) {
         defaultOperator.value = MapDisplayPrefs.defaultOperator.read(prefs)
@@ -988,14 +989,16 @@ object AppConfig {
     fun setSimpleMode(context: Context, enabled: Boolean) {
         val prefs = context.applicationContext
             .getSharedPreferences(PreferenceStores.APP, Context.MODE_PRIVATE)
+        val wasSimpleMode = prefs.getBoolean(PREF_SIMPLE_MODE, false)
         simpleMode.value = enabled
         if (enabled) {
-            val currentMode = appNavMode.intValue
-            prefs.edit()
-                .putInt(PREF_PREVIOUS_NAV_MODE, currentMode)
+            val editor = prefs.edit()
                 .putBoolean(PREF_SIMPLE_MODE, true)
                 .putInt(PREF_APP_NAV_MODE, APP_NAV_MODE_STANDARD)
-                .apply()
+            if (!wasSimpleMode) {
+                editor.putInt(PREF_PREVIOUS_NAV_MODE, appNavMode.intValue)
+            }
+            editor.apply()
             appNavMode.intValue = APP_NAV_MODE_STANDARD
         } else {
             val restoredMode = prefs.getInt(PREF_PREVIOUS_NAV_MODE, APP_NAV_MODE_STANDARD)
@@ -1022,19 +1025,13 @@ object AppConfig {
 
     fun setAppNavMode(context: Context, mode: Int) {
         appNavMode.intValue = mode
-        if (mode == APP_NAV_MODE_BOTTOM_BAR) {
-            simpleMode.value = false
-        }
+        simpleMode.value = false
         context.applicationContext
             .getSharedPreferences(PreferenceStores.APP, Context.MODE_PRIVATE)
             .edit()
             .putInt(PREF_APP_NAV_MODE, mode)
             .putInt(PREF_PREVIOUS_NAV_MODE, mode)
-            .apply {
-                if (mode == APP_NAV_MODE_BOTTOM_BAR) {
-                    putBoolean(PREF_SIMPLE_MODE, false)
-                }
-            }
+            .putBoolean(PREF_SIMPLE_MODE, false)
             .apply()
     }
 
@@ -1203,6 +1200,9 @@ object AppConfig {
         "map" -> simpleDrawerShowMap.value
         "trips" -> simpleDrawerShowTrips.value
         "stats" -> simpleDrawerShowStats.value
+        "changes_map" -> simpleDrawerShowChangesMap.value
+        "fh_map" -> simpleDrawerShowFhMap.value
+        "notifications" -> simpleDrawerShowNotifications.value
         "help" -> simpleDrawerShowHelp.value
         "quit" -> simpleDrawerShowQuit.value
         else -> true
@@ -1214,6 +1214,9 @@ object AppConfig {
             "map" -> simpleDrawerShowMap.value = enabled
             "trips" -> simpleDrawerShowTrips.value = enabled
             "stats" -> simpleDrawerShowStats.value = enabled
+            "changes_map" -> simpleDrawerShowChangesMap.value = enabled
+            "fh_map" -> simpleDrawerShowFhMap.value = enabled
+            "notifications" -> simpleDrawerShowNotifications.value = enabled
             "help" -> simpleDrawerShowHelp.value = enabled
             "quit" -> simpleDrawerShowQuit.value = enabled
         }
@@ -1246,11 +1249,6 @@ object AppConfig {
     fun setLogoMaterialWaves(prefs: SharedPreferences, enabled: Boolean) {
         isLogoMaterialWavesEnabled.value = enabled
         prefs.edit().putBoolean(PREF_LOGO_MATERIAL_WAVES, enabled).apply()
-    }
-
-    fun setShowSplashScreen(prefs: SharedPreferences, enabled: Boolean) {
-        showSplashScreen.value = enabled
-        prefs.edit().putBoolean(PREF_SHOW_SPLASH_SCREEN, enabled).apply()
     }
 
     /**
@@ -1287,7 +1285,6 @@ object AppConfig {
             prefs.getString(AppLogoDrawingResources.PREF_KEY, AppLogoDrawingResources.AUTO)
         )
         isLogoMaterialWavesEnabled.value = prefs.getBoolean(PREF_LOGO_MATERIAL_WAVES, true)
-        showSplashScreen.value = prefs.getBoolean(PREF_SHOW_SPLASH_SCREEN, true)
         //Statut
         shareSiteStatus.value = prefs.getBoolean("share_site_status", true)
         shareSiteSpeedtest.value = prefs.getBoolean("share_site_speedtest", true) // 🚨 NEW
@@ -1318,7 +1315,7 @@ object AppConfig {
         bottomNavTabs.value = normalizeBottomNavTabs(savedNavTabs.split(",").filter { it.isNotBlank() })
         bottomNavOpacity.intValue = prefs.getInt(PREF_BOTTOM_NAV_OPACITY, DEFAULT_BOTTOM_NAV_OPACITY).coerceIn(0, 100)
         bottomNavLiquidGlass.value = prefs.getBoolean(PREF_BOTTOM_NAV_LIQUID_GLASS, DEFAULT_BOTTOM_NAV_LIQUID_GLASS)
-        navRailSide.intValue = if (prefs.getInt(PREF_NAV_RAIL_SIDE, NAV_RAIL_SIDE_LEFT) == NAV_RAIL_SIDE_RIGHT) {
+        navRailSide.intValue = if (prefs.getInt(PREF_NAV_RAIL_SIDE, DEFAULT_NAV_RAIL_SIDE) == NAV_RAIL_SIDE_RIGHT) {
             NAV_RAIL_SIDE_RIGHT
         } else {
             NAV_RAIL_SIDE_LEFT
@@ -1385,6 +1382,9 @@ object AppConfig {
         simpleDrawerShowMap.value = SimpleDrawerPrefs.showMap.read(prefs)
         simpleDrawerShowTrips.value = SimpleDrawerPrefs.showTrips.read(prefs)
         simpleDrawerShowStats.value = SimpleDrawerPrefs.showStats.read(prefs)
+        simpleDrawerShowChangesMap.value = SimpleDrawerPrefs.showChangesMap.read(prefs)
+        simpleDrawerShowFhMap.value = SimpleDrawerPrefs.showFhMap.read(prefs)
+        simpleDrawerShowNotifications.value = SimpleDrawerPrefs.showNotifications.read(prefs)
         simpleDrawerShowHelp.value = SimpleDrawerPrefs.showHelp.read(prefs)
         simpleDrawerShowQuit.value = SimpleDrawerPrefs.showQuit.read(prefs)
 
@@ -1450,7 +1450,7 @@ object AppConfig {
         siteShowSignalQuestPhotos.value = prefs.getBoolean("site_show_signalquest_photos", true)
         siteShowSchemes.value = prefs.getBoolean("site_show_schemes", true)
         siteShowPhotoExif.value = prefs.getBoolean("site_show_photo_exif", true)
-        photoCarouselInfiniteLoop.value = prefs.getBoolean(PREF_PHOTO_CAROUSEL_INFINITE_LOOP, false)
+        photoCarouselInfiniteLoop.value = prefs.getBoolean(PREF_PHOTO_CAROUSEL_INFINITE_LOOP, true)
 
         // --- CHARGEMENT DE L'ORDRE DES TECHNOLOGIES ET FRÉQUENCES ---
         val globalOrderStr = prefs.getString(ScreenPageTarget.GLOBAL.prefKey, TechFrequencyOrder.DESCENDING.id)

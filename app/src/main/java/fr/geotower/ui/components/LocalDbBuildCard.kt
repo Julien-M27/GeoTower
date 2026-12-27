@@ -314,7 +314,7 @@ fun LocalDbBuildCard(
                                         }
                                         if (currentSourceUrl != null && currentSourceLink != null) {
                                             TextButton(
-                                                onClick = { uriHandler.openUri(currentSourceUrl) },
+                                                onClick = { runCatching { uriHandler.openUri(currentSourceUrl) } },
                                                 contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
                                             ) {
                                                 Text(
@@ -514,7 +514,7 @@ fun LocalDbBuildCard(
                                 }
                                 completedSource?.url?.let { sourceUrl ->
                                     TextButton(
-                                        onClick = { uriHandler.openUri(sourceUrl) },
+                                        onClick = { runCatching { uriHandler.openUri(sourceUrl) } },
                                         contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
                                     ) {
                                         Text(

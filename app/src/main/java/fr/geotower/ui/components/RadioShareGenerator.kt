@@ -220,9 +220,8 @@ fun RadioShareMenu(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val shareCaptureScope = rememberCoroutineScope()
     val themeMode by AppConfig.themeMode
-    val isOledMode by AppConfig.isOledMode
     val isDark = (themeMode == 2) || (themeMode == 0 && isSystemInDarkTheme())
-    val sheetBgColor = if (isDark && isOledMode) Color.Black else MaterialTheme.colorScheme.surfaceContainerLow
+    val sheetBgColor = if (isDark) Color.Black else MaterialTheme.colorScheme.surfaceContainerLow
 
     val availableBlocks = radioShareAvailableBlocks(marker, markers, isSupportShare)
     val availableIds = remember(availableBlocks) { availableBlocks.map { it.id }.toSet() }

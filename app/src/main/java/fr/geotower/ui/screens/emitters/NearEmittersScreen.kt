@@ -298,14 +298,12 @@ fun NearEmittersScreen(
     // --- LECTURE RÉACTIVE DU THÈME D'ABORD ---
     val useOneUi = AppConfig.useOneUiDesign
     val themeMode by AppConfig.themeMode
-    val isOledMode by AppConfig.isOledMode
     val isSystemDark = isSystemInDarkTheme()
     val isDark = (themeMode == 2) || (themeMode == 0 && isSystemDark)
 
-    val isOled = isOledMode
 
     val cardShape = if (useOneUi) RoundedCornerShape(28.dp) else RoundedCornerShape(12.dp)
-    val mainBgColor = if (isDark && isOled) Color.Black else MaterialTheme.colorScheme.background
+    val mainBgColor = if (isDark) Color.Black else MaterialTheme.colorScheme.background
     val cardColor = if (useOneUi) {
         if (isDark) Color(0xFF212121) else MaterialTheme.colorScheme.surfaceVariant
     } else {
@@ -1074,83 +1072,81 @@ fun NearEmittersScreen(
                                     )
                                 }
 
-                                if (!isLoading) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(start = sizing.spacing(32.dp), end = sizing.spacing(8.dp), top = sizing.spacing(8.dp)),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        if (filteredSites.isNotEmpty()) {
-                                            Text(
-                                                text = pluralStringResource(R.plurals.sites_found, filteredSites.size, filteredSites.size),
-                                                style = sizing.textStyle(MaterialTheme.typography.labelMedium),
-                                                color = MaterialTheme.colorScheme.secondary
-                                            )
-                                            Spacer(modifier = Modifier.width(sizing.spacing(8.dp)))
-                                        }
-                                        androidx.compose.material3.Surface(
-                                            onClick = {
-                                                safeClick("nearby_country_switch") {
-                                                    manualCountry = when (manualCountry) {
-                                                        null -> fr.geotower.data.db.DatabaseCountry.FR
-                                                        fr.geotower.data.db.DatabaseCountry.FR -> fr.geotower.data.db.DatabaseCountry.CA
-                                                        fr.geotower.data.db.DatabaseCountry.CA -> null
-                                                    }
-                                                    showNearbySwitchToast = true
-                                                    nearbySwitchCheckTrigger++
-                                                    manualCountry?.let { chosen ->
-                                                        if (chosen != activeCountry) {
-                                                            fr.geotower.data.db.DatabaseCountryStore.setActive(context, chosen)
-                                                            refreshTrigger++
-                                                        }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = sizing.spacing(32.dp), end = sizing.spacing(8.dp), top = sizing.spacing(8.dp)),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    if (!isLoading && filteredSites.isNotEmpty()) {
+                                        Text(
+                                            text = pluralStringResource(R.plurals.sites_found, filteredSites.size, filteredSites.size),
+                                            style = sizing.textStyle(MaterialTheme.typography.labelMedium),
+                                            color = MaterialTheme.colorScheme.secondary
+                                        )
+                                        Spacer(modifier = Modifier.width(sizing.spacing(8.dp)))
+                                    }
+                                    androidx.compose.material3.Surface(
+                                        onClick = {
+                                            safeClick("nearby_country_switch") {
+                                                manualCountry = when (manualCountry) {
+                                                    null -> fr.geotower.data.db.DatabaseCountry.FR
+                                                    fr.geotower.data.db.DatabaseCountry.FR -> fr.geotower.data.db.DatabaseCountry.CA
+                                                    fr.geotower.data.db.DatabaseCountry.CA -> null
+                                                }
+                                                showNearbySwitchToast = true
+                                                nearbySwitchCheckTrigger++
+                                                manualCountry?.let { chosen ->
+                                                    if (chosen != activeCountry) {
+                                                        fr.geotower.data.db.DatabaseCountryStore.setActive(context, chosen)
+                                                        refreshTrigger++
                                                     }
                                                 }
-                                            },
-                                            shape = CircleShape,
-                                            color = if (isNearbyUsingOnlineDb) {
-                                                MaterialTheme.colorScheme.tertiaryContainer
-                                            } else {
-                                                MaterialTheme.colorScheme.secondaryContainer
                                             }
-                                        ) {
-                                            val countryPrefix = if (manualCountry == null) "Auto·${activeCountry.code}" else activeCountry.code
-                                            val sourceLabel = stringResource(
-                                                if (isNearbyUsingOnlineDb) R.string.country_db_source_online else R.string.country_db_source_local
-                                            )
-                                            Text(
-                                                text = "$countryPrefix · $sourceLabel",
-                                                style = sizing.textStyle(MaterialTheme.typography.labelMedium),
-                                                fontWeight = FontWeight.Bold,
-                                                color = if (isNearbyUsingOnlineDb) {
-                                                    MaterialTheme.colorScheme.onTertiaryContainer
-                                                } else {
-                                                    MaterialTheme.colorScheme.onSecondaryContainer
-                                                },
-                                                modifier = Modifier.padding(horizontal = sizing.spacing(10.dp), vertical = sizing.spacing(4.dp))
-                                            )
+                                        },
+                                        shape = CircleShape,
+                                        color = if (isNearbyUsingOnlineDb) {
+                                            MaterialTheme.colorScheme.tertiaryContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.secondaryContainer
                                         }
-                                        Spacer(modifier = Modifier.weight(1f))
-                                        IconButton(onClick = { safeClick { showNearbyFrequencyFiltersSheet = true } }) {
-                                            Box {
-                                                Icon(
-                                                    Icons.Default.FilterList,
-                                                    contentDescription = stringResource(R.string.appstrings_filter),
-                                                    tint = if (activeFilterSummary != null) {
-                                                        MaterialTheme.colorScheme.primary
-                                                    } else {
-                                                        MaterialTheme.colorScheme.onSurface
-                                                    }
-                                                )
-                                                if (activeFilterSummary != null) {
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .align(Alignment.TopEnd)
-                                                            .size(8.dp)
-                                                            .clip(CircleShape)
-                                                            .background(MaterialTheme.colorScheme.primary)
-                                                    )
+                                    ) {
+                                        val countryPrefix = if (manualCountry == null) "Auto·${activeCountry.code}" else activeCountry.code
+                                        val sourceLabel = stringResource(
+                                            if (isNearbyUsingOnlineDb) R.string.country_db_source_online else R.string.country_db_source_local
+                                        )
+                                        Text(
+                                            text = "$countryPrefix · $sourceLabel",
+                                            style = sizing.textStyle(MaterialTheme.typography.labelMedium),
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (isNearbyUsingOnlineDb) {
+                                                MaterialTheme.colorScheme.onTertiaryContainer
+                                            } else {
+                                                MaterialTheme.colorScheme.onSecondaryContainer
+                                            },
+                                            modifier = Modifier.padding(horizontal = sizing.spacing(10.dp), vertical = sizing.spacing(4.dp))
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.weight(1f))
+                                    IconButton(onClick = { safeClick { showNearbyFrequencyFiltersSheet = true } }) {
+                                        Box {
+                                            Icon(
+                                                Icons.Default.FilterList,
+                                                contentDescription = stringResource(R.string.appstrings_filter),
+                                                tint = if (activeFilterSummary != null) {
+                                                    MaterialTheme.colorScheme.primary
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurface
                                                 }
+                                            )
+                                            if (activeFilterSummary != null) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .align(Alignment.TopEnd)
+                                                        .size(8.dp)
+                                                        .clip(CircleShape)
+                                                        .background(MaterialTheme.colorScheme.primary)
+                                                )
                                             }
                                         }
                                     }

@@ -64,7 +64,6 @@ class AntennaMapWidget : GlanceAppWidget() {
         val squareExpandedImagePath = prefs.getString(PREF_WIDGET_MAP_IMAGE_SQUARE_EXPANDED_PATH, squareImagePath)
         val centerLat = prefs.getFloat(PREF_WIDGET_MAP_CENTER_LAT, Float.NaN)
         val centerLon = prefs.getFloat(PREF_WIDGET_MAP_CENTER_LON, Float.NaN)
-        val isOled = prefs.getBoolean("oled_mode", false)
         val useOneUi = AppUiMode.fromStorageKey(
             prefs.getString(AppConfig.PREF_UI_MODE, AppUiMode.Auto.storageKey)
         ).usesOneUi()
@@ -104,16 +103,8 @@ class AntennaMapWidget : GlanceAppWidget() {
             }
 
             GlanceTheme {
-                val mainBgColor = if (isOled) {
-                    ColorProvider(day = Color(0xFFF3F3F3), night = Color.Black)
-                } else {
-                    GlanceTheme.colors.background
-                }
-                val cardBgColor = if (isOled) {
-                    ColorProvider(day = Color.White, night = Color(0xFF121212))
-                } else {
-                    GlanceTheme.colors.surface
-                }
+                val mainBgColor = ColorProvider(day = Color(0xFFF3F3F3), night = Color.Black)
+                val cardBgColor = ColorProvider(day = Color.White, night = Color(0xFF121212))
 
                 val mapIntent = Intent(context, MainActivity::class.java).apply {
                     action = "ACTION_WIDGET_MAP"

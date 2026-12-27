@@ -64,7 +64,6 @@ fun GeoTowerDropdownMenu(
 
     val uiStyle = LocalGeoTowerUiStyle.current
     val isDark = uiStyle.isDark
-    val isOled = uiStyle.isOled
     val opacity = AppConfig.floatingUiOpacityProgress
 
     when (glassMode) {
@@ -74,11 +73,7 @@ fun GeoTowerDropdownMenu(
             } else {
                 shape
             }
-            val baseColor = when {
-                isDark && isOled -> Color(0xFF000000)
-                isDark -> Color(0xFF26252F)
-                else -> Color(0xFFF6F8FC)
-            }
+            val baseColor = if (isDark) Color(0xFF000000) else Color(0xFFF6F8FC)
             val resolvedContainerColor = baseColor.copy(alpha = 0.78f + 0.18f * opacity)
             val resolvedBorder = border ?: BorderStroke(
                 width = 1.dp,

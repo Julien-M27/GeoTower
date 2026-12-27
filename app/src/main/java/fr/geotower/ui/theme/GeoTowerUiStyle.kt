@@ -125,7 +125,6 @@ data class GeoTowerUiStyle(
     val useOneUi: Boolean,
     val isSamsungDevice: Boolean,
     val isDark: Boolean,
-    val isOled: Boolean,
     val backgroundColor: Color,
     val bubbleColor: Color,
     val cardColor: Color,
@@ -171,7 +170,6 @@ val LocalGeoTowerUiSizing = staticCompositionLocalOf { GeoTowerUnscaledSizing }
 @Composable
 fun rememberGeoTowerUiStyle(): GeoTowerUiStyle {
     val themeMode by AppConfig.themeMode
-    val isOled by AppConfig.isOledMode
     val uiMode by AppConfig.uiMode
     val scalePercent by AppConfig.uiScalePercent
     val configuration = LocalConfiguration.current
@@ -179,7 +177,7 @@ fun rememberGeoTowerUiStyle(): GeoTowerUiStyle {
     val screenHeightDp = configuration.screenHeightDp
     val isDark = themeMode == 2 || (themeMode == 0 && isSystemInDarkTheme())
     val useOneUi = uiMode.usesOneUi()
-    val backgroundColor = if (isDark && isOled) Color.Black else MaterialTheme.colorScheme.background
+    val backgroundColor = if (isDark) Color.Black else MaterialTheme.colorScheme.background
     val bubbleColor = if (useOneUi) {
         if (isDark) GeoTowerDarkCardColor else MaterialTheme.colorScheme.surfaceVariant
     } else {
@@ -203,7 +201,6 @@ fun rememberGeoTowerUiStyle(): GeoTowerUiStyle {
         useOneUi = useOneUi,
         isSamsungDevice = DeviceProfile.isSamsungDevice,
         isDark = isDark,
-        isOled = isOled,
         backgroundColor = backgroundColor,
         bubbleColor = bubbleColor,
         cardColor = cardColor,

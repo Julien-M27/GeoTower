@@ -137,12 +137,11 @@ fun HelpScreen(navController: NavController) {
     var lastClickTime by remember { mutableLongStateOf(0L) }
     val safeBackNavigation = rememberSafeBackNavigation(navController, fallbackRoute = ROOT_FALLBACK_ROUTE)
     val themeMode by AppConfig.themeMode
-    val isOled by AppConfig.isOledMode
     val isDark = (themeMode == 2) || (themeMode == 0 && isSystemInDarkTheme())
     val useOneUi = AppConfig.useOneUiDesign
     val helpStyle = HelpUiStyle(
         useOneUi = useOneUi,
-        backgroundColor = if (isDark && isOled) Color.Black else MaterialTheme.colorScheme.background,
+        backgroundColor = if (isDark) Color.Black else MaterialTheme.colorScheme.background,
         cardShape = if (useOneUi) RoundedCornerShape(28.dp) else RoundedCornerShape(18.dp),
         softShape = if (useOneUi) RoundedCornerShape(24.dp) else RoundedCornerShape(18.dp),
         chipShape = if (useOneUi) RoundedCornerShape(18.dp) else RoundedCornerShape(12.dp),

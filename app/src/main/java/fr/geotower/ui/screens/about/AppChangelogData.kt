@@ -28,10 +28,19 @@ object AppChangelogRepository {
     val milestones: List<ChangelogMilestone> by lazy {
         listOf(
         ChangelogMilestone(
-            versionName = "2.2.10",
-            releaseDate = "2026-12-27",
+            versionName = "2.2.11",
+            releaseDate = "2026-12-28",
             isCurrent = true,
             badge = MilestoneBadge.CURRENT,
+            summary = "Renforcement de la sécurité (signatures, permissions, journaux), thème sombre noir pur unifié et nettoyage de l'écran de démarrage et des dépendances",
+            itemResIds = listOf(
+                R.string.appstrings_release_v2211_security_hardening,
+                R.string.appstrings_release_v2211_dark_theme_and_cleanup
+            )
+        ),
+        ChangelogMilestone(
+            versionName = "2.2.10",
+            releaseDate = "2026-12-27",
             summary = "Optimisation majeure de la taille et des performances (images WebP, ProfileInstaller, stabilité Compose), recherche par province/territoire au Canada et boucle infinie du carrousel photo",
             itemResIds = listOf(
                 R.string.appstrings_release_v2210_size_and_perf,

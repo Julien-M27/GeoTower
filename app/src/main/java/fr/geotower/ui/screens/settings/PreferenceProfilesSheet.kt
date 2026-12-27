@@ -125,9 +125,8 @@ fun PreferenceProfilesSheet(
     val context = LocalContext.current
     val sizing = LocalGeoTowerUiStyle.current.sizing
     val themeMode by AppConfig.themeMode
-    val isOledMode by AppConfig.isOledMode
     val isDark = (themeMode == 2) || (themeMode == 0 && isSystemInDarkTheme())
-    val sheetBgColor = if (isDark && isOledMode) Color.Black else MaterialTheme.colorScheme.surfaceContainerLow
+    val sheetBgColor = if (isDark) Color.Black else MaterialTheme.colorScheme.surfaceContainerLow
     val resources = androidx.compose.ui.platform.LocalResources.current
     val scrollState = rememberScrollState()
     val coroutineScope = rememberCoroutineScope()
@@ -421,11 +420,31 @@ fun PreferenceProfilesSheet(
             onDismiss = { showScanQrSourceDialog = false },
             onSelectCamera = {
                 showScanQrSourceDialog = false
-                if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
-                    launchQrCameraCapture()
-                } else {
-                    cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
-                }
+                val options = com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions.Builder()
+                    .setBarcodeFormats(com.google.mlkit.vision.barcode.common.Barcode.FORMAT_QR_CODE)
+                    .enableAutoZoom()
+                    .build()
+                com.google.mlkit.vision.codescanner.GmsBarcodeScanning.getClient(context, options)
+                    .startScan()
+                    .addOnSuccessListener { barcode ->
+                        val raw = barcode.rawValue?.trim().orEmpty()
+                        val imported = PreferenceProfileManager.parseProfileFromQrText(context, raw)
+                        if (imported != null) {
+                            val conflicts = profiles.filter { it.name.equals(imported.name, ignoreCase = true) }
+                                .map { PreferenceProfileImportConflict(imported, it) }
+                            importPreview = PreferenceProfileImportPreview(listOf(imported), conflicts)
+                        } else {
+                            importError = resources.getString(R.string.preference_profiles_import_qr_image_error)
+                        }
+                    }
+                    .addOnFailureListener {
+                        // Fallback sur la capture photo + ZXing si le scanner temps réel GMS n'est pas disponible
+                        if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                            launchQrCameraCapture()
+                        } else {
+                            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                        }
+                    }
             },
             onSelectGallery = {
                 showScanQrSourceDialog = false

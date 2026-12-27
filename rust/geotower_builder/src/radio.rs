@@ -264,10 +264,11 @@ impl RadioStagingWriter {
             "PRAGMA journal_mode = OFF;
              PRAGMA synchronous = OFF;
              PRAGMA temp_store = FILE;
-             PRAGMA cache_size = -{cache_kb};
-             ATTACH DATABASE '{staging_path}' AS stg;"
+             PRAGMA cache_size = -{cache_kb};"
         ))
-        .map_err(|e| format!("radio pragmas/attach: {e}"))?;
+        .map_err(|e| format!("radio pragmas: {e}"))?;
+        conn.execute("ATTACH DATABASE ?1 AS stg", [staging_path])
+            .map_err(|e| format!("radio attach: {e}"))?;
         for sql in RADIO_CREATE_TABLES {
             conn.execute(sql, []).map_err(|e| format!("radio ddl: {e}"))?;
         }

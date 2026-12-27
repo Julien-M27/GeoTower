@@ -623,7 +623,6 @@ fun StatisticsScreen(
 ) {
     SecureScreenEffect(RemoteFeatureFlags.SecureScreens.STATS)
     val themeMode by AppConfig.themeMode
-    val isOledMode by AppConfig.isOledMode
     val isSystemDark = isSystemInDarkTheme()
     val isDark = (themeMode == 2) || (themeMode == 0 && isSystemDark)
     val defaultOp = AppConfig.defaultOperator.value
@@ -633,7 +632,7 @@ fun StatisticsScreen(
     val uiStyle = LocalGeoTowerUiStyle.current
     val sizing = uiStyle.sizing
 
-    val mainBgColor = if (isDark && isOledMode) Color.Black else MaterialTheme.colorScheme.background
+    val mainBgColor = if (isDark) Color.Black else MaterialTheme.colorScheme.background
     val cardBgColor = MaterialTheme.colorScheme.surfaceVariant
     val selectedCountry by StatsCountryStore.selectedCountry
     val isCanadaStats = selectedCountry == fr.geotower.data.db.DatabaseCountry.CA
@@ -916,7 +915,6 @@ fun FrequencyStatsDetailScreen(
 ) {
     val sizing = LocalGeoTowerUiStyle.current.sizing
     val themeMode by AppConfig.themeMode
-    val isOledMode by AppConfig.isOledMode
     val isSystemDark = isSystemInDarkTheme()
     val isDark = (themeMode == 2) || (themeMode == 0 && isSystemDark)
     val defaultOp = AppConfig.defaultOperator.value
@@ -925,7 +923,7 @@ fun FrequencyStatsDetailScreen(
     val prefs = remember(context) { context.getSharedPreferences(fr.geotower.utils.PreferenceStores.APP, Context.MODE_PRIVATE) }
     val coroutineScope = rememberCoroutineScope()
 
-    val mainBgColor = if (isDark && isOledMode) Color.Black else MaterialTheme.colorScheme.background
+    val mainBgColor = if (isDark) Color.Black else MaterialTheme.colorScheme.background
     val cardBgColor = MaterialTheme.colorScheme.surfaceVariant
     val selectedCountry by StatsCountryStore.selectedCountry
     val isCanadaStats = selectedCountry == fr.geotower.data.db.DatabaseCountry.CA

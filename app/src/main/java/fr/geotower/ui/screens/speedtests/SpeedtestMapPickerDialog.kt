@@ -182,7 +182,7 @@ fun SpeedtestMapPickerDialog(
                     bearing = 0f,
                     userLatitude = null,
                     userLongitude = null,
-                    userHeading = 0f,
+                    userHeading = { 0f },
                     primaryColorInt = MaterialTheme.colorScheme.primary.toArgb(),
                     antennas = emptyList(),
                     sitesHs = emptyList(),

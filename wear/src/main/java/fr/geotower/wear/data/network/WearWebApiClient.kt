@@ -99,7 +99,7 @@ object WearWebApiClient {
     }
 
     suspend fun fetchNearbyTowers(lat: Double, lon: Double, radiusKm: Double = 5.0, limit: Int = 15): List<WearTower> = withContext(Dispatchers.IO) {
-        Log.i(TAG, "fetchNearbyTowers début : lat=$lat, lon=$lon, radius=$radiusKm, limit=$limit, server=$currentServer")
+        Log.i(TAG, "fetchNearbyTowers début : radius=$radiusKm, limit=$limit, server=$currentServer")
 
         val isCanada = lat in 41.0..84.0 && lon in -142.0..-52.0 &&
             !(lat in 46.7..47.2 && lon in -56.5..-56.0)

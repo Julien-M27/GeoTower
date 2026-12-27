@@ -257,7 +257,9 @@ object PhotoShareRelayClient {
     ): RelayUploadResult {
         val tempUploadId = "$RELAY_DIR_PREFIX${UUID.randomUUID()}"
         val tempDir = File(context.noBackupFilesDir, "sq_upload/$tempUploadId").apply { mkdirs() }
-        val localFile = File(tempDir, task.sourceFileName)
+        val safeExt = fr.geotower.utils.SafeFilePaths.safeExtensionFromName(task.sourceFileName, "jpg")
+        val safeLocalFileName = "relay_${UUID.randomUUID()}.$safeExt"
+        val localFile = File(tempDir, safeLocalFileName)
         var preparedFile: File? = null
 
         return try {
@@ -265,7 +267,7 @@ object PhotoShareRelayClient {
 
             if (_dryRun.value || task.uploadId.startsWith(PhotoShareHostServer.TEST_UPLOAD_PREFIX)) {
                 delay(400L)
-                AppLogger.i(TAG, "[DRY RUN] Simulated upload OK for ${task.sourceFileName} (${localFile.length()} bytes)")
+                AppLogger.i(TAG, "[DRY RUN] Simulated upload OK for ${safeLocalFileName} (${localFile.length()} bytes)")
                 return RelayUploadResult(
                     status = SignalQuestUploadFileStatus.UPLOADED,
                     remotePhotoId = "dryrun_${System.currentTimeMillis()}",
@@ -281,7 +283,7 @@ object PhotoShareRelayClient {
                 createdAtMillis = System.currentTimeMillis(),
                 files = listOf(
                     SignalQuestUploadFile(
-                        sourceFileName = task.sourceFileName,
+                        sourceFileName = safeLocalFileName,
                         sourceMimeType = task.sourceMimeType,
                         sourceSizeBytes = localFile.length(),
                         userRotationDegrees = task.userRotationDegrees
@@ -410,13 +412,20 @@ object PhotoShareRelayClient {
             )
             PhotoShareCrypto.writeJsonFrame(output, keyBytes, req)
 
+            var totalBytes = 0L
+            val maxBytes = fr.geotower.data.upload.SignalQuestUploadRules.MAX_SOURCE_BYTES
             FileOutputStream(target).use { fos ->
                 while (true) {
                     val frame = PhotoShareCrypto.readFrame(input, keyBytes)
                     if (frame.isEmpty()) throw IOException("Empty stream frame")
                     when (frame[0].toInt() and 0xFF) {
                         PhotoShareProtocol.STREAM_DATA -> {
-                            fos.write(frame, 1, frame.size - 1)
+                            val chunkLen = frame.size - 1
+                            totalBytes += chunkLen
+                            if (totalBytes > maxBytes) {
+                                throw IOException("Downloaded photo exceeds size limit ($maxBytes bytes)")
+                            }
+                            fos.write(frame, 1, chunkLen)
                         }
                         PhotoShareProtocol.STREAM_END -> return
                         PhotoShareProtocol.STREAM_ERROR -> {

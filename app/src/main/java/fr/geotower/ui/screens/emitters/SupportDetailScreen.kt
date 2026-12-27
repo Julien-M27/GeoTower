@@ -186,7 +186,6 @@ fun SupportDetailScreen(
     val sizing = uiStyle.sizing
 
     val themeMode by AppConfig.themeMode
-    val isOledMode by AppConfig.isOledMode
     val useOneUi = AppConfig.useOneUiDesign
 
     val isSystemDark = isSystemInDarkTheme()
@@ -194,7 +193,7 @@ fun SupportDetailScreen(
     var globalMapRef by remember { mutableStateOf<org.osmdroid.views.MapView?>(null) }
     var globalMapLibreRef by remember { mutableStateOf<org.maplibre.android.maps.MapLibreMap?>(null) }
 
-    val mainBgColor = if (isDark && isOledMode) Color.Black else MaterialTheme.colorScheme.background
+    val mainBgColor = if (isDark) Color.Black else MaterialTheme.colorScheme.background
     // Même source que la fiche site : une seule définition du fond des cartes de premier plan.
     val cardBgColor = uiStyle.cardColor
 
@@ -1235,10 +1234,7 @@ fun SupportDetailScreen(
                     // Un pied de page coupé n'émet rien, et ne laisse donc aucun trou.
                     Column(verticalArrangement = Arrangement.spacedBy(sizing.spacing(16.dp))) {
                         fr.geotower.ui.components.PageCustomizationFooter(
-                            onClick = {
-                                settingsHighlightBlock = null
-                                showSupportSettingsSheet = true
-                            },
+                            onClick = { openPageCustomization() },
                             modifier = Modifier.padding(horizontal = sizing.spacing(16.dp))
                         )
 
@@ -1523,10 +1519,7 @@ fun SupportDetailScreen(
                     // Un pied de page coupé n'émet rien, et ne laisse donc aucun trou.
                     Column(verticalArrangement = Arrangement.spacedBy(sizing.spacing(16.dp))) {
                         fr.geotower.ui.components.PageCustomizationFooter(
-                            onClick = {
-                                settingsHighlightBlock = null
-                                showSupportSettingsSheet = true
-                            },
+                            onClick = { openPageCustomization() },
                             modifier = Modifier.padding(horizontal = sizing.spacing(16.dp))
                         )
 
@@ -1685,7 +1678,7 @@ fun SupportDetailScreen(
         }
 
         if (showImageSourceDialog && canUploadSupportPhotos) {
-            val dialogBgColor = if (isDark && isOledMode) Color.Black else MaterialTheme.colorScheme.surfaceContainerLow
+            val dialogBgColor = if (isDark) Color.Black else MaterialTheme.colorScheme.surfaceContainerLow
             fr.geotower.ui.components.GeoTowerAlertDialog(
                 onDismissRequest = { showImageSourceDialog = false },
                 shape = blockShape,
@@ -2176,10 +2169,4 @@ private fun RadioOnlySupportDetailsSection(
             InfoLine(label = txtBearingLabel, value = bearingStr)
         }
     }
-}
-
-@SuppressLint("MissingPermission")
-private fun getLocalLastKnownLocation(context: Context): Location? {
-    val locManager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
-    return try { locManager.getProviders(true).mapNotNull { locManager.getLastKnownLocation(it) }.maxByOrNull { it.time } } catch (e: Exception) { null }
 }
