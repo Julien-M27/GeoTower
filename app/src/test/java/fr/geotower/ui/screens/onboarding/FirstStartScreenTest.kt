@@ -1,8 +1,11 @@
 package fr.geotower.ui.screens.onboarding
 
 import android.os.Build
+import fr.geotower.data.api.ApiServerMode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FirstStartScreenTest {
@@ -106,6 +109,49 @@ class FirstStartScreenTest {
                 OnboardingStep.Preferences,
             ),
             steps,
+        )
+    }
+
+    @Test
+    fun offersTemporaryAutoModeImmediatelyWhenForcedServerIsSelectedOnline() {
+        assertTrue(
+            shouldOfferTemporaryAutoApiMode(
+                isOnline = true,
+                apiServerMode = ApiServerMode.FORCE_MIRROR,
+                hasTemporaryAutoOverride = false,
+            )
+        )
+        assertTrue(
+            shouldOfferTemporaryAutoApiMode(
+                isOnline = true,
+                apiServerMode = ApiServerMode.FORCE_PRIMARY,
+                hasTemporaryAutoOverride = false,
+            )
+        )
+    }
+
+    @Test
+    fun hidesTemporaryAutoOfferWhenAutoOfflineOrAlreadyActive() {
+        assertFalse(
+            shouldOfferTemporaryAutoApiMode(
+                isOnline = true,
+                apiServerMode = ApiServerMode.AUTO,
+                hasTemporaryAutoOverride = false,
+            )
+        )
+        assertFalse(
+            shouldOfferTemporaryAutoApiMode(
+                isOnline = false,
+                apiServerMode = ApiServerMode.FORCE_PRIMARY,
+                hasTemporaryAutoOverride = false,
+            )
+        )
+        assertFalse(
+            shouldOfferTemporaryAutoApiMode(
+                isOnline = true,
+                apiServerMode = ApiServerMode.FORCE_MIRROR,
+                hasTemporaryAutoOverride = true,
+            )
         )
     }
 }

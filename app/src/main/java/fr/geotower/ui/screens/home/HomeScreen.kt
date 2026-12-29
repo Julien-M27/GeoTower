@@ -316,7 +316,7 @@ fun HomeScreen(navController: NavController) {
                 val speedtestButtonAlignment = homeHelpAlignment(speedtestButtonPosition)
                 val speedtestButtonPadding = homeHelpCornerPadding(speedtestButtonPosition, sizing, bottomInset = navBarBottomPadding)
 
-                val showUploadQueueButton = prefs.getBoolean("show_home_upload_queue", true)
+                val showUploadQueueButton = prefs.getBoolean("show_home_upload_queue", true) && !AppConfig.blockCommunityAndUpdates()
                 val uploadQueueButtonPosition by AppConfig.homeUploadQueuePosition
                 val uploadQueueButtonAlignment = homeHelpAlignment(uploadQueueButtonPosition)
                 val uploadQueueButtonPadding = homeHelpCornerPadding(uploadQueueButtonPosition, sizing, bottomInset = navBarBottomPadding)

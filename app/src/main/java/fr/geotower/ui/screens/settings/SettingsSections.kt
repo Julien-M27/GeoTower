@@ -1605,6 +1605,8 @@ fun SectionDatabase(
     val showMobileCard = !generatesInstead
     val showRadioCard = !generatesInstead
     val showEnbCard = !serverDataCutOff
+    val showLocalBuildCard = generatesInstead && buildEligibility.eligible
+    val canTriggerLocalBuild = showLocalBuildCard && RemoteFeatureFlags.isLocalDbBuildAllowed()
     val featureFlags by RemoteFeatureFlags.config
     val sectionRefreshKey = refreshState?.refreshKey ?: 0
     val workManager = remember(context) { androidx.work.WorkManager.getInstance(context) }
@@ -1614,26 +1616,48 @@ fun SectionDatabase(
     val taggedDbDownloadWorkInfos by workManager
         .getWorkInfosByTagFlow(DownloadNotificationCenter.DATABASE_DOWNLOADS_WORK_TAG)
         .collectAsStateWithLifecycle(initialValue = emptyList())
+    val localBuildWorkInfos by workManager
+        .getWorkInfosForUniqueWorkFlow(fr.geotower.data.workers.LocalDbBuildWorker.UNIQUE_WORK_NAME)
+        .collectAsStateWithLifecycle(initialValue = emptyList())
     val allDbDownloadWorkInfos = remember(bulkWorkInfos, taggedDbDownloadWorkInfos) {
         (bulkWorkInfos + taggedDbDownloadWorkInfos).distinctBy { it.id }
     }
     val isBulkUpdateRunning = bulkWorkInfos.any { workInfo -> !workInfo.state.isFinished }
     val isAnyDownloadRunning = allDbDownloadWorkInfos.any { workInfo -> !workInfo.state.isFinished }
+    val isLocalBuildRunning = localBuildWorkInfos.any { workInfo -> !workInfo.state.isFinished }
+    val isAnyBulkActionRunning = isAnyDownloadRunning || isLocalBuildRunning
     var isCheckingBulkUpdates by remember { mutableStateOf(false) }
     var queuedBulkUpdateTargets by remember {
         mutableStateOf<List<DatabaseBulkUpdate.TargetAction>>(emptyList())
     }
+    var localBuildMobileNeeded by remember { mutableStateOf(false) }
+    var localBuildRadioNeeded by remember { mutableStateOf(false) }
+    var localBuildHasMissing by remember { mutableStateOf(false) }
+    var localBuildHasUpdate by remember { mutableStateOf(false) }
     var allDatabasesUpToDate by remember { mutableStateOf<Boolean?>(null) }
     var hasMissingDatabases by remember { mutableStateOf(false) }
     var hasDatabaseUpdates by remember { mutableStateOf(false) }
     var bulkUpdateCheckRequest by remember { mutableIntStateOf(0) }
     var hadRunningBulkUpdate by remember { mutableStateOf(isAnyDownloadRunning) }
+    val localBuildNeeded = canTriggerLocalBuild && (localBuildMobileNeeded || localBuildRadioNeeded)
 
-    suspend fun applyBulkCheckResult(result: DatabaseBulkUpdate.AvailableUpdatesResult) {
+    suspend fun applyBulkCheckResult(
+        result: DatabaseBulkUpdate.AvailableUpdatesResult,
+        mobileNeeded: Boolean = localBuildMobileNeeded,
+        radioNeeded: Boolean = localBuildRadioNeeded,
+        localMissing: Boolean = localBuildHasMissing,
+        localUpdate: Boolean = localBuildHasUpdate
+    ) {
+        val anyLocalNeeded = canTriggerLocalBuild && (mobileNeeded || radioNeeded)
+        val allowManualMaxModeBuild = canTriggerLocalBuild && AppConfig.blockServerDatabase() && !anyLocalNeeded
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) {
-            allDatabasesUpToDate = result.isComplete && result.targets.isEmpty()
-            hasMissingDatabases = result.hasMissingDatabases
-            hasDatabaseUpdates = result.hasDatabaseUpdates
+            allDatabasesUpToDate = when {
+                anyLocalNeeded -> false
+                allowManualMaxModeBuild -> null
+                else -> result.isComplete && result.targets.isEmpty()
+            }
+            hasMissingDatabases = result.hasMissingDatabases || (canTriggerLocalBuild && localMissing)
+            hasDatabaseUpdates = result.hasDatabaseUpdates || (canTriggerLocalBuild && localUpdate)
             queuedBulkUpdateTargets = result.targetActions
         }
     }
@@ -1641,10 +1665,64 @@ fun SectionDatabase(
     suspend fun checkBulkUpdates() {
         isCheckingBulkUpdates = true
         allDatabasesUpToDate = null
-        val result = DatabaseBulkUpdate.checkAvailableUpdates(context, workManager) { partialResult ->
-            applyBulkCheckResult(partialResult)
+        var mobileNeeded = false
+        var radioNeeded = false
+        var localMissing = false
+        var localUpdate = false
+        if (canTriggerLocalBuild) {
+            val activeCountry = fr.geotower.data.db.DatabaseCountryStore.getActive(context)
+            val isFr = activeCountry == fr.geotower.data.db.DatabaseCountry.FR
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val localMobileVersion = fr.geotower.data.db.GeoTowerDatabaseValidator
+                    .getInstalledDatabaseVersion(context, activeCountry)
+                val localRadioVersion = if (isFr) {
+                    fr.geotower.data.db.RadioDatabaseValidator.getInstalledDatabaseVersion(context)
+                } else {
+                    null
+                }
+                val mobileMissing = localMobileVersion == null
+                val radioMissing = isFr && localRadioVersion == null
+                var mobileOutdated = false
+                var radioOutdated = false
+                if (!AppConfig.blockServerDatabase()) {
+                    if (!mobileMissing) {
+                        val remoteMobile = fr.geotower.data.api.DatabaseDownloader
+                            .getLatestDatabaseUpdateInfo(country = activeCountry)
+                        if (remoteMobile != null) {
+                            mobileOutdated = fr.geotower.data.api.DatabaseDownloader
+                                .isRemoteDatabaseUpdateAvailable(context, remoteMobile, localMobileVersion, activeCountry)
+                        }
+                    }
+                    if (isFr && !radioMissing) {
+                        val remoteRadio = fr.geotower.data.api.RadioDatabaseDownloader
+                            .getLatestDatabaseVersion()
+                        if (!remoteRadio.isNullOrBlank()) {
+                            radioOutdated = fr.geotower.data.db.DatabaseVersionPolicy
+                                .isRemoteNewer(remoteRadio, localRadioVersion)
+                        }
+                    }
+                }
+                mobileNeeded = mobileMissing || mobileOutdated
+                radioNeeded = radioMissing || radioOutdated
+                localMissing = mobileMissing || radioMissing
+                localUpdate = mobileOutdated || radioOutdated
+            }
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) {
+                localBuildMobileNeeded = mobileNeeded
+                localBuildRadioNeeded = radioNeeded
+                localBuildHasMissing = localMissing
+                localBuildHasUpdate = localUpdate
+            }
+        } else {
+            localBuildMobileNeeded = false
+            localBuildRadioNeeded = false
+            localBuildHasMissing = false
+            localBuildHasUpdate = false
         }
-        applyBulkCheckResult(result)
+        val result = DatabaseBulkUpdate.checkAvailableUpdates(context, workManager) { partialResult ->
+            applyBulkCheckResult(partialResult, mobileNeeded, radioNeeded, localMissing, localUpdate)
+        }
+        applyBulkCheckResult(result, mobileNeeded, radioNeeded, localMissing, localUpdate)
         isCheckingBulkUpdates = false
     }
 
@@ -1700,20 +1778,20 @@ fun SectionDatabase(
     val displayedBulkUpdateTargets = (queuedBulkUpdateTargets + activeBulkUpdateTargets)
         .distinctBy { targetAction -> targetAction.target }
 
-    val updateAllButtonBusy = isCheckingBulkUpdates || isAnyDownloadRunning
+    val updateAllButtonBusy = isCheckingBulkUpdates || isAnyBulkActionRunning
     // Les cartes individuelles vérifient chacune leur propre version distante. Elles doivent
     // rester actionnables pendant que la vérification groupée termine, sinon une base déjà
     // identifiée par sa carte resterait inutilement bloquée.
     val disableIndividualDownloads = isBulkUpdateRunning
     val updateAllButtonContainerTarget = when {
-        isAnyDownloadRunning -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
-        allDatabasesUpToDate == true -> MaterialTheme.colorScheme.surfaceVariant
+        isAnyBulkActionRunning -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+        !localBuildNeeded && allDatabasesUpToDate == true -> MaterialTheme.colorScheme.surfaceVariant
         updateAllButtonBusy -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
         else -> MaterialTheme.colorScheme.primary
     }
     val updateAllButtonContentTarget = when {
-        isAnyDownloadRunning -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-        allDatabasesUpToDate == true -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+        isAnyBulkActionRunning -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+        !localBuildNeeded && allDatabasesUpToDate == true -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
         updateAllButtonBusy -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
         else -> MaterialTheme.colorScheme.onPrimary
     }
@@ -1918,8 +1996,9 @@ fun SectionDatabase(
         Spacer(modifier = Modifier.height(sizing.spacing(12.dp)))
 
         // Un seul appui cherche les versions distantes puis enfile uniquement les bases réellement
-        // en retard. La chaine est sequentielle : pas de concurrence entre les gros fichiers.
-        if (showMobileCard || showRadioCard || showEnbCard) {
+        // en retard. En mode génération locale, il lance aussi la génération de la base — et les
+        // bases téléchargeables restantes (ex. eNB) partent en parallèle dans WorkManager.
+        if (showMobileCard || showRadioCard || showEnbCard || showLocalBuildCard) {
             Surface(
                 shape = shape,
                 border = border,
@@ -1943,9 +2022,35 @@ fun SectionDatabase(
                         onClick = {
                             safeClick("database_update_all") {
                                 val detectedTargets = queuedBulkUpdateTargets
+                                var startedAny = false
+                                val shouldStartLocalBuild = canTriggerLocalBuild &&
+                                    !isLocalBuildRunning &&
+                                    (localBuildNeeded || (AppConfig.blockServerDatabase() && detectedTargets.isEmpty()))
+                                if (shouldStartLocalBuild) {
+                                    val activeCountry = fr.geotower.data.db.DatabaseCountryStore.getActive(context)
+                                    val mobilePack = if (localBuildNeeded) localBuildMobileNeeded else true
+                                    val radioPack = if (localBuildNeeded) {
+                                        localBuildRadioNeeded
+                                    } else {
+                                        activeCountry == fr.geotower.data.db.DatabaseCountry.FR
+                                    }
+                                    fr.geotower.data.workers.OperationPauseStore.clear(
+                                        context,
+                                        fr.geotower.data.workers.OperationPauseStore.LOCAL_DB_BUILD
+                                    )
+                                    fr.geotower.data.workers.LocalDbBuildWorker.enqueue(
+                                        workManager,
+                                        mobile = mobilePack,
+                                        radio = radioPack,
+                                        country = activeCountry
+                                    )
+                                    startedAny = true
+                                }
                                 if (detectedTargets.isNotEmpty()) {
                                     DatabaseBulkUpdate.enqueueDetailed(workManager, detectedTargets)
-                                } else {
+                                    startedAny = true
+                                }
+                                if (!startedAny) {
                                     queuedBulkUpdateTargets = emptyList()
                                     scope.launch {
                                         fr.geotower.data.api.DownloadManifestRepository.clearCache()
@@ -1954,8 +2059,12 @@ fun SectionDatabase(
                                 }
                             }
                         },
-                        enabled = !isAnyDownloadRunning && allDatabasesUpToDate != true &&
-                            (!isCheckingBulkUpdates || queuedBulkUpdateTargets.isNotEmpty()),
+                        enabled = !isAnyBulkActionRunning && (
+                            localBuildNeeded ||
+                                (canTriggerLocalBuild && AppConfig.blockServerDatabase()) ||
+                                (allDatabasesUpToDate != true &&
+                                    (!isCheckingBulkUpdates || queuedBulkUpdateTargets.isNotEmpty()))
+                            ),
                         modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = sizing.component(50.dp)),
                         shape = RoundedCornerShape(sizing.component(12.dp)),
                         colors = ButtonDefaults.buttonColors(
@@ -1965,44 +2074,99 @@ fun SectionDatabase(
                             disabledContentColor = updateAllButtonContentColor
                         )
                     ) {
-                        if (isAnyDownloadRunning || (isCheckingBulkUpdates && queuedBulkUpdateTargets.isEmpty())) {
+                        if (isAnyBulkActionRunning || (isCheckingBulkUpdates && queuedBulkUpdateTargets.isEmpty() && !localBuildNeeded)) {
                             CircularWavyProgressIndicator(
                                 modifier = Modifier.size(sizing.component(20.dp)),
                                 color = updateAllButtonContentColor
                             )
                         } else {
                             Icon(
-                                imageVector = if (allDatabasesUpToDate == true) Icons.Default.CheckCircle else Icons.Default.CloudDownload,
+                                imageVector = if (!localBuildNeeded && allDatabasesUpToDate == true) Icons.Default.CheckCircle else Icons.Default.CloudDownload,
                                 contentDescription = null
                             )
                         }
                         Spacer(modifier = Modifier.width(sizing.spacing(8.dp)))
                         Text(
                             text = when {
-                                isAnyDownloadRunning -> stringResource(R.string.database_update_all_running)
-                                allDatabasesUpToDate == true -> stringResource(R.string.database_update_all_none)
+                                isAnyBulkActionRunning -> stringResource(R.string.database_update_all_running)
+                                !localBuildNeeded && allDatabasesUpToDate == true -> stringResource(R.string.database_update_all_none)
                                 hasMissingDatabases && hasDatabaseUpdates ->
                                     stringResource(R.string.database_download_and_update_all_action)
                                 hasMissingDatabases -> stringResource(R.string.database_download_all_action)
-                                isCheckingBulkUpdates && queuedBulkUpdateTargets.isEmpty() ->
+                                isCheckingBulkUpdates && queuedBulkUpdateTargets.isEmpty() && !localBuildNeeded ->
                                     stringResource(R.string.database_update_all_checking)
                                 else -> stringResource(R.string.database_update_all_action)
                             },
                             fontWeight = FontWeight.Bold
                         )
                     }
-                    if (isCheckingBulkUpdates || isAnyDownloadRunning) {
+                    if (isCheckingBulkUpdates || isAnyBulkActionRunning) {
                         Spacer(modifier = Modifier.height(sizing.spacing(12.dp)))
                         LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                     }
 
-                    if (displayedBulkUpdateTargets.isNotEmpty()) {
+                    if (displayedBulkUpdateTargets.isNotEmpty() || localBuildNeeded || isLocalBuildRunning) {
                         Spacer(modifier = Modifier.height(sizing.spacing(12.dp)))
                         Text(
                             text = stringResource(R.string.database_update_all_queue_title),
                             style = sizing.textStyle(MaterialTheme.typography.bodyMedium),
                             fontWeight = FontWeight.Bold
                         )
+                        if (localBuildNeeded || isLocalBuildRunning) {
+                            val localBuildInfo = localBuildWorkInfos.firstOrNull { !it.state.isFinished }
+                            val localBuildProgress = (localBuildInfo?.progress?.getInt(
+                                fr.geotower.data.workers.LocalDbBuildWorker.KEY_PROGRESS,
+                                0
+                            ) ?: 0).coerceIn(0, 100)
+                            val localBuildStatus = when (localBuildInfo?.state) {
+                                androidx.work.WorkInfo.State.RUNNING ->
+                                    stringResource(R.string.database_update_all_download_progress, localBuildProgress)
+                                androidx.work.WorkInfo.State.ENQUEUED,
+                                androidx.work.WorkInfo.State.BLOCKED ->
+                                    stringResource(R.string.database_update_all_download_waiting)
+                                else -> if (localBuildHasMissing) {
+                                    stringResource(R.string.database_update_all_download_ready)
+                                } else {
+                                    stringResource(R.string.database_update_all_update_ready)
+                                }
+                            }
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = sizing.spacing(8.dp))
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.appstrings_local_build_title),
+                                    style = sizing.textStyle(MaterialTheme.typography.bodyMedium),
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = if (localBuildHasMissing) {
+                                        stringResource(R.string.database_update_all_download_type)
+                                    } else {
+                                        stringResource(R.string.database_update_all_update_type)
+                                    },
+                                    style = sizing.textStyle(MaterialTheme.typography.bodySmall),
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    text = localBuildStatus,
+                                    style = sizing.textStyle(MaterialTheme.typography.bodySmall),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                if (localBuildInfo != null) {
+                                    LinearWavyProgressIndicator(
+                                        progress = { localBuildProgress / 100f },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(top = sizing.spacing(4.dp))
+                                            .height(sizing.component(8.dp)),
+                                        color = MaterialTheme.colorScheme.primary,
+                                        trackColor = MaterialTheme.colorScheme.surfaceVariant
+                                    )
+                                }
+                            }
+                        }
                         displayedBulkUpdateTargets.forEach { targetAction ->
                             val target = targetAction.target
                             // Les WorkInfo terminés peuvent rester dans l'historique WorkManager.
@@ -2089,37 +2253,31 @@ fun SectionDatabase(
         }
 
         if (showMobileCard) {
-            Box(modifier = cardAnchor(ANCHOR_DB_MOBILE).fillMaxWidth()) {
-                fr.geotower.ui.components.DatabaseDownloadCard(
-                    useOneUi = useOneUi,
-                    shape = shape,
-                    border = border,
-                    bubbleColor = bubbleColor,
-                    title = "${stringResource(R.string.settings_database_online_title)} (France — ANFR)",
-                    refreshState = refreshState,
-                    disableDownloadAction = disableIndividualDownloads,
-                    country = fr.geotower.data.db.DatabaseCountry.FR
-                )
+            val defaultCountry by fr.geotower.data.db.DatabaseCountryStore.defaultCountryState
+            val orderedCountries = if (defaultCountry == fr.geotower.data.db.DatabaseCountry.CA) {
+                listOf(fr.geotower.data.db.DatabaseCountry.CA, fr.geotower.data.db.DatabaseCountry.FR)
+            } else {
+                listOf(fr.geotower.data.db.DatabaseCountry.FR, fr.geotower.data.db.DatabaseCountry.CA)
             }
+            orderedCountries.forEach { country ->
+                val isCa = country == fr.geotower.data.db.DatabaseCountry.CA
+                val anchor = if (isCa) ANCHOR_DB_MOBILE_CA else ANCHOR_DB_MOBILE
+                val titleSuffix = if (isCa) " (Canada — ISDE)" else " (France — ANFR)"
+                Box(modifier = cardAnchor(anchor).fillMaxWidth()) {
+                    fr.geotower.ui.components.DatabaseDownloadCard(
+                        useOneUi = useOneUi,
+                        shape = shape,
+                        border = border,
+                        bubbleColor = bubbleColor,
+                        title = "${stringResource(R.string.settings_database_online_title)}$titleSuffix",
+                        refreshState = refreshState,
+                        disableDownloadAction = disableIndividualDownloads,
+                        country = country
+                    )
+                }
 
-            Spacer(modifier = Modifier.height(sizing.spacing(12.dp)))
-        }
-
-        if (showMobileCard) {
-            Box(modifier = cardAnchor(ANCHOR_DB_MOBILE_CA).fillMaxWidth()) {
-                fr.geotower.ui.components.DatabaseDownloadCard(
-                    useOneUi = useOneUi,
-                    shape = shape,
-                    border = border,
-                    bubbleColor = bubbleColor,
-                    title = "${stringResource(R.string.settings_database_online_title)} (Canada — ISDE)",
-                    refreshState = refreshState,
-                    disableDownloadAction = disableIndividualDownloads,
-                    country = fr.geotower.data.db.DatabaseCountry.CA
-                )
+                Spacer(modifier = Modifier.height(sizing.spacing(12.dp)))
             }
-
-            Spacer(modifier = Modifier.height(sizing.spacing(12.dp)))
         }
 
         if (showRadioCard) {
@@ -2131,6 +2289,23 @@ fun SectionDatabase(
                     bubbleColor = bubbleColor,
                     refreshState = refreshState,
                     disableDownloadAction = disableIndividualDownloads
+                )
+            }
+
+            Spacer(modifier = Modifier.height(sizing.spacing(12.dp)))
+        }
+
+        // Génération locale : affichée uniquement quand le cran choisi génère la base localement
+        // (et que l'appareil est éligible). Placée AU-DESSUS des cartes eNB et sites en panne pour
+        // rester en tête des actions de données. En source serveur, elle est masquée.
+        if (showLocalBuildCard) {
+            Box(modifier = cardAnchor(ANCHOR_DB_LOCAL_BUILD).fillMaxWidth()) {
+                fr.geotower.ui.components.LocalDbBuildCard(
+                    useOneUi = useOneUi,
+                    shape = shape,
+                    border = border,
+                    bubbleColor = bubbleColor,
+                    refreshState = refreshState
                 )
             }
 
@@ -2193,23 +2368,6 @@ fun SectionDatabase(
             if (AppConfig.outagesLocal()) {
                 Spacer(modifier = Modifier.height(sizing.spacing(12.dp)))
                 OutageLocalControls()
-            }
-
-            // Génération locale : masquée sur un appareil qui ne peut pas la lancer (RAM/stockage).
-            // Une carte dont l'action ne s'activera jamais n'apprend rien ici ; l'explication chiffrée
-            // est sur la page « Provenance des données », où le choix se fait (LocalBuildIneligibleCard).
-            if (buildEligibility.eligible) {
-                Spacer(modifier = Modifier.height(sizing.spacing(12.dp)))
-
-                Box(modifier = cardAnchor(ANCHOR_DB_LOCAL_BUILD).fillMaxWidth()) {
-                    fr.geotower.ui.components.LocalDbBuildCard(
-                        useOneUi = useOneUi,
-                        shape = shape,
-                        border = border,
-                        bubbleColor = bubbleColor,
-                        refreshState = refreshState
-                    )
-                }
             }
         }
     }

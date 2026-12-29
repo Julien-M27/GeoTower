@@ -104,7 +104,7 @@ class WearDataLayerClient(private val context: Context) {
         false
     }
 
-    suspend fun fetchNearbyFromPhone(lat: Double, lon: Double, radiusKm: Double = 5.0, limit: Int = 15): List<WearTower> = withContext(Dispatchers.IO) {
+    suspend fun fetchNearbyFromPhone(lat: Double, lon: Double, radiusKm: Double? = null, limit: Int = 15): List<WearTower> = withContext(Dispatchers.IO) {
         val nodes = nodeClient.connectedNodes.await()
         if (nodes.isEmpty()) {
             throw RuntimeException("Aucun smartphone connecté en Bluetooth")
@@ -115,7 +115,9 @@ class WearDataLayerClient(private val context: Context) {
         val requestJson = JSONObject().apply {
             put("lat", lat)
             put("lon", lon)
-            put("radiusKm", radiusKm)
+            if (radiusKm != null) {
+                put("radiusKm", radiusKm)
+            }
             put("limit", limit)
         }.toString()
 
@@ -217,6 +219,7 @@ class WearDataLayerClient(private val context: Context) {
                     longitude = obj.optDouble("longitude", 0.0),
                     supportType = obj.optString("supportType", "Pylône autostable"),
                     supportHeight = if (obj.has("supportHeight") && !obj.isNull("supportHeight")) obj.getInt("supportHeight") else 35,
+                    hasOutage = obj.optBoolean("hs", false),
                     operators = opList,
                     source = "phone_db"
                 )

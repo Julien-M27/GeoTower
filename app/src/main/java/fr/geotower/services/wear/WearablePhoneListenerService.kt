@@ -73,8 +73,12 @@ class WearablePhoneListenerService : WearableListenerService() {
                 if (!lat.isFinite() || !lon.isFinite() || lat !in -90.0..90.0 || lon !in -180.0..180.0) {
                     throw IllegalArgumentException("Invalid coordinates")
                 }
-                val rawRadius = jsonReq.optDouble("radiusKm", 5.0)
-                val radiusKm = (if (rawRadius.isFinite()) rawRadius else 5.0).coerceIn(0.1, 50.0)
+                val radiusKm = if (jsonReq.has("radiusKm") && !jsonReq.isNull("radiusKm")) {
+                    val rawRadius = jsonReq.optDouble("radiusKm", Double.NaN)
+                    if (rawRadius.isFinite() && rawRadius > 0.0) rawRadius.coerceAtLeast(0.1) else null
+                } else {
+                    null
+                }
                 val limit = jsonReq.optInt("limit", 15).coerceIn(1, 50)
 
                 val resultsJson = queryNearbyTowers(lat, lon, radiusKm, limit)
@@ -104,7 +108,7 @@ class WearablePhoneListenerService : WearableListenerService() {
     private suspend fun queryNearbyTowers(
         centerLat: Double,
         centerLon: Double,
-        radiusKm: Double,
+        radiusKm: Double?,
         limit: Int
     ): String {
         val targetCountry = fr.geotower.data.db.DatabaseCountry.forCoordinates(centerLat, centerLon)
@@ -119,9 +123,16 @@ class WearablePhoneListenerService : WearableListenerService() {
             val ids = liveSites.map { it.idAnfr }.distinct()
             val techById = runCatching { repo.getTechniqueSummariesByIds(ids) }.getOrDefault(emptyMap())
             val physById = runCatching { repo.getPhysiqueSummariesByIds(ids) }.getOrDefault(emptyMap())
+            val communeByCode = resolveCommuneNames(
+                targetCountry,
+                liveSites.mapNotNull { it.codeInsee?.trim() }.filter { it.isNotEmpty() }.distinct()
+            )
             liveSites.map { site ->
                 val tech = techById[site.idAnfr]
                 val phys = physById[site.idAnfr]?.firstOrNull()
+                val rawCode = site.codeInsee?.trim()
+                val resolvedCommune = rawCode?.let { communeByCode[it] }
+                    ?: if (targetCountry == fr.geotower.data.db.DatabaseCountry.CA) rawCode else null
                 WearNearbySiteRawRow(
                     idAnfr = site.idAnfr,
                     idSupport = phys?.idSupport,
@@ -130,7 +141,7 @@ class WearablePhoneListenerService : WearableListenerService() {
                     longitude = site.longitude,
                     azimuts = site.azimuts,
                     codeInsee = site.codeInsee,
-                    commune = site.codeInsee,
+                    commune = resolvedCommune,
                     adresse = tech?.adresse,
                     natureSupport = phys?.natureSupport,
                     hauteur = phys?.hauteur,
@@ -141,15 +152,66 @@ class WearablePhoneListenerService : WearableListenerService() {
         } else {
             val dao = AppDatabase.getDatabase(applicationContext, targetCountry).geoTowerDao()
             val safeCos = max(0.1, abs(cos(Math.toRadians(centerLat))))
-            val offsetLat = radiusKm / KM_PER_LAT_DEGREE
-            val offsetLon = offsetLat / safeCos
-
-            dao.getWearNearbySiteRows(
-                minLat = centerLat - offsetLat,
-                maxLat = centerLat + offsetLat,
-                minLon = centerLon - offsetLon,
-                maxLon = centerLon + offsetLon
-            )
+            if (radiusKm != null) {
+                val offsetLat = radiusKm / KM_PER_LAT_DEGREE
+                val offsetLon = offsetLat / safeCos
+                dao.getWearNearbySiteRows(
+                    minLat = centerLat - offsetLat,
+                    maxLat = centerLat + offsetLat,
+                    minLon = centerLon - offsetLon,
+                    maxLon = centerLon + offsetLon
+                )
+            } else {
+                var found: List<WearNearbySiteRawRow> = emptyList()
+                for (searchRadius in listOf(5.0, 20.0, 50.0, 200.0)) {
+                    val offsetLat = searchRadius / KM_PER_LAT_DEGREE
+                    val offsetLon = offsetLat / safeCos
+                    val rows = dao.getWearNearbySiteRows(
+                        minLat = centerLat - offsetLat,
+                        maxLat = centerLat + offsetLat,
+                        minLon = centerLon - offsetLon,
+                        maxLon = centerLon + offsetLon
+                    )
+                    if (rows.isNotEmpty()) {
+                        found = rows
+                        break
+                    }
+                }
+                if (found.isEmpty() && repo != null) {
+                    val liveLimit = (limit * 6).coerceIn(25, 300)
+                    val nearestSites = dao.getNearestActiveLocalisations(centerLat, centerLon, liveLimit)
+                    val ids = nearestSites.map { it.idAnfr }.distinct()
+                    val techById = runCatching { repo.getTechniqueSummariesByIds(ids) }.getOrDefault(emptyMap())
+                    val physById = runCatching { repo.getPhysiqueSummariesByIds(ids) }.getOrDefault(emptyMap())
+                    val communeByCode = resolveCommuneNames(
+                        targetCountry,
+                        nearestSites.mapNotNull { it.codeInsee?.trim() }.filter { it.isNotEmpty() }.distinct()
+                    )
+                    found = nearestSites.map { site ->
+                        val tech = techById[site.idAnfr]
+                        val phys = physById[site.idAnfr]?.firstOrNull()
+                        val rawCode = site.codeInsee?.trim()
+                        val resolvedCommune = rawCode?.let { communeByCode[it] }
+                            ?: if (targetCountry == fr.geotower.data.db.DatabaseCountry.CA) rawCode else null
+                        WearNearbySiteRawRow(
+                            idAnfr = site.idAnfr,
+                            idSupport = phys?.idSupport,
+                            operateur = site.operateur,
+                            latitude = site.latitude,
+                            longitude = site.longitude,
+                            azimuts = site.azimuts,
+                            codeInsee = site.codeInsee,
+                            commune = resolvedCommune,
+                            adresse = tech?.adresse,
+                            natureSupport = phys?.natureSupport,
+                            hauteur = phys?.hauteur,
+                            techMask = site.techMask,
+                            bandMask = site.bandMask
+                        )
+                    }
+                }
+                found
+            }
         }
 
         val hsAnfrIds = runCatching {
@@ -179,7 +241,7 @@ class WearablePhoneListenerService : WearableListenerService() {
             Location.distanceBetween(centerLat, centerLon, lat, lon, resultsArray)
             val distance = resultsArray[0]
             val bearing = (resultsArray[1] + 360f) % 360f
-            if (distance <= radiusKm * 1000.0) {
+            if (radiusKm == null || distance <= radiusKm * 1000.0) {
                 RowWithDistance(row, distance, bearing)
             } else {
                 null
@@ -323,6 +385,33 @@ class WearablePhoneListenerService : WearableListenerService() {
             put("source", "phone_db")
             put("towers", jsonArray)
         }.toString()
+    }
+
+    private fun resolveCommuneNames(
+        country: fr.geotower.data.db.DatabaseCountry,
+        codes: List<String>
+    ): Map<String, String> {
+        if (codes.isEmpty() || country == fr.geotower.data.db.DatabaseCountry.CA) return emptyMap()
+        return runCatching {
+            val db = AppDatabase.getDatabase(applicationContext, country).openHelper.readableDatabase
+            val map = HashMap<String, String>()
+            codes.chunked(200).forEach { chunk ->
+                val placeholders = chunk.joinToString(",") { "?" }
+                db.query(
+                    "SELECT code_insee, nom FROM ref_commune WHERE code_insee IN ($placeholders)",
+                    chunk.toTypedArray()
+                ).use { cursor ->
+                    while (cursor.moveToNext()) {
+                        val code = cursor.getString(0)?.trim()
+                        val nom = cursor.getString(1)?.trim()
+                        if (!code.isNullOrEmpty() && !nom.isNullOrEmpty()) {
+                            map[code] = nom
+                        }
+                    }
+                }
+            }
+            map
+        }.getOrDefault(emptyMap())
     }
 
     private fun getOperatorPriority(name: String): Int {

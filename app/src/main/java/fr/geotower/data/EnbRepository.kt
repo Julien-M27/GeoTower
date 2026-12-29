@@ -40,27 +40,29 @@ class EnbRepository(private val context: Context) {
         latitude: Double? = null,
         longitude: Double? = null
     ): SiteNetworkIds = withContext(Dispatchers.IO) {
-        val plmn = plmnForOperator(operator) ?: return@withContext SiteNetworkIds()
+        val plmns = plmnsForOperator(operator, latitude, longitude)
+        if (plmns.isEmpty()) return@withContext SiteNetworkIds()
         if (!databaseFile().isFile) return@withContext SiteNetworkIds()
 
+        val mcc = plmns.first().take(3).toIntOrNull() ?: return@withContext SiteNetworkIds()
         val supportId = idSupport?.trim()?.toLongOrNull()
 
         try {
             withReadableDatabase { db ->
-                val mncs = readMncList(db, plmn)
+                val mncs = plmns.flatMap { readMncList(db, it) }.distinct()
                 if (mncs.isEmpty()) return@withReadableDatabase SiteNetworkIds()
 
                 val placeholders = mncs.joinToString(",") { "?" }
 
                 // 1. Recherche prioritaire directe par id_support officiel si disponible
                 if (supportId != null && supportId > 0L) {
-                    val args = (mncs.map { it.toString() } + supportId.toString()).toTypedArray()
+                    val args = (listOf(mcc.toString()) + mncs.map { it.toString() } + supportId.toString()).toTypedArray()
                     val lte = mutableListOf<Long>()
                     val nr = mutableListOf<Long>()
 
                     db.rawQuery(
                         "SELECT techno, enb FROM enb_cell " +
-                            "WHERE mnc IN ($placeholders) AND id_support = ? " +
+                            "WHERE mcc = ? AND mnc IN ($placeholders) AND id_support = ? " +
                             "ORDER BY techno, enb",
                         args
                     ).use { cursor ->
@@ -91,7 +93,7 @@ class EnbRepository(private val context: Context) {
                     val minLon = lonE6 - deltaLonE6
                     val maxLon = lonE6 + deltaLonE6
 
-                    val geoArgs = (mncs.map { it.toString() } + arrayOf(
+                    val geoArgs = (listOf(mcc.toString()) + mncs.map { it.toString() } + arrayOf(
                         minLat.toString(), maxLat.toString(), minLon.toString(), maxLon.toString()
                     )).toTypedArray()
 
@@ -100,7 +102,7 @@ class EnbRepository(private val context: Context) {
 
                     db.rawQuery(
                         "SELECT techno, enb, lat_e6, lon_e6 FROM enb_cell " +
-                            "WHERE mnc IN ($placeholders) " +
+                            "WHERE mcc = ? AND mnc IN ($placeholders) " +
                             "  AND (id_support IS NULL OR id_support <= 0) " +
                             "  AND lat_e6 BETWEEN ? AND ? " +
                             "  AND lon_e6 BETWEEN ? AND ? " +
@@ -205,16 +207,69 @@ class EnbRepository(private val context: Context) {
         }
 
         /**
-         * Table PLMN (MCC 208 + MNC) des operateurs metropolitains, celle-la meme qui sert au lien
-         * eNB-Analytics de la fiche site. null = operateur non couvert par le partenaire.
+         * Resolves all PLMNs (MCC + MNC) for an operator in Métropole (208) or French Outre-mer
+         * (340 Antilles/Guyane, 546 Nouvelle-Calédonie, 547 Polynésie, 647 Réunion/Mayotte).
+         * Labels match `ref_operateur` in the official ANFR `geotower_fr.db`.
+         * Monaco (MCC 212) is intentionally excluded.
          */
-        fun plmnForOperator(operator: String?): String? = when {
-            operator == null -> null
-            operator.contains("ORANGE", ignoreCase = true) -> "20801"
-            operator.contains("FREE", ignoreCase = true) -> "20815"
-            operator.contains("BOUYGUES", ignoreCase = true) -> "20820"
-            operator.contains("SFR", ignoreCase = true) -> "20810"
-            else -> null
+        fun plmnsForOperator(
+            operator: String?,
+            latitude: Double? = null,
+            longitude: Double? = null
+        ): List<String> {
+            if (operator == null) return emptyList()
+            if (latitude != null && longitude != null) {
+                when {
+                    // Antilles / Guyane (MCC 340)
+                    latitude in -6.0..20.0 && longitude in -66.0..-50.0 -> return when {
+                        operator.contains("ORANGE", ignoreCase = true) -> listOf("34001")
+                        operator.contains("OUTREMER", ignoreCase = true) ||
+                            operator.contains("SFR", ignoreCase = true) -> listOf("34002")
+                        operator.contains("FREE", ignoreCase = true) -> listOf("34004")
+                        operator.contains("DAUPHIN", ignoreCase = true) -> listOf("34008")
+                        operator.contains("DIGICEL", ignoreCase = true) -> listOf("34020")
+                        else -> emptyList()
+                    }
+                    // Nouvelle-Calédonie (MCC 546)
+                    latitude in -24.0..-18.0 && longitude in 162.0..169.0 -> return when {
+                        operator.contains("OPT", ignoreCase = true) -> listOf("54601")
+                        else -> emptyList()
+                    }
+                    // Polynésie française (MCC 547)
+                    latitude in -28.0..-6.0 && longitude in -155.0..-134.0 -> return when {
+                        operator.contains("VITI", ignoreCase = true) -> listOf("54705")
+                        operator.contains("PMT", ignoreCase = true) ||
+                            operator.contains("VODAFONE", ignoreCase = true) -> listOf("54715")
+                        operator.contains("ONATI", ignoreCase = true) ||
+                            operator.contains("VINI", ignoreCase = true) -> listOf("54720")
+                        else -> emptyList()
+                    }
+                    // La Réunion / Mayotte (MCC 647)
+                    latitude in -22.0..-12.0 && longitude in 44.0..56.5 -> return when {
+                        operator.contains("ORANGE", ignoreCase = true) -> listOf("64700")
+                        operator.contains("ZEOP", ignoreCase = true) -> listOf("64704")
+                        operator.contains("SRR", ignoreCase = true) ||
+                            operator.contains("SFR", ignoreCase = true) -> listOf("64710")
+                        operator.contains("TELCO", ignoreCase = true) ||
+                            operator.contains("ONLY", ignoreCase = true) ||
+                            operator.contains("FREE", ignoreCase = true) -> listOf("64702", "64703", "64715")
+                        else -> emptyList()
+                    }
+                }
+            }
+            return when {
+                operator.contains("ORANGE", ignoreCase = true) -> listOf("20801")
+                operator.contains("FREE", ignoreCase = true) -> listOf("20815")
+                operator.contains("BOUYGUES", ignoreCase = true) -> listOf("20820")
+                operator.contains("SFR", ignoreCase = true) -> listOf("20810")
+                else -> emptyList()
+            }
         }
+
+        fun plmnForOperator(
+            operator: String?,
+            latitude: Double? = null,
+            longitude: Double? = null
+        ): String? = plmnsForOperator(operator, latitude, longitude).firstOrNull()
     }
 }

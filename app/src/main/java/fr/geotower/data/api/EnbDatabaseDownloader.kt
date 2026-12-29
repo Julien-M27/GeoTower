@@ -111,6 +111,9 @@ object EnbDatabaseDownloader {
     }
 
     suspend fun downloadUpdate(context: Context, onProgress: suspend (Int) -> Unit): Boolean {
+        if (AppConfig.blockCommunityAndUpdates()) {
+            return false
+        }
         if (!RemoteFeatureFlags.isDatabaseDownloadAllowed(RemoteFeatureFlags.DatabaseTarget.ENB)) {
             return false
         }
@@ -144,7 +147,7 @@ object EnbDatabaseDownloader {
                 val request = Request.Builder()
                     .url(ApiEndpoints.urlOnHost(remoteInfo.url, served.host))
                     .header(ApiEndpoints.PIN_HOST_HEADER, served.host)
-                    .header("Accept-Encoding", "identity")
+                    .header("Accept-Encoding", "gzip")
                     .build()
                 val response = downloadClient.newCall(request).execute()
 
@@ -154,43 +157,17 @@ object EnbDatabaseDownloader {
                         return@withContext false
                     }
 
-                    val body = safeResponse.body ?: return@withContext false
-                    val expectedContentLength = body.contentLength()
-                    if (expectedContentLength > maxAllowedBytes) {
-                        AppLogger.w(TAG, "Remote eNB database content length exceeds hard limit")
-                        return@withContext false
-                    }
-                    val progressLength = expectedContentLength.takeIf { it > 0L } ?: expectedSizeBytes
-
-                    body.byteStream().use { inputStream ->
-                        FileOutputStream(tempFile).use { outputStream ->
-                            val buffer = ByteArray(64 * 1024)
-                            var bytesCopied = 0L
-                            var bytes = inputStream.read(buffer)
-                            var lastProgress = 0
-
-                            while (bytes >= 0) {
-                                ensureActive()
-
-                                bytesCopied += bytes
-                                if (bytesCopied > maxAllowedBytes) {
-                                    AppLogger.w(TAG, "Remote eNB database download exceeded hard limit")
-                                    throw IllegalStateException("enb_database_download_too_large")
-                                }
-                                outputStream.write(buffer, 0, bytes)
-
-                                if (progressLength > 0) {
-                                    val progress = ((bytesCopied * 100) / progressLength).toInt().coerceIn(0, 100)
-                                    if (progress > lastProgress) {
-                                        lastProgress = progress
-                                        onProgress(progress)
-                                    }
-                                }
-
-                                bytes = inputStream.read(buffer)
-                            }
-                        }
-                    }
+                    if (safeResponse.body == null) return@withContext false
+                    val expectedContentLength = DatabaseDownloadStream.copyResponseToFile(
+                        response = safeResponse,
+                        tempFile = tempFile,
+                        expectedSizeBytes = expectedSizeBytes,
+                        maxAllowedBytes = maxAllowedBytes,
+                        tooLargeErrorCode = "enb_database_download_too_large",
+                        checkActive = { ensureActive() },
+                        onProgress = onProgress,
+                        onLimitExceeded = { AppLogger.w(TAG, "Remote eNB database download exceeded hard limit") }
+                    )
 
                     if (!hasExpectedDownloadIntegrity(tempFile, expectedContentLength, expectedSizeBytes, expectedSha256)) {
                         AppLogger.w(TAG, "Downloaded eNB database integrity mismatch")
@@ -233,7 +210,8 @@ object EnbDatabaseDownloader {
      * toute verification de mise a jour.
      */
     private fun isEnbDatabaseUpdateCheckEnabled(): Boolean {
-        return RemoteFeatureFlags.isDatabaseUpdateCheckAllowed(RemoteFeatureFlags.DatabaseTarget.ENB)
+        return !AppConfig.blockCommunityAndUpdates() &&
+            RemoteFeatureFlags.isDatabaseUpdateCheckAllowed(RemoteFeatureFlags.DatabaseTarget.ENB)
     }
 
     private fun readVerifiedEnbDatabaseInfo(): ServedFrom<DownloadManifestDatabase>? {

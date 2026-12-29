@@ -24,7 +24,7 @@ import java.util.Locale
 object EnbDatabaseValidator {
     const val DB_NAME = "geotower_fr_enb.db"
     const val EXPECTED_COUNTRY_CODE = "FR"
-    const val EXPECTED_SCHEMA_VERSION = 1
+    const val EXPECTED_SCHEMA_VERSION = 2
     const val EXPECTED_SOURCE = "ENB_ANALYTICS"
 
     data class ValidationResult(
@@ -33,7 +33,7 @@ object EnbDatabaseValidator {
     )
 
     private val requiredColumns = mapOf(
-        "enb_cell" to setOf("mnc", "techno", "enb", "id_support", "lat_e6", "lon_e6", "address"),
+        "enb_cell" to setOf("mcc", "mnc", "techno", "enb", "id_support", "lat_e6", "lon_e6", "address"),
         "enb_source" to setOf("plmn", "mnc", "mnc_list", "operator", "source_date", "row_count"),
         "metadata" to setOf(
             "version",
@@ -48,6 +48,7 @@ object EnbDatabaseValidator {
 
     private val expectedAffinities = mapOf(
         "enb_cell" to mapOf(
+            "mcc" to SQLiteAffinity.INTEGER,
             "mnc" to SQLiteAffinity.INTEGER,
             "techno" to SQLiteAffinity.INTEGER,
             "enb" to SQLiteAffinity.INTEGER,
@@ -73,13 +74,13 @@ object EnbDatabaseValidator {
     )
 
     private val requiredPrimaryKeys = mapOf(
-        "enb_cell" to listOf("mnc", "techno", "enb"),
+        "enb_cell" to listOf("mcc", "mnc", "techno", "enb"),
         "enb_source" to listOf("plmn"),
         "metadata" to listOf("version")
     )
 
     private val requiredNotNullColumns = mapOf(
-        "enb_cell" to listOf("mnc", "techno", "enb", "lat_e6", "lon_e6"),
+        "enb_cell" to listOf("mcc", "mnc", "techno", "enb", "lat_e6", "lon_e6"),
         "enb_source" to listOf("plmn", "mnc", "mnc_list", "operator", "row_count"),
         "metadata" to listOf("version", "schema_version", "country_code", "source", "row_count")
     )

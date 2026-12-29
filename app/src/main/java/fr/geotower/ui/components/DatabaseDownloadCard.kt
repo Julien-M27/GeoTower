@@ -536,7 +536,8 @@ fun DatabaseDownloadCard(
                 // Une base plus récente est en ligne alors que la base installée a été générée
                 // ici : la mise à jour se fait en la régénérant (mêmes données ANFR, sans
                 // télécharger le fichier du serveur). Le téléchargement reste offert, en second.
-                val offerRebuild = canRebuildLocally &&
+                val offerRebuild = AppConfig.dbForcedLocal() &&
+                    canRebuildLocally &&
                     remoteDbUpdateInfo != null &&
                     !isUpToDate &&
                     !isSearchingDatabaseInfo &&
@@ -554,6 +555,15 @@ fun DatabaseDownloadCard(
                         style = sizing.textStyle(MaterialTheme.typography.bodySmall),
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                } else if (!featureFlags.isDatabaseDownloadAllowed(RemoteFeatureFlags.DatabaseTarget.MOBILE, remoteDbUpdateInfo?.version)) {
+                    Text(
+                        text = stringResource(R.string.database_download_disabled_by_server),
+                        modifier = Modifier.fillMaxWidth().padding(bottom = sizing.spacing(8.dp)),
+                        style = sizing.textStyle(MaterialTheme.typography.bodySmall),
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.error,
                         textAlign = TextAlign.Center
                     )
                 }

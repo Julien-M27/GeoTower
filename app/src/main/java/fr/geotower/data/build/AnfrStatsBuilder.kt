@@ -88,7 +88,7 @@ object AnfrStatsBuilder {
      */
     private val CURRENT_STATS_QUERY = """
         SELECT
-            s.id_anfr,
+            l.id_anfr,
             s.id_support,
             UPPER(TRIM(o.libelle)) AS operator_name,
             l.code_insee,
@@ -98,9 +98,9 @@ object AnfrStatsBuilder {
             COALESCE(t.has_active, 0) AS has_active,
             t.details_frequences AS details_frequences
         FROM support s
-        INNER JOIN localisation l ON s.id_anfr = l.id_anfr
+        INNER JOIN localisation l ON s.station_id = l.station_id
         INNER JOIN ref_operateur o ON l.operateur_id = o.id
-        LEFT JOIN technique t ON l.id_anfr = t.id_anfr
+        LEFT JOIN technique t ON l.station_id = t.station_id
         LEFT JOIN ref_statut st ON t.statut_id = st.id
     """.trimIndent()
 

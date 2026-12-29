@@ -17,11 +17,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import fr.geotower.wear.R
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -76,13 +77,13 @@ fun TowerListScreen(
                 modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp)
             ) {
                 Text(
-                    text = "Antennes à proximité",
+                    text = stringResource(R.string.wear_list_title),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colors.primary
                 )
                 Text(
-                    text = if (towers.isNotEmpty()) "${towers.size} supports physiques détectés" else "Recherche...",
+                    text = if (towers.isNotEmpty()) stringResource(R.string.wear_list_count, towers.size) else stringResource(R.string.wear_list_searching),
                     fontSize = 10.sp,
                     color = MaterialTheme.colors.onSurfaceVariant
                 )
@@ -266,14 +267,14 @@ fun TowerListScreen(
                 onClick = onRefresh,
                 icon = {
                     Icon(
-                        imageVector = Icons.Default.Refresh,
-                        contentDescription = "Actualiser",
+                        painter = painterResource(id = R.drawable.ic_refresh),
+                        contentDescription = stringResource(R.string.wear_action_refresh),
                         modifier = Modifier.size(16.dp)
                     )
                 },
                 label = {
                     Text(
-                        text = "Actualiser",
+                        text = stringResource(R.string.wear_action_refresh),
                         fontSize = 10.sp,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth()

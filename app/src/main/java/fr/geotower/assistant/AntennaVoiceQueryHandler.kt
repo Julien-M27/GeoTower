@@ -1,13 +1,17 @@
 package fr.geotower.assistant
 
+import android.content.Context
 import android.location.Location
+import fr.geotower.R
 import fr.geotower.data.AnfrRepository
 import fr.geotower.data.models.LocalisationEntity
+import java.util.Locale
 import kotlin.math.roundToInt
 
 class AntennaVoiceQueryHandler(
     private val repository: AnfrRepository,
-    private val locationHelper: DeviceLocationHelper
+    private val locationHelper: DeviceLocationHelper,
+    private val context: Context? = null
 ) {
 
     /**
@@ -19,7 +23,8 @@ class AntennaVoiceQueryHandler(
     ): Pair<List<AntennaQueryResult>, String> {
         val userLocation = locationHelper.getLastKnownLocation()
         if (userLocation == null) {
-            val missingLocationMsg = "Position géographique indisponible. Vérifiez que la localisation est activée."
+            val missingLocationMsg = context?.getString(R.string.voice_location_unavailable)
+                ?: "Position géographique indisponible. Vérifiez que la localisation est activée."
             return emptyList<AntennaQueryResult>() to missingLocationMsg
         }
 
@@ -29,9 +34,11 @@ class AntennaVoiceQueryHandler(
 
         if (entities.isEmpty()) {
             val emptyMsg = if (cleanedOp != null) {
-                "Aucune antenne $cleanedOp active trouvée à proximité dans la base locale GeoTower."
+                context?.getString(R.string.voice_no_antenna_operator, cleanedOp)
+                    ?: "Aucune antenne $cleanedOp active trouvée à proximité dans la base locale GeoTower."
             } else {
-                "Aucune antenne active trouvée à proximité dans la base locale GeoTower."
+                context?.getString(R.string.voice_no_antenna)
+                    ?: "Aucune antenne active trouvée à proximité dans la base locale GeoTower."
             }
             return emptyList<AntennaQueryResult>() to emptyMsg
         }
@@ -45,15 +52,17 @@ class AntennaVoiceQueryHandler(
                 userLocation.latitude, userLocation.longitude,
                 entity.latitude, entity.longitude
             )
-            val directionLabel = getCardinalDirection(bearing)
+            val directionLabel = getCardinalDirection(bearing, context)
             val techs = extractTechnologies(entity.techMask)
-            val opName = entity.operateur?.ifBlank { "Opérateur inconnu" } ?: "Opérateur inconnu"
+            val unknownOperator = context?.getString(R.string.common_unknown_operator) ?: "Opérateur inconnu"
+            val opName = entity.operateur?.ifBlank { unknownOperator } ?: unknownOperator
 
             val sentence = buildSpokenSentence(
                 operatorName = opName,
                 distanceMeters = distanceMeters,
                 directionLabel = directionLabel,
-                technologies = techs
+                technologies = techs,
+                context = context
             )
 
             AntennaQueryResult(
@@ -142,17 +151,17 @@ class AntennaVoiceQueryHandler(
             return loc1.bearingTo(loc2)
         }
 
-        fun getCardinalDirection(bearingDegrees: Float): String {
+        fun getCardinalDirection(bearingDegrees: Float, context: Context? = null): String {
             val normalized = (bearingDegrees % 360f + 360f) % 360f
             return when {
-                normalized >= 337.5f || normalized < 22.5f -> "au nord"
-                normalized < 67.5f -> "au nord-est"
-                normalized < 112.5f -> "à l'est"
-                normalized < 157.5f -> "au sud-est"
-                normalized < 202.5f -> "au sud"
-                normalized < 247.5f -> "au sud-ouest"
-                normalized < 292.5f -> "à l'ouest"
-                else -> "au nord-ouest"
+                normalized >= 337.5f || normalized < 22.5f -> context?.getString(R.string.voice_dir_north) ?: "au nord"
+                normalized < 67.5f -> context?.getString(R.string.voice_dir_northeast) ?: "au nord-est"
+                normalized < 112.5f -> context?.getString(R.string.voice_dir_east) ?: "à l'est"
+                normalized < 157.5f -> context?.getString(R.string.voice_dir_southeast) ?: "au sud-est"
+                normalized < 202.5f -> context?.getString(R.string.voice_dir_south) ?: "au sud"
+                normalized < 247.5f -> context?.getString(R.string.voice_dir_southwest) ?: "au sud-ouest"
+                normalized < 292.5f -> context?.getString(R.string.voice_dir_west) ?: "à l'ouest"
+                else -> context?.getString(R.string.voice_dir_northwest) ?: "au nord-ouest"
             }
         }
 
@@ -167,22 +176,27 @@ class AntennaVoiceQueryHandler(
             operatorName: String,
             distanceMeters: Int,
             directionLabel: String,
-            technologies: List<String>
+            technologies: List<String>,
+            context: Context? = null
         ): String {
             val distanceStr = if (distanceMeters < 1000) {
-                "$distanceMeters mètres"
+                context?.getString(R.string.voice_distance_meters, distanceMeters) ?: "$distanceMeters mètres"
             } else {
-                val km = String.format(java.util.Locale.FRANCE, "%.1f", distanceMeters / 1000.0)
-                "$km kilomètres"
+                val locale = context?.resources?.configuration?.locales?.get(0) ?: Locale.FRANCE
+                val km = String.format(locale, "%.1f", distanceMeters / 1000.0)
+                context?.getString(R.string.voice_distance_km, km) ?: "$km kilomètres"
             }
 
             val techStr = if (technologies.isNotEmpty()) {
-                " en " + technologies.joinToString(" et ")
+                val joiner = context?.getString(R.string.voice_tech_join) ?: " et "
+                val joined = technologies.joinToString(joiner)
+                context?.getString(R.string.voice_tech_prefix, joined) ?: " en $joined"
             } else {
                 ""
             }
 
-            return "L'antenne $operatorName la plus proche se trouve à $distanceStr $directionLabel$techStr."
+            return context?.getString(R.string.voice_nearest_antenna, operatorName, distanceStr, directionLabel, techStr)
+                ?: "L'antenne $operatorName la plus proche se trouve à $distanceStr $directionLabel$techStr."
         }
     }
 }

@@ -215,32 +215,53 @@ class LocalDbBuildPipeline(
             if (country == DatabaseCountry.CA) {
                 emit(BuildPhase.RESOLVING, 0, null)
                 val caZip = File(workDir, "Site_Data_Extract_FX.zip")
-                emit(BuildPhase.DOWNLOADING, 5, null)
+                emit(
+                    phase = BuildPhase.DOWNLOADING,
+                    percent = 5,
+                    detail = null,
+                    importType = BuildImportType.MONTHLY,
+                    fileName = "Site_Data_Extract_FX.zip",
+                    sourceUrl = OfficialSources.URL_CANADA_ISED_ZIP,
+                    sourceLink = BuildSourceLink.STANDARD,
+                    downloadedBytes = 0L,
+                    totalBytes = -1L,
+                )
                 var caPct = -1
-                downloader.downloadToFile(
+                val caProgress: (Long, Long) -> Unit = { copied, total ->
+                    val mb = copied / (1024 * 1024)
+                    val pct = if (total > 0) (5 + copied * 35 / total).toInt().coerceIn(5, 40) else 20
+                    if (pct != caPct) {
+                        caPct = pct
+                        emit(
+                            phase = BuildPhase.DOWNLOADING,
+                            percent = pct,
+                            detail = "$mb Mo",
+                            importType = BuildImportType.MONTHLY,
+                            fileName = "Site_Data_Extract_FX.zip",
+                            sourceUrl = OfficialSources.URL_CANADA_ISED_ZIP,
+                            sourceLink = BuildSourceLink.STANDARD,
+                            downloadedBytes = copied,
+                            totalBytes = total,
+                        )
+                    }
+                }
+                val usedCronet = CronetFileDownloader.downloadToFile(
+                    context = context,
                     url = OfficialSources.URL_CANADA_ISED_ZIP,
                     dest = caZip,
                     maxBytes = 1024L * 1024L * 1024L,
-                    onProgress = { copied, total ->
-                        val mb = copied / (1024 * 1024)
-                        val pct = if (total > 0) (5 + copied * 35 / total).toInt().coerceIn(5, 40) else 20
-                        if (pct != caPct) {
-                            caPct = pct
-                            emit(
-                                phase = BuildPhase.DOWNLOADING,
-                                percent = pct,
-                                detail = "$mb Mo",
-                                importType = BuildImportType.MONTHLY,
-                                fileName = "Site_Data_Extract_FX.zip",
-                                sourceUrl = OfficialSources.URL_CANADA_ISED_ZIP,
-                                sourceLink = BuildSourceLink.STANDARD,
-                                downloadedBytes = copied,
-                                totalBytes = total,
-                            )
-                        }
-                    },
+                    onProgress = caProgress,
                     beforeRead = onPause,
                 )
+                if (!usedCronet) {
+                    downloader.downloadToFile(
+                        url = OfficialSources.URL_CANADA_ISED_ZIP,
+                        dest = caZip,
+                        maxBytes = 1024L * 1024L * 1024L,
+                        onProgress = caProgress,
+                        beforeRead = onPause,
+                    )
+                }
                 metrics.noteFile("Site_Data_Extract_FX.zip", caZip.length())
 
                 val caVersion = buildVersion()

@@ -26,7 +26,7 @@ interface WearLiveSitesApi {
         @Query("lat") lat: Double,
         @Query("lon") lon: Double,
         @Query("limit") limit: Int = 20,
-        @Query("radius_km") radiusKm: Double = 5.0,
+        @Query("radius_km") radiusKm: Double = 20_100.0,
         @Query("active_only") activeOnly: Boolean = true
     ): Response<WearLiveSitesResponseDto>
 }
@@ -52,7 +52,7 @@ data class WearLiveSiteSummaryDto(
 object WearWebApiClient {
     private const val TAG = "WearWebApiClient"
     private const val PRIMARY_BASE_URL = "https://api.geotower.fr/"
-    private const val MIRROR_BASE_URL = "https://geotower.cajejuma.fr/api/"
+    private const val MIRROR_BASE_URL = "https://geotower.cajejuma.fr/"
 
     @Volatile
     var currentServer: fr.geotower.wear.data.model.WearApiServer = fr.geotower.wear.data.model.WearApiServer.AUTO
@@ -98,7 +98,7 @@ object WearWebApiClient {
         )
     }
 
-    suspend fun fetchNearbyTowers(lat: Double, lon: Double, radiusKm: Double = 5.0, limit: Int = 15): List<WearTower> = withContext(Dispatchers.IO) {
+    suspend fun fetchNearbyTowers(lat: Double, lon: Double, radiusKm: Double = 20_100.0, limit: Int = 15): List<WearTower> = withContext(Dispatchers.IO) {
         Log.i(TAG, "fetchNearbyTowers début : radius=$radiusKm, limit=$limit, server=$currentServer")
 
         val isCanada = lat in 41.0..84.0 && lon in -142.0..-52.0 &&

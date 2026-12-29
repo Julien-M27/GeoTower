@@ -633,6 +633,17 @@ object GarminCompanionManager {
             val anfrIds = antennas.map { it.idAnfr }.distinct()
             val techniqueById = runCatching { repo.getTechniqueSummariesByIds(anfrIds) }.getOrDefault(emptyMap())
             val physiqueById = runCatching { repo.getPhysiqueSummariesByIds(anfrIds) }.getOrDefault(emptyMap())
+            val communeByCode = resolveCommuneNames(
+                lat,
+                lon,
+                antennas.mapNotNull { it.codeInsee?.trim() }.filter { it.isNotEmpty() }.distinct()
+            )
+            val hsAnfrIds = runCatching {
+                repo.getSitesHs()
+                    .map { it.idAnfr.trim().trimStart('0') }
+                    .filter { it.isNotEmpty() }
+                    .toSet()
+            }.getOrDefault(emptySet())
 
             // Regroupement par site physique réel (coordonnées arrondies à ~11 mètres)
             val groups = antennas.groupBy {
@@ -659,11 +670,13 @@ object GarminCompanionManager {
 
                 val fullAddress = techniques.firstOrNull { !it.adresse.isNullOrBlank() }?.adresse?.trim() ?: ""
                 val isCanadaSite = main.idAnfr.startsWith("CA-", ignoreCase = true)
+                val rawCode = main.codeInsee?.trim().orEmpty()
                 val locationName = if (isCanadaSite) {
-                    main.codeInsee?.trim().orEmpty()
+                    rawCode
                 } else {
-                    main.codeInsee?.let { "Insee $it" } ?: ""
+                    communeByCode[rawCode] ?: ""
                 }
+                val hasOutage = group.any { it.idAnfr.trim().trimStart('0') in hsAnfrIds }
 
                 val ops = buildGarminOperators(group, techniques, physiques)
                 if (ops.isEmpty()) continue
@@ -679,6 +692,7 @@ object GarminCompanionManager {
                 siteMap["h"] = height
                 siteMap["loc"] = locationName.take(30)
                 siteMap["addr"] = (if (fullAddress.isNotBlank()) fullAddress else locationName).take(45)
+                siteMap["hs"] = hasOutage
                 siteMap["ops"] = ops
 
                 sitesList.add(siteMap)
@@ -729,10 +743,46 @@ object GarminCompanionManager {
                 sendToWatchAsync(
                     device,
                     app,
-                    mapOf("sites" to emptyList<Map<String, Any>>(), "chunk" to 0, "total_chunks" to 1)
+                    mapOf(
+                        "sites" to emptyList<Map<String, Any>>(),
+                        "chunk" to 0,
+                        "total_chunks" to 1,
+                        "error" to (e.message ?: "Erreur interne téléphone")
+                    )
                 )
             }
         }
+    }
+
+    private fun resolveCommuneNames(
+        lat: Double,
+        lon: Double,
+        codes: List<String>
+    ): Map<String, String> {
+        val ctx = appContext ?: return emptyMap()
+        if (codes.isEmpty()) return emptyMap()
+        val country = fr.geotower.data.db.DatabaseCountry.forCoordinates(lat, lon)
+        if (country == fr.geotower.data.db.DatabaseCountry.CA) return emptyMap()
+        return runCatching {
+            val db = fr.geotower.data.db.AppDatabase.getDatabase(ctx, country).openHelper.readableDatabase
+            val map = HashMap<String, String>()
+            codes.chunked(200).forEach { chunk ->
+                val placeholders = chunk.joinToString(",") { "?" }
+                db.query(
+                    "SELECT code_insee, nom FROM ref_commune WHERE code_insee IN ($placeholders)",
+                    chunk.toTypedArray()
+                ).use { cursor ->
+                    while (cursor.moveToNext()) {
+                        val code = cursor.getString(0)?.trim()
+                        val nom = cursor.getString(1)?.trim()
+                        if (!code.isNullOrEmpty() && !nom.isNullOrEmpty()) {
+                            map[code] = nom
+                        }
+                    }
+                }
+            }
+            map
+        }.getOrDefault(emptyMap())
     }
 
     private fun buildGarminOperators(

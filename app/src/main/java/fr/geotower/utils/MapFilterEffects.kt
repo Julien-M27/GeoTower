@@ -3,6 +3,7 @@ package fr.geotower.utils
 import android.content.Context
 import fr.geotower.data.hidden.HiddenSitesStore
 import fr.geotower.data.models.LocalisationEntity
+import fr.geotower.data.models.RadioFilterMasks
 import fr.geotower.data.models.SiteHsEntity
 import fr.geotower.data.models.isDeclaredActive
 import fr.geotower.data.models.physicalSiteKey
@@ -31,6 +32,70 @@ fun parseServiceDateInt(raw: String?): Int? {
         }
         else -> null
     }
+}
+
+/**
+ * Date de mise en service (`yyyymmdd`) à utiliser pour le slider temporel en tenant compte du
+ * filtre de fréquences/technologies actif :
+ * - Si aucune restriction de fréquence/techno n'est active (ou si aucun détail par bande n'a été
+ *   chargé pour ce site), on retourne la date globale du site (`antenna.dateService`).
+ * - Sinon, on retourne la plus ancienne date parmi les bandes sélectionnées dans [bandServiceDates].
+ *   Si le site possède des détails par bande mais aucune date pour les bandes filtrées, on retourne
+ *   `null` afin de ne pas réutiliser à tort la date d'une technologie plus ancienne (ex. 2G).
+ */
+fun earliestServiceDateForFilter(
+    antenna: LocalisationEntity,
+    frequencyFilter: FrequencyFilterSelection,
+    bandServiceDates: Map<Int, Int>?
+): Int? {
+    if (frequencyFilter.isFullyEnabled || bandServiceDates == null) {
+        return parseServiceDateInt(antenna.dateService)
+    }
+    if (bandServiceDates.isEmpty()) {
+        return parseServiceDateInt(antenna.dateService)
+    }
+    val selectedMask = frequencyFilter.selectedMobileBandMask() or
+        (if (frequencyFilter.includesFh()) RadioFilterMasks.BAND_FH else 0)
+    if (selectedMask == 0) return null
+
+    var earliest: Int? = null
+    for ((bandBit, dateInt) in bandServiceDates) {
+        if ((bandBit and selectedMask) != 0) {
+            if (earliest == null || dateInt < earliest) {
+                earliest = dateInt
+            }
+        }
+    }
+    return earliest
+}
+
+/**
+ * Variante zéro-allocation de [earliestServiceDateForFilter] utilisant le format empaqueté
+ * `(bandBit shl 32) | dateInt` retourné par `FrequencyDetailsCodec.decodeBandServiceDatesPacked`.
+ */
+fun earliestServiceDateForFilterPacked(
+    antenna: LocalisationEntity,
+    frequencyFilter: FrequencyFilterSelection,
+    packedBandDates: LongArray?
+): Int? {
+    if (frequencyFilter.isFullyEnabled || packedBandDates == null || packedBandDates.isEmpty()) {
+        return parseServiceDateInt(antenna.dateService)
+    }
+    val selectedMask = frequencyFilter.selectedMobileBandMask() or
+        (if (frequencyFilter.includesFh()) RadioFilterMasks.BAND_FH else 0)
+    if (selectedMask == 0) return null
+
+    var earliest: Int? = null
+    for (entry in packedBandDates) {
+        val bandBit = (entry ushr 32).toInt()
+        if ((bandBit and selectedMask) != 0) {
+            val dateInt = entry.toInt()
+            if (earliest == null || dateInt < earliest) {
+                earliest = dateInt
+            }
+        }
+    }
+    return earliest
 }
 
 fun combineOperatorKeyFilters(vararg filters: Set<String>?): Set<String>? {

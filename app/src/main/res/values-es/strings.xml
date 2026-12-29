@@ -167,8 +167,16 @@
     <string name="onboarding_theme_desc">Elige el estilo que más te convenga.</string>
     <string name="onboarding_offline_desc">Descarga toda la base para usar la lista sin red. Aviso: archivo grande.</string>
     <string name="onboarding_offline_desc_local_build">Tu elección de origen de los datos genera la base en este dispositivo: no hay nada que descargar aquí.</string>
-    <string name="onboarding_download_all_country_hint">Incluye la base móvil %1$s. Puedes descargar el otro país por separado abajo.</string>
+    <string name="onboarding_download_all_country_hint">Incluye la base móvil %1$s. Puedes añadir el otro país más tarde en los ajustes.</string>
     <string name="onboarding_database_enb_cut_by_level">La base eNB / gNB no se ofrece: la autonomía máxima la corta, ya que no se puede generar en el dispositivo.</string>
+    <string name="onboarding_database_forced_source_blocked_title">Origen seleccionado inaccesible</string>
+    <string name="onboarding_database_forced_source_blocked_desc">El servidor forzado por tu configuración (%1$s) no responde en este momento. Puedes cambiar temporalmente al modo automático durante la configuración para descargar las bases de datos.</string>
+    <string name="onboarding_database_forced_source_active_title">Origen de servidor específico seleccionado</string>
+    <string name="onboarding_database_forced_source_active_desc">Tu configuración fuerza %1$s. Si la descarga está bloqueada, puedes cambiar temporalmente al modo automático durante la configuración.</string>
+    <string name="onboarding_database_forced_source_switch_auto">Cambiar a automático para la configuración</string>
+    <string name="onboarding_database_temp_auto_active_title">Modo automático temporal activo</string>
+    <string name="onboarding_database_temp_auto_active_desc">Usado solo durante la configuración. Tu servidor (%1$s) se restaurará al finalizar.</string>
+    <string name="onboarding_database_temp_auto_restore">Restaurar ahora</string>
     <string name="settings_database_hidden_by_local_build">Las descargas móvil y radio se ocultan aquí: tu elección de origen de los datos genera esas bases en el dispositivo. Las bases ya instaladas permanecen en el dispositivo: elija otro nivel de procedencia para recuperar su tarjeta, y su botón Eliminar.</string>
     <string name="settings_database_hidden_by_max_autonomy">Autonomía máxima: la base eNB / gNB se retira de aquí (no se puede generar en el dispositivo), junto con las descargas que sustituya la generación local. Las bases ya instaladas permanecen en el dispositivo: elija otro nivel de procedencia para recuperar su tarjeta, y su botón Eliminar.</string>
     <string name="onboarding_display_mode_title">¿Cómo quieres usar GeoTower?</string>
@@ -446,7 +454,7 @@
     <string name="car_technical_supports">Soportes</string>
     <string name="car_technical_status">Estados</string>
     <string name="car_technical_ids">Identificadores ANFR</string>
-    <string name="car_technical_radio">Radio / azimuts</string>
+    <string name="car_technical_radio">Radio / acimuts</string>
     <string name="car_technical_frequencies">Frecuencias</string>
     <string name="car_technical_flags">Propiedades</string>
     <string name="car_technical_zone_blanches">Zona blanca</string>
@@ -1582,12 +1590,12 @@
     <string name="anfr_owner_etat_ministere">Estado / Ministerio</string>
     <string name="anfr_owner_aviation_civile">Aviación Civil</string>
     <string name="throughput_header_site">Site %1$s</string>
-    <string name="throughput_included_bands_count">%1$d band(s) included out of %2$d</string>
+    <string name="throughput_included_bands_count">%1$d banda(s) incluida(s) de %2$d</string>
     <string name="throughput_main_zone_estimated">Zona principal estimada: %1$s a %2$s</string>
     <string name="throughput_estimated_cone">Cono estimado: %1$s (%2$s-%3$s)</string>
     <string name="share_throughput_optimal_distance">Distancia óptima: %1$s</string>
     <string name="share_throughput_zone">Zona: %1$s a %2$s</string>
-    <string name="share_throughput_bands_summary">%1$s · %2$d/%3$d band(s)</string>
+    <string name="share_throughput_bands_summary">%1$s · %2$d/%3$d banda(s)</string>
     <string name="throughput_calculation_assumptions">Hipótesis de cálculo: %1$s</string>
     <string name="throughput_sources">Fuentes: %1$s</string>
     <string name="throughput_warning_profile_applied">El MIMO y la modulación no se publican a nivel de sitio, por lo que se aplica el perfil %1$s.</string>
@@ -1614,7 +1622,7 @@
     <string name="throughput_environment_indoor">Indoor</string>
     <string name="throughput_environment_deep_indoor">Deep indoor</string>
     <string name="throughput_position_scenario_unknown">Unknown</string>
-    <string name="throughput_position_scenario_in_cone">In the beam</string>
+    <string name="throughput_position_scenario_in_cone">En el haz</string>
     <string name="throughput_position_scenario_too_close">Too close</string>
     <string name="throughput_position_scenario_too_far">Too far</string>
     <string name="throughput_position_scenario_outside_beam">Outside beam</string>
@@ -1725,7 +1733,7 @@
     <string name="help_section_title_map_filters">Búsqueda, estados y filtros</string>
     <string name="help_section_title_map_3d_layers">Modo 3D, enlaces FH y cambios</string>
     <string name="help_section_title_map_offline">Offline maps</string>
-    <string name="help_section_title_compass_use">How it works</string>
+    <string name="help_section_title_compass_use">Cómo funciona</string>
     <string name="help_section_title_buttons">Buttons</string>
     <string name="help_section_title_support_understand">Entender el soporte</string>
     <string name="help_section_title_actions">Acciones disponibles</string>
@@ -1806,7 +1814,7 @@
     <string name="help_section_body_glossary_icons">Los mismos iconos aparecen en varias pantallas. Por lo general conservan la misma función.</string>
     <string name="help_section_body_glossary_issues">Si no aparecen antenas, revisa la base local, país activo, filtros y sitios ocultos. Si el servidor no responde, los datos locales siguen funcionando. Para Garmin, revisa el permiso Dispositivos cercanos; para OCR, usa una captura nítida.</string>
     <string name="help_action_title_search_field">Search field</string>
-    <string name="help_action_title_clear">X / Clear</string>
+    <string name="help_action_title_clear">X / Limpiar</string>
     <string name="help_action_title_quick_suggestions">Sugerencias rápidas</string>
     <string name="help_action_title_info">Info</string>
     <string name="help_action_title_load_more">Show more</string>
@@ -2406,7 +2414,8 @@
     <string name="outage_download_title">Incidencias de red</string>
     <string name="outage_download_desc">Incidencias publicadas por Orange, SFR, Bouygues Telecom y Free, reunidas por el servidor GeoTower. Se guarda una copia en el dispositivo para mostrarlas al iniciar y sin conexión.</string>
     <string name="outage_download_server_data">Informe oficial de los operadores:\u0020</string>
-    <string name="outage_download_local_copy">Recibido en el dispositivo:\u0020</string>
+    <string name="outage_download_local_copy">Descargado actualmente:\u0020</string>
+    <string name="outage_download_received_on_device">Descargado en el dispositivo: %1$s</string>
     <string name="outage_download_no_copy">Sin copia</string>
     <string name="outage_download_never">Desconocida</string>
     <string name="outage_download_count">%1$d sitios con incidencias guardados</string>
@@ -2467,6 +2476,7 @@
     <string name="local_mode_max_partial_on_this_device">En este dispositivo, la autonomía máxima es parcial: fotos, comprobación de actualizaciones, API en vivo y base eNB / gNB sí se cortan, pero las bases principales (móvil, radio) siguen viniendo del servidor GeoTower; de lo contrario la aplicación no tendría ningún dato.</string>
     <string name="enb_database_local_mode_unavailable">Autonomía máxima: esta base no se puede generar en el dispositivo, así que no se descarga ni se actualiza mientras ese nivel esté activo.</string>
     <string name="local_mode_download_disabled">Datos preparados en el dispositivo: descarga del servidor desactivada.</string>
+    <string name="database_download_disabled_by_server">La descarga de esta base de datos está desactivada actualmente por el servidor.</string>
 
     <!-- Aides au défilement (barre latérale + boutons haut/bas) -->
     <string name="appstrings_page_scrollbar_option">Barra de desplazamiento lateral</string>
@@ -3380,7 +3390,7 @@
     <string name="fh_map_live_zoom_desc">Se está utilizando la base de datos en línea (Live). Acerca el zoom para ver los radioenlaces.</string>
     <string name="fh_map_empty_area_hint">Aleja o mueve el mapa para mostrar los radioenlaces.</string>
     <string name="database_viewer_info_mobile_ca">Archivo: geotower_ca.db. Es la base principal de sitios móviles de ISED Canadá. localisation contiene cada sitio y sus coordenadas; technique contiene el estado de servicio, fechas y detalles de frecuencias; support, antenne y ca_ised_site_details describen los soportes físicos, paneles de radio y parámetros sectoriales TAFL. metadata y source_versions indican la versión y fuentes de datos. radio_stat_* y dept_stat_* almacenan estadísticas calculadas; room_master_table conserva la identidad del esquema Room.</string>
-    <string name="local_mode_canada_note">Para Canadá (ISED), la base de datos solo se prepara en el servidor (el archivo fuente es demasiado grande para procesarse en el móvil) y no existe flujo de averías.</string>
+    <string name="local_mode_canada_note">Para Canadá (ISED), la base de datos también se puede generar en el dispositivo (si es compatible), pero no existe flujo de averías.</string>
     <string name="country_db_chip_fr">Francia (ANFR)</string>
     <string name="country_db_chip_ca">Canadá (ISED)</string>
     <string name="site_comparator_section_azimuths">Acimutes</string>
@@ -3892,4 +3902,26 @@
     <string name="appstrings_release_v2210_canada_carousel_ui">Sugerencias por provincia/territorio en Canadá, bucle infinito opcional en el carrusel de fotos y etiquetas de interfaz más claras</string>
     <string name="appstrings_release_v2211_security_hardening">Refuerzo de seguridad: separación estricta de firmas, permisos y reglas de red más restrictivos y registros más depurados</string>
     <string name="appstrings_release_v2211_dark_theme_and_cleanup">Tema oscuro negro puro unificado, eliminación de la antigua pantalla de inicio interna, limpieza de dependencias sin usar y refactorización</string>
+    <string name="voice_location_unavailable">Ubicación no disponible. Comprueba que la localización esté activada.</string>
+    <string name="voice_no_antenna_operator">No se ha encontrado ninguna antena %1$s activa cerca en la base local de GeoTower.</string>
+    <string name="voice_no_antenna">No se ha encontrado ninguna antena activa cerca en la base local de GeoTower.</string>
+    <string name="voice_dir_north">al norte</string>
+    <string name="voice_dir_northeast">al noreste</string>
+    <string name="voice_dir_east">al este</string>
+    <string name="voice_dir_southeast">al sureste</string>
+    <string name="voice_dir_south">al sur</string>
+    <string name="voice_dir_southwest">al suroeste</string>
+    <string name="voice_dir_west">al oeste</string>
+    <string name="voice_dir_northwest">al noroeste</string>
+    <string name="voice_distance_meters">%1$d metros</string>
+    <string name="voice_distance_km">%1$s kilómetros</string>
+    <string name="voice_tech_join"> y </string>
+    <string name="voice_tech_prefix"> en %1$s</string>
+    <string name="voice_nearest_antenna">La antena %1$s más cercana está a %2$s %3$s%4$s.</string>
+    <string name="db_inspector_source_operators_4">Operadores (4 flujos)</string>
+    <string name="db_inspector_source_arcep_daily">Arcep diario</string>
+    <string name="db_inspector_origin_local">Procesamiento local</string>
+    <string name="db_inspector_origin_server">Servidor GeoTower</string>
+    <string name="appstrings_release_v2212_db_and_onboarding">Bases de datos y descargas: cambio temporal a modo automático en el primer inicio si un servidor forzado falla, esquemas SQLite actualizados y descargas optimizadas</string>
+    <string name="appstrings_release_v2212_voice_watch_and_ui">Respuestas de voz localizadas, mejor sincronización con Wear OS con nombres de municipio resueltos y mejoras en filtros de mapa, ajustes e idiomas</string>
 </resources>

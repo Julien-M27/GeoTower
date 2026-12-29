@@ -271,6 +271,7 @@ import fr.geotower.utils.MapProviderRules
 import fr.geotower.ui.screens.emitters.OperatorGrid
 import fr.geotower.utils.OperatorColorSpec
 import fr.geotower.utils.OperatorColors
+import fr.geotower.utils.earliestServiceDateForFilterPacked
 import fr.geotower.utils.parseServiceDateInt
 import fr.geotower.utils.filteredAzimuthsForFrequencySelection
 import fr.geotower.utils.FrequencyAzimuths
@@ -676,6 +677,7 @@ fun MapScreen(
     val antennas by viewModel.antennas.collectAsStateWithLifecycle()
     val hiddenSites by HiddenSitesStore.flow(context).collectAsStateWithLifecycle()
     val oldestServiceDate by viewModel.oldestServiceDate.collectAsStateWithLifecycle()
+    val bandServiceDatesVersion by viewModel.bandServiceDatesVersion.collectAsStateWithLifecycle()
     val radioMarkers by viewModel.radioMarkers.collectAsStateWithLifecycle()
     val signalQuestCoveragePoints by viewModel.signalQuestCoveragePoints.collectAsStateWithLifecycle()
     val isSignalQuestCoverageLoading by viewModel.isSignalQuestCoverageLoading.collectAsStateWithLifecycle()
@@ -3264,9 +3266,37 @@ fun MapScreen(
     // ✅ 1. On déclare la liste filtrée comme une variable d'état
     var filteredAntennas by remember { mutableStateOf<List<LocalisationEntity>>(emptyList()) }
     var filteredAdminAreaAntennas by remember { mutableStateOf<List<LocalisationEntity>>(emptyList()) }
-    val effectiveZoomFilterKey = if (isTimeSliderVisible) currentZoom else -1.0
+    // Les paliers de clustering (AnfrRepository.clusterBucketForZoom) ne changent qu'à 6.5, 8.0, 9.5, 10.5, 11.5, 12.5, 14.0.
+    // On n'invalide donc le re-clustering que lorsqu'un palier réel change (plus le réglage de force).
+    val effectiveZoomFilterKey = if (!isTimeSliderVisible) {
+        -1
+    } else if (keepAzimuthsWhenZoomedOut) {
+        -2
+    } else {
+        val aggregationZoom = MapClusterStrengthProfile.aggregationZoom(
+            mapZoom = currentZoom,
+            strength = clusterStrength
+        )
+        when {
+            aggregationZoom < 6.5 -> 0
+            aggregationZoom < 8.0 -> 1
+            aggregationZoom < 9.5 -> 2
+            aggregationZoom < 10.5 -> 3
+            aggregationZoom < 11.5 -> 4
+            aggregationZoom < 12.5 -> 5
+            aggregationZoom < 14.0 -> 6
+            else -> 7
+        }
+    }
 
-    // ✅ 2. LaunchedEffect pour calculer en arrière-plan
+    // Cache des résultats de filtres d'affichage (indépendant du slider temporel) :
+    // déplacer le curseur ne réexécute plus les filtres sur des dizaines de milliers de sites.
+    var displayFilteredCache by remember {
+        mutableStateOf<Triple<List<LocalisationEntity>, List<LocalisationEntity>, Boolean>>(
+            Triple(emptyList(), emptyList(), false)
+        )
+    }
+
     LaunchedEffect(
         antennas, AppConfig.selectedOperatorKeys.value,
         AppConfig.showTechnoFH.value, AppConfig.showTechno2G.value, AppConfig.showTechno3G.value, AppConfig.showTechno4G.value, AppConfig.showTechno5G.value,
@@ -3275,11 +3305,9 @@ fun MapScreen(
         AppConfig.f4G_600.value, AppConfig.f4G_700.value, AppConfig.f4G_800.value, AppConfig.f4G_900.value, AppConfig.f4G_1800.value, AppConfig.f4G_2100.value, AppConfig.f4G_2300.value, AppConfig.f4G_2600.value, AppConfig.f4G_3500.value,
         AppConfig.f5G_600.value, AppConfig.f5G_700.value, AppConfig.f5G_850.value, AppConfig.f5G_1400.value, AppConfig.f5G_1900.value, AppConfig.f5G_2000.value, AppConfig.f5G_2100.value, AppConfig.f5G_2600.value, AppConfig.f5G_3500.value, AppConfig.f5G_3800.value, AppConfig.f5G_4200.value, AppConfig.f5G_26000.value,
         AppConfig.showSitesInService.value, AppConfig.showSitesOutOfService.value, AppConfig.hideUndergroundSites.value, AppConfig.showOnlyZbSites.value,
-        AppConfig.showProjectSites.value, sitesHs, currentCityPolygons,
-        isTimeSliderVisible, timeSliderThreshold, adminAreaStatsAntennas, hiddenSites,
-        effectiveZoomFilterKey, clusterStrength, fhLinkedSiteIds
+        AppConfig.showProjectSites.value, sitesHs, currentCityPolygons, adminAreaStatsAntennas, hiddenSites
     ) {
-        val computed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+        val computedBase = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
             val selectedOperators = AppConfig.selectedOperatorKeys.value
             val showSitesInService = AppConfig.showSitesInService.value
             val showSitesOutOfService = AppConfig.showSitesOutOfService.value
@@ -3324,74 +3352,103 @@ fun MapScreen(
             // Les compteurs d'une zone administrative portent sur toute la zone, pas sur ce qui est
             // à l'écran : mêmes filtres d'affichage, autre source.
             val areaStats = applyDisplayFilters(adminAreaStatsAntennas)
-
-            // Slider temporel : on ne garde que les sites mis en service avant le seuil choisi,
-            // et on compte les sites visibles par operateur (+ ceux sans date exploitable).
-            if (!isTimeSliderVisible) {
-                Triple(base, null, areaStats)
-            } else {
-                val threshold = timeSliderThreshold
-                val counts = HashMap<String, Int>()
-                var undated = 0
-                var datedTotal = 0
-                val visible = ArrayList<LocalisationEntity>(base.size)
-                base.forEach { antenna ->
-                    if (antenna.idAnfr.startsWith("CLUSTER_")) {
-                        visible.add(antenna)
-                        return@forEach
-                    }
-                    val serviceInt = parseServiceDateInt(antenna.dateService)
-                    if (serviceInt == null) {
-                        undated++
-                        if (threshold == null) visible.add(antenna)
-                        return@forEach
-                    }
-                    datedTotal++
-                    if (threshold == null || serviceInt <= threshold) {
-                        visible.add(antenna)
-                        OperatorColors.keyFor(antenna.operateur)?.let { key ->
-                            counts[key] = (counts[key] ?: 0) + 1
-                        }
-                    }
-                }
-                // Aucune date exploitable dans la zone (typiquement la base live qui ne renvoie pas
-                // les dates) : on n'efface pas la carte, le slider reste sans effet ici.
-                val finalVisible = if (datedTotal == 0) base else visible
-                val effectiveZoom = mapViewRef?.zoomLevelDouble ?: currentZoom
-                val (fhLinkedAntennas, clusterableAntennas) = if (fhLinkedSiteIds.isNotEmpty()) {
-                    finalVisible.partition { it.idAnfr in fhLinkedSiteIds }
-                } else {
-                    emptyList<LocalisationEntity>() to finalVisible
-                }
-                val displayAntennas = if (effectiveZoom < 14.0 && !keepAzimuthsWhenZoomedOut && clusterableAntennas.size > 200) {
-                    val aggregationZoom = MapClusterStrengthProfile.aggregationZoom(
-                        mapZoom = effectiveZoom,
-                        strength = clusterStrength
-                    )
-                    val clusters = viewModel.clusterDetailedAntennas(clusterableAntennas, aggregationZoom)
-                    val clusterIsZb = if (AppConfig.showOnlyZbSites.value) 1 else 0
-                    clusters.map { cluster ->
-                        LocalisationEntity(
-                            idAnfr = "CLUSTER_${cluster.count}",
-                            operateur = OperatorColors.keysFor(cluster.operators).joinToString(", "),
-                            latitude = cluster.centerLat,
-                            longitude = cluster.centerLon,
-                            azimuts = null, codeInsee = null, azimutsFh = null,
-                            techMask = 0,
-                            bandMask = 0,
-                            isZb = clusterIsZb,
-                            hasActive = 1
-                        )
-                    } + fhLinkedAntennas
-                } else {
-                    finalVisible
-                }
-                Triple(displayAntennas, TimeSliderStats(counts, undated), areaStats)
+            val hasAnyDateInSource = antennas.any {
+                !it.idAnfr.startsWith("CLUSTER_") && parseServiceDateInt(it.dateService) != null
             }
+            Triple(base, areaStats, hasAnyDateInSource)
+        }
+        displayFilteredCache = computedBase
+        filteredAdminAreaAntennas = computedBase.second
+    }
+
+    // ✅ 2. LaunchedEffect dédié au slider temporel + re-clustering en arrière-plan
+    LaunchedEffect(
+        displayFilteredCache,
+        isTimeSliderVisible, timeSliderThreshold, bandServiceDatesVersion,
+        effectiveZoomFilterKey, clusterStrength, fhLinkedSiteIds,
+        AppConfig.showTechnoFH.value, AppConfig.showTechno2G.value, AppConfig.showTechno3G.value, AppConfig.showTechno4G.value, AppConfig.showTechno5G.value,
+        AppConfig.mobileTechnologyOnly.value,
+        AppConfig.f2G_900.value, AppConfig.f2G_1800.value, AppConfig.f3G_900.value, AppConfig.f3G_1900.value, AppConfig.f3G_2100.value,
+        AppConfig.f4G_600.value, AppConfig.f4G_700.value, AppConfig.f4G_800.value, AppConfig.f4G_900.value, AppConfig.f4G_1800.value, AppConfig.f4G_2100.value, AppConfig.f4G_2300.value, AppConfig.f4G_2600.value, AppConfig.f4G_3500.value,
+        AppConfig.f5G_600.value, AppConfig.f5G_700.value, AppConfig.f5G_850.value, AppConfig.f5G_1400.value, AppConfig.f5G_1900.value, AppConfig.f5G_2000.value, AppConfig.f5G_2100.value, AppConfig.f5G_2600.value, AppConfig.f5G_3500.value, AppConfig.f5G_3800.value, AppConfig.f5G_4200.value, AppConfig.f5G_26000.value
+    ) {
+        val (base, _, hasAnyDateInSource) = displayFilteredCache
+        if (!isTimeSliderVisible) {
+            filteredAntennas = base
+            return@LaunchedEffect
+        }
+        val computed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            val frequencyFilter = FrequencyFilterSelection.fromMapConfig()
+            val threshold = timeSliderThreshold
+            if (threshold != null && !frequencyFilter.isFullyEnabled) {
+                val baseIds = base.mapNotNull { it.idAnfr.takeUnless { id -> id.startsWith("CLUSTER_") } }
+                if (baseIds.isNotEmpty()) {
+                    viewModel.ensureBandServiceDatesLoaded(baseIds)
+                }
+            }
+            val counts = HashMap<String, Int>()
+            var undated = 0
+            var datedTotal = 0
+            val visible = ArrayList<LocalisationEntity>(base.size)
+            base.forEach { antenna ->
+                if (antenna.idAnfr.startsWith("CLUSTER_")) {
+                    visible.add(antenna)
+                    return@forEach
+                }
+                val serviceInt = earliestServiceDateForFilterPacked(
+                    antenna = antenna,
+                    frequencyFilter = frequencyFilter,
+                    packedBandDates = viewModel.bandServiceDatesFor(antenna.idAnfr)
+                )
+                if (serviceInt == null) {
+                    undated++
+                    if (threshold == null) visible.add(antenna)
+                    return@forEach
+                }
+                datedTotal++
+                if (threshold == null || serviceInt <= threshold) {
+                    visible.add(antenna)
+                    OperatorColors.keyFor(antenna.operateur)?.let { key ->
+                        counts[key] = (counts[key] ?: 0) + 1
+                    }
+                }
+            }
+            // Aucune date exploitable dans la zone (typiquement la base live qui ne renvoie pas
+            // les dates) : on n'efface pas la carte, le slider reste sans effet ici.
+            val finalVisible = if (!hasAnyDateInSource && datedTotal == 0) base else visible
+            val effectiveZoom = if (isMapLibreShown) currentZoom else (mapViewRef?.zoomLevelDouble ?: currentZoom)
+            val (fhLinkedAntennas, clusterableAntennas) = if (fhLinkedSiteIds.isNotEmpty()) {
+                finalVisible.partition { it.idAnfr in fhLinkedSiteIds }
+            } else {
+                emptyList<LocalisationEntity>() to finalVisible
+            }
+            val displayAntennas = if (effectiveZoom < 14.0 && !keepAzimuthsWhenZoomedOut && clusterableAntennas.size > 200) {
+                val aggregationZoom = MapClusterStrengthProfile.aggregationZoom(
+                    mapZoom = effectiveZoom,
+                    strength = clusterStrength
+                )
+                val clusters = viewModel.clusterDetailedAntennas(clusterableAntennas, aggregationZoom)
+                val clusterIsZb = if (AppConfig.showOnlyZbSites.value) 1 else 0
+                clusters.map { cluster ->
+                    LocalisationEntity(
+                        idAnfr = "CLUSTER_${cluster.count}",
+                        operateur = OperatorColors.keysFor(cluster.operators).joinToString(", "),
+                        latitude = cluster.centerLat,
+                        longitude = cluster.centerLon,
+                        azimuts = null, codeInsee = null, azimutsFh = null,
+                        techMask = 0,
+                        bandMask = 0,
+                        isZb = clusterIsZb,
+                        hasActive = 1
+                    )
+                } + fhLinkedAntennas
+            } else {
+                finalVisible
+            }
+            displayAntennas to TimeSliderStats(counts, undated)
         }
         filteredAntennas = computed.first
-        computed.second?.let { timeSliderStats = it }
-        filteredAdminAreaAntennas = computed.third
+        timeSliderStats = computed.second
     }
 
     fun createDistanceLabel(text: String): BitmapDrawable {

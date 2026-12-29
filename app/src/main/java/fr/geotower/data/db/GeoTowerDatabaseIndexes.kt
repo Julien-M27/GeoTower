@@ -26,18 +26,21 @@ object GeoTowerDatabaseIndexes {
 
     private const val TAG = "GeoTowerDbIndex"
 
-    /** Idempotents : `IF NOT EXISTS` → no-op une fois les index présents. */
+    /** Idempotents : `IF NOT EXISTS` / `IF EXISTS` → no-op une fois l'état cible atteint. */
     val statements: List<String> = listOf(
+        // Anciens index retirés : faible cardinalité (statut_id = 3 valeurs, has_active = 2 valeurs à 95.5 %)
+        // ou redondant / lourd sur `antenne` WITHOUT ROWID (4,3 antennes/site en moyenne, 343 sites > 1 support).
+        "DROP INDEX IF EXISTS idx_technique_statut",
+        "DROP INDEX IF EXISTS idx_technique_has_active",
+        "DROP INDEX IF EXISTS idx_antenne_anfr_support",
         "CREATE INDEX IF NOT EXISTS idx_localisation_lat_lon ON localisation(latitude, longitude)",
         "CREATE INDEX IF NOT EXISTS idx_localisation_operateur ON localisation(operateur_id)",
         "CREATE INDEX IF NOT EXISTS idx_localisation_insee ON localisation(code_insee)",
-        "CREATE INDEX IF NOT EXISTS idx_technique_statut ON technique(statut_id)",
-        "CREATE INDEX IF NOT EXISTS idx_technique_has_active ON technique(has_active)",
-        "CREATE INDEX IF NOT EXISTS idx_antenne_anfr_support ON antenne(id_anfr, id_support)",
-        // La PK de `support` est (id_anfr, id_support) : une recherche par id_support seul (ouverture
+        "CREATE INDEX IF NOT EXISTS idx_antenne_station ON antenne(station_id)",
+        // La PK de `support` est (station_id, id_support) : une recherche par id_support seul (ouverture
         // d'une fiche support depuis la carte) balayait toute la table.
         "CREATE INDEX IF NOT EXISTS idx_support_id_support ON support(id_support)",
-        "CREATE INDEX IF NOT EXISTS idx_support_nat ON support(nat_id, id_anfr)",
+        "CREATE INDEX IF NOT EXISTS idx_support_nat ON support(nat_id, station_id)",
         "CREATE INDEX IF NOT EXISTS idx_ref_nature_libelle ON ref_nature(libelle, nat_id)"
     )
 

@@ -599,7 +599,7 @@ fun TheoreticalCoverageScreen(
                             val az = row.azimut?.let { "$it°" } ?: "—"
                             val h = row.heightM?.let { "${it.roundToInt()} m" } ?: "—"
                             val suffix = row.typeLabel?.let { " · $it" } ?: ""
-                            Text("• $type · azimut $az · $h$suffix")
+                            Text("• $type · ${stringResource(R.string.appstrings_col_azimuth).lowercase()} $az · $h$suffix")
                         }
                     }
                 }

@@ -114,10 +114,11 @@ class RadioRepository(private val context: Context) {
                         s.antenna_count,
                         s.min_freq_khz,
                         s.max_freq_khz,
-                        d.detail_z
+                        s.detail_chunk,
+                        d.data AS detail_chunk_data
                     FROM non_mobile_site s
                     LEFT JOIN ref_actor a ON a.adm_id = s.adm_id
-                    LEFT JOIN non_mobile_detail d ON d.sta_nm_anfr = s.sta_nm_anfr AND d.sup_id = s.sup_id
+                    LEFT JOIN non_mobile_detail_chunk d ON d.chunk_id = s.detail_chunk
                     WHERE s.sup_id IN ($placeholders)
                       ${excludePublicMobileFhSql()}
                     ORDER BY s.service_mask, a.label, s.emitter_count DESC
@@ -172,10 +173,11 @@ class RadioRepository(private val context: Context) {
                         s.antenna_count,
                         s.min_freq_khz,
                         s.max_freq_khz,
-                        d.detail_z
+                        s.detail_chunk,
+                        d.data AS detail_chunk_data
                     FROM non_mobile_site s
                     LEFT JOIN ref_actor a ON a.adm_id = s.adm_id
-                    LEFT JOIN non_mobile_detail d ON d.sta_nm_anfr = s.sta_nm_anfr AND d.sup_id = s.sup_id
+                    LEFT JOIN non_mobile_detail_chunk d ON d.chunk_id = s.detail_chunk
                     WHERE s.sta_nm_anfr IN ($stationPlaceholders)
                       AND s.sup_id IN ($supportPlaceholders)
                       ${excludePublicMobileFhSql()}
@@ -257,10 +259,11 @@ class RadioRepository(private val context: Context) {
                         s.antenna_count,
                         s.min_freq_khz,
                         s.max_freq_khz,
-                        d.detail_z
+                        s.detail_chunk,
+                        d.data AS detail_chunk_data
                     FROM non_mobile_site s
                     LEFT JOIN ref_actor a ON a.adm_id = s.adm_id
-                    LEFT JOIN non_mobile_detail d ON d.sta_nm_anfr = s.sta_nm_anfr AND d.sup_id = s.sup_id
+                    LEFT JOIN non_mobile_detail_chunk d ON d.chunk_id = s.detail_chunk
                     $whereClause
                     ORDER BY s.emitter_count DESC, s.antenna_count DESC
                     LIMIT ?
@@ -309,10 +312,11 @@ class RadioRepository(private val context: Context) {
                         s.antenna_count,
                         s.min_freq_khz,
                         s.max_freq_khz,
-                        d.detail_z
+                        s.detail_chunk,
+                        d.data AS detail_chunk_data
                     FROM non_mobile_site s
                     LEFT JOIN ref_actor a ON a.adm_id = s.adm_id
-                    LEFT JOIN non_mobile_detail d ON d.sta_nm_anfr = s.sta_nm_anfr AND d.sup_id = s.sup_id
+                    LEFT JOIN non_mobile_detail_chunk d ON d.chunk_id = s.detail_chunk
                     WHERE (s.sta_nm_anfr IN ($placeholders) OR s.sup_id IN ($placeholders) OR s.sta_nm_anfr LIKE ? OR s.sup_id LIKE ?)
                       ${excludePublicMobileFhSql()}
                     ORDER BY (s.sta_nm_anfr = ? OR s.sup_id = ?) DESC, s.emitter_count DESC
@@ -353,10 +357,11 @@ class RadioRepository(private val context: Context) {
                 s.antenna_count,
                 s.min_freq_khz,
                 s.max_freq_khz,
-                d.detail_z
+                s.detail_chunk,
+                d.data AS detail_chunk_data
             FROM non_mobile_site s
             LEFT JOIN ref_actor a ON a.adm_id = s.adm_id
-            LEFT JOIN non_mobile_detail d ON d.sta_nm_anfr = s.sta_nm_anfr AND d.sup_id = s.sup_id
+            LEFT JOIN non_mobile_detail_chunk d ON d.chunk_id = s.detail_chunk
             WHERE s.lat_e6 BETWEEN ? AND ?
               AND s.lon_e6 BETWEEN ? AND ?
               AND (s.service_mask & ?) != 0
@@ -611,12 +616,24 @@ class RadioRepository(private val context: Context) {
         val antennaIndex = getColumnIndexOrThrow("antenna_count")
         val minFreqIndex = getColumnIndexOrThrow("min_freq_khz")
         val maxFreqIndex = getColumnIndexOrThrow("max_freq_khz")
-        val detailIndex = getColumnIndex("detail_z")
+        val chunkIdIndex = getColumnIndex("detail_chunk")
+        val chunkDataIndex = getColumnIndex("detail_chunk_data")
+        val chunkCache = HashMap<Long, Map<String, String>>()
 
         return buildList {
             while (moveToNext()) {
                 val sta = getString(staIndex).orEmpty()
                 val sup = getString(supIndex).orEmpty()
+                val rawDetail = if (chunkIdIndex >= 0 && chunkDataIndex >= 0 && !isNull(chunkIdIndex) && !isNull(chunkDataIndex)) {
+                    val cid = getLong(chunkIdIndex)
+                    val map = chunkCache.getOrPut(cid) {
+                        val blob = getBlob(chunkDataIndex) ?: return@getOrPut emptyMap()
+                        decodeRadioDetailChunk(blob)
+                    }
+                    map["$sta\t$sup"]
+                } else {
+                    null
+                }
                 add(
                     RadioMapMarker(
                         id = "RADIO_${sta}_$sup",
@@ -629,13 +646,38 @@ class RadioRepository(private val context: Context) {
                         antennaCount = getInt(antennaIndex),
                         minFreqKhz = getNullableInt(minFreqIndex),
                         maxFreqKhz = getNullableInt(maxFreqIndex),
-                        detailText = if (detailIndex >= 0) decodeDetail(getNullableString(detailIndex), typeLabels) else null,
+                        detailText = if (rawDetail != null) decodeDetail(rawDetail, typeLabels) else null,
                         stationId = sta,
                         supportId = sup
                     )
                 )
             }
         }
+    }
+
+    private fun decodeRadioDetailChunk(blob: ByteArray): Map<String, String> {
+        if (blob.isEmpty()) return emptyMap()
+        val text = try {
+            when (blob[0].toInt() and 0xFF) {
+                0x01 -> java.util.zip.InflaterInputStream(
+                    java.io.ByteArrayInputStream(blob, 1, blob.size - 1)
+                ).bufferedReader(Charsets.UTF_8).use { it.readText() }
+                0x00 -> String(blob, 1, blob.size - 1, Charsets.UTF_8)
+                else -> String(blob, Charsets.UTF_8)
+            }
+        } catch (_: Exception) {
+            return emptyMap()
+        }
+        val out = HashMap<String, String>()
+        for (line in text.split('\n')) {
+            val t1 = line.indexOf('\t')
+            if (t1 <= 0) continue
+            val t2 = line.indexOf('\t', t1 + 1)
+            if (t2 <= t1) continue
+            val key = line.substring(0, t2)
+            out[key] = line.substring(t2 + 1).replace('\u001f', '\n')
+        }
+        return out
     }
 
     private fun decodeDetail(raw: String?, typeLabels: Map<String, String>): String? {

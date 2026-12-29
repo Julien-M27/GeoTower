@@ -72,8 +72,8 @@ object EnbDatabaseOperatorCounts {
         return try {
             SQLiteDatabase.openDatabase(dbPath.absolutePath, null, SQLiteDatabase.OPEN_READONLY).use { db ->
                 val sourceRows = readSourceRows(db)
-                val countsByMnc = readCountsByMnc(db)
-                aggregateOperatorCounts(sourceRows, countsByMnc).also { counts ->
+                val countsByPlmn = readCountsByMccMnc(db)
+                aggregateOperatorCounts(sourceRows, countsByPlmn).also { counts ->
                     if (versionRaw != null) {
                         prefs.edit()
                             .putString(CACHE_VERSION_KEY, versionRaw)
@@ -90,31 +90,33 @@ object EnbDatabaseOperatorCounts {
     private fun readSourceRows(db: SQLiteDatabase): List<EnbSourceOperatorRow> {
         val rows = ArrayList<EnbSourceOperatorRow>()
         db.rawQuery(
-            "SELECT operator, mnc_list FROM enb_source ORDER BY plmn",
+            "SELECT plmn, operator, mnc_list FROM enb_source ORDER BY plmn",
             null,
         ).use { cursor ->
             while (cursor.moveToNext()) {
+                val mcc = cursor.getString(0).orEmpty().take(3).toIntOrNull() ?: 208
                 rows += EnbSourceOperatorRow(
-                    operator = cursor.getString(0).orEmpty(),
-                    mncs = parseMncList(cursor.getString(1)),
+                    mcc = mcc,
+                    operator = cursor.getString(1).orEmpty(),
+                    mncs = parseMncList(cursor.getString(2)),
                 )
             }
         }
         return rows
     }
 
-    private fun readCountsByMnc(db: SQLiteDatabase): Map<Int, EnbMncTechnologyCounts> {
-        val counts = HashMap<Int, EnbMncTechnologyCounts>()
+    private fun readCountsByMccMnc(db: SQLiteDatabase): Map<Pair<Int, Int>, EnbMncTechnologyCounts> {
+        val counts = HashMap<Pair<Int, Int>, EnbMncTechnologyCounts>()
         db.rawQuery(
-            "SELECT mnc, techno, COUNT(DISTINCT enb) FROM enb_cell " +
-                "WHERE techno IN (?, ?) GROUP BY mnc, techno",
+            "SELECT mcc, mnc, techno, COUNT(DISTINCT enb) FROM enb_cell " +
+                "WHERE techno IN (?, ?) GROUP BY mcc, mnc, techno",
             arrayOf(EnbRepository.TECHNO_LTE.toString(), EnbRepository.TECHNO_NR.toString()),
         ).use { cursor ->
             while (cursor.moveToNext()) {
-                val mnc = cursor.getInt(0)
-                val value = cursor.getInt(2)
-                val previous = counts[mnc] ?: EnbMncTechnologyCounts()
-                counts[mnc] = when (cursor.getInt(1)) {
+                val key = cursor.getInt(0) to cursor.getInt(1)
+                val value = cursor.getInt(3)
+                val previous = counts[key] ?: EnbMncTechnologyCounts()
+                counts[key] = when (cursor.getInt(2)) {
                     EnbRepository.TECHNO_LTE -> previous.copy(enbCount = value)
                     EnbRepository.TECHNO_NR -> previous.copy(gnbCount = value)
                     else -> previous
@@ -162,18 +164,19 @@ object EnbDatabaseOperatorCounts {
 
     internal fun aggregateOperatorCounts(
         sourceRows: List<EnbSourceOperatorRow>,
-        countsByMnc: Map<Int, EnbMncTechnologyCounts>,
+        countsByMccMnc: Map<Pair<Int, Int>, EnbMncTechnologyCounts>,
     ): List<EnbOperatorCount> {
-        val mncsByOperator = LinkedHashMap<String, LinkedHashSet<Int>>()
+        val plmnsByOperator = LinkedHashMap<String, LinkedHashSet<Pair<Int, Int>>>()
         sourceRows.forEach { source ->
             val operator = source.operator.trim()
             if (operator.isNotEmpty()) {
-                mncsByOperator.getOrPut(operator) { LinkedHashSet() }.addAll(source.mncs)
+                val bucket = plmnsByOperator.getOrPut(operator) { LinkedHashSet() }
+                source.mncs.forEach { mnc -> bucket.add(source.mcc to mnc) }
             }
         }
-        return mncsByOperator.map { (operator, mncs) ->
-            val totals = mncs.fold(EnbMncTechnologyCounts()) { total, mnc ->
-                val current = countsByMnc[mnc] ?: EnbMncTechnologyCounts()
+        return plmnsByOperator.map { (operator, plmns) ->
+            val totals = plmns.fold(EnbMncTechnologyCounts()) { total, key ->
+                val current = countsByMccMnc[key] ?: EnbMncTechnologyCounts()
                 EnbMncTechnologyCounts(
                     enbCount = total.enbCount + current.enbCount,
                     gnbCount = total.gnbCount + current.gnbCount,
@@ -184,6 +187,7 @@ object EnbDatabaseOperatorCounts {
     }
 
     internal data class EnbSourceOperatorRow(
+        val mcc: Int,
         val operator: String,
         val mncs: List<Int>,
     )

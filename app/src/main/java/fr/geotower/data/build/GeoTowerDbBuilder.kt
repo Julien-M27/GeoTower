@@ -741,20 +741,20 @@ object GeoTowerDbBuilder {
         report(BuildPhase.INSERTING, source = SOURCE_FINAL_TABLES)
         // 11/ Emission des tables finales depuis le staging (pur SQL, sans RAM).
         db.execSql(
-            "INSERT INTO localisation SELECT sf.id_anfr, sf.operateur_id, sf.latitude, sf.longitude, sf.azimuts, " +
+            "INSERT INTO localisation SELECT sf.rowid, sf.id_anfr, sf.operateur_id, sf.latitude, sf.longitude, sf.azimuts, " +
                 "sf.code_insee, sf.azimuts_fh, sf.tech_mask, sf.band_mask, ar.nidt, COALESCE(ar.is_zb, 0) " +
                 "FROM stg_station_final sf " +
                 "LEFT JOIN stg_arcep ar ON sf.id_anfr = ar.id_anfr AND ar.operator_upper = UPPER(TRIM(sf.operator_label))",
         )
         db.execSql(
-            "INSERT INTO technique SELECT sf.id_anfr, sf.adm_id, sf.statut_id, sf.date_imp, sf.date_ser, sf.date_mod, " +
+            "INSERT INTO technique SELECT sf.rowid, sf.adm_id, sf.statut_id, sf.date_imp, sf.date_ser, sf.date_mod, " +
                 "d.details, sf.adresse, sf.has_active, za.details " +
                 "FROM stg_station_final sf LEFT JOIN stg_details d ON sf.id_anfr = d.id_anfr " +
                 "LEFT JOIN stg_azimut_json za ON sf.id_anfr = za.id_anfr",
         )
         db.execSql("DROP TABLE IF EXISTS ${db.staging("stg_azimut_json")}")
-        db.execSql("INSERT INTO support SELECT id_anfr, sup_id, nat_id, tpo_id, hauteur FROM stg_support")
-        db.execSql("INSERT INTO antenne SELECT aer_id, id_anfr, sup_id, tae_id, azimut, hauteur_bas, is_fh FROM stg_antenne")
+        db.execSql("INSERT INTO support SELECT l.station_id, sup.sup_id, sup.nat_id, sup.tpo_id, sup.hauteur FROM stg_support sup INNER JOIN localisation l ON l.id_anfr = sup.id_anfr")
+        db.execSql("INSERT INTO antenne SELECT a.aer_id, l.station_id, a.sup_id, a.tae_id, a.azimut, a.hauteur_bas, a.is_fh FROM stg_antenne a INNER JOIN localisation l ON l.id_anfr = a.id_anfr")
 
         // 12/ Referentiels + metadonnees.
         db.insertBatch("INSERT INTO ref_operateur VALUES (?, ?)", operateurIds.rows().map { listOf(it.first, it.second) })
@@ -1241,33 +1241,35 @@ object GeoTowerDbBuilder {
             return
         }
 
+        val stationIdByAnfr = mutableMapOf<String, Int>()
+        db.query("SELECT id_anfr, station_id FROM localisation") { row ->
+            val idAnfr = row.getString("id_anfr")
+            val stId = row.getInt("station_id")
+            if (idAnfr != null && stId != null) stationIdByAnfr[idAnfr] = stId
+        }
         val inserter = BatchInserter(
             db,
-            "INSERT OR REPLACE INTO fh_link (id_anfr_a, lat_a, lon_a, id_anfr_b, lat_b, lon_b, min_lat, max_lat, min_lon, max_lon, operateur_id, adm_id, operator_label, azimut_ab, distance_m) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT OR REPLACE INTO fh_link (station_id_a, station_id_b, operateur_id, adm_id, azimut_ab, distance_m, min_lat, max_lat, min_lon, max_lon) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         )
         for (link in links) {
+            val stA = stationIdByAnfr[link.idAnfrA] ?: continue
+            val stB = stationIdByAnfr[link.idAnfrB] ?: continue
             val metaA = metaBySite[link.idAnfrA]
             val metaB = metaBySite[link.idAnfrB]
-            val opId = metaA?.first ?: metaB?.first
+            val opId = metaA?.first ?: metaB?.first ?: 0
             val admId = metaA?.second ?: metaB?.second
-            val opLabel = metaA?.third ?: metaB?.third ?: link.groupKey
             inserter.add(
                 listOf(
-                    link.idAnfrA,
-                    link.latA,
-                    link.lonA,
-                    link.idAnfrB,
-                    link.latB,
-                    link.lonB,
+                    stA,
+                    stB,
+                    opId,
+                    admId,
+                    kotlin.math.round(link.bearingABDeg * 100.0) / 100.0,
+                    kotlin.math.round(link.distanceKm * 1000.0).toInt(),
                     link.minLat,
                     link.maxLat,
                     link.minLon,
                     link.maxLon,
-                    opId,
-                    admId,
-                    opLabel,
-                    kotlin.math.round(link.bearingABDeg * 100.0) / 100.0,
-                    kotlin.math.round(link.distanceKm * 1000.0).toInt(),
                 ),
             )
         }

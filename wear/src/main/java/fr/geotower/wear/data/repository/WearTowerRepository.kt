@@ -150,7 +150,7 @@ class WearTowerRepository(context: Context) {
                 _selectedTowerId.value = results.first().id
             }
             if (results.isEmpty()) {
-                _errorMessage.value = "Aucune antenne dans un rayon de 5 km"
+                _errorMessage.value = "Aucune antenne trouvée"
             }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e

@@ -443,6 +443,7 @@ fun SiteDetailScreen(
 
     fun navigateToUploadWithUris(uris: List<Uri>) {
         if (
+            AppConfig.blockCommunityAndUpdates() ||
             !RemoteFeatureFlags.isFeatureEnabled(RemoteFeatureFlags.Features.SITE_PHOTO_UPLOAD) ||
             !RemoteFeatureFlags.isFeatureEnabled(RemoteFeatureFlags.Features.SIGNALQUEST_UPLOAD) ||
             !RemoteFeatureFlags.isActionEnabled(RemoteFeatureFlags.Actions.START_SIGNALQUEST_UPLOAD) ||
@@ -568,7 +569,8 @@ fun SiteDetailScreen(
 
     val prefs = context.getSharedPreferences(fr.geotower.utils.PreferenceStores.APP, Context.MODE_PRIVATE)
     val featureFlags by RemoteFeatureFlags.config
-    val canUseSitePhotos = featureFlags.isFeatureEnabled(RemoteFeatureFlags.Features.SITE_PHOTOS)
+    val serverFeaturesBlocked = AppConfig.blockCommunityAndUpdates()
+    val canUseSitePhotos = !serverFeaturesBlocked && featureFlags.isFeatureEnabled(RemoteFeatureFlags.Features.SITE_PHOTOS)
     val canUploadSitePhotos =
         canUseSitePhotos &&
             featureFlags.isFeatureEnabled(RemoteFeatureFlags.Features.SITE_PHOTO_UPLOAD) &&
@@ -576,7 +578,8 @@ fun SiteDetailScreen(
             featureFlags.isActionEnabled(RemoteFeatureFlags.Actions.START_SIGNALQUEST_UPLOAD) &&
             featureFlags.isWorkerEnabled(RemoteFeatureFlags.Workers.SIGNALQUEST_UPLOAD)
     val canUseSiteSpeedtests =
-        featureFlags.isScreenEnabled(RemoteFeatureFlags.Screens.SITE_SPEEDTESTS) &&
+        !serverFeaturesBlocked &&
+            featureFlags.isScreenEnabled(RemoteFeatureFlags.Screens.SITE_SPEEDTESTS) &&
             featureFlags.isFeatureEnabled(RemoteFeatureFlags.Features.SITE_SPEEDTESTS) &&
             featureFlags.isFeatureEnabled(RemoteFeatureFlags.Features.SIGNALQUEST_SPEEDTESTS)
     val isCanadaSite = antenna?.idAnfr?.startsWith("CA-") == true

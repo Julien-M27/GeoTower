@@ -15,6 +15,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import fr.geotower.wear.R
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -77,11 +79,20 @@ fun SupportDetailScreen(
                 modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp)
             ) {
                 Text(
-                    text = "Détail du support",
+                    text = stringResource(R.string.wear_support_detail_title),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colors.primary
                 )
+                if (tower.hasOutage) {
+                    Text(
+                        text = "HS",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFFFF5252),
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                }
             }
         }
 
@@ -94,7 +105,7 @@ fun SupportDetailScreen(
                 tower.supportType
             }
             DetailItemCard(
-                title = "Support physique",
+                title = stringResource(R.string.wear_support_physical),
                 value = supTitle,
                 accentColor = Color(0xFFFFB300)
             )
@@ -104,7 +115,7 @@ fun SupportDetailScreen(
         item {
             val distText = formatDistance(tower.distanceMeters, distanceUnit)
             DetailItemCard(
-                title = "Distance & Azimut",
+                title = stringResource(R.string.wear_support_distance_azimuth),
                 value = "$distText • ${tower.cardinalDirection} (${tower.bearingDegrees}°)",
                 accentColor = MaterialTheme.colors.primary
             )
@@ -114,7 +125,7 @@ fun SupportDetailScreen(
         if (tower.address.isNotBlank()) {
             item {
                 DetailItemCard(
-                    title = "Commune / Adresse",
+                    title = stringResource(R.string.wear_support_address),
                     value = tower.address,
                     accentColor = Color.White
                 )
@@ -124,7 +135,7 @@ fun SupportDetailScreen(
         // Coordonnées GPS
         item {
             DetailItemCard(
-                title = "Coordonnées pylône",
+                title = stringResource(R.string.wear_support_coordinates),
                 value = String.format(Locale.US, "%.5f, %.5f", tower.latitude, tower.longitude),
                 accentColor = MaterialTheme.colors.onSurfaceVariant
             )
@@ -133,7 +144,7 @@ fun SupportDetailScreen(
         // Section Opérateurs sur ce support (Multi-opérateurs)
         item {
             Text(
-                text = "OPÉRATEURS SUR CE SUPPORT",
+                text = stringResource(R.string.wear_support_operators_header),
                 fontSize = 9.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colors.onSurfaceVariant,
@@ -179,7 +190,7 @@ fun SupportDetailScreen(
                 },
                 secondaryLabel = {
                     Text(
-                        text = "Voir le détail du site >",
+                        text = stringResource(R.string.wear_support_see_site_detail),
                         fontSize = 8.sp,
                         color = MaterialTheme.colors.primary
                     )
@@ -196,7 +207,7 @@ fun SupportDetailScreen(
                 onClick = onOpenMap,
                 label = {
                     Text(
-                        text = "Voir sur la carte",
+                        text = stringResource(R.string.wear_action_see_on_map),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center,

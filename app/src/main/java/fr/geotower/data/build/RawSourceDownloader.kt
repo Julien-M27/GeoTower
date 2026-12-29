@@ -54,8 +54,10 @@ class RawSourceDownloader(private val client: OkHttpClient = defaultClient()) {
     }
 
     /**
-     * Telecharge `url` vers `dest` en flux, plafonne a `maxBytes`. `onProgress(copied, total)` est
-     * notifie a chaque bloc ; `total` vaut la taille annoncee (Content-Length) ou -1 si inconnue.
+     * Telecharge `url` vers `dest` en flux, plafonne a `maxBytes`, avec reprise automatique via
+     * `Range: bytes=...` en cas de coupure reseau transitoire (ex. `Connection reset` sur ISDE Canada).
+     * `onProgress(copied, total)` est notifie a chaque bloc ; `total` vaut la taille annoncee
+     * (Content-Length) ou -1 si inconnue.
      */
     fun downloadToFile(
         url: String,
@@ -66,36 +68,76 @@ class RawSourceDownloader(private val client: OkHttpClient = defaultClient()) {
         beforeRead: (() -> Unit)? = null,
     ) {
         require(OfficialSources.isAllowedUrl(url, allowCustomHosts)) { "Hote non autorise: $url" }
-        val request = Request.Builder().url(url).header("Accept-Encoding", "identity").build()
-        client.newCall(request).execute().use { response ->
-            val finalUrl = response.request.url.toString()
-            if (!OfficialSources.isAllowedUrl(finalUrl, allowCustomHosts)) {
-                throw IOException("Redirection vers un hote non autorise: $finalUrl")
-            }
-            if (!response.isSuccessful) throw IOException("HTTP ${response.code} pour $url")
-            val body = response.body ?: throw IOException("Reponse sans corps: $url")
-            val total = body.contentLength()
-            var copied = 0L
-            dest.outputStream().use { output ->
-                val buffer = ByteArray(64 * 1024)
-                body.byteStream().use { input ->
-                    while (true) {
-                        beforeRead?.invoke()
-                        val read = input.read(buffer)
-                        if (read < 0) break
-                        copied += read
-                        if (copied > maxBytes) throw IOException("Source trop volumineuse (> $maxBytes octets): $url")
-                        output.write(buffer, 0, read)
-                        onProgress?.invoke(copied, total)
+        var copied = 0L
+        var expectedTotal = -1L
+        var lastError: IOException? = null
+        val maxAttempts = 6
+
+        for (attempt in 1..maxAttempts) {
+            try {
+                val requestBuilder = Request.Builder()
+                    .url(url)
+                    .header("Accept-Encoding", "identity")
+                    .header("Accept", "*/*")
+                if (attempt > 1) {
+                    // Force un nouveau socket TCP/TLS apres un reset (ex. ISDE Canada).
+                    requestBuilder.header("Connection", "close")
+                }
+                val resumeFrom = if (attempt > 1 && copied > 0L && dest.isFile && dest.length() == copied) {
+                    requestBuilder.header("Range", "bytes=$copied-")
+                    copied
+                } else {
+                    0L
+                }
+                client.newCall(requestBuilder.build()).execute().use { response ->
+                    val finalUrl = response.request.url.toString()
+                    if (!OfficialSources.isAllowedUrl(finalUrl, allowCustomHosts)) {
+                        throw IOException("Redirection vers un hote non autorise: $finalUrl")
+                    }
+                    if (!response.isSuccessful) throw IOException("HTTP ${response.code} pour $url")
+                    val body = response.body ?: throw IOException("Reponse sans corps: $url")
+
+                    val append = resumeFrom > 0L && response.code == 206
+                    if (!append) {
+                        copied = 0L
+                        expectedTotal = body.contentLength()
+                    } else if (expectedTotal <= 0L && body.contentLength() > 0L) {
+                        expectedTotal = copied + body.contentLength()
+                    }
+
+                    java.io.FileOutputStream(dest, append).use { output ->
+                        val buffer = ByteArray(64 * 1024)
+                        body.byteStream().use { input ->
+                            while (true) {
+                                beforeRead?.invoke()
+                                val read = input.read(buffer)
+                                if (read < 0) break
+                                copied += read
+                                if (copied > maxBytes) {
+                                    throw IOException("Source trop volumineuse (> $maxBytes octets): $url")
+                                }
+                                output.write(buffer, 0, read)
+                                onProgress?.invoke(copied, expectedTotal)
+                            }
+                        }
+                        output.flush()
+                    }
+                    // Detecte une coupure reseau (fichier tronque -> ZIP illisible ensuite).
+                    if (expectedTotal > 0 && copied != expectedTotal) {
+                        throw IOException("Telechargement incomplet: $copied/$expectedTotal octets ($url)")
                     }
                 }
-                output.flush()
-            }
-            // Detecte une coupure reseau (fichier tronque -> ZIP illisible ensuite).
-            if (total > 0 && copied != total) {
-                throw IOException("Telechargement incomplet: $copied/$total octets ($url)")
+                return
+            } catch (e: IOException) {
+                lastError = e
+                val fatal = e.message?.startsWith("Redirection vers un hote non autorise") == true ||
+                    e.message?.startsWith("Source trop volumineuse") == true ||
+                    (e.message?.startsWith("HTTP ") == true && !e.message.orEmpty().startsWith("HTTP 5"))
+                if (fatal || attempt >= maxAttempts) throw e
+                Thread.sleep(minOf(attempt * 2_500L, 12_000L))
             }
         }
+        throw lastError ?: IOException("Echec du telechargement: $url")
     }
 
     companion object {
@@ -104,7 +146,7 @@ class RawSourceDownloader(private val client: OkHttpClient = defaultClient()) {
          * telechargements ANFR/CDN provoquent des « stream was reset: PROTOCOL_ERROR » en HTTP/2.
          */
         private fun defaultClient(): OkHttpClient =
-            fr.geotower.data.api.RetrofitClient.currentClient.newBuilder()
+            OkHttpClient.Builder()
                 .protocols(listOf(Protocol.HTTP_1_1))
                 .retryOnConnectionFailure(true)
                 .callTimeout(30, TimeUnit.MINUTES)

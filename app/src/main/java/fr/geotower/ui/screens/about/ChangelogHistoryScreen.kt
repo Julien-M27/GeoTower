@@ -162,8 +162,14 @@ fun ChangelogHistoryScreen(
                     true
                 } else {
                     // Vérification sur le numéro de version, le résumé ou les éléments
+                    val isFrenchLocale = resources.configuration.locales[0]?.language.equals("fr", ignoreCase = true)
+                    val localizedSummary = if (!isFrenchLocale && milestone.itemResIds.isNotEmpty()) {
+                        resources.getString(milestone.itemResIds.first())
+                    } else {
+                        milestone.summary
+                    }
                     val versionMatch = milestone.versionName.lowercase().contains(query)
-                    val summaryMatch = milestone.summary.lowercase().contains(query)
+                    val summaryMatch = localizedSummary.lowercase().contains(query)
                     val directItemsMatch = milestone.directItems.any { it.lowercase().contains(query) }
                     val resItemsMatch = milestone.itemResIds.any { resId ->
                         resources.getString(resId).lowercase().contains(query)
@@ -639,9 +645,16 @@ private fun ChangelogMilestoneCard(
 
             Spacer(modifier = Modifier.height(sizing.spacing(8.dp)))
 
-            // Résumé de la version
+            // Résumé de la version (fallback sur le 1er item localisé hors français)
+            val currentResources = androidx.compose.ui.platform.LocalResources.current
+            val isFrenchLocale = currentResources.configuration.locales[0]?.language.equals("fr", ignoreCase = true)
+            val displayedSummary = if (!isFrenchLocale && milestone.itemResIds.isNotEmpty()) {
+                currentResources.getString(milestone.itemResIds.first())
+            } else {
+                milestone.summary
+            }
             Text(
-                text = milestone.summary,
+                text = displayedSummary,
                 style = sizing.textStyle(MaterialTheme.typography.bodyMedium),
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,

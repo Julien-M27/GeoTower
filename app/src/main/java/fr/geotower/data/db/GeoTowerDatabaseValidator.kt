@@ -8,7 +8,7 @@ import java.util.Locale
 object GeoTowerDatabaseValidator {
     const val DB_NAME = "geotower_fr.db"
     const val EXPECTED_COUNTRY_CODE = "FR"
-    const val EXPECTED_SCHEMA_VERSION = 8
+    const val EXPECTED_SCHEMA_VERSION = 10
 
     fun activeCountry(context: Context): DatabaseCountry = DatabaseCountryStore.getActive(context)
 
@@ -88,6 +88,7 @@ object GeoTowerDatabaseValidator {
 
     private val requiredColumns = mapOf(
         "localisation" to setOf(
+            "station_id",
             "id_anfr",
             "operateur_id",
             "latitude",
@@ -101,7 +102,7 @@ object GeoTowerDatabaseValidator {
             "is_zb"
         ),
         "technique" to setOf(
-            "id_anfr",
+            "station_id",
             "adm_id",
             "statut_id",
             "date_implantation",
@@ -113,7 +114,7 @@ object GeoTowerDatabaseValidator {
             "has_active"
         ),
         "support" to setOf(
-            "id_anfr",
+            "station_id",
             "id_support",
             "nat_id",
             "tpo_id",
@@ -121,7 +122,7 @@ object GeoTowerDatabaseValidator {
         ),
         "antenne" to setOf(
             "aer_id",
-            "id_anfr",
+            "station_id",
             "id_support",
             "tae_id",
             "azimut",
@@ -189,6 +190,7 @@ object GeoTowerDatabaseValidator {
 
     private val expectedAffinities = mapOf(
         "localisation" to mapOf(
+            "station_id" to SQLiteAffinity.INTEGER,
             "id_anfr" to SQLiteAffinity.TEXT,
             "operateur_id" to SQLiteAffinity.INTEGER,
             "latitude" to SQLiteAffinity.REAL,
@@ -199,14 +201,15 @@ object GeoTowerDatabaseValidator {
             "is_zb" to SQLiteAffinity.INTEGER
         ),
         "technique" to mapOf(
-            "id_anfr" to SQLiteAffinity.TEXT,
+            "station_id" to SQLiteAffinity.INTEGER,
             "adm_id" to SQLiteAffinity.INTEGER,
             "statut_id" to SQLiteAffinity.INTEGER,
             "has_active" to SQLiteAffinity.INTEGER,
-            "details_azimuts_frequences" to SQLiteAffinity.TEXT
+            "details_frequences" to SQLiteAffinity.BLOB,
+            "details_azimuts_frequences" to SQLiteAffinity.BLOB
         ),
         "support" to mapOf(
-            "id_anfr" to SQLiteAffinity.TEXT,
+            "station_id" to SQLiteAffinity.INTEGER,
             "id_support" to SQLiteAffinity.TEXT,
             "nat_id" to SQLiteAffinity.INTEGER,
             "tpo_id" to SQLiteAffinity.INTEGER,
@@ -214,7 +217,7 @@ object GeoTowerDatabaseValidator {
         ),
         "antenne" to mapOf(
             "aer_id" to SQLiteAffinity.TEXT,
-            "id_anfr" to SQLiteAffinity.TEXT,
+            "station_id" to SQLiteAffinity.INTEGER,
             "id_support" to SQLiteAffinity.TEXT,
             "tae_id" to SQLiteAffinity.INTEGER,
             "azimut" to SQLiteAffinity.INTEGER,
@@ -251,9 +254,9 @@ object GeoTowerDatabaseValidator {
     )
 
     private val requiredPrimaryKeys = mapOf(
-        "localisation" to listOf("id_anfr"),
-        "technique" to listOf("id_anfr"),
-        "support" to listOf("id_anfr", "id_support"),
+        "localisation" to listOf("station_id"),
+        "technique" to listOf("station_id"),
+        "support" to listOf("station_id", "id_support"),
         "antenne" to listOf("aer_id"),
         "ref_operateur" to listOf("id"),
         "ref_nature" to listOf("nat_id"),
@@ -269,10 +272,10 @@ object GeoTowerDatabaseValidator {
     )
 
     private val requiredNotNullColumns = mapOf(
-        "localisation" to listOf("id_anfr", "latitude", "longitude", "tech_mask", "band_mask", "is_zb"),
-        "technique" to listOf("id_anfr", "has_active"),
-        "support" to listOf("id_anfr", "id_support"),
-        "antenne" to listOf("aer_id", "id_anfr", "is_fh"),
+        "localisation" to listOf("station_id", "id_anfr", "latitude", "longitude", "tech_mask", "band_mask", "is_zb"),
+        "technique" to listOf("station_id", "has_active"),
+        "support" to listOf("station_id", "id_support"),
+        "antenne" to listOf("aer_id", "station_id", "is_fh"),
         "ref_operateur" to listOf("id", "libelle"),
         "ref_nature" to listOf("nat_id", "libelle"),
         "ref_proprietaire" to listOf("tpo_id", "libelle"),

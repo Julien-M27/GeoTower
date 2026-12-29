@@ -38,12 +38,12 @@ MainActivity / écrans Compose
 
 | Élément | Volume observé | Commentaire |
 | --- | ---: | --- |
-| Fichiers Kotlin de production | 373 | `app/src/main/java/fr/geotower` |
-| Tests unitaires Kotlin | 108 | `app/src/test/java` |
+| Fichiers Kotlin de production | 516 | `app/src/main/java/fr/geotower` |
+| Tests unitaires Kotlin | 174 | `app/src/test/java` |
 | Test instrumenté | 1 | `CarAppHandshakeTest` |
 | SVG de thème cartographique | 796 | `assets/themes` |
 | Images PNG/WebP Android | 86 | icônes, logos, aperçus et lanceurs |
-| Versions de schéma Room | 7 | `app/schemas/.../1.json` à `7.json` |
+| Versions de schéma Room | 8 | `app/schemas/.../1.json` à `8.json` |
 
 Les répertoires générés comme `build/`, `.gradle/`, `.kotlin/` et la plupart des fichiers de
 `.idea/` ne sont pas détaillés : ils sont produits par Gradle ou Android Studio et ne constituent
@@ -63,22 +63,23 @@ GeoTower/
 │       │   ├── baseline-prof.txt           Profil de performance Android
 │       │   ├── assets/themes/              Thèmes, symboles et motifs Mapsforge
 │       │   ├── java/fr/geotower/           Code Kotlin de production
+│       │   ├── jniLibs/                    Bibliothèques natives `libgeotower_builder.so`
 │       │   └── res/                        Ressources Android compilées
 │       ├── mobile/AndroidManifest.xml      Compléments de la variante téléphone
 │       ├── automotive/AndroidManifest.xml  Compléments Android Automotive OS
 │       ├── test/                           Tests unitaires JVM et fichiers golden
 │       └── androidTest/                    Tests exécutés sur appareil/émulateur
-├── docs/                                  Documentation et outils de données
-│   ├── i18n/                               Copies de travail des traductions
-│   └── server/build_site_changes.py        Construction/diff des changements ANFR
+├── docs/                                  Documentation technique
+│   ├── ARBORESCENCE_PROJET.md              Ce document
+│   └── superpowers/                        Plans et spécifications de conception
 ├── gradle/
 │   ├── libs.versions.toml                 Catalogue des versions et dépendances
 │   └── wrapper/                            Wrapper Gradle
-├── osm/org/osmdroid/views/MapController.java
-│                                           Adaptation locale d'osmdroid
-├── prototype-carte/                        Prototype cartographique indépendant
+├── rust/geotower_builder/                  Moteur Rust embarqué de build local SQLite
+├── wear/                                   Module Android Wear OS (`:wear`)
+├── web/                                    Interface web statique (HTML/CSS/JS)
 ├── build.gradle.kts                        Plugins Gradle communs
-├── settings.gradle.kts                     Nom du projet, module et dépôts Maven
+├── settings.gradle.kts                     Nom du projet, modules et dépôts Maven
 ├── gradle.properties                       Options Gradle/Kotlin/Android
 ├── gradlew / gradlew.bat                   Lanceurs Gradle Unix/Windows
 ├── keystore.properties.example             Modèle de signature local
@@ -114,7 +115,7 @@ GeoTower/
 | `app/build.gradle.kts` | Configure l'application (`fr.geotower`), SDK/minSdk, version, variantes `mobile` et `automotive`, signature release, R8/ProGuard, KSP Room, dépendances et types de tests. |
 | `app/proguard-rules.pro` | Règles de conservation/minification spécifiques à GeoTower pour les builds release. |
 | `app/.gitignore` | Exclusions propres au module Android. |
-| `app/schemas/fr.geotower.data.db.AppDatabase/1.json` à `7.json` | Snapshots successifs du schéma Room ; ils servent à vérifier les migrations et à documenter l'évolution de la base. |
+| `app/schemas/fr.geotower.data.db.AppDatabase/1.json` à `8.json` | Snapshots successifs du schéma Room ; ils servent à vérifier les migrations et à documenter l'évolution de la base. |
 
 ## 4. Code de production : `app/src/main/java/fr/geotower`
 
@@ -710,22 +711,22 @@ des builders mobile et radio.
 Le test instrumenté `app/src/androidTest/java/fr/geotower/services/CarAppHandshakeTest.kt` vérifie
 le handshake et l'intégration minimale du service Car App sur environnement Android.
 
-## 12. Manifestes de test et composants externes
+## 12. Modules compagnons, moteur natif et web
 
 | Chemin | Rôle |
 | --- | --- |
-| `osm/org/osmdroid/views/MapController.java` | Classe Java locale appartenant à l'intégration osmdroid ; elle adapte le contrôle de carte aux besoins de GeoTower. |
-| `prototype-carte/index.html` | Prototype web indépendant pour expérimenter l'affichage de carte. |
-| `prototype-carte/serve-carte.ps1` | Lance un serveur local PowerShell pour le prototype. |
-| `prototype-carte/ouvrir-carte.bat` | Raccourci Windows pour ouvrir le prototype/serveur local. |
+| `rust/geotower_builder/` | Moteur Rust embarqué (Android) de construction locale des bases SQLite mobile (FR/CA) et radio ; les `.so` compilés sont placés dans `app/src/main/jniLibs/`. |
+| `wear/` | Module Gradle `:wear` pour l'application compagnon Wear OS. |
+| `app/src/main/java/fr/geotower/services/garmin/` | Intégration compagnon Garmin Connect IQ (`GarminCompanionManager.kt`, `GarminCompanionService.kt`). |
+| `web/` | Interface web statique (`index.html`, `app.js`, `styles.css`). |
 
-## 13. Documentation et outils serveur
+## 13. Documentation et serveur externe
 
 | Chemin | Rôle |
 | --- | --- |
-| `docs/agent-ia-plan-planificateur-trajet-geotower-2026-08-11.md` | Notes de conception/plan d'implémentation du planificateur de trajets assisté. |
-| `docs/i18n/de/strings.xml`, `en/strings.xml`, `es/strings.xml`, `fr/strings.xml`, `it/strings.xml`, `pt/strings.xml` | Copies de travail des chaînes traduites, utiles pour préparer ou comparer les ressources Android localisées. |
-| `docs/server/build_site_changes.py` | Outil Python de suivi des publications ANFR : recherche/téléchargement des CSV, compression, comparaison successive des publications, production des diffs JSONL et des points de carte, garde-fous contre les publications incomplètes et publication optionnelle dans le dossier d'import. |
+| `docs/ARBORESCENCE_PROJET.md` | Arborescence et description du rôle des fichiers du dépôt Android. |
+| `docs/superpowers/plans/` et `docs/superpowers/specs/` | Plans et spécifications de conception des fonctionnalités récentes. |
+| *(Hors dépôt)* `C:\Users\Julien\Documents_SSD\serveur-rust` | Serveur Rust actif (crates `geotower-core`, `geotower-api`, `geotower-etl`) remplaçant l'ancien serveur Python retiré de `docs/server/`. |
 
 ## 14. Où commencer pour comprendre le projet ?
 

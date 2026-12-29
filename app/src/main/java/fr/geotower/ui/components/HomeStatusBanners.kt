@@ -297,7 +297,8 @@ fun HomeStatusBanners(
                             false
                         }
 
-                        val rebuildOffer = hasFrUpdate && LocalDbRebuildOffer.forMobile(context)
+                        val rebuildOffer = (hasFrUpdate && LocalDbRebuildOffer.forMobile(context)) ||
+                            (hasCaUpdate && AppConfig.dbForcedLocal())
                         val hasAnyMobileUpdate = hasFrUpdate || hasCaUpdate
                         val mobileUpdateActions = if (hasAnyMobileUpdate) {
                             listOf(
@@ -425,7 +426,7 @@ fun HomeStatusBanners(
     val databaseBannerTargetSection = when {
         isGeneratingDb -> "db_local_build"
         isDownloading -> if (isCurrentMobileCaDownload) "db_mobile_ca" else (currentWorkTarget?.let(::databaseSettingsSection) ?: "database")
-        isRebuildBanner || (!isCanadaActive && AppConfig.dbForcedLocal()) -> "db_local_build"
+        isRebuildBanner || AppConfig.dbForcedLocal() -> "db_local_build"
         caBannerNeeded && !frBannerNeeded -> "db_mobile_ca"
         frBannerNeeded && !caBannerNeeded -> "db_mobile"
         availableDatabaseUpdates.size == 1 ->
@@ -485,13 +486,19 @@ fun HomeStatusBanners(
         AppConfig.isDbUpdateAvailable.value = false
 
         if (isRebuildBanner) {
+            val rebuildCountry = when {
+                frNeedsDownload -> fr.geotower.data.db.DatabaseCountry.FR
+                caNeedsDownload -> fr.geotower.data.db.DatabaseCountry.CA
+                else -> activeCountry
+            }
             isRebuildStarting = true
             OperationPauseStore.clear(context, OperationPauseStore.LOCAL_DB_BUILD)
             LocalDbBuildWorker.enqueue(
                 workManager,
                 mobile = true,
                 radioBroadcast = false,
-                nonMobileTech = false
+                nonMobileTech = false,
+                country = rebuildCountry
             )
             val otherUpdates = updatesToProcess.filter {
                 it.target != DatabaseBulkUpdate.Target.MOBILE
@@ -513,28 +520,33 @@ fun HomeStatusBanners(
             if (frNeedsDownload || caNeedsDownload) {
                 OperationPauseStore.clear(context, OperationPauseStore.MOBILE_DB_DOWNLOAD)
             }
-            isDownloadStarting = true
-            if (frNeedsDownload) {
-                DatabaseDownloadWorker.enqueue(
-                    workManager,
-                    country = fr.geotower.data.db.DatabaseCountry.FR
-                )
-            }
-            if (caNeedsDownload) {
-                DatabaseDownloadWorker.enqueue(
-                    workManager,
-                    country = fr.geotower.data.db.DatabaseCountry.CA
-                )
+            if (!AppConfig.dbForcedLocal()) {
+                isDownloadStarting = true
+                if (frNeedsDownload) {
+                    DatabaseDownloadWorker.enqueue(
+                        workManager,
+                        country = fr.geotower.data.db.DatabaseCountry.FR
+                    )
+                }
+                if (caNeedsDownload) {
+                    DatabaseDownloadWorker.enqueue(
+                        workManager,
+                        country = fr.geotower.data.db.DatabaseCountry.CA
+                    )
+                }
             }
             val otherUpdates = updatesToProcess.filter {
                 it.target != DatabaseBulkUpdate.Target.MOBILE
             }
             if (otherUpdates.isNotEmpty()) {
+                isDownloadStarting = true
                 DatabaseBulkUpdate.enqueueDetailed(workManager, otherUpdates)
-            } else if (!frNeedsDownload && !caNeedsDownload && updatesToProcess.isNotEmpty()) {
+            } else if (!AppConfig.dbForcedLocal() && !frNeedsDownload && !caNeedsDownload && updatesToProcess.isNotEmpty()) {
+                isDownloadStarting = true
                 DatabaseBulkUpdate.enqueueDetailed(workManager, updatesToProcess)
             }
-        } else if (canStartDatabaseDownload &&
+        } else if (!AppConfig.dbForcedLocal() &&
+            canStartDatabaseDownload &&
             RemoteFeatureFlags.isFeatureEnabled(RemoteFeatureFlags.Features.DATABASE_DOWNLOAD) &&
             RemoteFeatureFlags.isActionEnabled(RemoteFeatureFlags.Actions.START_DATABASE_DOWNLOAD) &&
             RemoteFeatureFlags.isWorkerEnabled(RemoteFeatureFlags.Workers.DATABASE_DOWNLOAD)

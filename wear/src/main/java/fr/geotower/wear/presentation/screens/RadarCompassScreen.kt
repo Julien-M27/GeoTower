@@ -24,6 +24,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import fr.geotower.wear.R
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -455,7 +457,7 @@ fun RadarCompassScreen(
                                 )
                                 Spacer(Modifier.width(3.dp))
                                 Text(
-                                    text = "Détails >",
+                                    text = stringResource(R.string.wear_radar_details),
                                     fontSize = 7.sp,
                                     color = MaterialTheme.colors.primary
                                 )
@@ -470,7 +472,7 @@ fun RadarCompassScreen(
                             .padding(horizontal = 8.dp, vertical = 3.dp)
                     ) {
                         Text(
-                            text = if (towers.isEmpty()) "Aucune antenne" else "Touchez la liste",
+                            text = if (towers.isEmpty()) stringResource(R.string.wear_radar_none) else stringResource(R.string.wear_radar_tap_list),
                             fontSize = 8.sp,
                             color = MaterialTheme.colors.onSurfaceVariant
                         )

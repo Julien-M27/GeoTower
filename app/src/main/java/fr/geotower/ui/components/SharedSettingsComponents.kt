@@ -392,7 +392,7 @@ fun LanguageSheet(current: String, onSelect: (String) -> Unit, onDismiss: () -> 
                 LanguageItem(AppLocale.LANGUAGE_SPANISH, AppLocale.languageFlag(AppLocale.LANGUAGE_SPANISH), tempLang == AppLocale.LANGUAGE_SPANISH, useOneUi, bubbleColor, activeColor) { tempLang = AppLocale.LANGUAGE_SPANISH }
 
                 Button(
-                    onClick = { onSelect(tempLang); onDismiss() },
+                    onClick = { onDismiss(); onSelect(tempLang) },
                     modifier = Modifier.padding(top = sizing.spacing(4.dp)).fillMaxWidth().height(sizing.component(56.dp)),
                     shape = RoundedCornerShape(sizing.component(28.dp)),
                     // ✅ MODIFICATION : On s'assure que le texte du bouton utilise "onPrimary" (généralement blanc) pour contraster avec la couleur vive

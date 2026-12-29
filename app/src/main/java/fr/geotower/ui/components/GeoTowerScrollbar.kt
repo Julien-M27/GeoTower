@@ -59,7 +59,8 @@ private const val IDLE_ALPHA = 0.45f
 @Composable
 fun Modifier.geoTowerScrollbar(
     scrollState: ScrollState,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    onUserScroll: () -> Unit = {}
 ): Modifier {
     if (!enabled) return this
 
@@ -114,6 +115,7 @@ fun Modifier.geoTowerScrollbar(
 
                     down.consume()
                     dragging = true
+                    onUserScroll()
                     var thumbTop = geometry.top
                     // Appui hors du curseur : on saute directement à cet endroit.
                     if (down.position.y < geometry.top || down.position.y > geometry.top + geometry.height) {
@@ -243,8 +245,16 @@ fun Modifier.geoTowerScrollbar(
 
 /** Barre latérale pilotée par le réglage de la page (voir [PageScrollPrefs]). */
 @Composable
-fun Modifier.pageScrollbar(page: String, scrollState: ScrollState): Modifier =
-    geoTowerScrollbar(scrollState, enabled = PageScrollPrefs.isEnabled(PageScrollPrefs.Aid.BAR, page))
+fun Modifier.pageScrollbar(
+    page: String,
+    scrollState: ScrollState,
+    onUserScroll: () -> Unit = {}
+): Modifier =
+    geoTowerScrollbar(
+        scrollState,
+        enabled = PageScrollPrefs.isEnabled(PageScrollPrefs.Aid.BAR, page),
+        onUserScroll = onUserScroll
+    )
 
 /** Barre latérale pilotée par le réglage de la page (voir [PageScrollPrefs]). */
 @Composable

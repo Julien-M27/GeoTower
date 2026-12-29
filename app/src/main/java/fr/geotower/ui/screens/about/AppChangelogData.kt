@@ -28,10 +28,19 @@ object AppChangelogRepository {
     val milestones: List<ChangelogMilestone> by lazy {
         listOf(
         ChangelogMilestone(
-            versionName = "2.2.11",
-            releaseDate = "2026-12-28",
+            versionName = "2.2.12",
+            releaseDate = "2026-12-29",
             isCurrent = true,
             badge = MilestoneBadge.CURRENT,
+            summary = "Téléchargements et bases de données optimisés (mode auto temporaire au premier démarrage, schémas mis à jour), réponses vocales localisées, synchronisation Wear OS améliorée et réglages affinés",
+            itemResIds = listOf(
+                R.string.appstrings_release_v2212_db_and_onboarding,
+                R.string.appstrings_release_v2212_voice_watch_and_ui
+            )
+        ),
+        ChangelogMilestone(
+            versionName = "2.2.11",
+            releaseDate = "2026-12-28",
             summary = "Renforcement de la sécurité (signatures, permissions, journaux), thème sombre noir pur unifié et nettoyage de l'écran de démarrage et des dépendances",
             itemResIds = listOf(
                 R.string.appstrings_release_v2211_security_hardening,

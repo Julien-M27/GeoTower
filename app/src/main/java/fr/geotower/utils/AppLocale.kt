@@ -9,16 +9,21 @@ import android.content.res.Configuration
 import android.content.res.Resources
 import android.os.Build
 import android.os.LocaleList
+import android.os.SystemClock
+import android.view.View
 import androidx.annotation.StringRes
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.unit.LayoutDirection
 import fr.geotower.R
 import java.util.Locale
 
@@ -33,6 +38,13 @@ object AppLocale {
 
     private const val PREF_SYSTEM_LANGUAGE_CHANGE_OLD = "system_language_change_old"
     private const val PREF_SYSTEM_LANGUAGE_CHANGE_NEW = "system_language_change_new"
+    private const val PENDING_LANGUAGE_GRACE_MS = 2_000L
+
+    @Volatile
+    private var pendingUserLanguage: String? = null
+
+    @Volatile
+    private var pendingUserLanguageSetAtMs: Long = 0L
 
     fun languageTagForPreference(language: String): String? = when {
         language.equals(LANGUAGE_FRENCH, ignoreCase = true) || language.equals("fr", ignoreCase = true) -> "fr"
@@ -77,7 +89,23 @@ object AppLocale {
         val effectiveLanguage = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             // Sur Android 13+, LocaleManager fait foi : l'utilisateur peut changer la langue
             // depuis les paramètres système sans passer par l'app.
-            resolveEffectiveLanguage(context, storedLanguage).also { resolved ->
+            val resolved = resolveEffectiveLanguage(context, storedLanguage)
+            val pending = pendingUserLanguage
+            val withinGrace = pending != null &&
+                (SystemClock.elapsedRealtime() - pendingUserLanguageSetAtMs) < PENDING_LANGUAGE_GRACE_MS
+            if (pending != null && resolved == pending) {
+                pendingUserLanguage = null
+                pendingUserLanguageSetAtMs = 0L
+            }
+            if (withinGrace && pending != null && resolved != pending) {
+                // LocaleManager.applicationLocales s'applique de façon asynchrone : ne pas
+                // écraser le choix utilisateur ni afficher la bannière de changement système.
+                pending
+            } else {
+                if (pending != null && !withinGrace) {
+                    pendingUserLanguage = null
+                    pendingUserLanguageSetAtMs = 0L
+                }
                 if (hasStoredLanguage && storedLanguage != resolved) {
                     saveSystemLanguageChangeNotice(appPrefs, storedLanguage, resolved)
                 } else {
@@ -86,6 +114,7 @@ object AppLocale {
                 if (!hasStoredLanguage || storedLanguage != resolved) {
                     appPrefs.edit().putString("app_language", resolved).apply()
                 }
+                resolved
             }
         } else {
             if (!hasStoredLanguage) {
@@ -95,6 +124,7 @@ object AppLocale {
             storedLanguage
         }
         AppConfig.appLanguage.value = effectiveLanguage
+        updateDefaultLocale(context, effectiveLanguage)
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
             applyApplicationLocale(context, effectiveLanguage)
         }
@@ -102,6 +132,10 @@ object AppLocale {
     }
 
     fun setUserSelectedLanguage(context: Context, language: String) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            pendingUserLanguage = language
+            pendingUserLanguageSetAtMs = SystemClock.elapsedRealtime()
+        }
         val appPrefs = context.getSharedPreferences(PreferenceStores.APP, Context.MODE_PRIVATE)
         appPrefs.edit()
             .putString("app_language", language)
@@ -148,14 +182,14 @@ object AppLocale {
         )
     }
 
-    private fun systemDefaultLocale(context: Context): Locale? {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+    private fun systemLocaleList(context: Context?): LocaleList {
+        if (context != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val systemLocales = context.getSystemService(LocaleManager::class.java)?.systemLocales
             if (systemLocales != null && !systemLocales.isEmpty) {
-                return systemLocales[0]
+                return systemLocales
             }
         }
-        return Resources.getSystem().configuration.locales[0]
+        return Resources.getSystem().configuration.locales
     }
 
     fun getStringForDisplayLanguage(context: Context, language: String, @StringRes resId: Int): String {
@@ -163,10 +197,11 @@ object AppLocale {
         if (tag != null) {
             return getString(context, language, resId)
         }
-        val sysLocale = systemDefaultLocale(context) ?: return context.getString(resId)
+        val sysLocales = systemLocaleList(context)
+        if (sysLocales.isEmpty) return context.getString(resId)
         val config = Configuration(context.resources.configuration).apply {
-            setLocales(LocaleList(sysLocale))
-            setLayoutDirection(sysLocale)
+            setLocales(sysLocales)
+            sysLocales[0]?.let(::setLayoutDirection)
         }
         return context.createConfigurationContext(config).getString(resId)
     }
@@ -199,21 +234,42 @@ object AppLocale {
         context: Context? = null
     ): Configuration {
         val languageTag = languageTagForPreference(language)
-        val locale = if (languageTag != null) {
-            Locale.forLanguageTag(languageTag)
+        val locales = if (languageTag != null) {
+            LocaleList(Locale.forLanguageTag(languageTag))
         } else {
-            context?.let(::systemDefaultLocale) ?: Resources.getSystem().configuration.locales[0]
-        } ?: return Configuration(base)
+            systemLocaleList(context)
+        }
+        if (locales.isEmpty) return Configuration(base)
         return Configuration(base).apply {
-            setLocales(LocaleList(locale))
-            setLayoutDirection(locale)
+            setLocales(locales)
+            locales[0]?.let(::setLayoutDirection)
         }
     }
 
-    fun localizedContext(context: Context, language: String): Context {
+    fun localizedContext(
+        context: Context,
+        language: String,
+        baseConfiguration: Configuration = context.resources.configuration
+    ): Context {
         return context.createConfigurationContext(
-            localizedConfiguration(context.resources.configuration, language, context)
+            localizedConfiguration(baseConfiguration, language, context)
         )
+    }
+
+    internal fun updateDefaultLocale(locale: Locale?) {
+        if (locale != null && Locale.getDefault() != locale) {
+            Locale.setDefault(locale)
+        }
+    }
+
+    private fun updateDefaultLocale(context: Context?, language: String) {
+        val languageTag = languageTagForPreference(language)
+        val targetLocale = if (languageTag != null) {
+            Locale.forLanguageTag(languageTag)
+        } else {
+            systemLocaleList(context)[0]
+        }
+        updateDefaultLocale(targetLocale)
     }
 
     fun getString(context: Context, language: String, @StringRes resId: Int, vararg formatArgs: Any): String {
@@ -227,6 +283,7 @@ object AppLocale {
 
     fun applyApplicationLocale(context: Context, language: String) {
         val languageTag = languageTagForPreference(language)
+        updateDefaultLocale(context, language)
 
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
             // Android 7-12 ne connaissent pas les locales par application. Mettre à jour les
@@ -276,9 +333,17 @@ fun GeoTowerLocaleProvider(
         AppLocale.localizedConfiguration(baseConfiguration, language, baseContext)
     }
     val localizedContext = remember(baseContext, language, baseConfiguration) {
-        AppLocale.localizedContext(baseContext, language)
+        AppLocale.localizedContext(baseContext, language, baseConfiguration)
     }
     val localizedResources = remember(localizedContext) { localizedContext.resources }
+    val localizedLayoutDirection = if (localizedConfiguration.layoutDirection == View.LAYOUT_DIRECTION_RTL) {
+        LayoutDirection.Rtl
+    } else {
+        LayoutDirection.Ltr
+    }
+    SideEffect {
+        AppLocale.updateDefaultLocale(localizedConfiguration.locales[0])
+    }
     // On capture l'Activity AVANT que LocalContext ne soit remplacé par un createConfigurationContext()
     // (qui renvoie un ContextImpl ne contenant plus l'Activity dans sa chaîne). Sans ça, en aval,
     // LocalActivity.current et `LocalContext as? Activity` valent tous deux null dès qu'une langue est forcée.
@@ -292,6 +357,7 @@ fun GeoTowerLocaleProvider(
             LocalContext provides localizedContext,
             LocalConfiguration provides localizedConfiguration,
             LocalResources provides localizedResources,
+            LocalLayoutDirection provides localizedLayoutDirection,
             content = content
         )
     } else {
@@ -300,6 +366,7 @@ fun GeoTowerLocaleProvider(
             LocalContext provides localizedContext,
             LocalConfiguration provides localizedConfiguration,
             LocalResources provides localizedResources,
+            LocalLayoutDirection provides localizedLayoutDirection,
             content = content
         )
     }

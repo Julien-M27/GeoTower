@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudDownload
+import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Map
@@ -93,6 +94,10 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import fr.geotower.R
 import fr.geotower.data.AnfrRepository
+import fr.geotower.data.api.ApiEndpoints
+import fr.geotower.data.api.ApiServerMode
+import fr.geotower.data.api.ServerReachability
+import fr.geotower.data.api.ServerStatus
 import fr.geotower.data.backup.AppBackupManager
 import fr.geotower.data.backup.BackupImportPreview
 import fr.geotower.data.backup.BackupImportResult
@@ -107,7 +112,10 @@ import fr.geotower.ui.components.AppLogoImage
 import fr.geotower.ui.components.BottomNavTab
 import fr.geotower.ui.components.SafeClick
 import fr.geotower.ui.components.geoTowerFadingEdge
+import fr.geotower.ui.components.rememberDatabaseRefreshState
 import fr.geotower.ui.components.rememberSafeClick
+import fr.geotower.ui.components.rememberServerReachabilityState
+import fr.geotower.utils.rememberNetworkConnectivityState
 import fr.geotower.ui.screens.settings.BackupImportPreviewDialog
 import fr.geotower.ui.screens.settings.BackupImportResultDialog
 import fr.geotower.ui.screens.settings.LocalModeLevelControls
@@ -227,12 +235,23 @@ private fun rememberOnboardingSteps(isQuickSetup: Boolean): List<OnboardingStep>
     )
 }
 
+internal fun shouldOfferTemporaryAutoApiMode(
+    isOnline: Boolean,
+    apiServerMode: ApiServerMode,
+    hasTemporaryAutoOverride: Boolean,
+): Boolean {
+    if (hasTemporaryAutoOverride) return false
+    if (!isOnline) return false
+    return apiServerMode != ApiServerMode.AUTO
+}
+
 @Composable
 fun FirstStartScreen(
     repository: AnfrRepository,
     onFinished: () -> Unit
 ) {
     val safeClick = rememberSafeClick()
+    val context = LocalContext.current
 
     var isQuickSetup by rememberSaveable { mutableStateOf(false) }
     val steps = rememberOnboardingSteps(isQuickSetup)
@@ -242,6 +261,21 @@ fun FirstStartScreen(
     var maxUnlockedStep by rememberSaveable { mutableIntStateOf(0) }
     var initialRestoredPage by rememberSaveable { mutableIntStateOf(0) }
     var showSkipAfterProfileDialog by rememberSaveable { mutableStateOf(false) }
+    // Si une sauvegarde ou un profil impose un serveur API/DB précis qui s'avère bloqué à
+    // l'étape Base de données, on peut basculer temporairement en AUTO le temps du setup puis
+    // rétablir ce mode à la fin.
+    var savedApiServerModeName by rememberSaveable { mutableStateOf<String?>(null) }
+    val savedApiServerMode = savedApiServerModeName?.let { name ->
+        runCatching { ApiServerMode.valueOf(name) }.getOrNull()
+    }
+
+    fun finishOnboarding() {
+        savedApiServerMode?.let { originalMode ->
+            ApiEndpoints.setMode(context, originalMode)
+        }
+        savedApiServerModeName = null
+        onFinished()
+    }
 
     // 2. Le Pager : Il s'adapte au nombre de pages débloquées.
     val pagerState = rememberPagerState(
@@ -282,7 +316,7 @@ fun FirstStartScreen(
         if (currentStep < totalSteps - 1) {
             goToStep(currentStep + 1)
         } else {
-            onFinished()
+            finishOnboarding()
         }
     }
 
@@ -344,7 +378,6 @@ fun FirstStartScreen(
         }
     }
 
-    val context = LocalContext.current
     val activity = LocalActivity.current
     val prefs = remember { context.getSharedPreferences(fr.geotower.utils.PreferenceStores.APP, Context.MODE_PRIVATE) }
     val defaultOperator by AppConfig.defaultOperator // Récupération de l'opérateur actuel
@@ -550,7 +583,27 @@ fun FirstStartScreen(
                             OnboardingStep.Appearance -> StepThemeDesign(useOneUi, cardShape, cardBorder, bubbleColor, onSafeClick = safeClick)
                             OnboardingStep.Mapping -> StepMapDesign(useOneUi, bubbleColor, onSafeClick = safeClick)
                             OnboardingStep.LocalMode -> StepLocalModeDesign(useOneUi = useOneUi)
-                            OnboardingStep.Database -> StepDatabaseDesign(useOneUi, cardShape, cardBorder, bubbleColor, onSafeClick = safeClick)
+                            OnboardingStep.Database -> StepDatabaseDesign(
+                                useOneUi = useOneUi,
+                                cardShape = cardShape,
+                                cardBorder = cardBorder,
+                                bubbleColor = bubbleColor,
+                                onSafeClick = safeClick,
+                                isActive = steps.getOrNull(currentStep) == OnboardingStep.Database,
+                                savedApiServerMode = savedApiServerMode,
+                                onEnableTemporaryAutoApiMode = { currentMode ->
+                                    if (currentMode != ApiServerMode.AUTO) {
+                                        savedApiServerModeName = currentMode.name
+                                        ApiEndpoints.setMode(context, ApiServerMode.AUTO)
+                                    }
+                                },
+                                onRestoreSavedApiServerMode = {
+                                    savedApiServerMode?.let { originalMode ->
+                                        ApiEndpoints.setMode(context, originalMode)
+                                    }
+                                    savedApiServerModeName = null
+                                }
+                            )
                             OnboardingStep.Preferences -> StepPreferencesDesign(
                                 useOneUi = useOneUi,
                                 cardShape = cardShape,
@@ -637,7 +690,7 @@ fun FirstStartScreen(
                                             showNoDatabaseWarningDialog = true
                                         !isQuickSetup && defaultOperator == "Aucun" ->
                                             showWarningDialog = true
-                                        else -> onFinished()
+                                        else -> finishOnboarding()
                                     }
                                 }
                             }
@@ -798,7 +851,7 @@ fun FirstStartScreen(
                         if (!isQuickSetup && defaultOperator == "Aucun") {
                             showWarningDialog = true
                         } else {
-                            onFinished()
+                            finishOnboarding()
                         }
                     }
                 ) {
@@ -837,7 +890,7 @@ fun FirstStartScreen(
                 TextButton(
                     onClick = {
                         showWarningDialog = false
-                        onFinished() // L'utilisateur force la continuation
+                        finishOnboarding() // L'utilisateur force la continuation
                     }
                 ) {
                     Text(stringResource(R.string.common_continue_anyway), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -2241,7 +2294,17 @@ fun StepMapDesign(useOneUi: Boolean, bubbleColor: Color, onSafeClick: SafeClick)
 // --- NOUVELLE ÉTAPE : BASE DE DONNÉES ---
 // ==========================================
 @Composable
-fun StepDatabaseDesign(useOneUi: Boolean, cardShape: Shape, cardBorder: BorderStroke?, bubbleColor: Color, onSafeClick: SafeClick) {
+fun StepDatabaseDesign(
+    useOneUi: Boolean,
+    cardShape: Shape,
+    cardBorder: BorderStroke?,
+    bubbleColor: Color,
+    onSafeClick: SafeClick,
+    isActive: Boolean = true,
+    savedApiServerMode: ApiServerMode? = null,
+    onEnableTemporaryAutoApiMode: (ApiServerMode) -> Unit = {},
+    onRestoreSavedApiServerMode: () -> Unit = {},
+) {
     val sizing = LocalGeoTowerUiStyle.current.sizing
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -2251,6 +2314,24 @@ fun StepDatabaseDesign(useOneUi: Boolean, cardShape: Shape, cardBorder: BorderSt
         .collectAsStateWithLifecycle(initialValue = emptyList())
     val isBulkUpdateRunning = bulkWorkInfos.any { workInfo -> !workInfo.state.isFinished }
     var isCheckingBulkUpdates by remember { mutableStateOf(false) }
+    var bulkCheckIncomplete by remember { mutableStateOf(false) }
+    val databaseRefreshState = rememberDatabaseRefreshState()
+    val isOnline by rememberNetworkConnectivityState()
+    val apiServerMode by ApiEndpoints.mode
+    val serverStatus by rememberServerReachabilityState(isOnline)
+
+    LaunchedEffect(isActive, isOnline, apiServerMode) {
+        if (isActive && isOnline && apiServerMode != ApiServerMode.AUTO) {
+            ServerReachability.refresh(force = true)
+        }
+    }
+
+    val showTempAutoOffer = shouldOfferTemporaryAutoApiMode(
+        isOnline = isOnline,
+        apiServerMode = apiServerMode,
+        hasTemporaryAutoOverride = savedApiServerMode != null,
+    )
+    val isForcedSourceBlocked = serverStatus == ServerStatus.UNREACHABLE || bulkCheckIncomplete
     // Les cartes individuelles vérifient chacune leur propre version distante. Elles doivent
     // rester actionnables pendant que la vérification groupée termine, sinon une base déjà
     // identifiée par sa carte resterait inutilement bloquée.
@@ -2305,6 +2386,148 @@ fun StepDatabaseDesign(useOneUi: Boolean, cardShape: Shape, cardBorder: BorderSt
 
         Spacer(modifier = Modifier.height(sizing.spacing(32.dp)))
 
+        if (!generatesInstead && showTempAutoOffer) {
+            val forcedHost = fr.geotower.ui.components.apiServerModeHosts(apiServerMode)
+            val containerColor = if (isForcedSourceBlocked) {
+                MaterialTheme.colorScheme.tertiaryContainer
+            } else {
+                MaterialTheme.colorScheme.secondaryContainer
+            }
+            val contentColor = if (isForcedSourceBlocked) {
+                MaterialTheme.colorScheme.onTertiaryContainer
+            } else {
+                MaterialTheme.colorScheme.onSecondaryContainer
+            }
+            val accentColor = if (isForcedSourceBlocked) {
+                MaterialTheme.colorScheme.tertiary
+            } else {
+                MaterialTheme.colorScheme.secondary
+            }
+            val onAccentColor = if (isForcedSourceBlocked) {
+                MaterialTheme.colorScheme.onTertiary
+            } else {
+                MaterialTheme.colorScheme.onSecondary
+            }
+            Surface(
+                shape = cardShape,
+                color = containerColor,
+                border = BorderStroke(1.dp, accentColor.copy(alpha = 0.35f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(sizing.spacing(16.dp)),
+                    verticalArrangement = Arrangement.spacedBy(sizing.spacing(10.dp))
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(sizing.spacing(10.dp))
+                    ) {
+                        Icon(
+                            imageVector = if (isForcedSourceBlocked) Icons.Default.CloudOff else Icons.Outlined.Storage,
+                            contentDescription = null,
+                            tint = contentColor,
+                            modifier = Modifier.size(sizing.component(22.dp))
+                        )
+                        Text(
+                            text = stringResource(
+                                if (isForcedSourceBlocked) {
+                                    R.string.onboarding_database_forced_source_blocked_title
+                                } else {
+                                    R.string.onboarding_database_forced_source_active_title
+                                }
+                            ),
+                            style = sizing.textStyle(MaterialTheme.typography.titleSmall),
+                            fontWeight = FontWeight.Bold,
+                            color = contentColor
+                        )
+                    }
+                    Text(
+                        text = stringResource(
+                            if (isForcedSourceBlocked) {
+                                R.string.onboarding_database_forced_source_blocked_desc
+                            } else {
+                                R.string.onboarding_database_forced_source_active_desc
+                            },
+                            forcedHost
+                        ),
+                        style = sizing.textStyle(MaterialTheme.typography.bodySmall),
+                        color = contentColor
+                    )
+                    Button(
+                        onClick = {
+                            onSafeClick("onboarding_database_switch_temp_auto") {
+                                val modeToSave = apiServerMode
+                                onEnableTemporaryAutoApiMode(modeToSave)
+                                bulkCheckIncomplete = false
+                                coroutineScope.launch {
+                                    ServerReachability.refresh(force = true)
+                                    databaseRefreshState.refresh()
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(24.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = accentColor,
+                            contentColor = onAccentColor
+                        )
+                    ) {
+                        Text(
+                            text = stringResource(R.string.onboarding_database_forced_source_switch_auto),
+                            fontWeight = FontWeight.SemiBold,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(sizing.spacing(16.dp)))
+        } else if (!generatesInstead && savedApiServerMode != null) {
+            val savedHost = fr.geotower.ui.components.apiServerModeHosts(savedApiServerMode)
+            Surface(
+                shape = cardShape,
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(sizing.spacing(14.dp)),
+                    verticalArrangement = Arrangement.spacedBy(sizing.spacing(6.dp))
+                ) {
+                    Text(
+                        text = stringResource(R.string.onboarding_database_temp_auto_active_title),
+                        style = sizing.textStyle(MaterialTheme.typography.titleSmall),
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                    Text(
+                        text = stringResource(R.string.onboarding_database_temp_auto_active_desc, savedHost),
+                        style = sizing.textStyle(MaterialTheme.typography.bodySmall),
+                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        TextButton(
+                            onClick = {
+                                onSafeClick("onboarding_database_restore_saved_source") {
+                                    onRestoreSavedApiServerMode()
+                                    bulkCheckIncomplete = false
+                                    coroutineScope.launch {
+                                        ServerReachability.refresh(force = true)
+                                        databaseRefreshState.refresh()
+                                    }
+                                }
+                            }
+                        ) {
+                            Text(stringResource(R.string.onboarding_database_temp_auto_restore))
+                        }
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(sizing.spacing(16.dp)))
+        }
+
         if (!generatesInstead) {
             Button(
                 onClick = {
@@ -2312,6 +2535,7 @@ fun StepDatabaseDesign(useOneUi: Boolean, cardShape: Shape, cardBorder: BorderSt
                         isCheckingBulkUpdates = true
                         coroutineScope.launch {
                             val result = DatabaseBulkUpdate.checkAvailableUpdates(context, workManager)
+                            bulkCheckIncomplete = !result.isComplete
                             if (result.targetActions.isNotEmpty()) {
                                 DatabaseBulkUpdate.enqueueDetailed(workManager, result.targetActions)
                             }
@@ -2368,6 +2592,7 @@ fun StepDatabaseDesign(useOneUi: Boolean, cardShape: Shape, cardBorder: BorderSt
                     bubbleColor = bubbleColor,
                     title = "${stringResource(R.string.settings_database_online_title)} (France — ANFR)",
                     onSafeClick = onSafeClick,
+                    refreshState = databaseRefreshState,
                     disableDownloadAction = disableIndividualDownloads,
                     country = fr.geotower.data.db.DatabaseCountry.FR
                 )
@@ -2380,6 +2605,7 @@ fun StepDatabaseDesign(useOneUi: Boolean, cardShape: Shape, cardBorder: BorderSt
                     border = cardBorder,
                     bubbleColor = bubbleColor,
                     onSafeClick = onSafeClick,
+                    refreshState = databaseRefreshState,
                     disableDownloadAction = disableIndividualDownloads
                 )
             } else {
@@ -2390,30 +2616,18 @@ fun StepDatabaseDesign(useOneUi: Boolean, cardShape: Shape, cardBorder: BorderSt
                     bubbleColor = bubbleColor,
                     title = "${stringResource(R.string.settings_database_online_title)} (Canada — ISDE)",
                     onSafeClick = onSafeClick,
+                    refreshState = databaseRefreshState,
                     disableDownloadAction = disableIndividualDownloads,
                     country = fr.geotower.data.db.DatabaseCountry.CA
                 )
             }
         }
 
-        // Identifiants eNB/gNB : donnée du partenaire eNB-Analytics (pas de l'ANFR), d'où
-        // l'attribution cliquable portée par la carte elle-même. Absente au cran maximal, qui la
-        // coupe pour tous les appareils, et réservée à la France.
+        val showLocalBuildCard = buildEligibility.eligible && buildsDbLocally
         val showEnbCard = isFrance && !serverDataCutOff
-        if (showEnbCard) {
-            if (!generatesInstead) Spacer(modifier = Modifier.height(sizing.spacing(12.dp)))
-            fr.geotower.ui.components.EnbDatabaseDownloadCard(
-                useOneUi = useOneUi,
-                shape = cardShape,
-                border = cardBorder,
-                bubbleColor = bubbleColor,
-                onSafeClick = onSafeClick,
-                disableDownloadAction = disableIndividualDownloads
-            )
-        }
 
-        if (buildEligibility.eligible && buildsDbLocally) {
-            if (!generatesInstead || showEnbCard) {
+        if (showLocalBuildCard) {
+            if (!generatesInstead) {
                 Spacer(modifier = Modifier.height(sizing.spacing(12.dp)))
             }
 
@@ -2423,6 +2637,24 @@ fun StepDatabaseDesign(useOneUi: Boolean, cardShape: Shape, cardBorder: BorderSt
                 border = cardBorder,
                 bubbleColor = bubbleColor,
                 onSafeClick = onSafeClick
+            )
+        }
+
+        // Identifiants eNB/gNB : donnée du partenaire eNB-Analytics (pas de l'ANFR), d'où
+        // l'attribution cliquable portée par la carte elle-même. Absente au cran maximal, qui la
+        // coupe pour tous les appareils, et réservée à la France.
+        if (showEnbCard) {
+            if (!generatesInstead || showLocalBuildCard) {
+                Spacer(modifier = Modifier.height(sizing.spacing(12.dp)))
+            }
+            fr.geotower.ui.components.EnbDatabaseDownloadCard(
+                useOneUi = useOneUi,
+                shape = cardShape,
+                border = cardBorder,
+                bubbleColor = bubbleColor,
+                onSafeClick = onSafeClick,
+                refreshState = databaseRefreshState,
+                disableDownloadAction = disableIndividualDownloads
             )
         }
 

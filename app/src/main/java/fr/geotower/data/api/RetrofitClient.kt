@@ -82,8 +82,8 @@ object RetrofitClient {
 
     /**
      * Prédicat injecté par l'app : true ⇒ le « traitement local » (cran maximal) bloque les
-     * endpoints communautaires / mise à jour / live du client partagé. Laisse passer DB, flags et
-     * pannes. Injecté (pas d'import AppConfig) pour garder la couche réseau découplée.
+     * endpoints communautaires / mise à jour / live / évolutions du client partagé. Laisse passer
+     * DB, flags et pannes. Injecté (pas d'import AppConfig) pour garder la couche réseau découplée.
      */
     @Volatile
     var communityEndpointBlocker: () -> Boolean = { false }
@@ -91,7 +91,8 @@ object RetrofitClient {
     private fun isLocallyBlockedPath(path: String): Boolean =
         path.startsWith("/api/v2/signalquest/") ||
             path == "/api/v2/app/latest" ||
-            path.startsWith("/api/v2/live/")
+            path.startsWith("/api/v2/live/") ||
+            path.startsWith("/api/v2/changes/")
 
     private val localModeBlockInterceptor = Interceptor { chain ->
         val request = chain.request()

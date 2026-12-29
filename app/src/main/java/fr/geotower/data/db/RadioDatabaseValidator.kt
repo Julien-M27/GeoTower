@@ -8,7 +8,7 @@ import java.util.Locale
 object RadioDatabaseValidator {
     const val DB_NAME = "geotower_fr_radio.db"
     const val EXPECTED_COUNTRY_CODE = "FR"
-    const val EXPECTED_SCHEMA_VERSION = 1
+    const val EXPECTED_SCHEMA_VERSION = 2
     const val EXPECTED_SOURCE = "ANFR_RADIO"
 
     data class ValidationResult(
@@ -33,9 +33,10 @@ object RadioDatabaseValidator {
             "antenna_count",
             "freq_range_count",
             "min_freq_khz",
-            "max_freq_khz"
+            "max_freq_khz",
+            "detail_chunk"
         ),
-        "non_mobile_detail" to setOf("sta_nm_anfr", "sup_id", "detail_z"),
+        "non_mobile_detail_chunk" to setOf("chunk_id", "data"),
         "ref_actor" to setOf("adm_id", "label"),
         "ref_nature" to setOf("nat_id", "label"),
         "ref_owner" to setOf("tpo_id", "label"),
@@ -68,12 +69,12 @@ object RadioDatabaseValidator {
             "antenna_count" to SQLiteAffinity.INTEGER,
             "freq_range_count" to SQLiteAffinity.INTEGER,
             "min_freq_khz" to SQLiteAffinity.INTEGER,
-            "max_freq_khz" to SQLiteAffinity.INTEGER
+            "max_freq_khz" to SQLiteAffinity.INTEGER,
+            "detail_chunk" to SQLiteAffinity.INTEGER
         ),
-        "non_mobile_detail" to mapOf(
-            "sta_nm_anfr" to SQLiteAffinity.TEXT,
-            "sup_id" to SQLiteAffinity.TEXT,
-            "detail_z" to SQLiteAffinity.TEXT
+        "non_mobile_detail_chunk" to mapOf(
+            "chunk_id" to SQLiteAffinity.INTEGER,
+            "data" to SQLiteAffinity.BLOB
         ),
         "metadata" to mapOf(
             "version" to SQLiteAffinity.TEXT,
@@ -86,7 +87,7 @@ object RadioDatabaseValidator {
 
     private val requiredPrimaryKeys = mapOf(
         "non_mobile_site" to listOf("sta_nm_anfr", "sup_id"),
-        "non_mobile_detail" to listOf("sta_nm_anfr", "sup_id"),
+        "non_mobile_detail_chunk" to listOf("chunk_id"),
         "ref_actor" to listOf("adm_id"),
         "ref_nature" to listOf("nat_id"),
         "ref_owner" to listOf("tpo_id"),
@@ -104,9 +105,10 @@ object RadioDatabaseValidator {
             "system_mask",
             "emitter_count",
             "antenna_count",
-            "freq_range_count"
+            "freq_range_count",
+            "detail_chunk"
         ),
-        "non_mobile_detail" to listOf("sta_nm_anfr", "sup_id", "detail_z"),
+        "non_mobile_detail_chunk" to listOf("chunk_id", "data"),
         "ref_actor" to listOf("adm_id", "label"),
         "ref_nature" to listOf("nat_id", "label"),
         "ref_owner" to listOf("tpo_id", "label"),
@@ -116,7 +118,7 @@ object RadioDatabaseValidator {
 
     private val criticalNonEmptyTables = listOf(
         "non_mobile_site",
-        "non_mobile_detail",
+        "non_mobile_detail_chunk",
         "metadata",
         "ref_actor"
     )

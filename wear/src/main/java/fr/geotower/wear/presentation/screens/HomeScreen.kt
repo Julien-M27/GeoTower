@@ -17,11 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Explore
-import androidx.compose.material.icons.filled.Map
-import androidx.compose.material.icons.filled.MyLocation
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -29,8 +24,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import fr.geotower.wear.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -101,7 +98,7 @@ fun HomeScreen(
                     if (appIconBitmap != null) {
                         Image(
                             bitmap = appIconBitmap.asImageBitmap(),
-                            contentDescription = "Logo GeoTower",
+                            contentDescription = stringResource(R.string.wear_logo_cd),
                             modifier = Modifier
                                 .size(22.dp)
                                 .clip(CircleShape)
@@ -116,11 +113,16 @@ fun HomeScreen(
                     )
                 }
                 Spacer(Modifier.height(2.dp))
+                val sourceShortLabel = when (dataSourceMode) {
+                    DataSourceMode.AUTO -> stringResource(R.string.wear_settings_source_auto_short)
+                    DataSourceMode.PHONE_LOCAL -> stringResource(R.string.wear_settings_source_phone_short)
+                    DataSourceMode.WEB_API -> stringResource(R.string.wear_settings_source_web_short)
+                }
                 Text(
                     text = when (gpsStatus) {
-                        is GpsFixStatus.Fixed -> "GPS Montre OK (±${gpsStatus.accuracyMeters.toInt()}m) • ${dataSourceMode.shortLabel}"
-                        is GpsFixStatus.Searching -> "Fix GPS en cours... • ${dataSourceMode.shortLabel}"
-                        is GpsFixStatus.Error -> "GPS inactif • ${dataSourceMode.shortLabel}"
+                        is GpsFixStatus.Fixed -> stringResource(R.string.wear_gps_ok, gpsStatus.accuracyMeters.toInt(), sourceShortLabel)
+                        is GpsFixStatus.Searching -> stringResource(R.string.wear_gps_searching, sourceShortLabel)
+                        is GpsFixStatus.Error -> stringResource(R.string.wear_gps_inactive, sourceShortLabel)
                     },
                     fontSize = 9.sp,
                     color = when (gpsStatus) {
@@ -136,8 +138,8 @@ fun HomeScreen(
         // 1. Antennes à proximité
         item {
             MenuNavigationCard(
-                icon = Icons.Default.MyLocation,
-                title = "Antennes à proximité",
+                iconRes = R.drawable.ic_my_location,
+                title = stringResource(R.string.wear_nav_nearby),
                 onClick = { onNavigate(WearScreen.LIST) }
             )
         }
@@ -145,8 +147,8 @@ fun HomeScreen(
         // 2. Boussole
         item {
             MenuNavigationCard(
-                icon = Icons.Default.Explore,
-                title = "Boussole",
+                iconRes = R.drawable.ic_explore,
+                title = stringResource(R.string.wear_nav_compass),
                 onClick = { onNavigate(WearScreen.RADAR) }
             )
         }
@@ -154,8 +156,8 @@ fun HomeScreen(
         // 3. Carte
         item {
             MenuNavigationCard(
-                icon = Icons.Default.Map,
-                title = "Carte",
+                iconRes = R.drawable.ic_map,
+                title = stringResource(R.string.wear_nav_map),
                 onClick = { onNavigate(WearScreen.MAP) }
             )
         }
@@ -163,8 +165,8 @@ fun HomeScreen(
         // 4. Paramètres
         item {
             MenuNavigationCard(
-                icon = Icons.Default.Settings,
-                title = "Paramètres",
+                iconRes = R.drawable.ic_settings,
+                title = stringResource(R.string.wear_nav_settings),
                 onClick = { onNavigate(WearScreen.SETTINGS) }
             )
         }
@@ -174,7 +176,7 @@ fun HomeScreen(
 
 @Composable
 private fun MenuNavigationCard(
-    icon: ImageVector,
+    iconRes: Int,
     title: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -183,7 +185,7 @@ private fun MenuNavigationCard(
         onClick = onClick,
         icon = {
             Icon(
-                imageVector = icon,
+                painter = painterResource(id = iconRes),
                 contentDescription = title,
                 tint = MaterialTheme.colors.primary,
                 modifier = Modifier.size(20.dp)

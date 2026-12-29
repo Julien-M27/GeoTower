@@ -1096,6 +1096,7 @@ fun MapLibreMapView(
     miniMapZoomScaling: Boolean = false,
     minMapZoom: Double = 2.0,
     inactiveOperatorKeys: Set<String> = emptySet(),
+    focusOperatorKey: String? = null,
     userToAntennaTarget: Pair<Double, Double>? = null,
     smoothLocationEngine: fr.geotower.utils.location.SmoothLocationEngine? = null,
     smoothWakeChannel: kotlinx.coroutines.channels.Channel<Unit>? = null,
@@ -2389,12 +2390,20 @@ fun MapLibreMapView(
     }
 
     // Suivi GPS de navigation en mode 3D cockpit
+    var hasInitialNavFollowCentered by remember { mutableStateOf(false) }
     LaunchedEffect(userLatitude, userLongitude, navCameraLocked, tripMode, isStyleLoaded, styleGeneration, mapLibreMapInstance) {
-        if (!isStyleLoaded || tripMode != TRIP_MODE_FOLLOW || !navCameraLocked) return@LaunchedEffect
-        if (isSwoopActive || isRecenterAnimating) return@LaunchedEffect
-        if (smoothLocationEngine != null) return@LaunchedEffect
+        if (tripMode != TRIP_MODE_FOLLOW || !navCameraLocked) {
+            hasInitialNavFollowCentered = false
+            return@LaunchedEffect
+        }
+        if (!isStyleLoaded || isSwoopActive || isRecenterAnimating) return@LaunchedEffect
         val map = mapLibreMapInstance ?: return@LaunchedEffect
         if (userLatitude == null || userLongitude == null) return@LaunchedEffect
+        val isInitialCenter = !hasInitialNavFollowCentered
+        val isSmoothIdle = smoothLocationEngine == null ||
+            smoothLocationEngine.isIdle(android.os.SystemClock.elapsedRealtime())
+        if (!isInitialCenter && !isSmoothIdle) return@LaunchedEffect
+        hasInitialNavFollowCentered = true
         val cam = map.cameraPosition
         val targetZoom = if (cam.zoom < 15.0) 17.5 else cam.zoom
         map.animateCamera(
@@ -2546,6 +2555,7 @@ fun MapLibreMapView(
         AppConfig.showTechnoFH.value,
         isFlat2D,
         inactiveOperatorKeys,
+        focusOperatorKey,
         isStyleLoaded,
         styleGeneration,
         mapLibreMapInstance
@@ -2909,11 +2919,22 @@ fun MapLibreMapView(
                 val mainAntenna = filteredSiteAntennas.first()
                 if (mainAntenna.latitude == 0.0 && mainAntenna.longitude == 0.0) return@forEach
 
-                val isHs = filteredSiteAntennas.any { antenna ->
+                val markerAntennas = if (focusOperatorKey != null) {
+                    val matching = filteredSiteAntennas.filter { focusOperatorKey in OperatorColors.keysFor(it.operateur) }
+                    if (matching.isNotEmpty()) {
+                        matching.map { it.copy(operateur = focusOperatorKey) }
+                    } else {
+                        filteredSiteAntennas
+                    }
+                } else {
+                    filteredSiteAntennas
+                }
+
+                val isHs = markerAntennas.any { antenna ->
                     hasVisibleHsOperator(antenna, hsColorOperatorMap)
                 }
 
-                val opsOnSite = filteredSiteAntennas.mapNotNull { it.operateur }
+                val markerOpsOnSite = markerAntennas.mapNotNull { it.operateur }
                     .flatMap { OperatorColors.keysFor(it) }
                     .distinct()
                     .sorted()
@@ -2954,9 +2975,9 @@ fun MapLibreMapView(
                     (showFh && fhAzimuths.isNotEmpty()) ||
                     (showAzimuthCones && mobileAzimuths.isNotEmpty())
                 val bodyIconKey = if (isFlat2D) {
-                    "flat2d_body_${isHs}_${satelliteMarkerContrast}_${clusterStrength}_${defaultOp}_${opsOnSite.joinToString("_")}$inactSig"
+                    "flat2d_body_${isHs}_${satelliteMarkerContrast}_${clusterStrength}_${defaultOp}_${markerOpsOnSite.joinToString("_")}$inactSig"
                 } else {
-                    "pylon_body_${visualType.name}_${isHs}_${satelliteMarkerContrast}_${clusterStrength}_${defaultOp}_${opsOnSite.joinToString("_")}_h${heightBucket}$inactSig"
+                    "pylon_body_${visualType.name}_${isHs}_${satelliteMarkerContrast}_${clusterStrength}_${defaultOp}_${markerOpsOnSite.joinToString("_")}_h${heightBucket}$inactSig"
                 }
                 val azIconKey = if (hasRays) {
                     "${if (isFlat2D) "flat2d" else "pylon"}_az_${satelliteMarkerContrast}_${clusterStrength}_${defaultOp}_az[$azSig]_fh[$fhSig]_c$coneSig$inactSig"
@@ -2969,7 +2990,7 @@ fun MapLibreMapView(
                     cachedCroppedCircle?.let { return it }
                     val baseIcon = MapUtils.createAdaptiveMarker(
                         context,
-                        filteredSiteAntennas,
+                        markerAntennas,
                         false,
                         defaultOp,
                         inactiveOperatorKeys = inactiveOperatorKeys,

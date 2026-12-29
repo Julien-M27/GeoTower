@@ -95,7 +95,7 @@ object RadioDatabaseDownloader {
                 val request = Request.Builder()
                     .url(ApiEndpoints.urlOnHost(remoteInfo.url, served.host))
                     .header(ApiEndpoints.PIN_HOST_HEADER, served.host)
-                    .header("Accept-Encoding", "identity")
+                    .header("Accept-Encoding", "gzip")
                     .build()
                 val response = downloadClient.newCall(request).execute()
 
@@ -105,43 +105,17 @@ object RadioDatabaseDownloader {
                         return@withContext false
                     }
 
-                    val body = safeResponse.body ?: return@withContext false
-                    val expectedContentLength = body.contentLength()
-                    if (expectedContentLength > maxAllowedBytes) {
-                        AppLogger.w(TAG, "Remote radio database content length exceeds hard limit")
-                        return@withContext false
-                    }
-                    val progressLength = expectedContentLength.takeIf { it > 0L } ?: expectedSizeBytes
-
-                    body.byteStream().use { inputStream ->
-                        FileOutputStream(tempFile).use { outputStream ->
-                            val buffer = ByteArray(64 * 1024)
-                            var bytesCopied = 0L
-                            var bytes = inputStream.read(buffer)
-                            var lastProgress = 0
-
-                            while (bytes >= 0) {
-                                ensureActive()
-
-                                bytesCopied += bytes
-                                if (bytesCopied > maxAllowedBytes) {
-                                    AppLogger.w(TAG, "Remote radio database download exceeded hard limit")
-                                    throw IllegalStateException("radio_database_download_too_large")
-                                }
-                                outputStream.write(buffer, 0, bytes)
-
-                                if (progressLength > 0) {
-                                    val progress = ((bytesCopied * 100) / progressLength).toInt().coerceIn(0, 100)
-                                    if (progress > lastProgress) {
-                                        lastProgress = progress
-                                        onProgress(progress)
-                                    }
-                                }
-
-                                bytes = inputStream.read(buffer)
-                            }
-                        }
-                    }
+                    if (safeResponse.body == null) return@withContext false
+                    val expectedContentLength = DatabaseDownloadStream.copyResponseToFile(
+                        response = safeResponse,
+                        tempFile = tempFile,
+                        expectedSizeBytes = expectedSizeBytes,
+                        maxAllowedBytes = maxAllowedBytes,
+                        tooLargeErrorCode = "radio_database_download_too_large",
+                        checkActive = { ensureActive() },
+                        onProgress = onProgress,
+                        onLimitExceeded = { AppLogger.w(TAG, "Remote radio database download exceeded hard limit") }
+                    )
 
                     if (!hasExpectedDownloadIntegrity(tempFile, expectedContentLength, expectedSizeBytes, expectedSha256)) {
                         AppLogger.w(TAG, "Downloaded radio database integrity mismatch")

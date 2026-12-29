@@ -4,7 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -42,6 +43,7 @@ import fr.geotower.ui.theme.LocalGeoTowerUiStyle
  * - si Liquid Glass est activé, affiche la boîte de dialogue dans une [LiquidGlassSurface]
  *   translucide avec reflet spéculaire, bordure lumineuse et contraste préservé.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun GeoTowerAlertDialog(
     onDismissRequest: () -> Unit,
@@ -147,14 +149,14 @@ fun GeoTowerAlertDialog(
                         }
                     }
                 }
-                Box(modifier = Modifier.align(Alignment.End)) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(sizing.spacing(8.dp)),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        dismissButton?.invoke()
-                        confirmButton()
-                    }
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(sizing.spacing(8.dp), Alignment.End),
+                    verticalArrangement = Arrangement.spacedBy(sizing.spacing(8.dp)),
+                    itemVerticalAlignment = Alignment.CenterVertically
+                ) {
+                    dismissButton?.invoke()
+                    confirmButton()
                 }
             }
         }

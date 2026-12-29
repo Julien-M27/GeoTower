@@ -11,13 +11,15 @@ class EnbDatabaseOperatorCountsTest {
     fun combinesAllMncsOfAnOperatorAndKeepsTechnologiesSeparate() {
         val counts = EnbDatabaseOperatorCounts.aggregateOperatorCounts(
             sourceRows = listOf(
-                EnbSourceOperatorRow("FREE MOBILE", listOf(15, 16)),
-                EnbSourceOperatorRow("ORANGE", listOf(1)),
+                EnbSourceOperatorRow(208, "FREE MOBILE", listOf(15, 16)),
+                EnbSourceOperatorRow(208, "ORANGE", listOf(1)),
+                EnbSourceOperatorRow(340, "ORANGE CARAÏBE", listOf(1)),
             ),
-            countsByMnc = mapOf(
-                15 to EnbMncTechnologyCounts(enbCount = 10, gnbCount = 2),
-                16 to EnbMncTechnologyCounts(enbCount = 3, gnbCount = 1),
-                1 to EnbMncTechnologyCounts(enbCount = 20, gnbCount = 4),
+            countsByMccMnc = mapOf(
+                (208 to 15) to EnbMncTechnologyCounts(enbCount = 10, gnbCount = 2),
+                (208 to 16) to EnbMncTechnologyCounts(enbCount = 3, gnbCount = 1),
+                (208 to 1) to EnbMncTechnologyCounts(enbCount = 20, gnbCount = 4),
+                (340 to 1) to EnbMncTechnologyCounts(enbCount = 79, gnbCount = 0),
             ),
         )
 
@@ -25,6 +27,7 @@ class EnbDatabaseOperatorCountsTest {
             listOf(
                 EnbOperatorCount("FREE MOBILE", enbCount = 13, gnbCount = 3),
                 EnbOperatorCount("ORANGE", enbCount = 20, gnbCount = 4),
+                EnbOperatorCount("ORANGE CARAÏBE", enbCount = 79, gnbCount = 0),
             ),
             counts,
         )
@@ -34,12 +37,12 @@ class EnbDatabaseOperatorCountsTest {
     fun mergesDuplicateSourceRowsWithoutDoubleCountingTheirMncs() {
         val counts = EnbDatabaseOperatorCounts.aggregateOperatorCounts(
             sourceRows = listOf(
-                EnbSourceOperatorRow("ORANGE", listOf(1, 2)),
-                EnbSourceOperatorRow("ORANGE", listOf(2)),
+                EnbSourceOperatorRow(208, "ORANGE", listOf(1, 2)),
+                EnbSourceOperatorRow(208, "ORANGE", listOf(2)),
             ),
-            countsByMnc = mapOf(
-                1 to EnbMncTechnologyCounts(enbCount = 5),
-                2 to EnbMncTechnologyCounts(gnbCount = 7),
+            countsByMccMnc = mapOf(
+                (208 to 1) to EnbMncTechnologyCounts(enbCount = 5),
+                (208 to 2) to EnbMncTechnologyCounts(gnbCount = 7),
             ),
         )
 

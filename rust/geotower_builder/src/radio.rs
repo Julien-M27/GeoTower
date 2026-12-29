@@ -1,5 +1,5 @@
 use crate::parsing::{
-    clean_text, dms_to_e6, encode_frequency_details, float_or_none, format_freq_range,
+    clean_text, dms_to_e6, float_or_none, format_freq_range,
     frequency_to_khz, int_or_none, normalize_id_anfr, CsvTable,
 };
 use crate::schema::{
@@ -570,14 +570,35 @@ pub fn build_from_staging(
     {
         let tx = conn.unchecked_transaction().map_err(|e| format!("radio tx emit: {e}"))?;
         let mut site_stmt = tx
-            .prepare_cached("INSERT INTO non_mobile_site VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)")
+            .prepare_cached("INSERT INTO non_mobile_site VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)")
             .map_err(|e| format!("radio site prep: {e}"))?;
-        let mut detail_stmt = tx
-            .prepare_cached("INSERT INTO non_mobile_detail VALUES (?1, ?2, ?3)")
-            .map_err(|e| format!("radio detail prep: {e}"))?;
+        let mut chunk_stmt = tx
+            .prepare_cached("INSERT INTO non_mobile_detail_chunk (chunk_id, data) VALUES (?1, ?2)")
+            .map_err(|e| format!("radio chunk prep: {e}"))?;
+
+        const CHUNK_SIZE: usize = 64;
+        let mut chunk_id: i64 = 0;
+        let mut chunk_buf: Vec<String> = Vec::with_capacity(CHUNK_SIZE);
+
+        let flush_chunk = |cid: &mut i64, buf: &mut Vec<String>, stmt: &mut rusqlite::Statement<'_>| -> BResult<()> {
+            if buf.is_empty() {
+                return Ok(());
+            }
+            use flate2::write::ZlibEncoder;
+            use flate2::Compression;
+            use std::io::Write;
+            let joined = buf.join("\n");
+            let mut enc = ZlibEncoder::new(vec![0x01], Compression::default());
+            enc.write_all(joined.as_bytes()).map_err(|e| format!("radio zlib: {e}"))?;
+            let blob = enc.finish().map_err(|e| format!("radio zlib finish: {e}"))?;
+            stmt.execute(params![*cid, blob]).map_err(|e| format!("radio chunk ins: {e}"))?;
+            buf.clear();
+            *cid += 1;
+            Ok(())
+        };
 
         let mut q = conn
-            .prepare("SELECT sta, sup, lat_e6, lon_e6, nat_id, tpo_id, height_dm, code_insee, address FROM stg_r_support")
+            .prepare("SELECT sta, sup, lat_e6, lon_e6, nat_id, tpo_id, height_dm, code_insee, address FROM stg_r_support ORDER BY sta, sup")
             .map_err(|e| format!("radio sup q: {e}"))?;
         let mut rows = q.query([]).map_err(|e| format!("radio sup exec: {e}"))?;
         let mut emitted = 0i64;
@@ -597,6 +618,7 @@ pub fn build_from_staging(
                     let info = antenna_info.get(&key);
                     let ant_count = info.map_or(0, |i| i.count);
 
+                    let current_chunk = chunk_id;
                     site_stmt
                         .execute(params![
                             &key.0,
@@ -615,6 +637,7 @@ pub fn build_from_staging(
                             agg.freq_range_count,
                             agg.min_khz,
                             agg.max_khz,
+                            current_chunk,
                         ])
                         .map_err(|e| format!("radio site ins: {e}"))?;
                     total_sites += 1;
@@ -628,10 +651,10 @@ pub fn build_from_staging(
                         info,
                         refs,
                     );
-                    if let Some(enc) = encode_frequency_details(&detail) {
-                        detail_stmt
-                            .execute(params![&key.0, &key.1, enc])
-                            .map_err(|e| format!("radio detail ins: {e}"))?;
+                    let escaped = detail.replace('\n', "\x1f").replace('\t', " ");
+                    chunk_buf.push(format!("{}\t{}\t{}", key.0, key.1, escaped));
+                    if chunk_buf.len() >= CHUNK_SIZE {
+                        flush_chunk(&mut chunk_id, &mut chunk_buf, &mut chunk_stmt)?;
                     }
                     if let Some(id) = agg.adm_id {
                         used_adm.insert(id);
@@ -650,10 +673,11 @@ pub fn build_from_staging(
                 sink.emit(PHASE_RADIO, 96, None, emitted);
             }
         }
+        flush_chunk(&mut chunk_id, &mut chunk_buf, &mut chunk_stmt)?;
         drop(rows);
         drop(q);
         drop(site_stmt);
-        drop(detail_stmt);
+        drop(chunk_stmt);
         tx.commit().map_err(|e| format!("radio emit commit: {e}"))?;
     }
 
@@ -727,8 +751,9 @@ pub fn build_from_staging(
     for idx_sql in RADIO_CREATE_INDEXES {
         conn.execute(idx_sql, []).map_err(|e| format!("radio idx: {e}"))?;
     }
-    conn.execute_batch("PRAGMA journal_mode = DELETE;")
-        .map_err(|e| format!("radio journal_mode: {e}"))?;
+    let _ = conn.execute("DETACH DATABASE stg", []);
+    conn.execute_batch("PRAGMA page_size = 16384; VACUUM; PRAGMA user_version = 2; PRAGMA journal_mode = DELETE;")
+        .map_err(|e| format!("radio finalize: {e}"))?;
     sink.emit(PHASE_RADIO, 100, None, 0);
     Ok(())
 }

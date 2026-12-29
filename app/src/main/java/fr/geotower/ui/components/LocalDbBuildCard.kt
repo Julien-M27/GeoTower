@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Circle
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Memory
@@ -78,10 +79,14 @@ import fr.geotower.data.build.LocalBuildSourceConfig
 import fr.geotower.data.build.LocalBuildSourceStore
 import fr.geotower.data.build.OfficialSources
 import fr.geotower.data.config.RemoteFeatureFlags
+import fr.geotower.data.db.AppDatabase
 import fr.geotower.data.db.DatabaseCountry
 import fr.geotower.data.db.DatabaseCountryStore
 import fr.geotower.data.db.DbOperationTimings
+import fr.geotower.data.db.GeoTowerDatabaseValidator
+import fr.geotower.data.db.InstalledDatabaseArtifactIdentity
 import fr.geotower.data.db.LocalDbProvenance
+import fr.geotower.utils.AppConfig
 import fr.geotower.data.workers.DatabaseDownloadWorker
 import fr.geotower.data.workers.LocalDbBuildWorker
 import fr.geotower.data.workers.OperationPauseStore
@@ -166,9 +171,9 @@ fun LocalDbBuildCard(
     }
     val isFrance = selectedCountry == DatabaseCountry.FR
 
-    // Packs a generer : Mobile coche par defaut (cas le plus courant + le plus utile).
+    // Packs a generer : Mobile et Radio coches par defaut pour la France.
     var packMobile by remember { mutableStateOf(true) }
-    var packRadio by remember { mutableStateOf(false) }
+    var packRadio by remember { mutableStateOf(true) }
     val effectivePackMobile = if (isFrance) packMobile else true
     val effectivePackRadio = if (isFrance) packRadio else false
 
@@ -188,6 +193,7 @@ fun LocalDbBuildCard(
     var mobileInfo by remember { mutableStateOf(LocalDbProvenance.Info.NONE) }
     var radioInfo by remember { mutableStateOf(LocalDbProvenance.Info.NONE) }
     var mobileBuildSource by remember { mutableStateOf(LocalDbProvenance.BuildSourceInfo.NONE) }
+    var showDeleteDialog by remember { mutableStateOf(false) }
     // Actualisation de toute la section « Base de données » : clé partagée par les quatre cartes.
     val sectionRefreshKey = refreshState?.refreshKey ?: 0
     DatabaseRefreshMembership(refreshState, DatabaseRefreshIds.LOCAL_BUILD)
@@ -428,7 +434,14 @@ fun LocalDbBuildCard(
                 }
 
                 else -> {
-                    if (buildWasCancelled || currentBuild?.state == WorkInfo.State.FAILED) {
+                    val lastBuildCountry = if (currentBuild != null && LocalDbBuildWorker.TAG_COUNTRY_CA in currentBuild.tags) {
+                        DatabaseCountry.CA
+                    } else {
+                        DatabaseCountry.FR
+                    }
+                    if (lastBuildCountry == selectedCountry &&
+                        (buildWasCancelled || currentBuild?.state == WorkInfo.State.FAILED)
+                    ) {
                         val lastPhase = currentBuild.progress
                             .getInt(LocalDbBuildWorker.KEY_PHASE, -1)
                             .let { BuildPhase.values().getOrNull(it) }
@@ -575,7 +588,13 @@ fun LocalDbBuildCard(
                             .padding(bottom = sizing.spacing(12.dp)),
                         horizontalArrangement = Arrangement.spacedBy(sizing.spacing(8.dp)),
                     ) {
-                        DatabaseCountry.entries.forEach { countryOption ->
+                        val defaultCountry by DatabaseCountryStore.defaultCountryState
+                        val orderedCountries = if (defaultCountry == DatabaseCountry.CA) {
+                            listOf(DatabaseCountry.CA, DatabaseCountry.FR)
+                        } else {
+                            listOf(DatabaseCountry.FR, DatabaseCountry.CA)
+                        }
+                        orderedCountries.forEach { countryOption ->
                             val selected = selectedCountry == countryOption
                             Surface(
                                 shape = RoundedCornerShape(sizing.component(10.dp)),
@@ -914,9 +933,59 @@ fun LocalDbBuildCard(
                             textAlign = TextAlign.Center,
                         )
                     }
+
+                    if (mobileInfo.locallyBuilt) {
+                        Spacer(modifier = Modifier.height(sizing.spacing(8.dp)))
+                        OutlinedButton(
+                            onClick = { safeClick("local_build_delete") { showDeleteDialog = true } },
+                            modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = sizing.component(48.dp)),
+                            shape = RoundedCornerShape(sizing.component(12.dp)),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.6f)),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = MaterialTheme.colorScheme.error,
+                            ),
+                        ) {
+                            Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(sizing.component(20.dp)))
+                            Spacer(Modifier.width(sizing.spacing(8.dp)))
+                            Text(
+                                text = stringResource(R.string.database_delete_data),
+                                fontWeight = FontWeight.Bold,
+                                style = sizing.textStyle(MaterialTheme.typography.labelLarge),
+                            )
+                        }
+                    }
                 }
             }
         }
+    }
+
+    if (showDeleteDialog) {
+        GeoTowerAlertDialog(
+            onDismissRequest = { showDeleteDialog = false },
+            title = { Text(text = stringResource(R.string.database_delete_warning_title), fontWeight = FontWeight.Bold) },
+            text = { Text(stringResource(R.string.database_delete_warning_desc)) },
+            shape = shape,
+            containerColor = MaterialTheme.colorScheme.surface,
+            dismissButton = {
+                DialogDestructiveButton(text = stringResource(R.string.common_yes), onClick = {
+                    showDeleteDialog = false
+                    AppDatabase.closeDatabase(selectedCountry)
+                    context.deleteDatabase(selectedCountry.dbFileName)
+                    if (selectedCountry == DatabaseCountry.FR) {
+                        InstalledDatabaseArtifactIdentity.clearMobile(context)
+                    }
+                    if (selectedCountry == DatabaseCountryStore.getActive()) {
+                        AppConfig.localDatabaseState.value = GeoTowerDatabaseValidator.LocalDatabaseState.MISSING
+                    }
+                    mobileInfo = LocalDbProvenance.Info.NONE
+                    mobileBuildSource = LocalDbProvenance.BuildSourceInfo.NONE
+                    refreshState?.refresh()
+                })
+            },
+            confirmButton = {
+                DialogNeutralButton(text = stringResource(R.string.common_no), onClick = { showDeleteDialog = false })
+            }
+        )
     }
 }
 

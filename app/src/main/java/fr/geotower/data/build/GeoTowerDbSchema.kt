@@ -12,7 +12,7 @@ package fr.geotower.data.build
  * builder serveur ET l'identity_hash du schema Room.
  */
 object GeoTowerDbSchema {
-    const val SCHEMA_VERSION = 8
+    const val SCHEMA_VERSION = 10
     const val COUNTRY_CODE = "FR"
     const val COUNTRY_NAME = "France"
     const val SOURCE = "ANFR"
@@ -22,14 +22,15 @@ object GeoTowerDbSchema {
      * de build_fr_anfr_db.py et avec le schema des entites Room. S'il change, Room refuse
      * d'ouvrir la base.
      */
-    const val ROOM_IDENTITY_HASH = "10080ab6df5dd01987800ed39f1c3b46"
+    const val ROOM_IDENTITY_HASH = "cea3578a22f152830d9a4394acca3eff"
 
     /** DDL des tables, dans l'ordre du builder serveur. */
     val CREATE_TABLE_STATEMENTS: List<String> = listOf(
-        "CREATE TABLE IF NOT EXISTS `localisation` (`id_anfr` TEXT NOT NULL, `operateur_id` INTEGER, `latitude` REAL NOT NULL, `longitude` REAL NOT NULL, `azimuts` TEXT, `code_insee` TEXT, `azimuts_fh` TEXT, `tech_mask` INTEGER NOT NULL, `band_mask` INTEGER NOT NULL, `arcep_nidt` TEXT, `is_zb` INTEGER NOT NULL, PRIMARY KEY(`id_anfr`))",
-        "CREATE TABLE IF NOT EXISTS `technique` (`id_anfr` TEXT NOT NULL, `adm_id` INTEGER, `statut_id` INTEGER, `date_implantation` TEXT, `date_service` TEXT, `date_modif` TEXT, `details_frequences` TEXT, `adresse` TEXT, `has_active` INTEGER NOT NULL, `details_azimuts_frequences` TEXT, PRIMARY KEY(`id_anfr`))",
-        "CREATE TABLE IF NOT EXISTS `support` (`id_anfr` TEXT NOT NULL, `id_support` TEXT NOT NULL, `nat_id` INTEGER, `tpo_id` INTEGER, `hauteur` REAL, PRIMARY KEY(`id_anfr`, `id_support`))",
-        "CREATE TABLE IF NOT EXISTS `antenne` (`aer_id` TEXT NOT NULL, `id_anfr` TEXT NOT NULL, `id_support` TEXT, `tae_id` INTEGER, `azimut` INTEGER, `hauteur_bas` REAL, `is_fh` INTEGER NOT NULL, PRIMARY KEY(`aer_id`))",
+        "CREATE TABLE IF NOT EXISTS `localisation` (`station_id` INTEGER NOT NULL, `id_anfr` TEXT NOT NULL, `operateur_id` INTEGER, `latitude` REAL NOT NULL, `longitude` REAL NOT NULL, `azimuts` TEXT, `code_insee` TEXT, `azimuts_fh` TEXT, `tech_mask` INTEGER NOT NULL, `band_mask` INTEGER NOT NULL, `arcep_nidt` TEXT, `is_zb` INTEGER NOT NULL, PRIMARY KEY(`station_id`))",
+        "CREATE UNIQUE INDEX IF NOT EXISTS `index_localisation_id_anfr` ON `localisation` (`id_anfr`)",
+        "CREATE TABLE IF NOT EXISTS `technique` (`station_id` INTEGER NOT NULL, `adm_id` INTEGER, `statut_id` INTEGER, `date_implantation` TEXT, `date_service` TEXT, `date_modif` TEXT, `details_frequences` BLOB, `adresse` TEXT, `has_active` INTEGER NOT NULL, `details_azimuts_frequences` BLOB, PRIMARY KEY(`station_id`))",
+        "CREATE TABLE IF NOT EXISTS `support` (`station_id` INTEGER NOT NULL, `id_support` TEXT NOT NULL, `nat_id` INTEGER, `tpo_id` INTEGER, `hauteur` REAL, PRIMARY KEY(`station_id`, `id_support`))",
+        "CREATE TABLE IF NOT EXISTS `antenne` (`aer_id` TEXT NOT NULL, `station_id` INTEGER NOT NULL, `id_support` TEXT, `tae_id` INTEGER, `azimut` INTEGER, `hauteur_bas` REAL, `is_fh` INTEGER NOT NULL, PRIMARY KEY(`aer_id`))",
         "CREATE TABLE IF NOT EXISTS `ref_operateur` (`id` INTEGER NOT NULL, `libelle` TEXT NOT NULL, PRIMARY KEY(`id`))",
         "CREATE TABLE IF NOT EXISTS `ref_nature` (`nat_id` INTEGER NOT NULL, `libelle` TEXT NOT NULL, PRIMARY KEY(`nat_id`))",
         "CREATE TABLE IF NOT EXISTS `ref_proprietaire` (`tpo_id` INTEGER NOT NULL, `libelle` TEXT NOT NULL, PRIMARY KEY(`tpo_id`))",
@@ -48,7 +49,7 @@ object GeoTowerDbSchema {
         // sur l'appareil a donc ces deux tables vides, et l'app doit le supporter.
         "CREATE TABLE IF NOT EXISTS dept_stat_current (dept_code TEXT NOT NULL, dept_name TEXT, region_code TEXT, area_km2 REAL, population INTEGER, population_year TEXT, supports INTEGER NOT NULL, supports_active INTEGER NOT NULL, stations INTEGER NOT NULL, stations_active INTEGER NOT NULL, antennas INTEGER NOT NULL, antennas_active INTEGER NOT NULL, antennas_fh INTEGER NOT NULL, stations_per_support REAL, antennas_per_station REAL, supports_per_km2 REAL, stations_per_km2 REAL, antennas_per_km2 REAL, supports_per_1k_hab REAL, stations_per_1k_hab REAL, antennas_per_1k_hab REAL, hab_per_support REAL, hab_per_station REAL, hab_per_antenna REAL, PRIMARY KEY (dept_code))",
         "CREATE TABLE IF NOT EXISTS dept_stat_operator_tech (dept_code TEXT NOT NULL, operator_name TEXT NOT NULL, tech TEXT NOT NULL, supports INTEGER NOT NULL, supports_active INTEGER NOT NULL, stations INTEGER NOT NULL, stations_active INTEGER NOT NULL, antennas INTEGER NOT NULL, antennas_active INTEGER NOT NULL, PRIMARY KEY (dept_code, operator_name, tech))",
-        "CREATE TABLE IF NOT EXISTS fh_link (id_anfr_a TEXT NOT NULL, lat_a REAL NOT NULL, lon_a REAL NOT NULL, id_anfr_b TEXT NOT NULL, lat_b REAL NOT NULL, lon_b REAL NOT NULL, min_lat REAL NOT NULL, max_lat REAL NOT NULL, min_lon REAL NOT NULL, max_lon REAL NOT NULL, operateur_id INTEGER, adm_id INTEGER, operator_label TEXT, azimut_ab REAL NOT NULL, distance_m INTEGER NOT NULL, PRIMARY KEY (id_anfr_a, id_anfr_b, operator_label))"
+        "CREATE TABLE IF NOT EXISTS fh_link (station_id_a INTEGER NOT NULL, station_id_b INTEGER NOT NULL, operateur_id INTEGER NOT NULL DEFAULT 0, adm_id INTEGER, azimut_ab REAL NOT NULL, distance_m INTEGER NOT NULL, min_lat REAL NOT NULL, max_lat REAL NOT NULL, min_lon REAL NOT NULL, max_lon REAL NOT NULL, PRIMARY KEY (station_id_a, station_id_b, operateur_id)) WITHOUT ROWID"
     )
 
     const val CREATE_FH_LINK_INDEX =

@@ -1,12 +1,13 @@
 use crate::parsing::{
-    antenna_dimension_text, clean_text, encode_frequency_details, find_zip_entry_name,
-    float_or_none, format_band_range, frequency_to_mhz, int_or_none, is_active_status,
-    normalize_id_anfr, parse_azimuth_list, parse_coordinates, read_reference_map,
-    stream_csv_reader, update_masks_from_generation, update_masks_from_system_and_band,
-    CsvTable, BAND_2G_1800, BAND_2G_900, BAND_3G_2100, BAND_3G_900, BAND_4G_1800, BAND_4G_2100,
-    BAND_4G_2600, BAND_4G_700, BAND_4G_800, BAND_4G_900, BAND_5G_1400, BAND_5G_2100,
-    BAND_5G_26000, BAND_5G_3500, BAND_5G_4200, BAND_5G_700, TECH_2G, TECH_3G, TECH_4G, TECH_5G,
-    TECH_FH,
+    antenna_dimension_text, clean_text, decode_details_v9_blob, decode_details_v9_l1_blob,
+    encode_azimuth_map_varint, encode_details_v9_l1_blob, find_zip_entry_name, float_or_none,
+    format_band_range, frequency_to_mhz, int_or_none, is_active_status, iso_date_to_epoch_day,
+    normalize_id_anfr, parse_azimuth_list, parse_coordinates, parse_dim_dm_from_physique,
+    read_reference_map, stream_csv_reader, update_masks_from_generation,
+    update_masks_from_system_and_band, CsvTable, PhysEntry, BAND_2G_1800, BAND_2G_900,
+    BAND_3G_2100, BAND_3G_900, BAND_4G_1800, BAND_4G_2100, BAND_4G_2600, BAND_4G_700,
+    BAND_4G_800, BAND_4G_900, BAND_5G_1400, BAND_5G_2100, BAND_5G_26000, BAND_5G_3500,
+    BAND_5G_4200, BAND_5G_700, TECH_2G, TECH_3G, TECH_4G, TECH_5G, TECH_FH,
 };
 use crate::radio::{
     build_from_staging, ingest_radio_antenne, ingest_radio_bande, ingest_radio_emetteur,
@@ -220,7 +221,8 @@ pub fn run_build(req: &BuildRequest, sink: &mut dyn ProgressSink) -> BResult<()>
     let conn = Connection::open(&req.built_mobile_path)
         .map_err(|e| format!("open mobile db: {e}"))?;
     conn.execute_batch(&format!(
-        "PRAGMA journal_mode = OFF;
+        "PRAGMA page_size = 16384;
+         PRAGMA journal_mode = OFF;
          PRAGMA synchronous = OFF;
          PRAGMA temp_store = FILE;
          PRAGMA cache_size = -{cache_kb};"
@@ -346,7 +348,7 @@ pub fn run_build(req: &BuildRequest, sink: &mut dyn ProgressSink) -> BResult<()>
             sink.emit(PHASE_READING_STATIONS, 50, Some("observatoire.csv"), weekly_rows);
         }
         tx.commit().map_err(|e| format!("obs commit: {e}"))?;
-        stage_frequency_azimuths(&conn)?;
+        stage_frequency_azimuths(&conn, &mut systeme_ids)?;
         let _ = std::fs::remove_file(obs_path);
     }
 
@@ -802,24 +804,14 @@ pub fn run_build(req: &BuildRequest, sink: &mut dyn ProgressSink) -> BResult<()>
         tx.commit().map_err(|e| format!("{e}"))?;
     }
 
-    populate_fh_links(
-        &conn,
-        &stations,
-        &ref_exploitant,
-        &fh_azimuths_all,
-        &fh_station_adm,
-        &fh_coords_all,
-    )?;
     fh_aer_ids.clear();
-    fh_azimuths_all.clear();
-    fh_station_adm.clear();
-    fh_coords_all.clear();
     drop(stations);
 
-    // 10/ details_frequences
+    // 10/ details_frequences (Variant C varints + ref_bande)
+    let mut bande_ids = IdRegistry::new();
     sink.emit(PHASE_BUILDING_DETAILS, 82, Some("stg_emetteur -> details_frequences"), 0);
     apply_announced_details(&conn)?;
-    apply_details(&conn, sink)?;
+    apply_details(&conn, &mut systeme_ids, &mut statut_ids, &mut bande_ids, sink)?;
 
     for tbl in &[
         "stg_emetteur",
@@ -832,16 +824,26 @@ pub fn run_build(req: &BuildRequest, sink: &mut dyn ProgressSink) -> BResult<()>
         let _ = conn.execute(&format!("DROP TABLE IF EXISTS stg.{tbl}"), []);
     }
 
-    // 11/ Final tables
+    // 11/ Final tables (v10: station_id INTEGER everywhere except localisation.id_anfr UNIQUE)
     sink.emit(PHASE_INSERTING, 88, Some("stg_station_final -> tables finales"), 0);
     conn.execute_batch(
-        "INSERT INTO localisation SELECT sf.id_anfr, sf.operateur_id, sf.latitude, sf.longitude, sf.azimuts, sf.code_insee, sf.azimuts_fh, sf.tech_mask, sf.band_mask, ar.nidt, COALESCE(ar.is_zb, 0) FROM stg_station_final sf LEFT JOIN stg_arcep ar ON sf.id_anfr = ar.id_anfr AND ar.operator_upper = UPPER(TRIM(sf.operator_label));
-         INSERT INTO technique SELECT sf.id_anfr, sf.adm_id, sf.statut_id, sf.date_imp, sf.date_ser, sf.date_mod, d.details, sf.adresse, sf.has_active, za.details FROM stg_station_final sf LEFT JOIN stg_details d ON sf.id_anfr = d.id_anfr LEFT JOIN stg_azimut_json za ON sf.id_anfr = za.id_anfr;
+        "INSERT INTO localisation SELECT sf.rowid, sf.id_anfr, sf.operateur_id, sf.latitude, sf.longitude, sf.azimuts, sf.code_insee, sf.azimuts_fh, sf.tech_mask, sf.band_mask, ar.nidt, COALESCE(ar.is_zb, 0) FROM stg_station_final sf LEFT JOIN stg_arcep ar ON sf.id_anfr = ar.id_anfr AND ar.operator_upper = UPPER(TRIM(sf.operator_label));
+         INSERT INTO technique SELECT sf.rowid, sf.adm_id, sf.statut_id, sf.date_imp, sf.date_ser, sf.date_mod, d.details, sf.adresse, sf.has_active, za.details FROM stg_station_final sf LEFT JOIN stg_details d ON sf.id_anfr = d.id_anfr LEFT JOIN stg_azimut_json za ON sf.id_anfr = za.id_anfr;
          DROP TABLE IF EXISTS stg.stg_azimut_json;
-         INSERT INTO support SELECT id_anfr, sup_id, nat_id, tpo_id, hauteur FROM stg_support;
-         INSERT INTO antenne SELECT aer_id, id_anfr, sup_id, tae_id, azimut, hauteur_bas, is_fh FROM stg_antenne;",
+         INSERT INTO support SELECT l.station_id, sup.sup_id, sup.nat_id, sup.tpo_id, sup.hauteur FROM stg_support sup INNER JOIN localisation l ON l.id_anfr = sup.id_anfr;
+         INSERT INTO antenne SELECT a.aer_id, l.station_id, a.sup_id, a.tae_id, a.azimut, a.hauteur_bas, a.is_fh FROM stg_antenne a INNER JOIN localisation l ON l.id_anfr = a.id_anfr;",
     )
     .map_err(|e| format!("insert final tables: {e}"))?;
+
+    populate_fh_links(
+        &conn,
+        &fh_azimuths_all,
+        &fh_station_adm,
+        &fh_coords_all,
+    )?;
+    fh_azimuths_all.clear();
+    fh_station_adm.clear();
+    fh_coords_all.clear();
 
     // 12/ Referentiels + metadata
     {
@@ -897,6 +899,12 @@ pub fn run_build(req: &BuildRequest, sink: &mut dyn ProgressSink) -> BResult<()>
         {
             let mut s = tx.prepare("INSERT INTO ref_statut VALUES (?1, ?2)").map_err(|e| format!("{e}"))?;
             for (id, lbl) in &statut_ids.ordered {
+                s.execute(params![id, lbl]).map_err(|e| format!("{e}"))?;
+            }
+        }
+        {
+            let mut s = tx.prepare("INSERT INTO ref_bande VALUES (?1, ?2)").map_err(|e| format!("{e}"))?;
+            for (id, lbl) in &bande_ids.ordered {
                 s.execute(params![id, lbl]).map_err(|e| format!("{e}"))?;
             }
         }
@@ -972,6 +980,9 @@ pub fn run_build(req: &BuildRequest, sink: &mut dyn ProgressSink) -> BResult<()>
     }
     conn.execute(INSERT_ROOM_IDENTITY, [])
         .map_err(|e| format!("room identity: {e}"))?;
+    let _ = conn.execute("DETACH DATABASE stg", []);
+    conn.execute("VACUUM", [])
+        .map_err(|e| format!("vacuum: {e}"))?;
     conn.execute_batch(&format!(
         "PRAGMA user_version = {MOBILE_SCHEMA_VERSION};
          PRAGMA journal_mode = DELETE;"
@@ -1122,7 +1133,7 @@ fn build_emr_freqs(conn: &Connection) -> BResult<()> {
     Ok(())
 }
 
-fn stage_frequency_azimuths(conn: &Connection) -> BResult<()> {
+fn stage_frequency_azimuths(conn: &Connection, systeme_ids: &mut IdRegistry) -> BResult<()> {
     let tx = conn.unchecked_transaction().map_err(|e| format!("{e}"))?;
     let mut ins = tx
         .prepare_cached("INSERT OR REPLACE INTO stg_azimut_json VALUES (?1, ?2)")
@@ -1135,29 +1146,15 @@ fn stage_frequency_azimuths(conn: &Connection) -> BResult<()> {
     let mut current_id: Option<String> = None;
     let mut current_sys: Option<String> = None;
     let mut sys_az: Vec<i32> = Vec::new();
-    let mut station_map: Vec<(String, Vec<i32>)> = Vec::new();
+    let mut station_map: Vec<(u64, Vec<i32>)> = Vec::new();
 
-    let flush_station = |id: Option<String>, map: &mut Vec<(String, Vec<i32>)>, ins: &mut rusqlite::Statement<'_>| {
+    let flush_station = |id: Option<String>, map: &mut Vec<(u64, Vec<i32>)>, ins: &mut rusqlite::Statement<'_>| {
         if let Some(sid) = id {
             if !map.is_empty() {
-                let mut json = String::from("{");
-                for (i, (sys, azs)) in map.iter().enumerate() {
-                    if i > 0 {
-                        json.push(',');
-                    }
-                    let key_json = serde_json::to_string(sys).unwrap_or_else(|_| "\"\"".to_string());
-                    json.push_str(&key_json);
-                    json.push_str(":[");
-                    for (j, a) in azs.iter().enumerate() {
-                        if j > 0 {
-                            json.push(',');
-                        }
-                        json.push_str(&a.to_string());
-                    }
-                    json.push(']');
+                let refs: Vec<(u64, &[i32])> = map.iter().map(|(k, v)| (*k, v.as_slice())).collect();
+                if let Some(enc) = encode_azimuth_map_varint(&refs) {
+                    let _ = ins.execute(params![sid, enc]);
                 }
-                json.push('}');
-                let _ = ins.execute(params![sid, json]);
                 map.clear();
             }
         }
@@ -1170,7 +1167,8 @@ fn stage_frequency_azimuths(conn: &Connection) -> BResult<()> {
         if current_id.as_deref() != Some(&id) {
             if let Some(prev_sys) = current_sys.take() {
                 if !sys_az.is_empty() {
-                    station_map.push((prev_sys, std::mem::take(&mut sys_az)));
+                    let sys_id = systeme_ids.get_id(Some(&prev_sys)) as u64;
+                    station_map.push((sys_id, std::mem::take(&mut sys_az)));
                 }
             }
             flush_station(current_id.take(), &mut station_map, &mut ins);
@@ -1179,7 +1177,8 @@ fn stage_frequency_azimuths(conn: &Connection) -> BResult<()> {
         if current_sys.as_deref() != Some(&sys) {
             if let Some(prev_sys) = current_sys.take() {
                 if !sys_az.is_empty() {
-                    station_map.push((prev_sys, std::mem::take(&mut sys_az)));
+                    let sys_id = systeme_ids.get_id(Some(&prev_sys)) as u64;
+                    station_map.push((sys_id, std::mem::take(&mut sys_az)));
                 }
             }
             current_sys = Some(sys);
@@ -1190,7 +1189,8 @@ fn stage_frequency_azimuths(conn: &Connection) -> BResult<()> {
     }
     if let Some(prev_sys) = current_sys.take() {
         if !sys_az.is_empty() {
-            station_map.push((prev_sys, sys_az));
+            let sys_id = systeme_ids.get_id(Some(&prev_sys)) as u64;
+            station_map.push((sys_id, sys_az));
         }
     }
     flush_station(current_id, &mut station_map, &mut ins);
@@ -1311,7 +1311,13 @@ fn apply_announced_details(conn: &Connection) -> BResult<()> {
     Ok(())
 }
 
-fn apply_details(conn: &Connection, sink: &mut dyn ProgressSink) -> BResult<()> {
+fn apply_details(
+    conn: &Connection,
+    systeme_ids: &mut IdRegistry,
+    statut_ids: &mut IdRegistry,
+    bande_ids: &mut IdRegistry,
+    sink: &mut dyn ProgressSink,
+) -> BResult<()> {
     let mut announced: HashMap<String, String> = HashMap::new();
     {
         let mut q = conn
@@ -1331,7 +1337,7 @@ fn apply_details(conn: &Connection, sink: &mut dyn ProgressSink) -> BResult<()> 
         .map_err(|e| format!("{e}"))?;
     let mut q = conn
         .prepare(
-            "SELECT e.id_anfr, e.systeme, COALESCE(f.freqs_text, ''), COALESCE(s.statut, sf.statut_label, 'Inconnu'), COALESCE(s.emr_dt, ''), COALESCE(ap.physique, 'Azimut non specifie')
+            "SELECT e.id_anfr, e.systeme, COALESCE(f.freqs_text, ''), COALESCE(s.statut, sf.statut_label, 'Inconnu'), COALESCE(s.emr_dt, ''), COALESCE(ap.physique, 'Azimut non specifie'), ap.tae_id, ap.azimut, ap.hauteur_bas, ap.aer_id
              FROM stg_emetteur e
              LEFT JOIN stg_emr_freqs f ON e.emr_id = f.emr_id
              LEFT JOIN stg_antenne ap ON e.aer_id = ap.aer_id
@@ -1343,22 +1349,39 @@ fn apply_details(conn: &Connection, sink: &mut dyn ProgressSink) -> BResult<()> 
     let mut rows = q.query([]).map_err(|e| format!("{e}"))?;
     let mut current_id: Option<String> = None;
     let mut current_ann: Option<String> = None;
-    let mut lines: BTreeSet<String> = BTreeSet::new();
+    let mut phys_list: Vec<PhysEntry> = Vec::new();
+    let mut phys_map: HashMap<PhysEntry, u64> = HashMap::new();
+    let mut tup_set: BTreeSet<(u64, u64, u64, Option<i64>, u64)> = BTreeSet::new();
     let mut emitted = 0i64;
 
-    let flush = |cid: &Option<String>, cann: &mut Option<String>, lns: &mut BTreeSet<String>, ins: &mut rusqlite::Statement<'_>, emitted: &mut i64, sink: &mut dyn ProgressSink| -> Result<(), String> {
+    let flush = |cid: &Option<String>,
+                 cann: &mut Option<String>,
+                 plist: &mut Vec<PhysEntry>,
+                 pmap: &mut HashMap<PhysEntry, u64>,
+                 tset: &mut BTreeSet<(u64, u64, u64, Option<i64>, u64)>,
+                 ins: &mut rusqlite::Statement<'_>,
+                 emitted: &mut i64,
+                 sink: &mut dyn ProgressSink|
+     -> Result<(), String> {
         if let Some(ref id) = cid {
+            let mut extras: Vec<String> = Vec::new();
             if let Some(ann) = cann.take() {
+                let mut ex_set: BTreeSet<String> = BTreeSet::new();
                 for part in ann.split('\n') {
-                    lns.insert(part.to_string());
+                    if !part.is_empty() {
+                        ex_set.insert(part.to_string());
+                    }
                 }
+                extras.extend(ex_set);
             }
-            if !lns.is_empty() {
-                let text = lns.iter().cloned().collect::<Vec<_>>().join("\n");
-                if let Some(enc) = encode_frequency_details(&text) {
+            if !tset.is_empty() || !extras.is_empty() {
+                let rows_vec: Vec<(u64, u64, u64, Option<i64>, u64)> = tset.iter().copied().collect();
+                if let Some(enc) = encode_details_v9_l1_blob(plist, &rows_vec, &extras) {
                     let _ = ins.execute(params![id, enc]);
                 }
-                lns.clear();
+                plist.clear();
+                pmap.clear();
+                tset.clear();
             }
             *emitted += 1;
             if *emitted % EMIT_EVERY == 0 {
@@ -1373,7 +1396,7 @@ fn apply_details(conn: &Connection, sink: &mut dyn ProgressSink) -> BResult<()> 
         let id: Option<String> = row.get(0)?;
         let Some(id_str) = id else { continue };
         if current_id.as_deref() != Some(&id_str) {
-            flush(&current_id, &mut current_ann, &mut lines, &mut ins, &mut emitted, sink)?;
+            flush(&current_id, &mut current_ann, &mut phys_list, &mut phys_map, &mut tup_set, &mut ins, &mut emitted, sink)?;
             current_ann = announced.remove(&id_str);
             current_id = Some(id_str);
         }
@@ -1382,20 +1405,52 @@ fn apply_details(conn: &Connection, sink: &mut dyn ProgressSink) -> BResult<()> 
         let stat: String = row.get::<_, Option<String>>(3)?.unwrap_or_else(|| "Inconnu".to_string());
         let dt: String = row.get::<_, Option<String>>(4)?.unwrap_or_default();
         let phys: String = row.get::<_, Option<String>>(5)?.unwrap_or_else(|| "Azimut non specifie".to_string());
-        lines.insert(format!("{sys} : {freqs} | {stat} | {dt} | {phys}"));
+        let tae_id_opt: Option<i64> = row.get(6)?;
+        let az_opt: Option<i64> = row.get(7)?;
+        let hb_opt: Option<f64> = row.get(8)?;
+        let aer_str_opt: Option<String> = row.get(9)?;
+
+        let phys_entry = match aer_str_opt.as_deref().and_then(|s| s.trim().parse::<u64>().ok()) {
+            Some(aer_num) => {
+                let h_dm = hb_opt
+                    .filter(|h| h.is_finite() && *h >= 0.0)
+                    .map(|h| (h * 10.0).round() as u64);
+                let az = az_opt.filter(|a| *a >= 0).map(|a| a as u64);
+                let dim_dm = parse_dim_dm_from_physique(&phys);
+                PhysEntry::Compact {
+                    tae_id: tae_id_opt.filter(|t| *t > 0).map(|t| t as u64).unwrap_or(0),
+                    azimut: az,
+                    h_dm,
+                    aer_id: aer_num,
+                    dim_dm,
+                }
+            }
+            None => PhysEntry::Raw(phys),
+        };
+
+        let sys_id = systeme_ids.get_id(Some(&sys)) as u64;
+        let bande_id = if freqs.is_empty() { 0 } else { bande_ids.get_id(Some(&freqs)) as u64 };
+        let stat_id = statut_ids.get_id(Some(&stat)) as u64;
+        let date_day = iso_date_to_epoch_day(&dt);
+        let phys_idx = *phys_map.entry(phys_entry.clone()).or_insert_with(|| {
+            let idx = phys_list.len() as u64;
+            phys_list.push(phys_entry);
+            idx
+        });
+        tup_set.insert((sys_id, bande_id, stat_id, date_day, phys_idx));
     }
-    flush(&current_id, &mut current_ann, &mut lines, &mut ins, &mut emitted, sink)?;
+    flush(&current_id, &mut current_ann, &mut phys_list, &mut phys_map, &mut tup_set, &mut ins, &mut emitted, sink)?;
 
     for (id, ann) in announced {
-        let mut lns: BTreeSet<String> = BTreeSet::new();
+        let mut ex_set: BTreeSet<String> = BTreeSet::new();
         for p in ann.split('\n') {
-            lns.insert(p.to_string());
-        }
-        if !lns.is_empty() {
-            let text = lns.into_iter().collect::<Vec<_>>().join("\n");
-            if let Some(enc) = encode_frequency_details(&text) {
-                let _ = ins.execute(params![id, enc]);
+            if !p.is_empty() {
+                ex_set.insert(p.to_string());
             }
+        }
+        let extras: Vec<String> = ex_set.into_iter().collect();
+        if let Some(enc) = encode_details_v9_l1_blob(&[], &[], &extras) {
+            let _ = ins.execute(params![id, enc]);
         }
     }
     drop(rows);
@@ -1467,8 +1522,6 @@ fn parse_arcep_files(paths: &[String]) -> HashMap<(String, String), (Option<Stri
 
 fn populate_fh_links(
     conn: &Connection,
-    stations: &StationAccumulator,
-    ref_exploitant: &HashMap<String, String>,
     fh_azimuths_all: &HashMap<String, HashSet<i32>>,
     fh_station_adm: &HashMap<String, i32>,
     fh_coords_all: &HashMap<String, (f64, f64)>,
@@ -1479,7 +1532,24 @@ fn populate_fh_links(
         return Ok(());
     }
 
+    // Load station_id, operateur_id, adm_id for all stations in localisation/technique.
+    let mut loc_info: HashMap<String, (i32, Option<i32>, Option<i32>)> = HashMap::new();
+    {
+        let mut q = conn
+            .prepare("SELECT l.id_anfr, l.station_id, l.operateur_id, t.adm_id FROM localisation l LEFT JOIN technique t ON t.station_id = l.station_id")
+            .map_err(|e| format!("{e}"))?;
+        let mut rows = q.query([]).map_err(|e| format!("{e}"))?;
+        while let Some(r) = rows.next().map_err(|e| format!("{e}"))? {
+            let id_anfr: String = r.get(0).map_err(|e| format!("{e}"))?;
+            let station_id: i32 = r.get(1).map_err(|e| format!("{e}"))?;
+            let op_id: Option<i32> = r.get(2).map_err(|e| format!("{e}"))?;
+            let adm_id: Option<i32> = r.get(3).map_err(|e| format!("{e}"))?;
+            loc_info.insert(id_anfr, (station_id, op_id, adm_id));
+        }
+    }
+
     struct Site {
+        station_id: i32,
         id_anfr: String,
         lat: f64,
         lon: f64,
@@ -1487,7 +1557,6 @@ fn populate_fh_links(
         azimuths: Vec<f64>,
         op_id: Option<i32>,
         adm_id: Option<i32>,
-        op_label: Option<String>,
     }
 
     let mut sites: Vec<Site> = Vec::with_capacity(fh_azimuths_all.len());
@@ -1498,11 +1567,10 @@ fn populate_fh_links(
         let Some(&(lat, lon)) = fh_coords_all.get(id_anfr) else {
             continue;
         };
-        let st_idx = stations.index_of(id_anfr);
-        let op_id = st_idx.map(|i| stations.rows[i].operateur_id);
-        let adm_id = st_idx
-            .and_then(|i| stations.rows[i].adm_id)
-            .or_else(|| fh_station_adm.get(id_anfr).copied());
+        let Some(&(station_id, op_id, t_adm_id)) = loc_info.get(id_anfr) else {
+            continue;
+        };
+        let adm_id = t_adm_id.or_else(|| fh_station_adm.get(id_anfr).copied());
         let group_key = if let Some(a) = adm_id {
             format!("adm_{a}")
         } else if let Some(o) = op_id {
@@ -1510,13 +1578,10 @@ fn populate_fh_links(
         } else {
             continue;
         };
-        let op_label = st_idx
-            .map(|i| stations.rows[i].operator_label.clone())
-            .filter(|s| !s.trim().is_empty())
-            .or_else(|| adm_id.and_then(|a| ref_exploitant.get(&a.to_string()).cloned()));
         let mut azs: Vec<f64> = az_set.iter().map(|&a| a as f64).collect();
         azs.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
         sites.push(Site {
+            station_id,
             id_anfr: id_anfr.clone(),
             lat,
             lon,
@@ -1524,7 +1589,6 @@ fn populate_fh_links(
             azimuths: azs,
             op_id,
             adm_id,
-            op_label,
         });
     }
 
@@ -1606,7 +1670,7 @@ fn populate_fh_links(
     let tx = conn.unchecked_transaction().map_err(|e| format!("{e}"))?;
     {
         let mut ins = tx
-            .prepare_cached("INSERT OR REPLACE INTO fh_link (id_anfr_a, lat_a, lon_a, id_anfr_b, lat_b, lon_b, min_lat, max_lat, min_lon, max_lon, operateur_id, adm_id, operator_label, azimut_ab, distance_m) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)")
+            .prepare_cached("INSERT OR REPLACE INTO fh_link (station_id_a, station_id_b, operateur_id, adm_id, azimut_ab, distance_m, min_lat, max_lat, min_lon, max_lon) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)")
             .map_err(|e| format!("{e}"))?;
         for c in cands {
             if !used.insert((c.a, c.az_a)) || !used.insert((c.b, c.az_b)) {
@@ -1614,29 +1678,19 @@ fn populate_fh_links(
             }
             let sa = &sites[c.a];
             let sb = &sites[c.b];
-            let op_id = sa.op_id.or(sb.op_id);
+            let op_id = sa.op_id.or(sb.op_id).unwrap_or(0);
             let adm_id = sa.adm_id.or(sb.adm_id);
-            let op_lbl = sa
-                .op_label
-                .as_deref()
-                .or(sb.op_label.as_deref())
-                .unwrap_or(&sa.group_key);
             let _ = ins.execute(params![
-                &sa.id_anfr,
-                sa.lat,
-                sa.lon,
-                &sb.id_anfr,
-                sb.lat,
-                sb.lon,
+                sa.station_id,
+                sb.station_id,
+                op_id,
+                adm_id,
+                (c.bearing_ab * 100.0).round() / 100.0,
+                (c.dist * 1000.0).round() as i32,
                 sa.lat.min(sb.lat),
                 sa.lat.max(sb.lat),
                 sa.lon.min(sb.lon),
                 sa.lon.max(sb.lon),
-                op_id,
-                adm_id,
-                op_lbl,
-                (c.bearing_ab * 100.0).round() / 100.0,
-                (c.dist * 1000.0).round() as i32,
             ]);
         }
     }
@@ -1669,18 +1723,90 @@ fn angle_diff_deg(a: f64, b: f64) -> f64 {
     if d > 180.0 { 360.0 - d } else { d }
 }
 
-fn decode_details(raw: Option<&str>) -> String {
-    let Some(v) = raw else { return String::new() };
-    if let Some(b64) = v.strip_prefix("Z1:") {
-        if let Ok(bytes) = STANDARD.decode(b64) {
-            let mut dec = ZlibDecoder::new(&bytes[..]);
+fn load_ref_maps(
+    conn: &Connection,
+) -> (HashMap<u64, String>, HashMap<u64, String>, HashMap<u64, String>, HashMap<u64, String>) {
+    let mut sys_map = HashMap::new();
+    let mut bande_map = HashMap::new();
+    let mut stat_map = HashMap::new();
+    let mut tae_map = HashMap::new();
+    if let Ok(mut q) = conn.prepare("SELECT id, libelle FROM ref_systeme") {
+        if let Ok(mut rows) = q.query([]) {
+            while let Ok(Some(r)) = rows.next() {
+                if let (Ok(id), Ok(lbl)) = (r.get::<_, i64>(0), r.get::<_, String>(1)) {
+                    sys_map.insert(id as u64, lbl);
+                }
+            }
+        }
+    }
+    if let Ok(mut q) = conn.prepare("SELECT bande_id, plage FROM ref_bande") {
+        if let Ok(mut rows) = q.query([]) {
+            while let Ok(Some(r)) = rows.next() {
+                if let (Ok(id), Ok(lbl)) = (r.get::<_, i64>(0), r.get::<_, String>(1)) {
+                    bande_map.insert(id as u64, lbl);
+                }
+            }
+        }
+    }
+    if let Ok(mut q) = conn.prepare("SELECT id, libelle FROM ref_statut") {
+        if let Ok(mut rows) = q.query([]) {
+            while let Ok(Some(r)) = rows.next() {
+                if let (Ok(id), Ok(lbl)) = (r.get::<_, i64>(0), r.get::<_, String>(1)) {
+                    stat_map.insert(id as u64, lbl);
+                }
+            }
+        }
+    }
+    if let Ok(mut q) = conn.prepare("SELECT tae_id, libelle FROM ref_type_antenne") {
+        if let Ok(mut rows) = q.query([]) {
+            while let Ok(Some(r)) = rows.next() {
+                if let (Ok(id), Ok(lbl)) = (r.get::<_, i64>(0), r.get::<_, String>(1)) {
+                    tae_map.insert(id as u64, lbl);
+                }
+            }
+        }
+    }
+    (sys_map, bande_map, stat_map, tae_map)
+}
+
+fn decode_details(
+    raw: Option<&[u8]>,
+    sys_by_id: &HashMap<u64, String>,
+    bande_by_id: &HashMap<u64, String>,
+    statut_by_id: &HashMap<u64, String>,
+    tae_by_id: &HashMap<u64, String>,
+) -> String {
+    let Some(bytes) = raw else { return String::new() };
+    if bytes.is_empty() {
+        return String::new();
+    }
+    match bytes[0] {
+        0x04 => decode_details_v9_l1_blob(bytes, sys_by_id, bande_by_id, statut_by_id, tae_by_id)
+            .unwrap_or_default(),
+        0x02 => decode_details_v9_blob(bytes, sys_by_id, bande_by_id, statut_by_id).unwrap_or_default(),
+        0x01 => {
+            let mut dec = ZlibDecoder::new(&bytes[1..]);
             let mut out = String::new();
             if dec.read_to_string(&mut out).is_ok() {
                 return out;
             }
+            String::new()
+        }
+        0x00 => String::from_utf8_lossy(&bytes[1..]).into_owned(),
+        _ => {
+            let v = String::from_utf8_lossy(bytes);
+            if let Some(b64) = v.strip_prefix("Z1:") {
+                if let Ok(decoded) = STANDARD.decode(b64) {
+                    let mut dec = ZlibDecoder::new(&decoded[..]);
+                    let mut out = String::new();
+                    if dec.read_to_string(&mut out).is_ok() {
+                        return out;
+                    }
+                }
+            }
+            v.into_owned()
         }
     }
-    v.to_string()
 }
 
 fn strip_accents_lower(s: &str) -> String {
@@ -1745,13 +1871,14 @@ fn populate_current_stats(conn: &Connection) -> BResult<()> {
         let mut ins = tx
             .prepare_cached("INSERT INTO stg_stat_pair VALUES (?1, ?2, ?3, ?4, ?5, ?6)")
             .map_err(|e| format!("{e}"))?;
+        let (sys_by_id, bande_by_id, statut_by_id, tae_by_id) = load_ref_maps(conn);
         let mut q = conn
             .prepare(
-                "SELECT s.id_anfr, s.id_support, UPPER(TRIM(o.libelle)), l.code_insee, COALESCE(l.tech_mask, 0), COALESCE(l.band_mask, 0), COALESCE(st.libelle, ''), COALESCE(t.has_active, 0), t.details_frequences
+                "SELECT l.id_anfr, s.id_support, UPPER(TRIM(o.libelle)), l.code_insee, COALESCE(l.tech_mask, 0), COALESCE(l.band_mask, 0), COALESCE(st.libelle, ''), COALESCE(t.has_active, 0), t.details_frequences
                  FROM support s
-                 INNER JOIN localisation l ON s.id_anfr = l.id_anfr
+                 INNER JOIN localisation l ON s.station_id = l.station_id
                  INNER JOIN ref_operateur o ON l.operateur_id = o.id
-                 LEFT JOIN technique t ON l.id_anfr = t.id_anfr
+                 LEFT JOIN technique t ON l.station_id = t.station_id
                  LEFT JOIN ref_statut st ON t.statut_id = st.id",
             )
             .map_err(|e| format!("{e}"))?;
@@ -1765,7 +1892,7 @@ fn populate_current_stats(conn: &Connection) -> BResult<()> {
             let band_mask: i32 = row.get(5)?;
             let statut: String = row.get::<_, Option<String>>(6)?.unwrap_or_default();
             let has_active: i32 = row.get(7)?;
-            let details_raw: Option<String> = row.get(8)?;
+            let details_raw: Option<Vec<u8>> = row.get(8)?;
 
             let op_name = if code_insee
                 .as_deref()
@@ -1805,7 +1932,7 @@ fn populate_current_stats(conn: &Connection) -> BResult<()> {
                 continue;
             }
 
-            let details_dec = decode_details(details_raw.as_deref());
+            let details_dec = decode_details(details_raw.as_deref(), &sys_by_id, &bande_by_id, &statut_by_id, &tae_by_id);
             let mut det_tech: HashSet<&'static str> = HashSet::new();
             let mut det_band: HashSet<&'static str> = HashSet::new();
             for line in details_dec.split('\n') {
@@ -2091,11 +2218,12 @@ fn populate_department_stats(
             "INSERT OR REPLACE INTO stg_dept_station (id_anfr, dept, operator, tech, is_active, antennas, antennas_active, antennas_fh)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
         )?;
+        let (sys_by_id, bande_by_id, statut_by_id, tae_by_id) = load_ref_maps(conn);
         let mut q = conn.prepare(
             "SELECT l.id_anfr, l.code_insee, COALESCE(l.tech_mask, 0), UPPER(TRIM(COALESCE(o.libelle, ''))), COALESCE(t.has_active, 0), COALESCE(st.libelle, ''), t.details_frequences
              FROM localisation l
              LEFT JOIN ref_operateur o ON l.operateur_id = o.id
-             LEFT JOIN technique t ON t.id_anfr = l.id_anfr
+             LEFT JOIN technique t ON t.station_id = l.station_id
              LEFT JOIN ref_statut st ON t.statut_id = st.id",
         )?;
         let mut rows = q.query([])?;
@@ -2111,7 +2239,7 @@ fn populate_department_stats(
             let tech_mask: i32 = row.get(2)?;
             let has_active: i32 = row.get(4)?;
             let statut: String = row.get::<_, Option<String>>(5)?.unwrap_or_default();
-            let details_raw: Option<String> = row.get(6)?;
+            let details_raw: Option<Vec<u8>> = row.get(6)?;
 
             let mut by_tech: HashMap<&'static str, HashSet<String>> = HashMap::new();
             let mut active_by_tech: HashMap<&'static str, HashSet<String>> = HashMap::new();
@@ -2119,7 +2247,7 @@ fn populate_department_stats(
             let mut active_techs_det: HashSet<&'static str> = HashSet::new();
             let mut fh_aers: HashSet<String> = HashSet::new();
 
-            let dec = decode_details(details_raw.as_deref());
+            let dec = decode_details(details_raw.as_deref(), &sys_by_id, &bande_by_id, &statut_by_id, &tae_by_id);
             for line in dec.split('\n') {
                 let l = line.trim();
                 if l.is_empty() {
@@ -2245,7 +2373,8 @@ fn populate_department_stats(
                     COUNT(DISTINCT sup.id_support) AS supports,
                     COUNT(DISTINCT CASE WHEN d.is_active = 1 THEN sup.id_support END) AS supports_active
              FROM stg_dept_station d
-             INNER JOIN support sup ON sup.id_anfr = d.id_anfr
+             INNER JOIN localisation l ON l.id_anfr = d.id_anfr
+             INNER JOIN support sup ON sup.station_id = l.station_id
              GROUP BY d.dept, d.operator, d.tech
          ) s ON s.dept = c.dept AND s.operator = c.operator AND s.tech = c.tech;
 
@@ -2266,7 +2395,8 @@ fn populate_department_stats(
                     COUNT(DISTINCT sup.id_support) AS supports,
                     COUNT(DISTINCT CASE WHEN d.is_active = 1 THEN sup.id_support END) AS supports_active
              FROM stg_dept_station d
-             INNER JOIN support sup ON sup.id_anfr = d.id_anfr
+             INNER JOIN localisation l ON l.id_anfr = d.id_anfr
+             INNER JOIN support sup ON sup.station_id = l.station_id
              GROUP BY d.dept, d.tech
          ) s ON s.dept = c.dept AND s.tech = c.tech;",
     )?;

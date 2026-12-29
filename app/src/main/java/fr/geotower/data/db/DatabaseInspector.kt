@@ -4,6 +4,7 @@ import android.content.Context
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import com.google.gson.Gson
+import fr.geotower.R
 import fr.geotower.data.models.SiteHsEntity
 import fr.geotower.data.outages.CachedOutages
 import fr.geotower.data.outages.CachedServerOutages
@@ -278,8 +279,16 @@ class DatabaseInspector(
         metadata["fichier"] = file.name
         metadata["taille"] = "${(file.length() + 1023) / 1024} Ko"
         metadata["nombre_sites"] = finalSites.size.toString()
-        metadata["source"] = if (database == InspectableDatabase.OUTAGES_OPERATORS) "Opérateurs (4 flux)" else "Arcep journalier"
-        metadata["mode_origine"] = if (file.name.contains("local")) "Traitement local" else "Serveur GeoTower"
+        metadata["source"] = if (database == InspectableDatabase.OUTAGES_OPERATORS) {
+            context?.getString(R.string.db_inspector_source_operators_4) ?: "Opérateurs (4 flux)"
+        } else {
+            context?.getString(R.string.db_inspector_source_arcep_daily) ?: "Arcep journalier"
+        }
+        metadata["mode_origine"] = if (file.name.contains("local")) {
+            context?.getString(R.string.db_inspector_origin_local) ?: "Traitement local"
+        } else {
+            context?.getString(R.string.db_inspector_origin_server) ?: "Serveur GeoTower"
+        }
         sourceLastUpdate?.let { metadata["date_source"] = it }
         generatedAtIso?.let { metadata["date_generation"] = it }
         downloadedAtIso?.let { metadata["date_telechargement"] = it }

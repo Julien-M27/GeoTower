@@ -179,10 +179,16 @@ import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SimCard
 import androidx.compose.material.icons.filled.Place
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import fr.geotower.data.config.RemoteFeatureFlags
 import fr.geotower.data.community.CommunityDataPreferences
 import fr.geotower.ui.navigation.ROOT_FALLBACK_ROUTE
@@ -272,6 +278,12 @@ private data class SettingsSectionBounds(
         get() = top + height
     val isValid: Boolean
         get() = !top.isNaN() && height > 0
+}
+
+private sealed interface SettingsAnchorTarget {
+    data class Section(val sectionId: Int) : SettingsAnchorTarget
+    data class DatabaseCard(val anchor: String) : SettingsAnchorTarget
+    data class OfflineMaps(val targetFilename: String?) : SettingsAnchorTarget
 }
 
 internal fun resetSettingsToDefaultsAndRestart(context: Context, prefs: SharedPreferences) {
@@ -369,14 +381,8 @@ fun SettingsScreen(
     var offlineMapsBounds by remember { mutableStateOf(SettingsSectionBounds()) }
     val offlineMapsTargetFilename = targetOfflineMapFilename?.takeIf { it.isNotBlank() }
     var offlineMapsTargetBounds by remember(offlineMapsTargetFilename) { mutableStateOf(SettingsSectionBounds()) }
-    var hasPrimedOfflineMapsTargetScroll by remember(initialSection, offlineMapsTargetFilename) { mutableStateOf(false) }
     val databaseBringIntoViewRequester = sectionBringIntoViewRequesters[SECTION_DATABASE]
     val offlineMapsBringIntoViewRequester = remember { BringIntoViewRequester() }
-    // Les cibles de défilement d'un lien profond sont à usage unique et SURVIVENT à un aller-retour
-    // vers un sous-écran (rememberSaveable) : sinon, revenir de « Provenance des données » relançait le
-    // défilement vers la section base de données comme si on rouvrait la notification.
-    var shouldBringDatabaseIntoView by rememberSaveable(initialSection) { mutableStateOf(initialSection == "database") }
-    var shouldBringOfflineMapsIntoView by rememberSaveable(initialSection) { mutableStateOf(initialSection == "offline_maps") }
     // Cibles fines des cartes de la section base de donnees (base mobile, base radio, base eNB,
     // sites en panne,
     // generation locale) : la notif d'un telechargement doit arriver precisement sur SA carte, pas
@@ -389,7 +395,9 @@ fun SettingsScreen(
     }
     val databaseCardRequesters = remember { DATABASE_CARD_ANCHORS.associateWith { BringIntoViewRequester() } }
     val databaseCardBounds = remember { mutableStateMapOf<String, SettingsSectionBounds>() }
-    var pendingDatabaseCardAnchor by rememberSaveable(initialSection) { mutableStateOf(initialDatabaseCardAnchor) }
+    // Verrou d'ancre actif tant que l'utilisateur n'a pas repris la main sur le défilement :
+    // si des éléments au-dessus se déploient, chargent ou grandissent, la cible reste à sa place.
+    var lockedAnchorTarget by remember { mutableStateOf<SettingsAnchorTarget?>(null) }
     // Le lien profond n'ouvre sa section qu'une fois : au retour d'un sous-écran, on garde la
     // section réellement consultée par l'utilisateur.
     var hasAppliedInitialSection by rememberSaveable(initialSection) { mutableStateOf(false) }
@@ -488,6 +496,7 @@ fun SettingsScreen(
     }
 
     fun openSection(section: Int?) {
+        lockedAnchorTarget = null
         openedSection = section
         if (section != null) activeSectionIndex = section
         if (section != SECTION_SYSTEM && section != SECTION_BACKGROUND) {
@@ -600,6 +609,32 @@ fun SettingsScreen(
         return visibleHeight >= maxVisibleHeight - 2f
     }
 
+    // Détecte tout défilement lancé par l'utilisateur (tactile, molette, pavé tactile) afin de
+    // libérer immédiatement le verrou d'ancre sans jamais lutter contre lui.
+    val anchorUnlockNestedScrollConnection = remember {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.UserInput && kotlin.math.abs(available.y) > 0f) {
+                    lockedAnchorTarget = null
+                }
+                return Offset.Zero
+            }
+        }
+    }
+
+    LaunchedEffect(scrollState, lockedAnchorTarget != null) {
+        if (lockedAnchorTarget == null) return@LaunchedEffect
+        scrollState.interactionSource.interactions.collect { interaction ->
+            if (interaction is DragInteraction.Start) {
+                lockedAnchorTarget = null
+            }
+        }
+    }
+
+    LaunchedEffect(isSearchActive) {
+        if (isSearchActive) lockedAnchorTarget = null
+    }
+
     LaunchedEffect(initialSection) {
         if (hasAppliedInitialSection) return@LaunchedEffect
         hasAppliedInitialSection = true
@@ -610,109 +645,87 @@ fun SettingsScreen(
             val target = deepLinkTarget ?: SECTION_DATABASE
             activeSectionIndex = target
             if (useSectionsHome) openedSection = target
-            shouldBringDatabaseIntoView = initialSection == "database"
-            shouldBringOfflineMapsIntoView = initialSection == "offline_maps"
-            pendingDatabaseCardAnchor = initialDatabaseCardAnchor
-            if (
-                !useSectionsHome &&
-                !shouldBringDatabaseIntoView &&
-                !shouldBringOfflineMapsIntoView &&
-                pendingDatabaseCardAnchor == null &&
-                target != SECTION_APPEARANCE
-            ) {
-                pendingSearchScrollSection = target
+            lockedAnchorTarget = when {
+                initialDatabaseCardAnchor != null -> SettingsAnchorTarget.DatabaseCard(initialDatabaseCardAnchor)
+                initialSection == "database" -> SettingsAnchorTarget.Section(SECTION_DATABASE)
+                initialSection == "offline_maps" -> SettingsAnchorTarget.OfflineMaps(offlineMapsTargetFilename)
+                !useSectionsHome && target != SECTION_APPEARANCE -> SettingsAnchorTarget.Section(target)
+                else -> null
             }
         }
     }
 
-    // Les défilements ciblés valent pour TOUS les modes d'affichage (page unique, accueil par
-    // sections des téléphones, pages des grands écrans/Fold) : le contenu est défilable partout.
-    LaunchedEffect(shouldBringDatabaseIntoView, scrollState.maxValue) {
-        if (shouldBringDatabaseIntoView && scrollState.maxValue > 0) {
-            kotlinx.coroutines.delay(120)
-            databaseBringIntoViewRequester.bringIntoView()
-            kotlinx.coroutines.delay(80)
-            alignAnchorToViewportTop(sectionRootPositions[SECTION_DATABASE])
-            kotlinx.coroutines.delay(250)
-            alignAnchorToViewportTop(sectionRootPositions[SECTION_DATABASE])
-            shouldBringDatabaseIntoView = false
+    // Verrou d'ancre unifié (section, carte de base de données, cartes hors ligne) :
+    // 1) attend que la cible soit mesurée et la ramène sous la bande de fondu ;
+    // 2) maintient ensuite sa position à l'identique si des éléments au-dessus se déploient,
+    //    chargent ou grandissent, jusqu'à ce que l'utilisateur défile ou change de section.
+    LaunchedEffect(lockedAnchorTarget, scrollState, fadeInsetPx, showsSingleSection) {
+        val target = lockedAnchorTarget ?: return@LaunchedEffect
+        if (showsSingleSection && target is SettingsAnchorTarget.Section) {
+            lockedAnchorTarget = null
+            return@LaunchedEffect
         }
-    }
 
-    // Scroll fin vers UNE carte de la section base de donnees (celle du telechargement en cours) :
-    // on attend que la carte visee soit mesuree (bounds.isValid) avant d'aligner.
-    val pendingDatabaseCardBounds = pendingDatabaseCardAnchor?.let { databaseCardBounds[it] }
-    LaunchedEffect(
-        pendingDatabaseCardAnchor,
-        scrollState.maxValue,
-        pendingDatabaseCardBounds?.isValid
-    ) {
-        val anchor = pendingDatabaseCardAnchor ?: return@LaunchedEffect
-        val isMeasured = pendingDatabaseCardBounds?.isValid == true
-        if (isMeasured && scrollState.maxValue > 0) {
-            kotlinx.coroutines.delay(120)
-            databaseCardRequesters[anchor]?.bringIntoView()
-            kotlinx.coroutines.delay(80)
-            alignAnchorToViewportTop(databaseCardBounds[anchor]?.top)
-            kotlinx.coroutines.delay(250)
-            alignAnchorToViewportTop(databaseCardBounds[anchor]?.top)
-            pendingDatabaseCardAnchor = null
-        }
-    }
-
-    LaunchedEffect(
-        shouldBringOfflineMapsIntoView,
-        scrollState.maxValue,
-        offlineMapsTargetFilename,
-        offlineMapsBounds.isValid,
-        offlineMapsTargetBounds.isValid,
-        hasPrimedOfflineMapsTargetScroll
-    ) {
-        if (shouldBringOfflineMapsIntoView && scrollState.maxValue > 0) {
-            val hasTargetMap = offlineMapsTargetFilename != null
-            val hasTargetBounds = offlineMapsTargetBounds.isValid
-            if (hasTargetMap && !hasTargetBounds && hasPrimedOfflineMapsTargetScroll) return@LaunchedEffect
-
-            val targetBounds = if (hasTargetMap && hasTargetBounds) {
-                offlineMapsTargetBounds
-            } else {
-                offlineMapsBounds
+        fun resolveAnchorTop(): Float? = when (target) {
+            is SettingsAnchorTarget.Section -> sectionRootPositions[target.sectionId]
+            is SettingsAnchorTarget.DatabaseCard -> databaseCardBounds[target.anchor]?.top
+            is SettingsAnchorTarget.OfflineMaps -> {
+                if (target.targetFilename != null && offlineMapsTargetBounds.isValid) {
+                    offlineMapsTargetBounds.top
+                } else {
+                    offlineMapsBounds.top.takeIf { !it.isNaN() }
+                }
             }
-            if (!targetBounds.isValid) return@LaunchedEffect
+        }
 
-            kotlinx.coroutines.delay(120)
-            offlineMapsBringIntoViewRequester.bringIntoView()
-            kotlinx.coroutines.delay(80)
-            alignAnchorToViewportTop(targetBounds.top)
-            kotlinx.coroutines.delay(250)
-            alignAnchorToViewportTop(targetBounds.top)
+        var hasInitiallyAligned = false
+        snapshotFlow {
+            Triple(resolveAnchorTop() ?: Float.NaN, scrollViewportTop, scrollState.maxValue)
+        }.collect { (anchorTop, viewportTop, maxValue) ->
+            if (anchorTop.isNaN() || viewportTop.isNaN() || scrollViewportBottom <= viewportTop) {
+                return@collect
+            }
+            if (maxValue <= 0) return@collect
 
-            if (hasTargetMap && !hasTargetBounds) {
-                hasPrimedOfflineMapsTargetScroll = true
-            } else {
-                shouldBringOfflineMapsIntoView = false
+            val desiredTop = viewportTop + fadeInsetPx
+            val delta = anchorTop - desiredTop
+            if (!hasInitiallyAligned) {
+                val desiredScroll = (scrollState.value + delta.roundToInt()).coerceIn(0, maxValue)
+                if (desiredScroll != scrollState.value) {
+                    scrollState.animateScrollTo(desiredScroll)
+                }
+                hasInitiallyAligned = true
+                val settledTop = resolveAnchorTop() ?: return@collect
+                val settledDelta = settledTop - (scrollViewportTop + fadeInsetPx)
+                if (kotlin.math.abs(settledDelta) >= 1f) {
+                    val settledScroll = (scrollState.value + settledDelta.roundToInt())
+                        .coerceIn(0, scrollState.maxValue)
+                    if (settledScroll != scrollState.value) {
+                        scrollState.scrollTo(settledScroll)
+                    }
+                }
+                return@collect
+            }
+
+            if (kotlin.math.abs(delta) >= 1f) {
+                val nextScroll = (scrollState.value + delta.roundToInt()).coerceIn(0, maxValue)
+                if (nextScroll != scrollState.value) {
+                    scrollState.scrollTo(nextScroll)
+                }
             }
         }
     }
 
     // Recherche : une fois la recherche fermée, on défile vers la section du paramètre choisi
-    // (on attend que le contenu normal soit recomposé et mesuré).
-    LaunchedEffect(pendingSearchScrollSection, scrollState.maxValue) {
+    // et on la verrouille tant que l'utilisateur n'a pas repris le défilement.
+    LaunchedEffect(pendingSearchScrollSection) {
         val target = pendingSearchScrollSection ?: return@LaunchedEffect
         if (showsSingleSection) {
-            // La section demandée occupe déjà toute la page : rien à chercher, on remonte en haut.
+            lockedAnchorTarget = null
             scrollState.animateScrollTo(0)
-            pendingSearchScrollSection = null
-            return@LaunchedEffect
+        } else {
+            lockedAnchorTarget = SettingsAnchorTarget.Section(target)
         }
-        var tries = 0
-        while (tries < 25 && (scrollState.maxValue <= 0 || sectionRootPositions[target] == null)) {
-            kotlinx.coroutines.delay(40)
-            tries++
-        }
-        sectionBringIntoViewRequesters[target].bringIntoView()
-        kotlinx.coroutines.delay(80)
-        alignAnchorToViewportTop(sectionRootPositions[target])
         pendingSearchScrollSection = null
     }
 
@@ -970,9 +983,7 @@ fun SettingsScreen(
                 if (useSectionsHome) {
                     openedSection = anchorSection
                 } else if (navMode == 0 || !isWideScreen) {
-                    sectionBringIntoViewRequesters[anchorSection].bringIntoView()
-                    kotlinx.coroutines.delay(80)
-                    alignAnchorToViewportTop(sectionRootPositions[anchorSection])
+                    lockedAnchorTarget = SettingsAnchorTarget.Section(anchorSection)
                 }
                 when (initialSection) {
                     "nearby" -> showNearbySettingsSheet = true
@@ -990,9 +1001,7 @@ fun SettingsScreen(
                 if (useSectionsHome) {
                     openedSection = SECTION_SYSTEM
                 } else if (navMode == 0 || !isWideScreen) {
-                    sectionBringIntoViewRequesters[SECTION_SYSTEM].bringIntoView()
-                    kotlinx.coroutines.delay(80)
-                    alignAnchorToViewportTop(sectionRootPositions[SECTION_SYSTEM])
+                    lockedAnchorTarget = SettingsAnchorTarget.Section(SECTION_SYSTEM)
                 }
             }
         }
@@ -1306,16 +1315,18 @@ fun SettingsScreen(
                     Icons.Outlined.Tune
                 ) { openSection(null) }
             }
-            directEntry(
-                resources.getString(R.string.photos_favorites_title),
-                "photos favorites galerie images preferees",
-                Icons.Default.PhotoLibrary
-            ) { openSidePane(SettingsSidePane.PhotosFavorites, "photos_favorites") }
-            directEntry(
-                resources.getString(R.string.photo_reports_title),
-                "signalements signaler photos signalquest moderation retrait",
-                Icons.Default.Flag
-            ) { openSidePane(SettingsSidePane.PhotoReports, "photo_reports") }
+            if (!AppConfig.blockCommunityAndUpdates()) {
+                directEntry(
+                    resources.getString(R.string.photos_favorites_title),
+                    "photos favorites galerie images preferees",
+                    Icons.Default.PhotoLibrary
+                ) { openSidePane(SettingsSidePane.PhotosFavorites, "photos_favorites") }
+                directEntry(
+                    resources.getString(R.string.photo_reports_title),
+                    "signalements signaler photos signalquest moderation retrait",
+                    Icons.Default.Flag
+                ) { openSidePane(SettingsSidePane.PhotoReports, "photo_reports") }
+            }
             // Les deux journaux locaux sont derrière un bouton commun : la recherche garde leurs
             // deux vocabulaires, mais mène à la page qui les regroupe.
             directEntry(
@@ -1548,6 +1559,7 @@ fun SettingsScreen(
                             visibleMenuItems.forEach { (title, icon, index) ->
                                 val isSelected = if (useWideSections) openedSection == index else activeSectionIndex == index
                                 NavigationMenuItem(title, icon, isSelected, isDark) {
+                                    lockedAnchorTarget = null
                                     activeSectionIndex = index
                                     if (navMode == 0) {
                                         scope.launch {
@@ -1566,14 +1578,16 @@ fun SettingsScreen(
                             Spacer(Modifier.height(sizing.spacing(8.dp)))
                             HorizontalDivider(modifier = Modifier.padding(horizontal = sizing.spacing(16.dp), vertical = sizing.spacing(8.dp)), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
                             // Entrées directes : une galerie et un méta-réglage, pas des sections.
-                            NavigationMenuItem(stringResource(R.string.photos_favorites_title), Icons.Default.PhotoLibrary, false, isDark) {
-                                safeClick { openSidePane(SettingsSidePane.PhotosFavorites, "photos_favorites") }
+                            if (!AppConfig.blockCommunityAndUpdates()) {
+                                NavigationMenuItem(stringResource(R.string.photos_favorites_title), Icons.Default.PhotoLibrary, false, isDark) {
+                                    safeClick { openSidePane(SettingsSidePane.PhotosFavorites, "photos_favorites") }
+                                }
+                                Spacer(Modifier.height(sizing.spacing(8.dp)))
+                                NavigationMenuItem(stringResource(R.string.photo_reports_title), Icons.Default.Flag, false, isDark) {
+                                    safeClick { openSidePane(SettingsSidePane.PhotoReports, "photo_reports") }
+                                }
+                                Spacer(Modifier.height(sizing.spacing(8.dp)))
                             }
-                            Spacer(Modifier.height(sizing.spacing(8.dp)))
-                            NavigationMenuItem(stringResource(R.string.photo_reports_title), Icons.Default.Flag, false, isDark) {
-                                safeClick { openSidePane(SettingsSidePane.PhotoReports, "photo_reports") }
-                            }
-                            Spacer(Modifier.height(sizing.spacing(8.dp)))
                             NavigationMenuItem(stringResource(R.string.histories_title), Icons.Default.History, false, isDark) {
                                 safeClick { openSidePane(SettingsSidePane.Histories, "histories") }
                             }
@@ -1715,6 +1729,7 @@ fun SettingsScreen(
                     ) {
                     Box(
                         modifier = Modifier.fillMaxSize()
+                            .nestedScroll(anchorUnlockNestedScrollConnection)
                             .onGloballyPositioned { coordinates ->
                                 scrollViewportTop = coordinates.positionInRoot().y
                                 scrollViewportBottom = scrollViewportTop + coordinates.size.height
@@ -1723,7 +1738,9 @@ fun SettingsScreen(
                             // (Fold déplié) une section peut dépasser la hauteur d'écran, et sans
                             // défilement le bas était simplement inatteignable.
                             .geoTowerFadingEdge(scrollState)
-                            .pageScrollbar(PageScrollPrefs.SETTINGS, scrollState)
+                            .pageScrollbar(PageScrollPrefs.SETTINGS, scrollState) {
+                                lockedAnchorTarget = null
+                            }
                             .verticalScroll(scrollState)
                             .padding(
                                 start = if (isExpanded) sizing.spacing(48.dp) else sizing.spacing(24.dp),

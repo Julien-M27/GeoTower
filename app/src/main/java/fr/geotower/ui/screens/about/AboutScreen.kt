@@ -1534,12 +1534,12 @@ fun SectionVersions(
 
             val versionRows = buildList {
                 add(stringResource(R.string.appstrings_version_app_label) to appVersion)
-                add("${stringResource(R.string.appstrings_version_db_label)} (France)" to dbVersionShown)
-                add("${stringResource(R.string.appstrings_version_db_label)} (Canada)" to caDbVersion)
-                add("${stringResource(R.string.appstrings_version_radio_db_label)} (France)" to radioDbVersionShown)
-                add("${stringResource(R.string.appstrings_version_enb_db_label)} (France)" to enbDbVersion)
-                add("${stringResource(R.string.appstrings_version_weekly_label).replace("\n", " ")} (France)" to LocalizedDateLabels.formatWeeklyVersionWithWeekNumber(context, anfrDate))
-                add("${stringResource(R.string.appstrings_version_monthly_label).replace("\n", " ")} (France)" to LocalizedDateLabels.formatMonthlyVersion(context, rawMonthlyVersion))
+                add("${stringResource(R.string.appstrings_version_db_label)} (${stringResource(R.string.appstrings_frequency_reference_france_tab)})" to dbVersionShown)
+                add("${stringResource(R.string.appstrings_version_db_label)} (${stringResource(R.string.country_name_ca)})" to caDbVersion)
+                add("${stringResource(R.string.appstrings_version_radio_db_label)} (${stringResource(R.string.appstrings_frequency_reference_france_tab)})" to radioDbVersionShown)
+                add("${stringResource(R.string.appstrings_version_enb_db_label)} (${stringResource(R.string.appstrings_frequency_reference_france_tab)})" to enbDbVersion)
+                add("${stringResource(R.string.appstrings_version_weekly_label).replace("\n", " ")} (${stringResource(R.string.appstrings_frequency_reference_france_tab)})" to LocalizedDateLabels.formatWeeklyVersionWithWeekNumber(context, anfrDate))
+                add("${stringResource(R.string.appstrings_version_monthly_label).replace("\n", " ")} (${stringResource(R.string.appstrings_frequency_reference_france_tab)})" to LocalizedDateLabels.formatMonthlyVersion(context, rawMonthlyVersion))
                 val caSourceFormatted = if (caIsdeDate != "-" && caIsdeDate.isNotBlank()) {
                     LocalizedDateLabels.formatMonthlyVersion(context, caIsdeDate)
                 } else if (caZipVersion != "-" && caZipVersion.isNotBlank()) {
@@ -1548,8 +1548,8 @@ fun SectionVersions(
                     "-"
                 }
                 add(stringResource(R.string.db_source_monthly_canada) to caSourceFormatted)
-                add("${stringResource(R.string.appstrings_version_quarterly_label).replace("\n", " ")} (France)" to LocalizedDateLabels.formatQuarterlyVersion(context, quarterlyVersion))
-                add("$hsLabel (France)" to hsValue)
+                add("${stringResource(R.string.appstrings_version_quarterly_label).replace("\n", " ")} (${stringResource(R.string.appstrings_frequency_reference_france_tab)})" to LocalizedDateLabels.formatQuarterlyVersion(context, quarterlyVersion))
+                add("$hsLabel (${stringResource(R.string.appstrings_frequency_reference_france_tab)})" to hsValue)
             }
 
             versionRows.forEachIndexed { index, row ->

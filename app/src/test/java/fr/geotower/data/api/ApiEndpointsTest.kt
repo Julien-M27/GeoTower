@@ -30,17 +30,17 @@ class ApiEndpointsTest {
             DatabaseDownloader.isOfficialDatabaseDownloadUrl("https://api.geotower.fr/api/v2/download/db")
         )
         assertTrue(
-            DatabaseDownloader.isOfficialDatabaseDownloadUrl("https://geotower.cajejuma.fr/api/api/v2/download/db")
+            DatabaseDownloader.isOfficialDatabaseDownloadUrl("https://geotower.cajejuma.fr/api/v2/download/db")
         )
         // Le miroir ne relâche rien d'autre : schéma, chemin et absence d'identifiants restent exigés.
         assertFalse(
-            DatabaseDownloader.isOfficialDatabaseDownloadUrl("http://geotower.cajejuma.fr/api/api/v2/download/db")
+            DatabaseDownloader.isOfficialDatabaseDownloadUrl("http://geotower.cajejuma.fr/api/v2/download/db")
         )
         assertFalse(
-            DatabaseDownloader.isOfficialDatabaseDownloadUrl("https://geotower.cajejuma.fr/api/api/v2/download/other")
+            DatabaseDownloader.isOfficialDatabaseDownloadUrl("https://geotower.cajejuma.fr/api/v2/download/other")
         )
         assertFalse(
-            DatabaseDownloader.isOfficialDatabaseDownloadUrl("https://user:pass@geotower.cajejuma.fr/api/api/v2/download/db")
+            DatabaseDownloader.isOfficialDatabaseDownloadUrl("https://user:pass@geotower.cajejuma.fr/api/v2/download/db")
         )
         assertFalse(
             DatabaseDownloader.isOfficialDatabaseDownloadUrl("https://api.example.com/api/v2/download/db")
@@ -52,12 +52,12 @@ class ApiEndpointsTest {
         // Les deux serveurs construisent leur base separement : le fichier doit venir du serveur
         // qui a servi le manifeste, sinon le SHA-256 ne correspond pas.
         assertEquals(
-            "https://geotower.cajejuma.fr/api/api/v2/download/db",
+            "https://geotower.cajejuma.fr/api/v2/download/db",
             ApiEndpoints.urlOnHost("https://api.geotower.fr/api/v2/download/db", "geotower.cajejuma.fr")
         )
         assertEquals(
             "https://api.geotower.fr/api/v2/download/db",
-            ApiEndpoints.urlOnHost("https://geotower.cajejuma.fr/api/api/v2/download/db", "api.geotower.fr")
+            ApiEndpoints.urlOnHost("https://geotower.cajejuma.fr/api/v2/download/db", "api.geotower.fr")
         )
         assertEquals(
             "https://api.geotower.fr/api/v2/download/db",
@@ -70,7 +70,7 @@ class ApiEndpointsTest {
     @Test
     fun baseUrlsAreHttps() {
         assertEquals("https://api.geotower.fr/", ApiServer.PRIMARY.baseUrl)
-        assertEquals("https://geotower.cajejuma.fr/api/", ApiServer.MIRROR.baseUrl)
+        assertEquals("https://geotower.cajejuma.fr/", ApiServer.MIRROR.baseUrl)
         assertNull(ApiEndpoints.serverForHost("example.com"))
     }
 }

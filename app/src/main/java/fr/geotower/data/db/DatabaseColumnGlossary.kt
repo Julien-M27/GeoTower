@@ -30,13 +30,14 @@ object DatabaseColumnGlossary {
         Meaning(fr, en, de, es, it, pt)
 
     private val commonMeanings = mapOf(
+        "station_id" to meaning("Identifiant numérique interne de la station.", "Internal numeric identifier of the station.", "Interne numerische Kennung der Station.", "Identificador numérico interno de la estación.", "Identificativo numerico interno della stazione.", "Identificador numérico interno da estação."),
         "id_anfr" to meaning("Identifiant ANFR du site mobile.", "ANFR identifier of the mobile site.", "ANFR-Kennung des Mobilfunkstandorts.", "Identificador ANFR del emplazamiento móvil.", "Identificativo ANFR del sito mobile.", "Identificador ANFR do local móvel."),
         "operateur" to meaning("Nom de l’opérateur mobile du site.", "Mobile operator name of the site.", "Mobilfunkbetreiber des Standorts.", "Nombre del operador móvil del emplazamiento.", "Nome dell’operatore mobile del sito.", "Nome da operadora móvel do local."),
         "commune" to meaning("Commune d’implantation du site.", "Municipality where the site is located.", "Gemeinde des Standorts.", "Municipio de implantación del emplazamiento.", "Comune di installazione del sito.", "Município de instalação do local."),
-        "departement" to meaning("Département du site.", "Department of the site.", "Département des Standorts.", "Departamento del emplazamiento.", "Dipartimento del sito.", "Departamento do local."),
+        "departement" to meaning("Département du site.", "Department of the site.", "Departement des Standorts.", "Departamento del emplazamiento.", "Dipartimento del sito.", "Departamento do local."),
         "code_postal" to meaning("Code postal de la commune du site.", "Postal code of the site's municipality.", "Postleitzahl der Gemeinde des Standorts.", "Código postal del municipio del emplazamiento.", "Codice postale del comune del sito.", "Código postal do município do local."),
         "voix_2g" to meaning("État de service de la voix 2G.", "2G voice service status.", "Betriebsstatus für 2G-Sprache.", "Estado de servicio de la voz 2G.", "Stato di servizio della voce 2G.", "Estado de serviço de voz 2G."),
-        "voix_3g" to meaning("État de service de la voix 3G.", "3G voice service status.", "Betriebsstatus für 3G-Sprache.", "Estado de servicio de la voix 3G.", "Stato di servizio della voce 3G.", "Estado de serviço de voz 3G."),
+        "voix_3g" to meaning("État de service de la voix 3G.", "3G voice service status.", "Betriebsstatus für 3G-Sprache.", "Estado de servicio de la voz 3G.", "Stato di servizio della voce 3G.", "Estado de serviço de voz 3G."),
         "voix_4g" to meaning("État de service de la voix 4G.", "4G voice service status.", "Betriebsstatus für 4G-Sprache.", "Estado de servicio de la voz 4G.", "Stato di servizio della voce 4G.", "Estado de serviço de voz 4G."),
         "voix_5g" to meaning("État de service de la voix 5G.", "5G voice service status.", "Betriebsstatus für 5G-Sprache.", "Estado de servicio de la voz 5G.", "Stato di servizio della voce 5G.", "Estado de serviço de voz 5G."),
         "data_2g" to meaning("État de service des données 2G.", "2G data service status.", "Betriebsstatus für 2G-Daten.", "Estado de servicio de datos 2G.", "Stato di servizio dei dati 2G.", "Estado de serviço de dados 2G."),

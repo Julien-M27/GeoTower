@@ -15,6 +15,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import fr.geotower.wear.R
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -75,14 +77,14 @@ fun OperatorDetailScreen(
                 modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp)
             ) {
                 Text(
-                    text = "Détail du site",
+                    text = stringResource(R.string.wear_operator_detail_title),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colors.primary
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = "Opérateur $operatorIndex/$totalOperators",
+                    text = stringResource(R.string.wear_operator_index, operatorIndex, totalOperators),
                     fontSize = 9.sp,
                     color = MaterialTheme.colors.onSurfaceVariant
                 )
@@ -106,7 +108,7 @@ fun OperatorDetailScreen(
         // Section 1 : Technologies actives
         item {
             OperatorDetailCard(
-                title = "Technologies",
+                title = stringResource(R.string.wear_operator_technologies),
                 value = operatorSite.formattedTechnologies(techOrder),
                 accentColor = Color.White
             )
@@ -116,7 +118,7 @@ fun OperatorDetailScreen(
         item {
             val formattedBands = operatorSite.formattedBands(techOrder)
             OperatorDetailCard(
-                title = "Fréquences actives",
+                title = stringResource(R.string.wear_operator_active_frequencies),
                 value = formattedBands,
                 accentColor = Color.White,
                 isMarquee = true
@@ -126,7 +128,7 @@ fun OperatorDetailScreen(
         // Section 3 : Azimuts des secteurs radio ANFR
         item {
             OperatorDetailCard(
-                title = "Secteurs ANFR",
+                title = stringResource(R.string.wear_operator_anfr_sectors),
                 value = operatorSite.azimuthsString,
                 accentColor = Color(0xFF30D158), // Vert cap Garmin
                 isMarquee = true
@@ -142,7 +144,7 @@ fun OperatorDetailScreen(
                 "${tower.supportType} • $distStr"
             }
             OperatorDetailCard(
-                title = "Support physique",
+                title = stringResource(R.string.wear_support_physical),
                 value = supDesc,
                 accentColor = MaterialTheme.colors.onSurfaceVariant,
                 isMarquee = true
@@ -156,7 +158,7 @@ fun OperatorDetailScreen(
                 onClick = onOpenMap,
                 label = {
                     Text(
-                        text = "Voir sur la carte",
+                        text = stringResource(R.string.wear_action_see_on_map),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center,

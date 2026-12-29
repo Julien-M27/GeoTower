@@ -128,7 +128,7 @@ private fun buildActiveSupportRadioCounts(rows: List<SupportRadioStatsRow>): Act
     val bandSupportIds = mutableMapOf<String, MutableSet<String>>()
 
     rows.forEach { row ->
-        val decodedDetails = FrequencyDetailsCodec.decode(row.encodedDetailsFrequences)
+        val decodedDetails = FrequencyDetailsCodec.decodeBlob(row.encodedDetailsFrequences)
         val detailedKeys = activeRadioKeysFromDetails(decodedDetails)
         val hasDetailedActiveKeys = detailedKeys.techKeys.isNotEmpty() || detailedKeys.bandKeys.isNotEmpty()
         val techKeys = if (hasDetailedActiveKeys) {
@@ -597,7 +597,8 @@ class AnfrRepository(
         lon: Double,
         limit: Int,
         zbOnly: Boolean,
-        country: fr.geotower.data.db.DatabaseCountry? = null
+        country: fr.geotower.data.db.DatabaseCountry? = null,
+        activeOnly: Boolean = false
     ): List<LocalisationEntity> {
         val radii = liveNearbyRadiusEscalationKm(liveNearbyRadiusKm())
         radii.forEachIndexed { index, radiusKm ->
@@ -609,7 +610,8 @@ class AnfrRepository(
                 limit = limit,
                 zbOnly = zbOnly,
                 radiusKm = radiusKm,
-                country = country
+                country = country,
+                activeOnly = activeOnly
             ) ?: return emptyList()
 
             if (result.sites.isNotEmpty()) {
@@ -641,7 +643,8 @@ class AnfrRepository(
         limit: Int,
         zbOnly: Boolean,
         radiusKm: Double,
-        country: fr.geotower.data.db.DatabaseCountry? = null
+        country: fr.geotower.data.db.DatabaseCountry? = null,
+        activeOnly: Boolean = false
     ): LiveNearestFetchResult? {
         return try {
             val response = LiveSitesClient.api.getNearbySites(
@@ -651,7 +654,7 @@ class AnfrRepository(
                 limit = limit.coerceAtLeast(1),
                 radiusKm = radiusKm,
                 zbOnly = zbOnly.takeIf { it },
-                activeOnly = null
+                activeOnly = activeOnly.takeIf { it }
             )
             if (!response.isSuccessful) return null
             val body = response.body()
@@ -955,6 +958,36 @@ class AnfrRepository(
     /** Date de mise en service la plus ancienne (repli implantation), pour borner le slider temporel de la carte. */
     suspend fun getOldestServiceDate(): String? {
         return queryLocalDatabase<String?>(null) { getOldestServiceDate() }
+    }
+
+    /** Dates de mise en service par bande radio (bit [RadioFilterMasks] -> `yyyymmdd`) pour le slider temporel filtré. */
+    suspend fun getBandServiceDatesByIds(idAnfrs: List<String>): Map<String, Map<Int, Int>> {
+        val distinctIds = idAnfrs.filter { it.isNotBlank() && !it.startsWith("CLUSTER_") }.distinct()
+        if (distinctIds.isEmpty()) return emptyMap()
+        return distinctIds.groupBy { countryForSiteId(it) }.flatMap { (siteCountry, countryIds) ->
+            countryIds.chunked(SQLITE_IN_CLAUSE_BATCH_SIZE).flatMap { chunk ->
+                queryLocalDatabaseForCountry(siteCountry, emptyList()) {
+                    getDetailsFrequencesByIds(chunk)
+                }
+            }
+        }.associate { row ->
+            row.idAnfr to fr.geotower.data.models.FrequencyDetailsCodec.decodeBandServiceDates(row.detailsFrequencesBlob)
+        }
+    }
+
+    /** Variante compacte sans `HashMap` par site (utilisée par la carte en dézoomé). */
+    suspend fun getBandServiceDatesPackedByIds(idAnfrs: List<String>): Map<String, LongArray> {
+        val distinctIds = idAnfrs.filter { it.isNotBlank() && !it.startsWith("CLUSTER_") }.distinct()
+        if (distinctIds.isEmpty()) return emptyMap()
+        return distinctIds.groupBy { countryForSiteId(it) }.flatMap { (siteCountry, countryIds) ->
+            countryIds.chunked(SQLITE_IN_CLAUSE_BATCH_SIZE).flatMap { chunk ->
+                queryLocalDatabaseForCountry(siteCountry, emptyList()) {
+                    getDetailsFrequencesByIds(chunk)
+                }
+            }
+        }.associate { row ->
+            row.idAnfr to fr.geotower.data.models.FrequencyDetailsCodec.decodeBandServiceDatesPacked(row.detailsFrequencesBlob)
+        }
     }
 
     suspend fun getAntennasInBox(
@@ -1502,6 +1535,47 @@ class AnfrRepository(
     // =================================================================
     // 1.5 POUR LA CARTE (Mode Macro : Clustering progressif à 5 niveaux)
     // =================================================================
+    fun shouldUseLiveNearbyFallback(
+        country: fr.geotower.data.db.DatabaseCountry
+    ): Boolean = shouldUseLiveApiFallback(RemoteFeatureFlags.Features.LIVE_API_FR_NEARBY, country)
+
+    suspend fun getLiveNearestActiveAntennas(
+        lat: Double,
+        lon: Double,
+        operator: String,
+        country: fr.geotower.data.db.DatabaseCountry = fr.geotower.data.db.DatabaseCountry.forCoordinates(lat, lon),
+        limit: Int = 100
+    ): List<LocalisationEntity> {
+        if (!shouldUseLiveApiFallback(RemoteFeatureFlags.Features.LIVE_API_FR_NEARBY, country)) {
+            return emptyList()
+        }
+        val safeLimit = limit.coerceAtLeast(1)
+        val isNearestMode = operator == "AUCUN"
+        val selectedKeys = if (isNearestMode) emptySet() else normalizedSelectedOperatorKeys(setOf(operator))
+        val candidateLimit = if (isNearestMode) {
+            safeLimit
+        } else {
+            (safeLimit.toLong() * 5L).coerceAtMost(500L).toInt()
+        }
+        val candidates = hideHiddenSites(
+            getLiveNearest(
+                lat = lat,
+                lon = lon,
+                limit = candidateLimit,
+                zbOnly = false,
+                country = country,
+                activeOnly = true
+            )
+        )
+        return if (isNearestMode) {
+            candidates.take(safeLimit)
+        } else {
+            candidates
+                .filter { matchesSelectedOperatorKeys(it.operateur, selectedKeys) }
+                .take(safeLimit)
+        }
+    }
+
     suspend fun getNearestActiveByOperator(
         operatorName: String,
         lat: Double,
@@ -2407,14 +2481,19 @@ class AnfrRepository(
                         getFhLinksRaw(
                             SimpleSQLiteQuery(
                                 """
-                                SELECT id_anfr_a, lat_a, lon_a, id_anfr_b, lat_b, lon_b,
-                                       operateur_id, adm_id, operator_label, azimut_ab, distance_m
-                                FROM fh_link
-                                WHERE max_lat >= ?
-                                  AND min_lat <= ?
-                                  AND max_lon >= ?
-                                  AND min_lon <= ?
-                                ORDER BY distance_m ASC
+                                SELECT la.id_anfr AS id_anfr_a, la.latitude AS lat_a, la.longitude AS lon_a,
+                                       lb.id_anfr AS id_anfr_b, lb.latitude AS lat_b, lb.longitude AS lon_b,
+                                       fh.operateur_id, fh.adm_id, COALESCE(o.libelle, '') AS operator_label,
+                                       fh.azimut_ab, fh.distance_m
+                                FROM fh_link fh
+                                INNER JOIN localisation la ON fh.station_id_a = la.station_id
+                                INNER JOIN localisation lb ON fh.station_id_b = lb.station_id
+                                LEFT JOIN ref_operateur o ON fh.operateur_id = o.id
+                                WHERE fh.max_lat >= ?
+                                  AND fh.min_lat <= ?
+                                  AND fh.max_lon >= ?
+                                  AND fh.min_lon <= ?
+                                ORDER BY fh.distance_m ASC
                                 LIMIT ?
                                 """.trimIndent(),
                                 arrayOf<Any>(bounds.minLat, bounds.maxLat, range.min, range.max, limit)
@@ -2453,9 +2532,9 @@ class AnfrRepository(
     )
 
     /**
-     * Charge toutes les liaisons FH pour la carte dédiée aux faisceaux hertziens.
-     * Priorise la base de données locale si elle est présente et contient `fh_link` (lecture
-     * intégrale sans plafond de zoom ni limite à 1500), sinon bascule sur l'API en ligne.
+     * Charge les liaisons FH visibles dans l'emprise courante pour la carte dédiée aux faisceaux
+     * hertziens, avec le **même** filtrage par bbox et limite ([liveLimit]) en local qu'en ligne
+     * afin de garantir un chargement fluide.
      */
     suspend fun getAllFhLinksForMap(
         latNorth: Double,
@@ -2465,6 +2544,7 @@ class AnfrRepository(
         liveLimit: Int = 10_000
     ): FhLinksLoadResult {
         var hasLocalTable = false
+        val bounds = mapQueryBounds(latNorth, lonEast, latSouth, lonWest)
         val localLinks = queryLocalDatabaseForCountry(fr.geotower.data.db.DatabaseCountry.FR, emptyList()) {
             hasLocalTable = countRaw(
                 SimpleSQLiteQuery(
@@ -2474,35 +2554,49 @@ class AnfrRepository(
             if (!hasLocalTable) {
                 emptyList()
             } else {
-                getFhLinksRaw(
-                    SimpleSQLiteQuery(
-                        """
-                        SELECT id_anfr_a, lat_a, lon_a, id_anfr_b, lat_b, lon_b,
-                               operateur_id, adm_id, operator_label, azimut_ab, distance_m
-                        FROM fh_link
-                        """.trimIndent()
-                    )
-                ).map { row ->
-                    FhLinkItem(
-                        idAnfrA = row.id_anfr_a,
-                        latA = row.lat_a,
-                        lonA = row.lon_a,
-                        idAnfrB = row.id_anfr_b,
-                        latB = row.lat_b,
-                        lonB = row.lon_b,
-                        operateurId = row.operateur_id,
-                        admId = row.adm_id,
-                        operatorLabel = row.operator_label,
-                        azimutAb = row.azimut_ab,
-                        distanceM = row.distance_m
-                    )
-                }
+                bounds.longitudeRanges.flatMap { range ->
+                    getFhLinksRaw(
+                        SimpleSQLiteQuery(
+                            """
+                            SELECT la.id_anfr AS id_anfr_a, la.latitude AS lat_a, la.longitude AS lon_a,
+                                   lb.id_anfr AS id_anfr_b, lb.latitude AS lat_b, lb.longitude AS lon_b,
+                                   fh.operateur_id, fh.adm_id, COALESCE(o.libelle, '') AS operator_label,
+                                   fh.azimut_ab, fh.distance_m
+                            FROM fh_link fh
+                            INNER JOIN localisation la ON fh.station_id_a = la.station_id
+                            INNER JOIN localisation lb ON fh.station_id_b = lb.station_id
+                            LEFT JOIN ref_operateur o ON fh.operateur_id = o.id
+                            WHERE fh.max_lat >= ?
+                              AND fh.min_lat <= ?
+                              AND fh.max_lon >= ?
+                              AND fh.min_lon <= ?
+                            ORDER BY fh.distance_m ASC
+                            LIMIT ?
+                            """.trimIndent(),
+                            arrayOf<Any>(bounds.minLat, bounds.maxLat, range.min, range.max, liveLimit)
+                        )
+                    ).map { row ->
+                        FhLinkItem(
+                            idAnfrA = row.id_anfr_a,
+                            latA = row.lat_a,
+                            lonA = row.lon_a,
+                            idAnfrB = row.id_anfr_b,
+                            latB = row.lat_b,
+                            lonB = row.lon_b,
+                            operateurId = row.operateur_id,
+                            admId = row.adm_id,
+                            operatorLabel = row.operator_label,
+                            azimutAb = row.azimut_ab,
+                            distanceM = row.distance_m
+                        )
+                    }
+                }.distinctBy { "${it.idAnfrA}|${it.idAnfrB}|${it.operatorLabel}" }
             }
         }
         if (hasLocalTable && localLinks.isNotEmpty()) {
             return FhLinksLoadResult(
                 links = localLinks,
-                isViewportScoped = false,
+                isViewportScoped = true,
                 hasFhTable = true
             )
         }

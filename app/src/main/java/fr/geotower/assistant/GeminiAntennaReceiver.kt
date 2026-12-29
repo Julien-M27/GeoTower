@@ -33,7 +33,7 @@ class GeminiAntennaReceiver : BroadcastReceiver() {
         receiverScope.launch {
             try {
                 val locationHelper = DeviceLocationHelper(appContext)
-                val handler = AntennaVoiceQueryHandler(appContext.repository, locationHelper)
+                val handler = AntennaVoiceQueryHandler(appContext.repository, locationHelper, appContext)
 
                 val (results, speechText) = handler.queryNearestAntennas(
                     operatorFilter = rawOperator,

@@ -11,7 +11,7 @@ class RadioDatabaseDownloaderTest {
         assertFalse(validInfo(sizeBytes = 0L))
         assertFalse(validInfo(sizeBytes = 2L * 1024L * 1024L * 1024L))
         assertFalse(validInfo(sha256 = "abc"))
-        assertFalse(validInfo(schemaVersion = 2))
+        assertFalse(validInfo(schemaVersion = 99))
         assertFalse(validInfo(countryCode = "CA"))
     }
 
@@ -34,7 +34,7 @@ class RadioDatabaseDownloaderTest {
         filename: String = "geotower_fr_radio.db",
         sizeBytes: Long = 42L * 1024L * 1024L,
         sha256: String = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
-        schemaVersion: Int? = 1,
+        schemaVersion: Int? = 2,
         countryCode: String? = "FR"
     ): Boolean {
         return RadioDatabaseDownloader.isValidRemoteRadioDatabaseInfo(

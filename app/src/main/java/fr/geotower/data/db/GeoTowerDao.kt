@@ -25,8 +25,32 @@ data class SupportRadioStatsRow(
     @ColumnInfo(name = "band_mask") val bandMask: Int,
     @ColumnInfo(name = "statut") val statut: String?,
     @ColumnInfo(name = "has_active") val hasActive: Int,
-    @ColumnInfo(name = "details_frequences") val encodedDetailsFrequences: String?
+    @ColumnInfo(name = "details_frequences") val encodedDetailsFrequences: ByteArray?
 )
+
+data class TechniqueDbRow(
+    @ColumnInfo(name = "id_anfr") val idAnfr: String,
+    @ColumnInfo(name = "technologies") val technologies: String?,
+    @ColumnInfo(name = "statut") val statut: String?,
+    @ColumnInfo(name = "date_implantation") val dateImplantation: String?,
+    @ColumnInfo(name = "date_service") val dateService: String?,
+    @ColumnInfo(name = "date_modif") val dateModif: String?,
+    @ColumnInfo(name = "details_frequences") val detailsFrequencesBlob: ByteArray?,
+    @ColumnInfo(name = "adresse") val adresse: String?,
+    @ColumnInfo(name = "details_azimuts_frequences") val detailsAzimutsFrequencesBlob: ByteArray? = null
+) {
+    fun toTechniqueEntity(): TechniqueEntity = TechniqueEntity(
+        idAnfr = idAnfr,
+        technologies = technologies,
+        statut = statut,
+        dateImplantation = dateImplantation,
+        dateService = dateService,
+        dateModif = dateModif,
+        encodedDetailsFrequences = fr.geotower.data.models.FrequencyDetailsCodec.decodeBlob(detailsFrequencesBlob),
+        adresse = adresse,
+        detailsAzimutsFrequences = fr.geotower.data.models.FrequencyDetailsCodec.decodeBlob(detailsAzimutsFrequencesBlob)
+    )
+}
 
 data class RadioStatRow(
     @ColumnInfo(name = "category") val category: String,
@@ -156,12 +180,12 @@ interface GeoTowerDao {
                 SELECT 1
                 FROM support underground_support
                 LEFT JOIN ref_nature underground_nature ON underground_support.nat_id = underground_nature.nat_id
-                WHERE underground_support.id_anfr = l.id_anfr
+                WHERE underground_support.station_id = l.station_id
                 AND underground_nature.libelle = 'Intérieur sous-terrain'
             ) THEN 1 ELSE 0 END AS has_underground_support
         FROM localisation l
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
-        LEFT JOIN technique t ON l.id_anfr = t.id_anfr
+        LEFT JOIN technique t ON l.station_id = t.station_id
         LEFT JOIN ref_statut st ON t.statut_id = st.id
         WHERE l.latitude BETWEEN :minLat AND :maxLat
         AND l.longitude BETWEEN :minLon AND :maxLon
@@ -192,7 +216,7 @@ interface GeoTowerDao {
             0 AS has_underground_support
         FROM localisation l
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
-        LEFT JOIN technique t ON l.id_anfr = t.id_anfr
+        LEFT JOIN technique t ON l.station_id = t.station_id
         LEFT JOIN ref_statut st ON t.statut_id = st.id
         WHERE l.latitude BETWEEN :minLat AND :maxLat
         AND l.longitude BETWEEN :minLon AND :maxLon
@@ -223,7 +247,7 @@ interface GeoTowerDao {
             0 AS has_underground_support
         FROM localisation l
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
-        LEFT JOIN technique t ON l.id_anfr = t.id_anfr
+        LEFT JOIN technique t ON l.station_id = t.station_id
         LEFT JOIN ref_statut st ON t.statut_id = st.id
         WHERE l.latitude BETWEEN :minLat AND :maxLat
         AND l.longitude BETWEEN :minLon AND :maxLon
@@ -262,12 +286,12 @@ interface GeoTowerDao {
                 SELECT 1
                 FROM support underground_support
                 LEFT JOIN ref_nature underground_nature ON underground_support.nat_id = underground_nature.nat_id
-                WHERE underground_support.id_anfr = l.id_anfr
+                WHERE underground_support.station_id = l.station_id
                 AND underground_nature.libelle = 'Intérieur sous-terrain'
             ) THEN 1 ELSE 0 END AS has_underground_support
         FROM localisation l
         INNER JOIN ref_operateur o ON l.operateur_id = o.id
-        LEFT JOIN technique t ON l.id_anfr = t.id_anfr
+        LEFT JOIN technique t ON l.station_id = t.station_id
         LEFT JOIN ref_statut st ON t.statut_id = st.id
         WHERE l.latitude BETWEEN :minLat AND :maxLat
         AND l.longitude BETWEEN :minLon AND :maxLon
@@ -300,7 +324,7 @@ interface GeoTowerDao {
             0 AS has_underground_support
         FROM localisation l
         INNER JOIN ref_operateur o ON l.operateur_id = o.id
-        LEFT JOIN technique t ON l.id_anfr = t.id_anfr
+        LEFT JOIN technique t ON l.station_id = t.station_id
         LEFT JOIN ref_statut st ON t.statut_id = st.id
         WHERE l.latitude BETWEEN :minLat AND :maxLat
         AND l.longitude BETWEEN :minLon AND :maxLon
@@ -414,12 +438,12 @@ interface GeoTowerDao {
                 SELECT 1
                 FROM support underground_support
                 LEFT JOIN ref_nature underground_nature ON underground_support.nat_id = underground_nature.nat_id
-                WHERE underground_support.id_anfr = l.id_anfr
+                WHERE underground_support.station_id = l.station_id
                 AND underground_nature.libelle = 'Intérieur sous-terrain'
             ) THEN 1 ELSE 0 END AS has_underground_support
         FROM localisation l
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
-        LEFT JOIN technique t ON l.id_anfr = t.id_anfr
+        LEFT JOIN technique t ON l.station_id = t.station_id
         LEFT JOIN ref_statut st ON t.statut_id = st.id
         WHERE l.code_insee >= :inseeStart AND l.code_insee < :inseeEnd
     """)
@@ -451,12 +475,12 @@ interface GeoTowerDao {
                 SELECT 1
                 FROM support underground_support
                 LEFT JOIN ref_nature underground_nature ON underground_support.nat_id = underground_nature.nat_id
-                WHERE underground_support.id_anfr = l.id_anfr
+                WHERE underground_support.station_id = l.station_id
                 AND underground_nature.libelle = 'Intérieur sous-terrain'
             ) THEN 1 ELSE 0 END AS has_underground_support
         FROM localisation l
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
-        LEFT JOIN technique t ON l.id_anfr = t.id_anfr
+        LEFT JOIN technique t ON l.station_id = t.station_id
         LEFT JOIN ref_statut st ON t.statut_id = st.id
         WHERE l.latitude BETWEEN :minLat AND :maxLat
         AND l.longitude BETWEEN :minLon AND :maxLon
@@ -498,6 +522,19 @@ interface GeoTowerDao {
     """)
     suspend fun getOldestServiceDate(): String?
 
+    data class BandDetailsRow(
+        @ColumnInfo(name = "id_anfr") val idAnfr: String,
+        @ColumnInfo(name = "details_frequences") val detailsFrequencesBlob: ByteArray?
+    )
+
+    @Query("""
+        SELECT l.id_anfr, t.details_frequences
+        FROM technique t
+        INNER JOIN localisation l ON t.station_id = l.station_id
+        WHERE l.id_anfr IN (:idAnfrs)
+    """)
+    suspend fun getDetailsFrequencesByIds(idAnfrs: List<String>): List<BandDetailsRow>
+
     @Query("""
         SELECT
             l.id_anfr,
@@ -518,12 +555,12 @@ interface GeoTowerDao {
                 SELECT 1
                 FROM support underground_support
                 LEFT JOIN ref_nature underground_nature ON underground_support.nat_id = underground_nature.nat_id
-                WHERE underground_support.id_anfr = l.id_anfr
+                WHERE underground_support.station_id = l.station_id
                 AND underground_nature.libelle = 'Intérieur sous-terrain'
             ) THEN 1 ELSE 0 END AS has_underground_support
         FROM localisation l
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
-        LEFT JOIN technique t ON l.id_anfr = t.id_anfr
+        LEFT JOIN technique t ON l.station_id = t.station_id
         LEFT JOIN ref_statut st ON t.statut_id = st.id
         WHERE l.latitude BETWEEN :minLat AND :maxLat
         AND l.longitude BETWEEN :minLon AND :maxLon
@@ -562,7 +599,7 @@ interface GeoTowerDao {
             0 AS has_underground_support
         FROM localisation l
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
-        LEFT JOIN technique t ON l.id_anfr = t.id_anfr
+        LEFT JOIN technique t ON l.station_id = t.station_id
         LEFT JOIN ref_statut st ON t.statut_id = st.id
         WHERE l.latitude BETWEEN :minLat AND :maxLat
         AND l.longitude BETWEEN :minLon AND :maxLon
@@ -602,12 +639,12 @@ interface GeoTowerDao {
                 SELECT 1
                 FROM support underground_support
                 LEFT JOIN ref_nature underground_nature ON underground_support.nat_id = underground_nature.nat_id
-                WHERE underground_support.id_anfr = l.id_anfr
+                WHERE underground_support.station_id = l.station_id
                 AND underground_nature.libelle = 'Intérieur sous-terrain'
             ) THEN 1 ELSE 0 END AS has_underground_support
         FROM localisation l
         INNER JOIN ref_operateur o ON l.operateur_id = o.id
-        LEFT JOIN technique t ON l.id_anfr = t.id_anfr
+        LEFT JOIN technique t ON l.station_id = t.station_id
         LEFT JOIN ref_statut st ON t.statut_id = st.id
         WHERE l.latitude BETWEEN :minLat AND :maxLat
         AND l.longitude BETWEEN :minLon AND :maxLon
@@ -648,7 +685,7 @@ interface GeoTowerDao {
             0 AS has_underground_support
         FROM localisation l
         INNER JOIN ref_operateur o ON l.operateur_id = o.id
-        LEFT JOIN technique t ON l.id_anfr = t.id_anfr
+        LEFT JOIN technique t ON l.station_id = t.station_id
         LEFT JOIN ref_statut st ON t.statut_id = st.id
         WHERE l.latitude BETWEEN :minLat AND :maxLat
         AND l.longitude BETWEEN :minLon AND :maxLon
@@ -690,12 +727,12 @@ interface GeoTowerDao {
                 SELECT 1
                 FROM support underground_support
                 LEFT JOIN ref_nature underground_nature ON underground_support.nat_id = underground_nature.nat_id
-                WHERE underground_support.id_anfr = l.id_anfr
+                WHERE underground_support.station_id = l.station_id
                 AND underground_nature.libelle = 'Intérieur sous-terrain'
             ) THEN 1 ELSE 0 END AS has_underground_support
         FROM localisation l
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
-        LEFT JOIN technique t ON l.id_anfr = t.id_anfr
+        LEFT JOIN technique t ON l.station_id = t.station_id
         LEFT JOIN ref_statut st ON t.statut_id = st.id
         WHERE l.id_anfr IN (:idAnfrs)
         AND l.latitude BETWEEN :minLat AND :maxLat
@@ -729,12 +766,12 @@ interface GeoTowerDao {
                 SELECT 1
                 FROM support underground_support
                 LEFT JOIN ref_nature underground_nature ON underground_support.nat_id = underground_nature.nat_id
-                WHERE underground_support.id_anfr = l.id_anfr
+                WHERE underground_support.station_id = l.station_id
                 AND underground_nature.libelle = 'Intérieur sous-terrain'
             ) THEN 1 ELSE 0 END AS has_underground_support
         FROM localisation l
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
-        LEFT JOIN technique t ON l.id_anfr = t.id_anfr
+        LEFT JOIN technique t ON l.station_id = t.station_id
         LEFT JOIN ref_statut st ON t.statut_id = st.id
         WHERE l.latitude BETWEEN :minLat AND :maxLat
         AND l.longitude BETWEEN :minLon AND :maxLon
@@ -772,12 +809,12 @@ interface GeoTowerDao {
                 SELECT 1
                 FROM support underground_support
                 LEFT JOIN ref_nature underground_nature ON underground_support.nat_id = underground_nature.nat_id
-                WHERE underground_support.id_anfr = l.id_anfr
+                WHERE underground_support.station_id = l.station_id
                 AND underground_nature.libelle = 'Intérieur sous-terrain'
             ) THEN 1 ELSE 0 END AS has_underground_support
         FROM localisation l
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
-        LEFT JOIN technique t ON l.id_anfr = t.id_anfr
+        LEFT JOIN technique t ON l.station_id = t.station_id
         LEFT JOIN ref_statut st ON t.statut_id = st.id
         WHERE UPPER(COALESCE(o.libelle, '')) LIKE '%' || UPPER(:operatorName) || '%'
         AND (
@@ -824,12 +861,12 @@ interface GeoTowerDao {
                 SELECT 1
                 FROM support underground_support
                 LEFT JOIN ref_nature underground_nature ON underground_support.nat_id = underground_nature.nat_id
-                WHERE underground_support.id_anfr = l.id_anfr
+                WHERE underground_support.station_id = l.station_id
                 AND underground_nature.libelle = 'Intérieur sous-terrain'
             ) THEN 1 ELSE 0 END AS has_underground_support
         FROM localisation l
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
-        LEFT JOIN technique t ON l.id_anfr = t.id_anfr
+        LEFT JOIN technique t ON l.station_id = t.station_id
         LEFT JOIN ref_statut st ON t.statut_id = st.id
         WHERE l.latitude BETWEEN :minLat AND :maxLat
         AND l.longitude BETWEEN :minLon AND :maxLon
@@ -861,8 +898,8 @@ interface GeoTowerDao {
             l.tech_mask,
             l.band_mask
         FROM localisation l
-        LEFT JOIN support s ON l.id_anfr = s.id_anfr
-        LEFT JOIN technique t ON l.id_anfr = t.id_anfr
+        LEFT JOIN support s ON l.station_id = s.station_id
+        LEFT JOIN technique t ON l.station_id = t.station_id
         LEFT JOIN ref_nature n ON s.nat_id = n.nat_id
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
         LEFT JOIN ref_commune c ON l.code_insee = c.code_insee
@@ -901,12 +938,12 @@ interface GeoTowerDao {
                 SELECT 1
                 FROM support underground_support
                 LEFT JOIN ref_nature underground_nature ON underground_support.nat_id = underground_nature.nat_id
-                WHERE underground_support.id_anfr = l.id_anfr
+                WHERE underground_support.station_id = l.station_id
                 AND underground_nature.libelle = 'Intérieur sous-terrain'
             ) THEN 1 ELSE 0 END AS has_underground_support
         FROM localisation l
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
-        LEFT JOIN technique t ON l.id_anfr = t.id_anfr
+        LEFT JOIN technique t ON l.station_id = t.station_id
         LEFT JOIN ref_statut st ON t.statut_id = st.id
         WHERE (
             COALESCE(st.libelle, '') IN ('En service', 'Techniquement opérationnel', 'Techniquement operationnel')
@@ -950,7 +987,7 @@ interface GeoTowerDao {
                 SELECT 1
                 FROM support underground_support
                 LEFT JOIN ref_nature underground_nature ON underground_support.nat_id = underground_nature.nat_id
-                WHERE underground_support.id_anfr = l.id_anfr
+                WHERE underground_support.station_id = l.station_id
                 AND underground_nature.libelle = 'Intérieur sous-terrain'
             ) THEN 1 ELSE 0 END AS has_underground_support
         FROM localisation l
@@ -989,7 +1026,7 @@ interface GeoTowerDao {
                 SELECT 1
                 FROM support underground_support
                 LEFT JOIN ref_nature underground_nature ON underground_support.nat_id = underground_nature.nat_id
-                WHERE underground_support.id_anfr = l.id_anfr
+                WHERE underground_support.station_id = l.station_id
                 AND underground_nature.libelle = 'Intérieur sous-terrain'
             ) THEN 1 ELSE 0 END AS has_underground_support
         FROM localisation l
@@ -1032,7 +1069,7 @@ interface GeoTowerDao {
                 SELECT 1
                 FROM support underground_support
                 LEFT JOIN ref_nature underground_nature ON underground_support.nat_id = underground_nature.nat_id
-                WHERE underground_support.id_anfr = l.id_anfr
+                WHERE underground_support.station_id = l.station_id
                 AND underground_nature.libelle = 'Intérieur sous-terrain'
             ) THEN 1 ELSE 0 END AS has_underground_support
         FROM localisation l
@@ -1077,7 +1114,7 @@ interface GeoTowerDao {
                 SELECT 1
                 FROM support underground_support
                 LEFT JOIN ref_nature underground_nature ON underground_support.nat_id = underground_nature.nat_id
-                WHERE underground_support.id_anfr = l.id_anfr
+                WHERE underground_support.station_id = l.station_id
                 AND underground_nature.libelle = 'Intérieur sous-terrain'
             ) THEN 1 ELSE 0 END AS has_underground_support
         FROM localisation l
@@ -1121,7 +1158,7 @@ interface GeoTowerDao {
                 SELECT 1
                 FROM support underground_support
                 LEFT JOIN ref_nature underground_nature ON underground_support.nat_id = underground_nature.nat_id
-                WHERE underground_support.id_anfr = l.id_anfr
+                WHERE underground_support.station_id = l.station_id
                 AND underground_nature.libelle = 'Intérieur sous-terrain'
             ) THEN 1 ELSE 0 END AS has_underground_support
         FROM localisation l
@@ -1162,7 +1199,7 @@ interface GeoTowerDao {
                 SELECT 1
                 FROM support underground_support
                 LEFT JOIN ref_nature underground_nature ON underground_support.nat_id = underground_nature.nat_id
-                WHERE underground_support.id_anfr = l.id_anfr
+                WHERE underground_support.station_id = l.station_id
                 AND underground_nature.libelle = 'Intérieur sous-terrain'
             ) THEN 1 ELSE 0 END AS has_underground_support
         FROM localisation l
@@ -1205,7 +1242,7 @@ interface GeoTowerDao {
                 SELECT 1
                 FROM support underground_support
                 LEFT JOIN ref_nature underground_nature ON underground_support.nat_id = underground_nature.nat_id
-                WHERE underground_support.id_anfr = l.id_anfr
+                WHERE underground_support.station_id = l.station_id
                 AND underground_nature.libelle = 'Intérieur sous-terrain'
             ) THEN 1 ELSE 0 END AS has_underground_support
         FROM localisation l
@@ -1248,12 +1285,12 @@ interface GeoTowerDao {
                 SELECT 1
                 FROM support underground_support
                 LEFT JOIN ref_nature underground_nature ON underground_support.nat_id = underground_nature.nat_id
-                WHERE underground_support.id_anfr = l.id_anfr
+                WHERE underground_support.station_id = l.station_id
                 AND underground_nature.libelle = 'Intérieur sous-terrain'
             ) THEN 1 ELSE 0 END AS has_underground_support
         FROM localisation l
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
-        LEFT JOIN technique t ON l.id_anfr = t.id_anfr
+        LEFT JOIN technique t ON l.station_id = t.station_id
         LEFT JOIN ref_statut st ON t.statut_id = st.id
         WHERE l.latitude BETWEEN :minLat AND :maxLat
         AND l.longitude BETWEEN :minLon AND :maxLon
@@ -1296,12 +1333,12 @@ interface GeoTowerDao {
                 SELECT 1
                 FROM support underground_support
                 LEFT JOIN ref_nature underground_nature ON underground_support.nat_id = underground_nature.nat_id
-                WHERE underground_support.id_anfr = l.id_anfr
+                WHERE underground_support.station_id = l.station_id
                 AND underground_nature.libelle = 'Intérieur sous-terrain'
             ) THEN 1 ELSE 0 END AS has_underground_support
         FROM localisation l
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
-        LEFT JOIN technique t ON l.id_anfr = t.id_anfr
+        LEFT JOIN technique t ON l.station_id = t.station_id
         LEFT JOIN ref_statut st ON t.statut_id = st.id
         WHERE UPPER(COALESCE(o.libelle, '')) LIKE '%' || UPPER(:operatorName) || '%'
         AND l.latitude BETWEEN :minLat AND :maxLat
@@ -1328,7 +1365,7 @@ interface GeoTowerDao {
 
     @Query("""
         SELECT
-            t.id_anfr,
+            l.id_anfr,
             RTRIM(
                 CASE WHEN (l.tech_mask & 1) != 0 THEN '2G, ' ELSE '' END ||
                 CASE WHEN (l.tech_mask & 2) != 0 THEN '3G, ' ELSE '' END ||
@@ -1345,15 +1382,18 @@ interface GeoTowerDao {
             t.adresse,
             t.details_azimuts_frequences AS details_azimuts_frequences
         FROM technique t
-        INNER JOIN localisation l ON t.id_anfr = l.id_anfr
+        INNER JOIN localisation l ON t.station_id = l.station_id
         LEFT JOIN ref_statut st ON t.statut_id = st.id
-        WHERE t.id_anfr = :idAnfr
+        WHERE l.id_anfr = :idAnfr
     """)
-    suspend fun getTechniqueDetails(idAnfr: String): TechniqueEntity?
+    suspend fun getTechniqueDetailsRow(idAnfr: String): TechniqueDbRow?
+
+    suspend fun getTechniqueDetails(idAnfr: String): TechniqueEntity? =
+        getTechniqueDetailsRow(idAnfr)?.toTechniqueEntity()
 
     @Query("""
         SELECT
-            s.id_anfr,
+            l.id_anfr,
             s.id_support,
             COALESCE(n.libelle, CASE WHEN s.nat_id IS NULL THEN NULL ELSE 'Code Nature ' || CAST(s.nat_id AS TEXT) END) AS nature_support,
             COALESCE(p.libelle, 'Inconnu') AS proprietaire,
@@ -1369,24 +1409,25 @@ interface GeoTowerDao {
                         ' [AER_ID: ' || a.aer_id || ']' AS antenna_line
                     FROM antenne a
                     LEFT JOIN ref_type_antenne ta ON a.tae_id = ta.tae_id
-                    WHERE a.id_anfr = s.id_anfr
+                    WHERE a.station_id = s.station_id
                     AND a.id_support = s.id_support
                     AND a.is_fh = 0
                     ORDER BY a.azimut
                 )
             ) AS azimuts_et_types
         FROM support s
-        LEFT JOIN technique t ON s.id_anfr = t.id_anfr
+        INNER JOIN localisation l ON s.station_id = l.station_id
+        LEFT JOIN technique t ON s.station_id = t.station_id
         LEFT JOIN ref_nature n ON s.nat_id = n.nat_id
         LEFT JOIN ref_proprietaire p ON s.tpo_id = p.tpo_id
         LEFT JOIN ref_exploitant e ON t.adm_id = e.adm_id
-        WHERE s.id_anfr = :idAnfr
+        WHERE l.id_anfr = :idAnfr
     """)
     suspend fun getPhysiqueDetails(idAnfr: String): List<PhysiqueEntity>
 
     @Query("""
         SELECT
-            t.id_anfr,
+            l.id_anfr,
             RTRIM(
                 CASE WHEN (l.tech_mask & 1) != 0 THEN '2G, ' ELSE '' END ||
                 CASE WHEN (l.tech_mask & 2) != 0 THEN '3G, ' ELSE '' END ||
@@ -1403,15 +1444,18 @@ interface GeoTowerDao {
             t.adresse,
             t.details_azimuts_frequences AS details_azimuts_frequences
         FROM technique t
-        INNER JOIN localisation l ON t.id_anfr = l.id_anfr
+        INNER JOIN localisation l ON t.station_id = l.station_id
         LEFT JOIN ref_statut st ON t.statut_id = st.id
-        WHERE t.id_anfr IN (:idAnfrs)
+        WHERE l.id_anfr IN (:idAnfrs)
     """)
-    suspend fun getTechniqueDetailsByIds(idAnfrs: List<String>): List<TechniqueEntity>
+    suspend fun getTechniqueDetailsRowsByIds(idAnfrs: List<String>): List<TechniqueDbRow>
+
+    suspend fun getTechniqueDetailsByIds(idAnfrs: List<String>): List<TechniqueEntity> =
+        getTechniqueDetailsRowsByIds(idAnfrs).map { it.toTechniqueEntity() }
 
     @Query("""
         SELECT
-            t.id_anfr,
+            l.id_anfr,
             RTRIM(
                 CASE WHEN (l.tech_mask & 1) != 0 THEN '2G, ' ELSE '' END ||
                 CASE WHEN (l.tech_mask & 2) != 0 THEN '3G, ' ELSE '' END ||
@@ -1428,15 +1472,15 @@ interface GeoTowerDao {
             t.adresse,
             NULL AS details_azimuts_frequences
         FROM technique t
-        INNER JOIN localisation l ON t.id_anfr = l.id_anfr
+        INNER JOIN localisation l ON t.station_id = l.station_id
         LEFT JOIN ref_statut st ON t.statut_id = st.id
-        WHERE t.id_anfr IN (:idAnfrs)
+        WHERE l.id_anfr IN (:idAnfrs)
     """)
     suspend fun getTechniqueSummariesByIds(idAnfrs: List<String>): List<TechniqueEntity>
 
     @Query("""
         SELECT
-            s.id_anfr,
+            l.id_anfr,
             s.id_support,
             COALESCE(n.libelle, CASE WHEN s.nat_id IS NULL THEN NULL ELSE 'Code Nature ' || CAST(s.nat_id AS TEXT) END) AS nature_support,
             COALESCE(p.libelle, 'Inconnu') AS proprietaire,
@@ -1452,24 +1496,25 @@ interface GeoTowerDao {
                         ' [AER_ID: ' || a.aer_id || ']' AS antenna_line
                     FROM antenne a
                     LEFT JOIN ref_type_antenne ta ON a.tae_id = ta.tae_id
-                    WHERE a.id_anfr = s.id_anfr
+                    WHERE a.station_id = s.station_id
                     AND a.id_support = s.id_support
                     AND a.is_fh = 0
                     ORDER BY a.azimut
                 )
             ) AS azimuts_et_types
         FROM support s
-        LEFT JOIN technique t ON s.id_anfr = t.id_anfr
+        INNER JOIN localisation l ON s.station_id = l.station_id
+        LEFT JOIN technique t ON s.station_id = t.station_id
         LEFT JOIN ref_nature n ON s.nat_id = n.nat_id
         LEFT JOIN ref_proprietaire p ON s.tpo_id = p.tpo_id
         LEFT JOIN ref_exploitant e ON t.adm_id = e.adm_id
-        WHERE s.id_anfr IN (:idAnfrs)
+        WHERE l.id_anfr IN (:idAnfrs)
     """)
     suspend fun getPhysiqueDetailsByIds(idAnfrs: List<String>): List<PhysiqueEntity>
 
     @Query("""
         SELECT
-            s.id_anfr,
+            l.id_anfr,
             s.id_support,
             COALESCE(n.libelle, CASE WHEN s.nat_id IS NULL THEN NULL ELSE 'Code Nature ' || CAST(s.nat_id AS TEXT) END) AS nature_support,
             COALESCE(p.libelle, 'Inconnu') AS proprietaire,
@@ -1477,17 +1522,18 @@ interface GeoTowerDao {
             s.hauteur,
             NULL AS azimuts_et_types
         FROM support s
-        LEFT JOIN technique t ON s.id_anfr = t.id_anfr
+        INNER JOIN localisation l ON s.station_id = l.station_id
+        LEFT JOIN technique t ON s.station_id = t.station_id
         LEFT JOIN ref_nature n ON s.nat_id = n.nat_id
         LEFT JOIN ref_proprietaire p ON s.tpo_id = p.tpo_id
         LEFT JOIN ref_exploitant e ON t.adm_id = e.adm_id
-        WHERE s.id_anfr IN (:idAnfrs)
+        WHERE l.id_anfr IN (:idAnfrs)
     """)
     suspend fun getPhysiqueSummariesByIds(idAnfrs: List<String>): List<PhysiqueEntity>
 
     @Query("""
         SELECT
-            s.id_anfr,
+            l.id_anfr,
             s.id_support,
             'Antenne à faisceau orientable' AS type_fh,
             (
@@ -1500,17 +1546,18 @@ interface GeoTowerDao {
                         ' [AER_ID: ' || a.aer_id || ']' AS antenna_line
                     FROM antenne a
                     LEFT JOIN ref_type_antenne ta ON a.tae_id = ta.tae_id
-                    WHERE a.id_anfr = s.id_anfr
+                    WHERE a.station_id = s.station_id
                     AND a.id_support = s.id_support
                     AND a.is_fh = 1
                     ORDER BY a.azimut
                 )
             ) AS azimuts_fh
         FROM support s
-        WHERE s.id_anfr = :idAnfr
+        INNER JOIN localisation l ON s.station_id = l.station_id
+        WHERE l.id_anfr = :idAnfr
         AND EXISTS (
             SELECT 1 FROM antenne a
-            WHERE a.id_anfr = s.id_anfr
+            WHERE a.station_id = s.station_id
             AND a.id_support = s.id_support
             AND a.is_fh = 1
         )
@@ -1518,7 +1565,7 @@ interface GeoTowerDao {
     suspend fun getFaisceauxDetails(idAnfr: String): List<FaisceauxEntity>
 
     /** Antennes brutes d'un site (toutes, FH compris — le filtrage is_fh se fait côté moteur de couverture). */
-    @Query("SELECT * FROM antenne WHERE id_anfr = :idAnfr")
+    @Query("SELECT a.* FROM antenne a INNER JOIN localisation l ON a.station_id = l.station_id WHERE l.id_anfr = :idAnfr")
     suspend fun getAntennesByIdAnfr(idAnfr: String): List<AntenneDbEntity>
 
     /** Libellés de type d'antenne (tae_id → libelle), pour classer omni / sectorielle. */
@@ -1532,7 +1579,7 @@ interface GeoTowerDao {
             l.latitude AS latitude,
             l.longitude AS longitude,
             o.libelle AS operateur,
-            (SELECT MAX(sup.hauteur) FROM support sup WHERE sup.id_anfr = l.id_anfr) AS support_height
+            (SELECT MAX(sup.hauteur) FROM support sup WHERE sup.station_id = l.station_id) AS support_height
         FROM localisation l
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
         WHERE l.id_anfr = :idAnfr
@@ -1541,13 +1588,14 @@ interface GeoTowerDao {
     suspend fun getCoverageSiteLocation(idAnfr: String): CoverageSiteLocationEntity?
 
     @Query("""
-        SELECT 
-            s.id_anfr,
+        SELECT
+            l.id_anfr,
             s.hauteur AS hauteur,
             n.libelle AS nature
         FROM support s
+        INNER JOIN localisation l ON s.station_id = l.station_id
         LEFT JOIN ref_nature n ON s.nat_id = n.nat_id
-        WHERE s.id_anfr IN (:idAnfrs)
+        WHERE l.id_anfr IN (:idAnfrs)
         ORDER BY s.hauteur DESC
     """)
     suspend fun getSupportInfoForAnfrIds(idAnfrs: List<String>): List<SiteSupportInfoRow>
@@ -1564,8 +1612,8 @@ interface GeoTowerDao {
         WHERE l.latitude BETWEEN :minLat AND :maxLat
         AND l.longitude BETWEEN :minLon AND :maxLon
         AND (:showOnlyZbSites = 0 OR l.is_zb = 1)
-        AND (:hideUndergroundSites = 0 OR l.id_anfr NOT IN (
-            SELECT underground_support.id_anfr
+        AND (:hideUndergroundSites = 0 OR l.station_id NOT IN (
+            SELECT underground_support.station_id
             FROM support underground_support
             JOIN ref_nature underground_nature ON underground_support.nat_id = underground_nature.nat_id
             WHERE underground_nature.libelle = 'Intérieur sous-terrain'
@@ -1586,8 +1634,8 @@ interface GeoTowerDao {
         WHERE l.latitude BETWEEN :minLat AND :maxLat
         AND l.longitude BETWEEN :minLon AND :maxLon
         AND (:showOnlyZbSites = 0 OR l.is_zb = 1)
-        AND (:hideUndergroundSites = 0 OR l.id_anfr NOT IN (
-            SELECT underground_support.id_anfr
+        AND (:hideUndergroundSites = 0 OR l.station_id NOT IN (
+            SELECT underground_support.station_id
             FROM support underground_support
             JOIN ref_nature underground_nature ON underground_support.nat_id = underground_nature.nat_id
             WHERE underground_nature.libelle = 'Intérieur sous-terrain'
@@ -1608,8 +1656,8 @@ interface GeoTowerDao {
         WHERE l.latitude BETWEEN :minLat AND :maxLat
         AND l.longitude BETWEEN :minLon AND :maxLon
         AND (:showOnlyZbSites = 0 OR l.is_zb = 1)
-        AND (:hideUndergroundSites = 0 OR l.id_anfr NOT IN (
-            SELECT underground_support.id_anfr
+        AND (:hideUndergroundSites = 0 OR l.station_id NOT IN (
+            SELECT underground_support.station_id
             FROM support underground_support
             JOIN ref_nature underground_nature ON underground_support.nat_id = underground_nature.nat_id
             WHERE underground_nature.libelle = 'Intérieur sous-terrain'
@@ -1630,8 +1678,8 @@ interface GeoTowerDao {
         WHERE l.latitude BETWEEN :minLat AND :maxLat
         AND l.longitude BETWEEN :minLon AND :maxLon
         AND (:showOnlyZbSites = 0 OR l.is_zb = 1)
-        AND (:hideUndergroundSites = 0 OR l.id_anfr NOT IN (
-            SELECT underground_support.id_anfr
+        AND (:hideUndergroundSites = 0 OR l.station_id NOT IN (
+            SELECT underground_support.station_id
             FROM support underground_support
             JOIN ref_nature underground_nature ON underground_support.nat_id = underground_nature.nat_id
             WHERE underground_nature.libelle = 'Intérieur sous-terrain'
@@ -1652,8 +1700,8 @@ interface GeoTowerDao {
         WHERE l.latitude BETWEEN :minLat AND :maxLat
         AND l.longitude BETWEEN :minLon AND :maxLon
         AND (:showOnlyZbSites = 0 OR l.is_zb = 1)
-        AND (:hideUndergroundSites = 0 OR l.id_anfr NOT IN (
-            SELECT underground_support.id_anfr
+        AND (:hideUndergroundSites = 0 OR l.station_id NOT IN (
+            SELECT underground_support.station_id
             FROM support underground_support
             JOIN ref_nature underground_nature ON underground_support.nat_id = underground_nature.nat_id
             WHERE underground_nature.libelle = 'Intérieur sous-terrain'
@@ -1674,8 +1722,8 @@ interface GeoTowerDao {
         WHERE l.latitude BETWEEN :minLat AND :maxLat
         AND l.longitude BETWEEN :minLon AND :maxLon
         AND (:showOnlyZbSites = 0 OR l.is_zb = 1)
-        AND (:hideUndergroundSites = 0 OR l.id_anfr NOT IN (
-            SELECT underground_support.id_anfr
+        AND (:hideUndergroundSites = 0 OR l.station_id NOT IN (
+            SELECT underground_support.station_id
             FROM support underground_support
             JOIN ref_nature underground_nature ON underground_support.nat_id = underground_nature.nat_id
             WHERE underground_nature.libelle = 'Intérieur sous-terrain'
@@ -1696,8 +1744,8 @@ interface GeoTowerDao {
         WHERE l.latitude BETWEEN :minLat AND :maxLat
         AND l.longitude BETWEEN :minLon AND :maxLon
         AND (:showOnlyZbSites = 0 OR l.is_zb = 1)
-        AND (:hideUndergroundSites = 0 OR l.id_anfr NOT IN (
-            SELECT underground_support.id_anfr
+        AND (:hideUndergroundSites = 0 OR l.station_id NOT IN (
+            SELECT underground_support.station_id
             FROM support underground_support
             JOIN ref_nature underground_nature ON underground_support.nat_id = underground_nature.nat_id
             WHERE underground_nature.libelle = 'Intérieur sous-terrain'
@@ -1831,12 +1879,12 @@ interface GeoTowerDao {
                 SELECT 1
                 FROM support underground_support
                 LEFT JOIN ref_nature underground_nature ON underground_support.nat_id = underground_nature.nat_id
-                WHERE underground_support.id_anfr = l.id_anfr
+                WHERE underground_support.station_id = l.station_id
                 AND underground_nature.libelle = 'Intérieur sous-terrain'
             ) THEN 1 ELSE 0 END AS has_underground_support
         FROM localisation l
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
-        LEFT JOIN technique t ON l.id_anfr = t.id_anfr
+        LEFT JOIN technique t ON l.station_id = t.station_id
         LEFT JOIN ref_statut st ON t.statut_id = st.id
         WHERE l.id_anfr = :query
         OR l.id_anfr LIKE :query || '%'
@@ -1868,14 +1916,14 @@ interface GeoTowerDao {
                 SELECT 1
                 FROM support underground_support
                 LEFT JOIN ref_nature underground_nature ON underground_support.nat_id = underground_nature.nat_id
-                WHERE underground_support.id_anfr = l.id_anfr
+                WHERE underground_support.station_id = l.station_id
                 AND underground_nature.libelle = 'Intérieur sous-terrain'
             ) THEN 1 ELSE 0 END AS has_underground_support
         FROM localisation l
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
-        LEFT JOIN technique t ON l.id_anfr = t.id_anfr
+        LEFT JOIN technique t ON l.station_id = t.station_id
         LEFT JOIN ref_statut st ON t.statut_id = st.id
-        LEFT JOIN support s ON l.id_anfr = s.id_anfr
+        LEFT JOIN support s ON l.station_id = s.station_id
         LEFT JOIN ref_nature n ON s.nat_id = n.nat_id
         LEFT JOIN ref_proprietaire p ON s.tpo_id = p.tpo_id
         LEFT JOIN ref_commune c ON l.code_insee = c.code_insee
@@ -1913,7 +1961,7 @@ interface GeoTowerDao {
                 SELECT 1
                 FROM antenne a
                 LEFT JOIN ref_type_antenne ta ON a.tae_id = ta.tae_id
-                WHERE a.id_anfr = l.id_anfr
+                WHERE a.station_id = l.station_id
                 AND UPPER(COALESCE(ta.libelle, '')) LIKE '%' || UPPER(:query) || '%'
                 LIMIT 1
            )
@@ -1942,11 +1990,11 @@ interface GeoTowerDao {
                 SELECT 1
                 FROM support underground_support
                 LEFT JOIN ref_nature underground_nature ON underground_support.nat_id = underground_nature.nat_id
-                WHERE underground_support.id_anfr = l.id_anfr
+                WHERE underground_support.station_id = l.station_id
                 AND underground_nature.libelle = 'Intérieur sous-terrain'
             ) THEN 1 ELSE 0 END AS has_underground_support
         FROM localisation l
-        INNER JOIN technique t ON l.id_anfr = t.id_anfr
+        INNER JOIN technique t ON l.station_id = t.station_id
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
         LEFT JOIN ref_statut st ON t.statut_id = st.id
         WHERE UPPER(COALESCE(t.adresse, '')) LIKE '%' || UPPER(:query) || '%'
@@ -1981,12 +2029,12 @@ interface GeoTowerDao {
                 SELECT 1
                 FROM support underground_support
                 LEFT JOIN ref_nature underground_nature ON underground_support.nat_id = underground_nature.nat_id
-                WHERE underground_support.id_anfr = l.id_anfr
+                WHERE underground_support.station_id = l.station_id
                 AND underground_nature.libelle = 'Intérieur sous-terrain'
             ) THEN 1 ELSE 0 END AS has_underground_support
         FROM localisation l
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
-        LEFT JOIN technique t ON l.id_anfr = t.id_anfr
+        LEFT JOIN technique t ON l.station_id = t.station_id
         LEFT JOIN ref_statut st ON t.statut_id = st.id
         WHERE l.id_anfr = :exactId
         OR (
@@ -1995,8 +2043,8 @@ interface GeoTowerDao {
             :exactId NOT GLOB '*[^0-9]*'
             AND l.id_anfr = printf('%010d', CAST(:exactId AS INTEGER))
         )
-        OR l.id_anfr IN (
-            SELECT id_anfr
+        OR l.station_id IN (
+            SELECT station_id
             FROM support
             WHERE id_support = :exactId
             OR (
@@ -2018,7 +2066,7 @@ interface GeoTowerDao {
     @Query("""
         SELECT COUNT(DISTINCT s.id_support)
         FROM support s
-        INNER JOIN localisation l ON s.id_anfr = l.id_anfr
+        INNER JOIN localisation l ON s.station_id = l.station_id
         INNER JOIN ref_operateur o ON l.operateur_id = o.id
         WHERE UPPER(TRIM(o.libelle)) IN (:operatorNames)
     """)
@@ -2027,9 +2075,9 @@ interface GeoTowerDao {
     @Query("""
         SELECT COUNT(DISTINCT s.id_support)
         FROM support s
-        INNER JOIN localisation l ON s.id_anfr = l.id_anfr
+        INNER JOIN localisation l ON s.station_id = l.station_id
         INNER JOIN ref_operateur o ON l.operateur_id = o.id
-        LEFT JOIN technique t ON l.id_anfr = t.id_anfr
+        LEFT JOIN technique t ON l.station_id = t.station_id
         LEFT JOIN ref_statut st ON t.statut_id = st.id
         WHERE UPPER(TRIM(o.libelle)) IN (:operatorNames)
         AND (
@@ -2042,7 +2090,7 @@ interface GeoTowerDao {
     @Query("""
         SELECT COUNT(DISTINCT s.id_support)
         FROM support s
-        INNER JOIN localisation l ON s.id_anfr = l.id_anfr
+        INNER JOIN localisation l ON s.station_id = l.station_id
         INNER JOIN ref_operateur o ON l.operateur_id = o.id
         WHERE UPPER(TRIM(o.libelle)) IN (:operatorNames)
         AND (l.tech_mask & 1) != 0
@@ -2052,7 +2100,7 @@ interface GeoTowerDao {
     @Query("""
         SELECT COUNT(DISTINCT s.id_support)
         FROM support s
-        INNER JOIN localisation l ON s.id_anfr = l.id_anfr
+        INNER JOIN localisation l ON s.station_id = l.station_id
         INNER JOIN ref_operateur o ON l.operateur_id = o.id
         WHERE UPPER(TRIM(o.libelle)) IN (:operatorNames)
         AND (l.tech_mask & 2) != 0
@@ -2062,7 +2110,7 @@ interface GeoTowerDao {
     @Query("""
         SELECT COUNT(DISTINCT s.id_support)
         FROM support s
-        INNER JOIN localisation l ON s.id_anfr = l.id_anfr
+        INNER JOIN localisation l ON s.station_id = l.station_id
         INNER JOIN ref_operateur o ON l.operateur_id = o.id
         WHERE UPPER(TRIM(o.libelle)) IN (:operatorNames)
         AND (l.tech_mask & 4) != 0
@@ -2072,7 +2120,7 @@ interface GeoTowerDao {
     @Query("""
         SELECT COUNT(DISTINCT s.id_support)
         FROM support s
-        INNER JOIN localisation l ON s.id_anfr = l.id_anfr
+        INNER JOIN localisation l ON s.station_id = l.station_id
         INNER JOIN ref_operateur o ON l.operateur_id = o.id
         WHERE UPPER(TRIM(o.libelle)) IN (:operatorNames)
         AND (l.tech_mask & 8) != 0
@@ -2082,7 +2130,7 @@ interface GeoTowerDao {
     @Query("""
         SELECT COUNT(DISTINCT s.id_support)
         FROM support s
-        INNER JOIN localisation l ON s.id_anfr = l.id_anfr
+        INNER JOIN localisation l ON s.station_id = l.station_id
         INNER JOIN ref_operateur o ON l.operateur_id = o.id
         WHERE UPPER(TRIM(o.libelle)) IN (:operatorNames)
         AND (l.band_mask & :bandMask) != 0
@@ -2095,7 +2143,7 @@ interface GeoTowerDao {
             AVG(l.longitude) AS avg_lon,
             COUNT(*) AS cnt
         FROM localisation l
-        LEFT JOIN technique t ON l.id_anfr = t.id_anfr
+        LEFT JOIN technique t ON l.station_id = t.station_id
         LEFT JOIN ref_statut st ON t.statut_id = st.id
         WHERE l.operateur_id IN (:operatorIds)
         AND (:techMask = 0 OR (l.tech_mask & :techMask) != 0)
@@ -2132,9 +2180,9 @@ interface GeoTowerDao {
             COALESCE(NULLIF(t.date_service, ''), NULLIF(t.date_implantation, '')) AS date_service,
             t.details_frequences AS details_frequences
         FROM support s
-        INNER JOIN localisation l ON s.id_anfr = l.id_anfr
+        INNER JOIN localisation l ON s.station_id = l.station_id
         INNER JOIN ref_operateur o ON l.operateur_id = o.id
-        LEFT JOIN technique t ON l.id_anfr = t.id_anfr
+        LEFT JOIN technique t ON l.station_id = t.station_id
         LEFT JOIN ref_statut st ON t.statut_id = st.id
         WHERE UPPER(TRIM(o.libelle)) IN (:operatorNames)
     """)
@@ -2172,7 +2220,7 @@ interface GeoTowerDao {
 
     @Query("""
         SELECT
-            s.id_anfr,
+            l.id_anfr,
             s.id_support,
             COALESCE(n.libelle, CASE WHEN s.nat_id IS NULL THEN NULL ELSE 'Code Nature ' || CAST(s.nat_id AS TEXT) END) AS nature_support,
             COALESCE(p.libelle, 'Inconnu') AS proprietaire,
@@ -2188,24 +2236,25 @@ interface GeoTowerDao {
                         ' [AER_ID: ' || a.aer_id || ']' AS antenna_line
                     FROM antenne a
                     LEFT JOIN ref_type_antenne ta ON a.tae_id = ta.tae_id
-                    WHERE a.id_anfr = s.id_anfr
+                    WHERE a.station_id = s.station_id
                     AND a.id_support = s.id_support
                     AND a.is_fh = 0
                     ORDER BY a.azimut
                 )
             ) AS azimuts_et_types
         FROM support s
-        LEFT JOIN technique t ON s.id_anfr = t.id_anfr
+        INNER JOIN localisation l ON s.station_id = l.station_id
+        LEFT JOIN technique t ON s.station_id = t.station_id
         LEFT JOIN ref_nature n ON s.nat_id = n.nat_id
         LEFT JOIN ref_proprietaire p ON s.tpo_id = p.tpo_id
         LEFT JOIN ref_exploitant e ON t.adm_id = e.adm_id
-        WHERE s.id_anfr = :idAnfr
+        WHERE l.id_anfr = :idAnfr
     """)
     suspend fun getPhysiqueByAnfr(idAnfr: String): List<PhysiqueEntity>
 
     @Query("""
         SELECT
-            t.id_anfr,
+            l.id_anfr,
             RTRIM(
                 CASE WHEN (l.tech_mask & 1) != 0 THEN '2G, ' ELSE '' END ||
                 CASE WHEN (l.tech_mask & 2) != 0 THEN '3G, ' ELSE '' END ||
@@ -2222,15 +2271,18 @@ interface GeoTowerDao {
             t.adresse,
             t.details_azimuts_frequences AS details_azimuts_frequences
         FROM technique t
-        INNER JOIN localisation l ON t.id_anfr = l.id_anfr
+        INNER JOIN localisation l ON t.station_id = l.station_id
         LEFT JOIN ref_statut st ON t.statut_id = st.id
-        WHERE t.id_anfr = :idAnfr
+        WHERE l.id_anfr = :idAnfr
     """)
-    suspend fun getTechniqueByAnfr(idAnfr: String): List<TechniqueEntity>
+    suspend fun getTechniqueRowsByAnfr(idAnfr: String): List<TechniqueDbRow>
+
+    suspend fun getTechniqueByAnfr(idAnfr: String): List<TechniqueEntity> =
+        getTechniqueRowsByAnfr(idAnfr).map { it.toTechniqueEntity() }
 
     @Query("""
         SELECT
-            s.id_anfr AS id_anfr,
+            l.id_anfr AS id_anfr,
             s.id_support AS id_support,
             t.adresse AS adresse,
             o.libelle AS operateur,
@@ -2238,11 +2290,11 @@ interface GeoTowerDao {
             l.latitude AS latitude,
             l.longitude AS longitude
         FROM support s
-        LEFT JOIN technique t ON s.id_anfr = t.id_anfr
-        LEFT JOIN localisation l ON s.id_anfr = l.id_anfr
+        INNER JOIN localisation l ON s.station_id = l.station_id
+        LEFT JOIN technique t ON s.station_id = t.station_id
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
         LEFT JOIN ref_commune c ON l.code_insee = c.code_insee
-        WHERE s.id_support = :scopeId OR s.id_anfr = :scopeId
+        WHERE s.id_support = :scopeId OR l.id_anfr = :scopeId
         LIMIT 60
     """)
     suspend fun getFavoriteScopeSiteRows(scopeId: String): List<FavoriteScopeSiteRow>

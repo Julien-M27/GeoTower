@@ -776,30 +776,32 @@ internal fun SettingsDirectEntries(
 ) {
     val sizing = LocalGeoTowerUiStyle.current.sizing
     Column(modifier = Modifier.fillMaxWidth()) {
-        PreferenceActionCard(
-            title = stringResource(R.string.photos_favorites_title),
-            desc = stringResource(R.string.photos_favorites_desc),
-            onClick = onPhotosFavorites,
-            shape = shape,
-            border = border,
-            bubbleColor = bubbleColor,
-            useOneUi = useOneUi,
-            safeClick = safeClick,
-            icon = Icons.Default.PhotoLibrary
-        )
-        Spacer(Modifier.height(sizing.spacing(12.dp)))
-        PreferenceActionCard(
-            title = stringResource(R.string.photo_reports_title),
-            desc = stringResource(R.string.photo_reports_desc),
-            onClick = onPhotoReports,
-            shape = shape,
-            border = border,
-            bubbleColor = bubbleColor,
-            useOneUi = useOneUi,
-            safeClick = safeClick,
-            icon = Icons.Default.Flag
-        )
-        Spacer(Modifier.height(sizing.spacing(12.dp)))
+        if (!AppConfig.blockCommunityAndUpdates()) {
+            PreferenceActionCard(
+                title = stringResource(R.string.photos_favorites_title),
+                desc = stringResource(R.string.photos_favorites_desc),
+                onClick = onPhotosFavorites,
+                shape = shape,
+                border = border,
+                bubbleColor = bubbleColor,
+                useOneUi = useOneUi,
+                safeClick = safeClick,
+                icon = Icons.Default.PhotoLibrary
+            )
+            Spacer(Modifier.height(sizing.spacing(12.dp)))
+            PreferenceActionCard(
+                title = stringResource(R.string.photo_reports_title),
+                desc = stringResource(R.string.photo_reports_desc),
+                onClick = onPhotoReports,
+                shape = shape,
+                border = border,
+                bubbleColor = bubbleColor,
+                useOneUi = useOneUi,
+                safeClick = safeClick,
+                icon = Icons.Default.Flag
+            )
+            Spacer(Modifier.height(sizing.spacing(12.dp)))
+        }
         // Un seul bouton pour les deux journaux locaux (envois de photos et partages) : la page
         // « Historiques » les propose côte à côte.
         PreferenceActionCard(

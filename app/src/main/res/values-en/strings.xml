@@ -167,8 +167,16 @@
     <string name="onboarding_theme_desc">Choose the style that suits you.</string>
     <string name="onboarding_offline_desc">Download the entire database to use the list offline. Warning: large file.</string>
     <string name="onboarding_offline_desc_local_build">Your data source choice builds the database on this device: nothing to download here.</string>
-    <string name="onboarding_download_all_country_hint">Includes the %1$s mobile database. You can download the other country individually below.</string>
+    <string name="onboarding_download_all_country_hint">Includes the %1$s mobile database. You can add the other country later in settings.</string>
     <string name="onboarding_database_enb_cut_by_level">The eNB / gNB database is not offered: maximum autonomy cuts it off, as it can\'t be built on the device.</string>
+    <string name="onboarding_database_forced_source_blocked_title">Selected source unreachable</string>
+    <string name="onboarding_database_forced_source_blocked_desc">The server forced by your configuration (%1$s) is not responding right now. You can temporarily switch to automatic mode during setup to download the databases.</string>
+    <string name="onboarding_database_forced_source_active_title">Specific server source selected</string>
+    <string name="onboarding_database_forced_source_active_desc">Your configuration forces %1$s. If downloading is blocked, you can temporarily switch to automatic mode during setup.</string>
+    <string name="onboarding_database_forced_source_switch_auto">Switch to auto for setup</string>
+    <string name="onboarding_database_temp_auto_active_title">Temporary automatic mode active</string>
+    <string name="onboarding_database_temp_auto_active_desc">Used only during setup. Your server (%1$s) will be restored when finished.</string>
+    <string name="onboarding_database_temp_auto_restore">Restore now</string>
     <string name="settings_database_hidden_by_local_build">Mobile and radio downloads are hidden here: your data source choice builds these databases on the device. Databases already installed stay on the device: pick another data-origin level to get their card, and its Delete button, back.</string>
     <string name="settings_database_hidden_by_max_autonomy">Maximum autonomy: the eNB / gNB database is removed from here (it can\'t be built on the device), along with any download replaced by local building. Databases already installed stay on the device: pick another data-origin level to get their card, and its Delete button, back.</string>
     <string name="onboarding_display_mode_title">How do you want to use GeoTower?</string>
@@ -373,7 +381,7 @@
     <string name="signalquest_prepare_photos_failed">Unable to prepare photos.</string>
     <string name="signalquest_manifest_missing">Upload manifest not found.</string>
     <string name="signalquest_manifest_invalid">Invalid upload manifest.</string>
-    <string name="signalquest_photo_inaccessible">Photo inaccessible.</string>
+    <string name="signalquest_photo_inaccessible">Photo unavailable.</string>
     <string name="signalquest_mime_refused">MIME type refused.</string>
     <string name="signalquest_invalid_source_file">Invalid source file.</string>
     <string name="signalquest_unreadable_image">Unreadable image.</string>
@@ -453,7 +461,7 @@
     <string name="car_technical_underground">Underground support</string>
     <string name="car_technical_project">Entirely planned site</string>
     <string name="car_error_title">GeoTower error</string>
-    <string name="site_anfr_title">Site ANFR %1$s</string>
+    <string name="site_anfr_title">ANFR site %1$s</string>
     <string name="widget_title">Nearby antennas</string>
     <string name="widget_map_title">Antenna map</string>
     <string name="widget_map_empty">No nearby antenna found.</string>
@@ -675,7 +683,7 @@
     <string name="appstrings_details">Details</string>
     <string name="appstrings_dev_credit">Developed by Julien, Johan and GitHub contributors 😉</string>
     <string name="appstrings_distance_hidden">Distance hidden (Confidential mode)</string>
-    <string name="appstrings_distance_label">Distance :\u0020</string>
+    <string name="appstrings_distance_label">Distance:\u0020</string>
     <string name="appstrings_do_not_show_again">Do not show this message again</string>
     <string name="appstrings_download">Download</string>
     <string name="appstrings_download_all">Download All</string>
@@ -782,8 +790,8 @@
     <string name="appstrings_frequency_reference_4g_desc">LTE broadband networks</string>
     <string name="appstrings_frequency_reference_5g">5G · NR</string>
     <string name="appstrings_frequency_reference_5g_desc">5G New Radio networks</string>
-    <string name="appstrings_frequency_reference_uplink">UL :\u0020</string>
-    <string name="appstrings_frequency_reference_downlink">DL :\u0020</string>
+    <string name="appstrings_frequency_reference_uplink">UL:\u0020</string>
+    <string name="appstrings_frequency_reference_downlink">DL:\u0020</string>
     <string name="appstrings_frequency_reference_shared">Shared :\u0020</string>
     <string name="appstrings_frequency_reference_fdd">FDD · separate uplink/downlink</string>
     <string name="appstrings_frequency_reference_tdd">TDD · shared band</string>
@@ -799,7 +807,7 @@
     <string name="appstrings_geo_tower_app">the GeoTower application</string>
     <string name="appstrings_geoportail_ign">Geoportal (IGN)</string>
     <string name="appstrings_gps_coords_copy">GPS Coordinates</string>
-    <string name="appstrings_gps_label">GPS :\u0020</string>
+    <string name="appstrings_gps_label">GPS:\u0020</string>
     <string name="appstrings_help_back_to_contents">Back to contents</string>
     <string name="appstrings_help_center_intro">Find the table of contents, screen-by-screen explanations, search codes and button meanings here.</string>
     <string name="appstrings_help_center_title">GeoTower help center</string>
@@ -2097,7 +2105,7 @@
     <string name="appstrings_diagnostic_ping_dialog_desc">Tests the selected server, with 1 second between passes.</string>
     <string name="appstrings_diagnostic_ping_server_label">Server</string>
     <string name="appstrings_diagnostic_ping_passes_label">Passes</string>
-    <string name="appstrings_diagnostic_ping_passes_option">%1$d passes</string>
+    <string name="appstrings_diagnostic_ping_passes_option">%1$d runs</string>
     <string name="appstrings_diagnostic_ping_running">Running… %1$d/%2$d</string>
     <string name="appstrings_diagnostic_ping_run">Run</string>
     <string name="appstrings_diagnostic_ping_paused_summary">Test paused (%1$d/%2$d)</string>
@@ -2406,7 +2414,8 @@
     <string name="outage_download_title">Network outages</string>
     <string name="outage_download_desc">Outages published by Orange, SFR, Bouygues Telecom and Free, compiled by the GeoTower server. A copy is kept on this device so they show up at launch and offline.</string>
     <string name="outage_download_server_data">Official operator report:\u0020</string>
-    <string name="outage_download_local_copy">Received on this device:\u0020</string>
+    <string name="outage_download_local_copy">Currently downloaded:\u0020</string>
+    <string name="outage_download_received_on_device">Downloaded on this device: %1$s</string>
     <string name="outage_download_no_copy">No copy</string>
     <string name="outage_download_never">Unknown</string>
     <string name="outage_download_count">%1$d affected sites stored</string>
@@ -2467,6 +2476,7 @@
     <string name="local_mode_max_partial_on_this_device">On this device, maximum autonomy is partial: photos, update checks, the live API and the eNB / gNB database are cut off, but the main databases (mobile, radio) keep coming from the GeoTower server — otherwise the application would hold no data at all.</string>
     <string name="enb_database_local_mode_unavailable">Maximum autonomy: this database can\'t be built on the device, so it is neither downloaded nor updated as long as that level is active.</string>
     <string name="local_mode_download_disabled">Data prepared on your device — server download disabled.</string>
+    <string name="database_download_disabled_by_server">Download of this database is currently disabled by the server.</string>
 
     <!-- Aides au défilement (barre latérale + boutons haut/bas) -->
     <string name="appstrings_page_scrollbar_option">Side scrollbar</string>
@@ -3380,7 +3390,7 @@
     <string name="fh_map_live_zoom_desc">The live online database is being used. Zoom in to display microwave links.</string>
     <string name="fh_map_empty_area_hint">Zoom out or pan the map to display microwave links.</string>
     <string name="database_viewer_info_mobile_ca">File: geotower_ca.db. This is the main ISED Canada mobile sites database. localisation contains each site and its coordinates; technique contains service status, dates, and frequency details; support, antenne, and ca_ised_site_details describe physical supports, radio panels, and TAFL sector parameters. metadata and source_versions indicate the data version and sources. radio_stat_* and dept_stat_* store computed statistics; room_master_table keeps the Room schema identity.</string>
-    <string name="local_mode_canada_note">For Canada (ISED), the database is only prepared server-side (the source file is too large for on-device processing) and there is no outage feed.</string>
+    <string name="local_mode_canada_note">For Canada (ISED), the database can also be built on-device (if supported), but there is no outage feed.</string>
     <string name="country_db_chip_fr">France (ANFR)</string>
     <string name="country_db_chip_ca">Canada (ISED)</string>
     <string name="site_comparator_section_azimuths">Azimuths</string>
@@ -3892,4 +3902,26 @@
     <string name="appstrings_release_v2210_canada_carousel_ui">Canada province/territory search suggestions, optional infinite loop for the fullscreen photo carousel, and clearer interface labels</string>
     <string name="appstrings_release_v2211_security_hardening">Security hardening: stricter signing separation, tightened permissions and network rules, and reduced sensitive details in logs</string>
     <string name="appstrings_release_v2211_dark_theme_and_cleanup">Unified true-black dark theme, removal of the legacy in-app splash screen, unused dependency cleanup, and internal refactoring</string>
+    <string name="voice_location_unavailable">Location unavailable. Please make sure location services are enabled.</string>
+    <string name="voice_no_antenna_operator">No active %1$s antenna found nearby in the local GeoTower database.</string>
+    <string name="voice_no_antenna">No active antenna found nearby in the local GeoTower database.</string>
+    <string name="voice_dir_north">to the north</string>
+    <string name="voice_dir_northeast">to the northeast</string>
+    <string name="voice_dir_east">to the east</string>
+    <string name="voice_dir_southeast">to the southeast</string>
+    <string name="voice_dir_south">to the south</string>
+    <string name="voice_dir_southwest">to the southwest</string>
+    <string name="voice_dir_west">to the west</string>
+    <string name="voice_dir_northwest">to the northwest</string>
+    <string name="voice_distance_meters">%1$d meters</string>
+    <string name="voice_distance_km">%1$s kilometers</string>
+    <string name="voice_tech_join"> and </string>
+    <string name="voice_tech_prefix"> in %1$s</string>
+    <string name="voice_nearest_antenna">The nearest %1$s antenna is %2$s %3$s%4$s.</string>
+    <string name="db_inspector_source_operators_4">Operators (4 feeds)</string>
+    <string name="db_inspector_source_arcep_daily">Arcep daily</string>
+    <string name="db_inspector_origin_local">Local processing</string>
+    <string name="db_inspector_origin_server">GeoTower server</string>
+    <string name="appstrings_release_v2212_db_and_onboarding">Database and download improvements: temporary automatic server fallback during first launch, updated SQLite schemas, and faster streaming downloads</string>
+    <string name="appstrings_release_v2212_voice_watch_and_ui">Localized voice query responses, improved Wear OS nearby tower sync with resolved city names, and map filter, settings, and language refinements</string>
 </resources>

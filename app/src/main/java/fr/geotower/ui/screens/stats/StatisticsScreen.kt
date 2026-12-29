@@ -803,19 +803,21 @@ fun StatisticsScreen(
                         )
                     }
 
-                    item(key = "changes_map_entry") {
-                        Spacer(modifier = Modifier.height(sizing.spacing(16.dp)))
-                        ChangesMapEntryCard(
-                            bgColor = cardBgColor,
-                            onClick = {
-                                if (onOpenChangesMap != null) {
-                                    onOpenChangesMap()
-                                } else {
-                                    navController.navigate(CHANGES_MAP_ROUTE)
-                                }
-                            },
-                            isSelected = isChangesMapOpen
-                        )
+                    if (!AppConfig.blockCommunityAndUpdates()) {
+                        item(key = "changes_map_entry") {
+                            Spacer(modifier = Modifier.height(sizing.spacing(16.dp)))
+                            ChangesMapEntryCard(
+                                bgColor = cardBgColor,
+                                onClick = {
+                                    if (onOpenChangesMap != null) {
+                                        onOpenChangesMap()
+                                    } else {
+                                        navController.navigate(CHANGES_MAP_ROUTE)
+                                    }
+                                },
+                                isSelected = isChangesMapOpen
+                            )
+                        }
                     }
                 }
 

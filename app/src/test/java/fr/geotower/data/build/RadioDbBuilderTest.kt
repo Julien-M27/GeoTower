@@ -113,7 +113,7 @@ class RadioDbBuilderTest {
         DriverManager.getConnection("jdbc:sqlite:${buildRadio().absolutePath}").use { conn ->
             // 5 sites gardes (2,3,4,6,7). La station 1 (ORANGE + LTE mobile-like) est exclue.
             assertEquals(5L, conn.count("non_mobile_site"))
-            assertEquals(5L, conn.count("non_mobile_detail"))
+            assertEquals(1L, conn.count("non_mobile_detail_chunk"))
             assertNull(conn.one("SELECT * FROM non_mobile_site WHERE sta_nm_anfr = '0000000001'"))
         }
     }
@@ -178,7 +178,7 @@ class RadioDbBuilderTest {
         DriverManager.getConnection("jdbc:sqlite:${buildRadio().absolutePath}").use { conn ->
             val meta = conn.one("SELECT * FROM metadata")!!
             assertEquals("ANFR_RADIO", meta["source"])
-            assertEquals(1, (meta["schema_version"] as Number).toInt())
+            assertEquals(2, (meta["schema_version"] as Number).toInt())
             assertEquals("FR", meta["country_code"])
             assertEquals("France", meta["country_name"])
             assertEquals("20260701_1200", meta["version"])
@@ -194,8 +194,15 @@ class RadioDbBuilderTest {
     @Test
     fun detailBlobDecodesToReadableLines() {
         DriverManager.getConnection("jdbc:sqlite:${buildRadio().absolutePath}").use { conn ->
-            val raw = conn.one("SELECT detail_z FROM non_mobile_detail WHERE sta_nm_anfr = '0000000002'")!!["detail_z"] as String
-            val detail = decodeDetail(raw)
+            val row = conn.one(
+                "SELECT s.sta_nm_anfr, s.sup_id, c.data FROM non_mobile_site s " +
+                    "JOIN non_mobile_detail_chunk c ON c.chunk_id = s.detail_chunk " +
+                    "WHERE s.sta_nm_anfr = '0000000002'",
+            )!!
+            val sta = row["sta_nm_anfr"] as String
+            val sup = row["sup_id"] as String
+            val blob = row["data"] as ByteArray
+            val detail = decodeChunk(blob)["$sta\t$sup"]!!
             assertTrue(detail, detail.contains("Familles: Radio/TV"))
             assertTrue(detail, detail.contains("Systemes: RDF T-DAB x1"))
             assertTrue(detail, detail.contains("Support: Pylone; proprietaire TDF Proprio; hauteur_dm=2000"))
@@ -207,11 +214,18 @@ class RadioDbBuilderTest {
         }
     }
 
-    /** Miroir de `RadioRepository.decodeDetail` : prefixe `Z1:` -> base64 standard + zlib, sinon texte brut. */
-    private fun decodeDetail(value: String): String {
-        if (!value.startsWith("Z1:")) return value
-        val compressed = Base64.getDecoder().decode(value.substring(3))
-        return InflaterInputStream(compressed.inputStream()).readBytes().toString(Charsets.UTF_8)
+    private fun decodeChunk(blob: ByteArray): Map<String, String> {
+        val text = InflaterInputStream(java.io.ByteArrayInputStream(blob, 1, blob.size - 1))
+            .readBytes().toString(Charsets.UTF_8)
+        return buildMap {
+            for (line in text.split('\n')) {
+                val t1 = line.indexOf('\t')
+                if (t1 <= 0) continue
+                val t2 = line.indexOf('\t', t1 + 1)
+                if (t2 <= t1) continue
+                put(line.substring(0, t2), line.substring(t2 + 1).replace('\u001f', '\n'))
+            }
+        }
     }
 
     private fun assertMask(expectedBit: Int, actual: Any?) {

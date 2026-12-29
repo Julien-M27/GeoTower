@@ -22,6 +22,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import fr.geotower.wear.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -73,7 +75,7 @@ fun AboutScreen(
                 if (appIconBitmap != null) {
                     Image(
                         bitmap = appIconBitmap.asImageBitmap(),
-                        contentDescription = "Logo GeoTower",
+                        contentDescription = stringResource(R.string.wear_logo_cd),
                         modifier = Modifier
                             .size(32.dp)
                             .clip(CircleShape)
@@ -87,7 +89,7 @@ fun AboutScreen(
                     color = MaterialTheme.colors.primary
                 )
                 Text(
-                    text = "v${BuildConfig.VERSION_NAME} • Wear OS Edition",
+                    text = stringResource(R.string.wear_about_version_line, BuildConfig.VERSION_NAME),
                     fontSize = 10.sp,
                     color = Color(0xFFAAAAAA)
                 )
@@ -105,7 +107,7 @@ fun AboutScreen(
                     .padding(8.dp)
             ) {
                 Text(
-                    text = "Localisation des antennes relais de téléphonie mobile (Orange, SFR, Bouygues, Free). Données radio & GPS matériel directement au poignet.",
+                    text = stringResource(R.string.wear_about_description),
                     fontSize = 9.sp,
                     color = Color.White,
                     textAlign = TextAlign.Center
@@ -116,7 +118,7 @@ fun AboutScreen(
         // Section Nouveautés
         item {
             Text(
-                text = "NOUVEAUTÉS v${BuildConfig.VERSION_NAME}",
+                text = stringResource(R.string.wear_about_whats_new, BuildConfig.VERSION_NAME),
                 fontSize = 9.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colors.primary,
@@ -124,19 +126,21 @@ fun AboutScreen(
             )
         }
 
-        val features = listOf(
-            "Fiches antennes complètes",
-            "Fiches détaillées par opérateur",
-            "Supports multi-opérateurs",
-            "Fréquences & bandes en MHz",
-            "Secteurs radio ANFR réels",
-            "Boussole radar interactive",
-            "Mode 100% autonome ou couplé",
-            "Mini map GPS & tracé d'antennes",
-            "Synchronisation smartphone"
+        val featureResIds = listOf(
+            R.string.wear_about_v2015_i18n,
+            R.string.wear_about_v2015_icons_and_sync,
+            R.string.wear_about_feat_1,
+            R.string.wear_about_feat_2,
+            R.string.wear_about_feat_3,
+            R.string.wear_about_feat_4,
+            R.string.wear_about_feat_5,
+            R.string.wear_about_feat_6,
+            R.string.wear_about_feat_7,
+            R.string.wear_about_feat_8,
+            R.string.wear_about_feat_9
         )
 
-        items(features.size) { index ->
+        items(featureResIds.size) { index ->
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -145,7 +149,7 @@ fun AboutScreen(
                     .padding(horizontal = 8.dp, vertical = 4.dp)
             ) {
                 Text(
-                    text = "• ${features[index]}",
+                    text = "• ${stringResource(featureResIds[index])}",
                     fontSize = 9.sp,
                     color = Color.White
                 )
@@ -158,7 +162,7 @@ fun AboutScreen(
                 onClick = onBack,
                 label = {
                     Text(
-                        text = "Retour",
+                        text = stringResource(R.string.wear_action_back),
                         fontSize = 10.sp,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth()

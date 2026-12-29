@@ -13,11 +13,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import fr.geotower.wear.R
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -71,9 +72,9 @@ fun SettingsScreen(
     val listState = rememberScalingLazyListState()
 
     val sourceModes = listOf(
-        DataSourceMode.AUTO to "Auto (Tél. puis Web)",
-        DataSourceMode.PHONE_LOCAL to "Base locale tél. (Bluetooth)",
-        DataSourceMode.WEB_API to "API Web directe (Wi-Fi/4G)"
+        DataSourceMode.AUTO to stringResource(R.string.wear_settings_source_auto_desc),
+        DataSourceMode.PHONE_LOCAL to stringResource(R.string.wear_settings_source_phone_desc),
+        DataSourceMode.WEB_API to stringResource(R.string.wear_settings_source_web_desc)
     )
 
     Scaffold(
@@ -94,14 +95,14 @@ fun SettingsScreen(
                 modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp)
             ) {
                 Text(
-                    text = "Paramètres",
+                    text = stringResource(R.string.wear_settings_title),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colors.primary
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "SOURCE DES DONNÉES",
+                    text = stringResource(R.string.wear_settings_section_source),
                     fontSize = 9.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colors.onSurfaceVariant
@@ -115,9 +116,14 @@ fun SettingsScreen(
             val isSelected = currentSource == mode
             val isAvailable = mode != DataSourceMode.PHONE_LOCAL || isPhoneAppInstalled
             val subtitle = if (mode == DataSourceMode.PHONE_LOCAL && !isPhoneAppInstalled) {
-                "Non dispo (appli absente sur tél.)"
+                stringResource(R.string.wear_settings_source_phone_unavailable)
             } else {
                 desc
+            }
+            val modeLabel = when (mode) {
+                DataSourceMode.AUTO -> stringResource(R.string.wear_settings_source_auto_label)
+                DataSourceMode.PHONE_LOCAL -> stringResource(R.string.wear_settings_source_phone_label)
+                DataSourceMode.WEB_API -> stringResource(R.string.wear_settings_source_web_label)
             }
 
             Chip(
@@ -129,7 +135,7 @@ fun SettingsScreen(
                 enabled = isAvailable,
                 label = {
                     Text(
-                        text = if (isSelected) "✓ ${mode.label}" else mode.label,
+                        text = if (isSelected) "✓ $modeLabel" else modeLabel,
                         fontSize = 11.sp,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                         color = when {
@@ -158,7 +164,7 @@ fun SettingsScreen(
         // Section 1b : Serveur API Web (Failover / Principal / Miroir)
         item {
             Text(
-                text = "SERVEUR API WEB",
+                text = stringResource(R.string.wear_settings_section_api_server),
                 fontSize = 9.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colors.onSurfaceVariant,
@@ -170,7 +176,11 @@ fun SettingsScreen(
                 onClick = { onApiServerChanged(apiServer.next()) },
                 label = {
                     Text(
-                        text = apiServer.label,
+                        text = when (apiServer) {
+                            WearApiServer.AUTO -> stringResource(R.string.wear_api_server_auto)
+                            WearApiServer.PRIMARY -> stringResource(R.string.wear_api_server_primary)
+                            WearApiServer.MIRROR -> stringResource(R.string.wear_api_server_mirror)
+                        },
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = Color.White
@@ -191,7 +201,7 @@ fun SettingsScreen(
         // Section 2 : Thème de la carte (Clair ou Sombre)
         item {
             Text(
-                text = "THÈME DE LA CARTE",
+                text = stringResource(R.string.wear_settings_section_map_theme),
                 fontSize = 9.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colors.onSurfaceVariant,
@@ -208,8 +218,9 @@ fun SettingsScreen(
                 CompactChip(
                     onClick = { onMapThemeChanged(WearMapTheme.LIGHT) },
                     label = {
+                        val labelLight = stringResource(R.string.wear_map_theme_light)
                         Text(
-                            text = if (isLight) "✓ Clair" else "Clair",
+                            text = if (isLight) "✓ $labelLight" else labelLight,
                             fontSize = 11.sp,
                             fontWeight = if (isLight) FontWeight.Bold else FontWeight.Normal,
                             textAlign = TextAlign.Center,
@@ -224,8 +235,9 @@ fun SettingsScreen(
                 CompactChip(
                     onClick = { onMapThemeChanged(WearMapTheme.DARK) },
                     label = {
+                        val labelDark = stringResource(R.string.wear_map_theme_dark)
                         Text(
-                            text = if (isDark) "✓ Sombre" else "Sombre",
+                            text = if (isDark) "✓ $labelDark" else labelDark,
                             fontSize = 11.sp,
                             fontWeight = if (isDark) FontWeight.Bold else FontWeight.Normal,
                             textAlign = TextAlign.Center,
@@ -241,7 +253,7 @@ fun SettingsScreen(
         // Section 3 : Unités de mesure (Métrique / Impérial)
         item {
             Text(
-                text = "UNITÉS DE MESURE",
+                text = stringResource(R.string.wear_settings_section_units),
                 fontSize = 9.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colors.onSurfaceVariant,
@@ -258,8 +270,9 @@ fun SettingsScreen(
                 CompactChip(
                     onClick = { onDistanceUnitChanged(DistanceUnit.METRIC) },
                     label = {
+                        val labelMetric = stringResource(R.string.wear_unit_metric)
                         Text(
-                            text = if (isMetric) "✓ Métrique" else "Métrique",
+                            text = if (isMetric) "✓ $labelMetric" else labelMetric,
                             fontSize = 11.sp,
                             fontWeight = if (isMetric) FontWeight.Bold else FontWeight.Normal,
                             textAlign = TextAlign.Center,
@@ -274,8 +287,9 @@ fun SettingsScreen(
                 CompactChip(
                     onClick = { onDistanceUnitChanged(DistanceUnit.IMPERIAL) },
                     label = {
+                        val labelImperial = stringResource(R.string.wear_unit_imperial)
                         Text(
-                            text = if (isImperial) "✓ Impérial" else "Impérial",
+                            text = if (isImperial) "✓ $labelImperial" else labelImperial,
                             fontSize = 11.sp,
                             fontWeight = if (isImperial) FontWeight.Bold else FontWeight.Normal,
                             textAlign = TextAlign.Center,
@@ -291,7 +305,7 @@ fun SettingsScreen(
         // Section : Ordre d'affichage des techno & fréquences
         item {
             Text(
-                text = "ORDRE TECHNO / FRÉQUENCES",
+                text = stringResource(R.string.wear_settings_section_tech_order),
                 fontSize = 9.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colors.onSurfaceVariant,
@@ -341,7 +355,7 @@ fun SettingsScreen(
         // Section 4 : Langue de l'application (comme sur le smartphone)
         item {
             Text(
-                text = "LANGUE",
+                text = stringResource(R.string.wear_settings_section_language),
                 fontSize = 9.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colors.onSurfaceVariant,
@@ -352,11 +366,12 @@ fun SettingsScreen(
         items(WearLanguage.values().size) { index ->
             val lang = WearLanguage.values()[index]
             val isSelected = currentLanguage == lang
+            val langLabel = if (lang == WearLanguage.AUTO) stringResource(R.string.wear_lang_auto) else lang.label
             Chip(
                 onClick = { onLanguageChanged(lang) },
                 label = {
                     Text(
-                        text = if (isSelected) "✓ ${lang.label}" else lang.label,
+                        text = if (isSelected) "✓ $langLabel" else langLabel,
                         fontSize = 11.sp,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                         color = if (isSelected) Color.White else MaterialTheme.colors.onSurfaceVariant
@@ -370,7 +385,7 @@ fun SettingsScreen(
         // Section 4 : Actualisation du GPS (comme sur Garmin)
         item {
             Text(
-                text = "ACTUALISATION GPS (GARMIN)",
+                text = stringResource(R.string.wear_settings_section_gps_refresh),
                 fontSize = 9.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colors.onSurfaceVariant,
@@ -383,7 +398,11 @@ fun SettingsScreen(
                 onClick = { onGpsRefreshIntervalChanged(gpsRefreshInterval.next()) },
                 label = {
                     Text(
-                        text = gpsRefreshInterval.label,
+                        text = when (gpsRefreshInterval) {
+                            GpsRefreshInterval.ON_OPEN -> stringResource(R.string.wear_gps_refresh_on_open)
+                            GpsRefreshInterval.EVERY_1_MIN -> stringResource(R.string.wear_gps_refresh_1min)
+                            GpsRefreshInterval.CONTINUOUS -> stringResource(R.string.wear_gps_refresh_continuous)
+                        },
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
@@ -391,7 +410,11 @@ fun SettingsScreen(
                 },
                 secondaryLabel = {
                     Text(
-                        text = gpsRefreshInterval.description,
+                        text = when (gpsRefreshInterval) {
+                            GpsRefreshInterval.ON_OPEN -> stringResource(R.string.wear_gps_refresh_on_open_desc)
+                            GpsRefreshInterval.EVERY_1_MIN -> stringResource(R.string.wear_gps_refresh_1min_desc)
+                            GpsRefreshInterval.CONTINUOUS -> stringResource(R.string.wear_gps_refresh_continuous_desc)
+                        },
                         fontSize = 9.sp,
                         color = MaterialTheme.colors.onSurfaceVariant
                     )
@@ -404,7 +427,7 @@ fun SettingsScreen(
         // Section 3 : Statut GPS Matériel
         item {
             Text(
-                text = "GPS MATÉRIEL MONTRE",
+                text = stringResource(R.string.wear_settings_section_gps_hardware),
                 fontSize = 9.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colors.onSurfaceVariant,
@@ -422,7 +445,7 @@ fun SettingsScreen(
                 onClick = onOpenAbout,
                 label = {
                     Text(
-                        text = "À propos",
+                        text = stringResource(R.string.wear_about_title),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = Color.White
@@ -430,7 +453,7 @@ fun SettingsScreen(
                 },
                 secondaryLabel = {
                     Text(
-                        text = "GeoTower Wear OS v${BuildConfig.VERSION_NAME}",
+                        text = stringResource(R.string.wear_about_subtitle, BuildConfig.VERSION_NAME),
                         fontSize = 9.sp,
                         color = MaterialTheme.colors.onSurfaceVariant
                     )
@@ -447,14 +470,14 @@ fun SettingsScreen(
                 onClick = onForceRefresh,
                 icon = {
                     Icon(
-                        imageVector = Icons.Default.Refresh,
-                        contentDescription = "Actualiser",
+                        painter = painterResource(id = R.drawable.ic_refresh),
+                        contentDescription = stringResource(R.string.wear_action_refresh),
                         modifier = Modifier.size(16.dp)
                     )
                 },
                 label = {
                     Text(
-                        text = "Forcer actualisation",
+                        text = stringResource(R.string.wear_action_force_refresh),
                         fontSize = 10.sp,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth()

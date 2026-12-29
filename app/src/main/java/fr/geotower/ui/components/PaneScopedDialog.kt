@@ -8,7 +8,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -97,6 +98,7 @@ fun PaneScopedDialog(
 /**
  * Équivalent d'`AlertDialog` Material 3 rendu dans le panneau courant via [PaneScopedDialog].
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PaneAlertDialog(
     onDismissRequest: () -> Unit,
@@ -144,10 +146,11 @@ fun PaneAlertDialog(
                         )
                     }
                 }
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(sizing.spacing(8.dp), Alignment.End),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(sizing.spacing(8.dp)),
+                    itemVerticalAlignment = Alignment.CenterVertically
                 ) {
                     dismissButton?.invoke()
                     confirmButton()

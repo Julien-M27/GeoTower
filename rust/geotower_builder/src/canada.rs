@@ -22,7 +22,7 @@ const PHASE_INSERTING: i32 = 7;
 const PHASE_COMPUTING_STATS: i32 = 8;
 const PHASE_FINALIZING: i32 = 9;
 
-const CA_ISED_DETAILS_DDL: &str = "CREATE TABLE IF NOT EXISTS `ca_ised_site_details` (`id_anfr` TEXT NOT NULL, `payload` TEXT NOT NULL, PRIMARY KEY(`id_anfr`))";
+const CA_ISED_DETAILS_DDL: &str = "CREATE TABLE IF NOT EXISTS `ca_ised_site_details` (`id_anfr` TEXT NOT NULL, `payload` BLOB NOT NULL, PRIMARY KEY(`id_anfr`))";
 
 const OPERATOR_PATTERNS: &[(&[&str], &str)] = &[
     (&["BELL MOBILITY", "BELL CANADA", "BELL MTS", "BELL ALIANT"], "Bell"),
@@ -345,7 +345,8 @@ pub fn run_build_canada(req: &BuildRequest, sink: &mut dyn ProgressSink) -> BRes
     }
     let conn = Connection::open(&req.built_mobile_path)?;
     conn.execute_batch(
-        "PRAGMA journal_mode = OFF;
+        "PRAGMA page_size = 16384;
+         PRAGMA journal_mode = OFF;
          PRAGMA synchronous = OFF;
          PRAGMA temp_store = FILE;
          PRAGMA cache_size = -16384;"
@@ -677,12 +678,15 @@ pub fn run_build_canada(req: &BuildRequest, sink: &mut dyn ProgressSink) -> BRes
         tx.execute("INSERT INTO ref_statut (id, libelle) VALUES (1, 'En service')", [])?;
 
         {
-            let mut loc_s = tx.prepare_cached("INSERT INTO localisation VALUES (?1, ?2, ?3, ?4, ?5, ?6, NULL, ?7, ?8, NULL, 0)")?;
+            let mut loc_s = tx.prepare_cached("INSERT INTO localisation VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, NULL, ?8, ?9, NULL, 0)")?;
             let mut tech_s = tx.prepare_cached("INSERT INTO technique VALUES (?1, NULL, 1, NULL, NULL, ?2, ?3, ?4, 1, ?5)")?;
             let mut sup_s = tx.prepare_cached("INSERT INTO support VALUES (?1, ?2, ?3, NULL, ?4)")?;
             let mut ant_s = tx.prepare_cached("INSERT INTO antenne VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0)")?;
 
+            let mut next_station_id: i32 = 1;
             for site in sites.values() {
+                let station_id = next_station_id;
+                next_station_id += 1;
                 let az_str = if site.azimuths.is_empty() {
                     None
                 } else {
@@ -705,7 +709,7 @@ pub fn run_build_canada(req: &BuildRequest, sink: &mut dyn ProgressSink) -> BRes
                 let details_az_freq = if az_freq_lines.is_empty() {
                     None
                 } else {
-                    Some(az_freq_lines.join(";"))
+                    encode_frequency_details(&az_freq_lines.join(";"))
                 };
 
                 let prov_code = if site.province_code.is_empty() {
@@ -714,6 +718,7 @@ pub fn run_build_canada(req: &BuildRequest, sink: &mut dyn ProgressSink) -> BRes
                     Some(site.province_code.as_str())
                 };
                 loc_s.execute(params![
+                    station_id,
                     &site.id_anfr,
                     site.operateur_id,
                     site.latitude,
@@ -724,12 +729,12 @@ pub fn run_build_canada(req: &BuildRequest, sink: &mut dyn ProgressSink) -> BRes
                     site.band_mask
                 ])?;
                 let dm = if site.date_modif.is_empty() { None } else { Some(site.date_modif.as_str()) };
-                tech_s.execute(params![&site.id_anfr, dm, details_freq, &site.adresse, details_az_freq])?;
-                sup_s.execute(params![&site.id_anfr, &site.id_support, site.nat_id, site.hauteur])?;
+                tech_s.execute(params![station_id, dm, details_freq, &site.adresse, details_az_freq])?;
+                sup_s.execute(params![station_id, &site.id_support, site.nat_id, site.hauteur])?;
                 for ant in site.antennas.values() {
                     ant_s.execute(params![
                         &ant.aer_id,
-                        &site.id_anfr,
+                        station_id,
                         &site.id_support,
                         ant.tae_id,
                         ant.azimut,
@@ -812,6 +817,8 @@ pub fn run_build_canada(req: &BuildRequest, sink: &mut dyn ProgressSink) -> BRes
 
     sink.emit(PHASE_FINALIZING, 93, Some("finalisation CA"), 0);
     conn.execute(INSERT_ROOM_IDENTITY, [])?;
+    let _ = conn.execute("DETACH DATABASE stg", []);
+    conn.execute("VACUUM", [])?;
     conn.execute_batch(&format!(
         "PRAGMA user_version = {MOBILE_SCHEMA_VERSION};
          PRAGMA journal_mode = DELETE;"

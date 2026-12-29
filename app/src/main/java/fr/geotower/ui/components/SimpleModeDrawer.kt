@@ -253,7 +253,7 @@ private fun SimpleModeDrawerContent(
     val showMap by AppConfig.simpleDrawerShowMap
     val showTrips by AppConfig.simpleDrawerShowTrips
     val showStats by AppConfig.simpleDrawerShowStats
-    val showChangesMap by AppConfig.simpleDrawerShowChangesMap
+    val showChangesMap = AppConfig.simpleDrawerShowChangesMap.value && !AppConfig.blockCommunityAndUpdates()
     val showFhMap by AppConfig.simpleDrawerShowFhMap
     val showNotifications by AppConfig.simpleDrawerShowNotifications
     val showHelp by AppConfig.simpleDrawerShowHelp

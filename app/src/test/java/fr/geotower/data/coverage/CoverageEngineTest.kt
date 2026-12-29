@@ -230,10 +230,10 @@ class CoverageEngineTest {
     @Test
     fun resolverFiltersFhAndDetectsOmni() {
         val ants = listOf(
-            AntenneDbEntity("a1", "X", "S", 1, 30, 25.0, 0),    // sectorielle
-            AntenneDbEntity("a2", "X", "S", 2, null, 25.0, 0),  // omni sans azimut -> 0°
-            AntenneDbEntity("fh", "X", "S", 3, 100, 25.0, 1),   // faisceau hertzien -> exclu
-            AntenneDbEntity("a3", "X", "S", 4, 90, null, 0)     // sans hauteur -> repli (15 m)
+            AntenneDbEntity("a1", 1, "S", 1, 30, 25.0, 0),    // sectorielle
+            AntenneDbEntity("a2", 1, "S", 2, null, 25.0, 0),  // omni sans azimut -> 0°
+            AntenneDbEntity("fh", 1, "S", 3, 100, 25.0, 1),   // faisceau hertzien -> exclu
+            AntenneDbEntity("a3", 1, "S", 4, 90, null, 0)     // sans hauteur -> repli (15 m)
         )
         val labels = mapOf(
             1 to "Antenne directive",

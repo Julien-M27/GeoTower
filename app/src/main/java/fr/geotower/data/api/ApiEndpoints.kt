@@ -22,7 +22,7 @@ enum class ApiServer(val host: String, val pathPrefix: String = "") {
     PRIMARY("api.geotower.fr"),
 
     /** Miroir de secours, utilisé quand le principal ne répond plus. */
-    MIRROR("geotower.cajejuma.fr", "/api");
+    MIRROR("geotower.cajejuma.fr");
 
     val baseUrl: String get() = "https://$host$pathPrefix/"
 }
@@ -43,7 +43,7 @@ enum class ApiServerMode {
     /** Toujours `api.geotower.fr`, même injoignable (utile pour reproduire une panne). */
     FORCE_PRIMARY,
 
-    /** Toujours `geotower.cajejuma.fr/api`. */
+    /** Toujours `geotower.cajejuma.fr`. */
     FORCE_MIRROR
 }
 

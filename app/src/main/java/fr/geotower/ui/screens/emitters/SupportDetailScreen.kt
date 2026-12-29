@@ -204,7 +204,8 @@ fun SupportDetailScreen(
     val safeClick = rememberSafeClick()
     val effectiveHighlightedOperatorKey = OperatorColors.keyFor(highlightedOperatorKey)
     val featureFlags by RemoteFeatureFlags.config
-    val canUseSupportPhotos = featureFlags.isFeatureEnabled(RemoteFeatureFlags.Features.SUPPORT_PHOTOS)
+    val serverFeaturesBlocked = AppConfig.blockCommunityAndUpdates()
+    val canUseSupportPhotos = !serverFeaturesBlocked && featureFlags.isFeatureEnabled(RemoteFeatureFlags.Features.SUPPORT_PHOTOS)
     val canUseSupportNavigation =
         featureFlags.isFeatureEnabled(RemoteFeatureFlags.Features.SUPPORT_EXTERNAL_NAVIGATION) &&
             featureFlags.isActionEnabled(RemoteFeatureFlags.Actions.OPEN_EXTERNAL_NAVIGATION)
@@ -651,7 +652,8 @@ fun SupportDetailScreen(
         mutableStateOf<Set<String>>(emptySet())
     }
     val canUseSharedPhotoUpload =
-        featureFlags.isScreenEnabled(RemoteFeatureFlags.Screens.SIGNALQUEST_UPLOAD) &&
+        !serverFeaturesBlocked &&
+            featureFlags.isScreenEnabled(RemoteFeatureFlags.Screens.SIGNALQUEST_UPLOAD) &&
             featureFlags.isFeatureEnabled(RemoteFeatureFlags.Features.SITE_PHOTO_UPLOAD) &&
             featureFlags.isFeatureEnabled(RemoteFeatureFlags.Features.SIGNALQUEST_UPLOAD) &&
             featureFlags.isActionEnabled(RemoteFeatureFlags.Actions.START_SIGNALQUEST_UPLOAD) &&

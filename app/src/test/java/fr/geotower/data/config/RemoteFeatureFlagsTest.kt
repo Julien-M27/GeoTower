@@ -97,6 +97,43 @@ class RemoteFeatureFlagsTest {
     }
 
     @Test
+    fun homeAnnouncement_usesRootFrenchFallbackWhenFrTranslationIsMissing() {
+        val config = RemoteFeatureFlags.parseConfig(
+            """
+            {
+              "homeAnnouncement": {
+                "enabled": true,
+                "title": "Mise à jour interdite",
+                "message": "Veuillez ne pas mettre à jour la base de données",
+                "actionLabel": "Détails",
+                "translations": {
+                  "en": {
+                    "title": "Update prohibited",
+                    "message": "Please do not update the database",
+                    "actionLabel": "Details"
+                  },
+                  "de": {
+                    "title": "Update verboten",
+                    "message": "Bitte aktualisieren Sie die Datenbank nicht"
+                  }
+                }
+              }
+            }
+            """.trimIndent()
+        )
+
+        requireNotNull(config)
+        val fr = config.homeAnnouncement.localizedText("fr-FR")
+        assertEquals("Mise à jour interdite", fr.title)
+        assertEquals("Veuillez ne pas mettre à jour la base de données", fr.message)
+        assertEquals("Détails", fr.actionLabel)
+        assertEquals("Mise à jour interdite", config.homeAnnouncement.localizedText("fr").title)
+        assertEquals("Update prohibited", config.homeAnnouncement.localizedText("en-US").title)
+        assertEquals("Update verboten", config.homeAnnouncement.localizedText("de-DE").title)
+        assertEquals("Update prohibited", config.homeAnnouncement.localizedText("nl-NL").title)
+    }
+
+    @Test
     fun parseConfig_keepsDefaultsWhenFieldsAreMissing() {
         val config = RemoteFeatureFlags.parseConfig("{}")
 

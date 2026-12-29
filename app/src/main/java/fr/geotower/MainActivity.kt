@@ -687,7 +687,7 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             val app = applicationContext as GeoTowerApp
             val locationHelper = fr.geotower.assistant.DeviceLocationHelper(applicationContext)
-            val handler = fr.geotower.assistant.AntennaVoiceQueryHandler(app.repository, locationHelper)
+            val handler = fr.geotower.assistant.AntennaVoiceQueryHandler(app.repository, locationHelper, applicationContext)
 
             val (results, speechText) = handler.queryNearestAntennas(
                 operatorFilter = operatorQuery,
@@ -969,8 +969,6 @@ class MainActivity : ComponentActivity() {
             val themeMode by AppConfig.themeMode
             val selectedPaletteKey by AppConfig.colorPalette
             val context = LocalContext.current
-            val txtPhotoPrepareError = stringResource(R.string.signalquest_prepare_photos_failed)
-            val txtUnavailable = stringResource(R.string.appstrings_unavailable)
             val featureFlags by RemoteFeatureFlags.config
 
             // Écoute la réussite des téléchargements (mobile, radio, eNB/gNB) et de la génération locale de base.
@@ -1056,6 +1054,8 @@ class MainActivity : ComponentActivity() {
             }
 
             GeoTowerLocaleProvider {
+            val txtPhotoPrepareError = stringResource(R.string.signalquest_prepare_photos_failed)
+            val txtUnavailable = stringResource(R.string.appstrings_unavailable)
             GeoTowerAdaptiveInfoProvider {
             MaterialTheme(
                 colorScheme = colorScheme,

@@ -168,6 +168,15 @@ class MapViewModel(
     private val _oldestServiceDate = MutableStateFlow<String?>(null)
     val oldestServiceDate = _oldestServiceDate.asStateFlow()
 
+    // Dates de mise en service par bande radio empaquetées ((bandBit shl 32) | yyyymmdd) pour limiter l'empreinte RAM/GC.
+    private val emptyBandDates = LongArray(0)
+    private val bandServiceDatesCache = java.util.concurrent.ConcurrentHashMap<String, LongArray>()
+    private val _bandServiceDatesVersion = MutableStateFlow(0)
+    val bandServiceDatesVersion = _bandServiceDatesVersion.asStateFlow()
+    private var bandServiceDatesJob: Job? = null
+
+    fun bandServiceDatesFor(idAnfr: String): LongArray? = bandServiceDatesCache[idAnfr]
+
     private val _cityStatsTechniques = MutableStateFlow<Map<String, TechniqueEntity>>(emptyMap())
     val cityStatsTechniques = _cityStatsTechniques.asStateFlow()
 
@@ -700,6 +709,47 @@ class MapViewModel(
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             val date = runCatching { repository.getOldestServiceDate() }.getOrNull()
             if (date != null) _oldestServiceDate.value = date
+        }
+    }
+
+    /**
+     * Charge progressivement en cache les dates de mise en service par bande radio pour les sites
+     * demandés. Chaque lot terminé est conservé même en cas d'annulation (déplacement/zoom),
+     * et la version est incrémentée avec un léger throttling pour éviter de re-clusteriser à
+     * chaque micro-lot en dézoomé.
+     */
+    fun ensureBandServiceDatesLoaded(idAnfrs: List<String>) {
+        val missingIds = idAnfrs.asSequence()
+            .filter { it.isNotBlank() && !it.startsWith("CLUSTER_") && !bandServiceDatesCache.containsKey(it) }
+            .distinct()
+            .toList()
+        if (missingIds.isEmpty()) return
+
+        bandServiceDatesJob?.cancel()
+        bandServiceDatesJob = viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            if (bandServiceDatesCache.size > 200_000) {
+                bandServiceDatesCache.clear()
+            }
+            val emitIntervalMs = if (missingIds.size > 5_000) 900L else 350L
+            var lastEmitMs = android.os.SystemClock.elapsedRealtime()
+            var hasUnemittedChanges = false
+            for (chunk in missingIds.chunked(900)) {
+                kotlinx.coroutines.yield()
+                val loaded = runCatching { repository.getBandServiceDatesPackedByIds(chunk) }.getOrNull() ?: continue
+                for (id in chunk) {
+                    bandServiceDatesCache[id] = loaded[id] ?: emptyBandDates
+                }
+                hasUnemittedChanges = true
+                val now = android.os.SystemClock.elapsedRealtime()
+                if (now - lastEmitMs >= emitIntervalMs) {
+                    lastEmitMs = now
+                    hasUnemittedChanges = false
+                    _bandServiceDatesVersion.value = _bandServiceDatesVersion.value + 1
+                }
+            }
+            if (hasUnemittedChanges) {
+                _bandServiceDatesVersion.value = _bandServiceDatesVersion.value + 1
+            }
         }
     }
 

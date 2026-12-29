@@ -201,8 +201,16 @@
     <string name="onboarding_theme_desc">Choisissez le style qui vous convient.</string>
     <string name="onboarding_offline_desc">Téléchargez toute la base pour utiliser la liste sans réseau. Attention : fichier volumineux.</string>
     <string name="onboarding_offline_desc_local_build">Votre choix de provenance génère la base sur cet appareil : rien à télécharger ici.</string>
-    <string name="onboarding_download_all_country_hint">Inclut la base mobile %1$s. Vous pouvez télécharger l\'autre pays séparément ci-dessous.</string>
+    <string name="onboarding_download_all_country_hint">Inclut la base mobile %1$s. Vous pouvez ajouter l\'autre pays plus tard dans les réglages.</string>
     <string name="onboarding_database_enb_cut_by_level">La base eNB / gNB n\'est pas proposée : l\'autonomie maximale la coupe, elle n\'est pas générable sur l\'appareil.</string>
+    <string name="onboarding_database_forced_source_blocked_title">Source sélectionnée inaccessible</string>
+    <string name="onboarding_database_forced_source_blocked_desc">Le serveur imposé par votre configuration (%1$s) ne répond pas pour le moment. Vous pouvez passer temporairement en mode automatique le temps de la configuration pour télécharger les bases.</string>
+    <string name="onboarding_database_forced_source_active_title">Source serveur précise sélectionnée</string>
+    <string name="onboarding_database_forced_source_active_desc">Votre configuration impose le serveur %1$s. Si le téléchargement est bloqué, vous pouvez passer temporairement en mode automatique le temps de la configuration.</string>
+    <string name="onboarding_database_forced_source_switch_auto">Passer en auto pour la configuration</string>
+    <string name="onboarding_database_temp_auto_active_title">Mode automatique temporaire actif</string>
+    <string name="onboarding_database_temp_auto_active_desc">Utilisé uniquement pendant la configuration. Votre serveur (%1$s) sera rétabli à la fin.</string>
+    <string name="onboarding_database_temp_auto_restore">Rétablir maintenant</string>
     <string name="settings_database_hidden_by_local_build">Les téléchargements mobile et radio sont masqués ici : votre choix de provenance génère ces bases sur l\'appareil. Les bases déjà installées restent sur l\'appareil : revenez à un autre cran de provenance pour retrouver leur carte, et son bouton Supprimer.</string>
     <string name="settings_database_hidden_by_max_autonomy">Autonomie maximale : la base eNB / gNB est retirée d\'ici (elle n\'est pas générable sur l\'appareil), ainsi que, le cas échéant, les téléchargements remplacés par la génération locale. Les bases déjà installées restent sur l\'appareil : revenez à un autre cran de provenance pour retrouver leur carte, et son bouton Supprimer.</string>
     <string name="onboarding_display_mode_title">Comment voulez-vous utiliser GeoTower ?</string>
@@ -2470,7 +2478,8 @@
     <string name="outage_download_title">Sites en panne</string>
     <string name="outage_download_desc">Pannes publiées par Orange, SFR, Bouygues Telecom et Free, rassemblées par le serveur GeoTower. Une copie est conservée sur l\'appareil pour les afficher dès le lancement et hors ligne.</string>
     <string name="outage_download_server_data">Relevé officiel des opérateurs :\u0020</string>
-    <string name="outage_download_local_copy">Reçu sur l\'appareil :\u0020</string>
+    <string name="outage_download_local_copy">Actuellement téléchargé :\u0020</string>
+    <string name="outage_download_received_on_device">Téléchargé sur l\'appareil : %1$s</string>
     <string name="outage_download_no_copy">Aucune copie</string>
     <string name="outage_download_never">Inconnue</string>
     <string name="outage_download_count">%1$d sites en panne enregistrés</string>
@@ -2531,6 +2540,7 @@
     <string name="local_mode_max_partial_on_this_device">Sur cet appareil, l\'autonomie maximale est partielle : photos, vérification des mises à jour, API live et base eNB / gNB sont bien coupées, mais les bases principales (mobile, radio) continuent de venir du serveur GeoTower — sinon l\'application n\'aurait aucune donnée.</string>
     <string name="enb_database_local_mode_unavailable">Autonomie maximale : cette base n\'est pas générable sur l\'appareil, elle n\'est donc ni téléchargée ni mise à jour tant que ce cran est actif.</string>
     <string name="local_mode_download_disabled">Données préparées sur l\'appareil — téléchargement serveur désactivé.</string>
+    <string name="database_download_disabled_by_server">Le téléchargement de cette base est actuellement désactivé par le serveur.</string>
 
     <!-- Aides au défilement (barre latérale + boutons haut/bas) -->
     <string name="appstrings_page_scrollbar_option">Barre de défilement latérale</string>
@@ -3382,7 +3392,7 @@
     <string name="fh_map_live_zoom_desc">La base en ligne (Live) est utilisée. Zoomez sur la carte pour afficher les faisceaux FH.</string>
     <string name="fh_map_empty_area_hint">Dézoomez ou déplacez la carte pour afficher les traits FH.</string>
     <string name="database_viewer_info_mobile_ca">Fichier : geotower_ca.db. C’est la base principale des sites mobiles d’ISDE Canada. localisation contient chaque site et ses coordonnées ; technique contient l’état de service, les dates et les détails de fréquences ; support, antenne et ca_ised_site_details décrivent les supports physiques, les panneaux radio et les paramètres sectoriels TAFL. metadata et source_versions indiquent la version et les sources des données. radio_stat_* et dept_stat_* contiennent des statistiques calculées ; room_master_table conserve l’identité du schéma Room.</string>
-    <string name="local_mode_canada_note">Pour le Canada (ISDE), la base est uniquement préparée côté serveur (fichier source trop volumineux pour un traitement sur mobile) et il n’existe pas de flux de pannes.</string>
+    <string name="local_mode_canada_note">Pour le Canada (ISDE), la base peut aussi être générée sur l’appareil (si compatible), mais il n’existe pas de flux de pannes.</string>
     <string name="country_db_chip_fr">France (ANFR)</string>
     <string name="country_db_chip_ca">Canada (ISDE)</string>
     <string name="site_comparator_section_azimuths">Azimuts</string>
@@ -3894,4 +3904,26 @@
     <string name="appstrings_release_v2210_canada_carousel_ui">Suggestions par province/territoire au Canada, boucle infinie optionnelle du carrousel photo plein écran et libellés d\'interface clarifiés</string>
     <string name="appstrings_release_v2211_security_hardening">Renforcement de la sécurité : séparation stricte des signatures, permissions et règles réseau durcies, et journaux allégés</string>
     <string name="appstrings_release_v2211_dark_theme_and_cleanup">Thème sombre noir pur unifié, suppression de l\'ancien écran de démarrage intégré, nettoyage des dépendances inutilisées et refactorisation interne</string>
+    <string name="voice_location_unavailable">Position géographique indisponible. Vérifiez que la localisation est activée.</string>
+    <string name="voice_no_antenna_operator">Aucune antenne %1$s active trouvée à proximité dans la base locale GeoTower.</string>
+    <string name="voice_no_antenna">Aucune antenne active trouvée à proximité dans la base locale GeoTower.</string>
+    <string name="voice_dir_north">au nord</string>
+    <string name="voice_dir_northeast">au nord-est</string>
+    <string name="voice_dir_east">à l\'est</string>
+    <string name="voice_dir_southeast">au sud-est</string>
+    <string name="voice_dir_south">au sud</string>
+    <string name="voice_dir_southwest">au sud-ouest</string>
+    <string name="voice_dir_west">à l\'ouest</string>
+    <string name="voice_dir_northwest">au nord-ouest</string>
+    <string name="voice_distance_meters">%1$d mètres</string>
+    <string name="voice_distance_km">%1$s kilomètres</string>
+    <string name="voice_tech_join"> et </string>
+    <string name="voice_tech_prefix"> en %1$s</string>
+    <string name="voice_nearest_antenna">L\'antenne %1$s la plus proche se trouve à %2$s %3$s%4$s.</string>
+    <string name="db_inspector_source_operators_4">Opérateurs (4 flux)</string>
+    <string name="db_inspector_source_arcep_daily">Arcep journalier</string>
+    <string name="db_inspector_origin_local">Traitement local</string>
+    <string name="db_inspector_origin_server">Serveur GeoTower</string>
+    <string name="appstrings_release_v2212_db_and_onboarding">Bases de données et téléchargements : bascule temporaire en mode auto au premier démarrage si un serveur forcé est inaccessible, schémas mis à jour et téléchargements optimisés</string>
+    <string name="appstrings_release_v2212_voice_watch_and_ui">Réponses vocales localisées, meilleure synchronisation Wear OS avec résolution des noms de communes, et améliorations des filtres carte, réglages et langues</string>
 </resources>

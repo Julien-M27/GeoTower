@@ -10,7 +10,7 @@ package fr.geotower.data.build
  * les tables ANFR de plusieurs millions de lignes ne sont jamais materialisees en memoire.
  */
 object RadioDbSchema {
-    const val SCHEMA_VERSION = 1
+    const val SCHEMA_VERSION = 2
     const val COUNTRY_CODE = "FR"
     const val COUNTRY_NAME = "France"
     const val SOURCE = "ANFR_RADIO"
@@ -22,10 +22,9 @@ object RadioDbSchema {
             "lat_e6 INTEGER NOT NULL, lon_e6 INTEGER NOT NULL, nat_id INTEGER, tpo_id INTEGER, " +
             "height_dm INTEGER, code_insee TEXT, service_mask INTEGER NOT NULL, system_mask INTEGER NOT NULL, " +
             "emitter_count INTEGER NOT NULL, antenna_count INTEGER NOT NULL, freq_range_count INTEGER NOT NULL, " +
-            "min_freq_khz INTEGER, max_freq_khz INTEGER, PRIMARY KEY (sta_nm_anfr, sup_id)) WITHOUT ROWID",
-        "CREATE TABLE non_mobile_detail (" +
-            "sta_nm_anfr TEXT NOT NULL, sup_id TEXT NOT NULL, detail_z TEXT NOT NULL, " +
-            "PRIMARY KEY (sta_nm_anfr, sup_id)) WITHOUT ROWID",
+            "min_freq_khz INTEGER, max_freq_khz INTEGER, detail_chunk INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (sta_nm_anfr, sup_id)) WITHOUT ROWID",
+        "CREATE TABLE non_mobile_detail_chunk (" +
+            "chunk_id INTEGER NOT NULL PRIMARY KEY, data BLOB NOT NULL)",
         "CREATE TABLE ref_actor (adm_id INTEGER NOT NULL PRIMARY KEY, label TEXT NOT NULL) WITHOUT ROWID",
         "CREATE TABLE ref_nature (nat_id INTEGER NOT NULL PRIMARY KEY, label TEXT NOT NULL) WITHOUT ROWID",
         "CREATE TABLE ref_owner (tpo_id INTEGER NOT NULL PRIMARY KEY, label TEXT NOT NULL) WITHOUT ROWID",
@@ -39,8 +38,6 @@ object RadioDbSchema {
     /** Index de lecture (crees apres insertion, comme le builder serveur). */
     val CREATE_INDEX_STATEMENTS = listOf(
         "CREATE INDEX idx_non_mobile_site_lat_lon ON non_mobile_site(lat_e6, lon_e6)",
-        "CREATE INDEX idx_non_mobile_site_service ON non_mobile_site(service_mask)",
-        "CREATE INDEX idx_non_mobile_site_actor ON non_mobile_site(adm_id)",
     )
 
     /**

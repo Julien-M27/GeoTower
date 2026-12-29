@@ -70,6 +70,32 @@ abstract class AppDatabase : RoomDatabase() {
                 )
                     .addCallback(object : RoomDatabase.Callback() {
                         override fun onOpen(db: SupportSQLiteDatabase) {
+                            // Charge les petits référentiels (ref_systeme, ref_bande, ref_statut) en RAM
+                            // pour le décodage instantané des BLOBs varint v9 (Variante C).
+                            runCatching {
+                                val sysMap = HashMap<Long, String>()
+                                db.query("SELECT id, libelle FROM ref_systeme").use { c ->
+                                    while (c.moveToNext()) sysMap[c.getLong(0)] = c.getString(1)
+                                }
+                                val statMap = HashMap<Long, String>()
+                                db.query("SELECT id, libelle FROM ref_statut").use { c ->
+                                    while (c.moveToNext()) statMap[c.getLong(0)] = c.getString(1)
+                                }
+                                val bandeMap = HashMap<Long, String>()
+                                val hasRefBande = db.query(
+                                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='ref_bande' LIMIT 1"
+                                ).use { it.moveToFirst() }
+                                if (hasRefBande) {
+                                    db.query("SELECT bande_id, plage FROM ref_bande").use { c ->
+                                        while (c.moveToNext()) bandeMap[c.getLong(0)] = c.getString(1)
+                                    }
+                                }
+                                val taeMap = HashMap<Long, String>()
+                                db.query("SELECT tae_id, libelle FROM ref_type_antenne").use { c ->
+                                    while (c.moveToNext()) taeMap[c.getLong(0)] = c.getString(1)
+                                }
+                                fr.geotower.data.models.FrequencyDetailsCodec.setRefTables(sysMap, bandeMap, statMap, taeMap)
+                            }
                             // Index de performance (re)créés à chaque ouverture, en idempotent.
                             // Impossible via @Index : la base est un fichier préconstruit téléchargé
                             // dont le hash de schéma Room doit rester figé. Voir GeoTowerDatabaseIndexes.

@@ -310,8 +310,18 @@ class LiveTrackingService : Service() {
         processingJob = serviceScope.launch {
             try {
                 val targetCountry = fr.geotower.data.db.DatabaseCountry.forCoordinates(location.latitude, location.longitude)
-                val dao = AppDatabase.getDatabase(applicationContext, targetCountry).geoTowerDao()
-                val opAntennas = findActiveAntennasByRadius(dao, location, defaultOp)
+                val opAntennas = if (repository.shouldUseLiveNearbyFallback(targetCountry)) {
+                    repository.getLiveNearestActiveAntennas(
+                        lat = location.latitude,
+                        lon = location.longitude,
+                        operator = defaultOp,
+                        country = targetCountry,
+                        limit = GLOBAL_OPERATOR_FALLBACK_LIMIT
+                    )
+                } else {
+                    val dao = AppDatabase.getDatabase(applicationContext, targetCountry).geoTowerDao()
+                    findActiveAntennasByRadius(dao, location, defaultOp)
+                }
 
                 if (opAntennas.isEmpty()) {
                     lastDistanceToLockedAntenna = null

@@ -508,7 +508,7 @@ private suspend fun shareElevationProfileBitmapOnly(
     shareOrCopyImageUris(
         context = context,
         uris = listOf(uri),
-        label = "Profil altimetrique",
+        label = context.getString(R.string.appstrings_elevation_profile_button),
         chooserTitle = txtShareSiteVia,
         destination = destination,
         copiedMessage = txtCopiedToClipboard
@@ -3376,6 +3376,7 @@ fun SupportShareMenu(
     // meilleur speedtest et le débit théorique, sous réserve des flags distants correspondants.
     val featureFlags by RemoteFeatureFlags.config
     val incReportSpeedtest = AppConfig.siteShowSpeedtest.value &&
+        !AppConfig.blockCommunityAndUpdates() &&
         SharePrefs.siteSpeedtestEnabled.read(prefs) &&
         featureFlags.isScreenEnabled(RemoteFeatureFlags.Screens.SITE_SPEEDTESTS) &&
         featureFlags.isFeatureEnabled(RemoteFeatureFlags.Features.SITE_SPEEDTESTS) &&

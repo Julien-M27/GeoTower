@@ -38,8 +38,8 @@ android {
         targetSdk = 37
         // Google Play ne compare QUE versionCode : il doit augmenter a chaque envoi et un numero
         // deja envoye ne peut jamais etre reutilise. versionName n'est qu'un libelle d'affichage.
-        versionCode = 216
-        versionName = "2.2.11"
+        versionCode = 217
+        versionName = "2.2.12"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         val manifestPublicKeys = providers
@@ -54,7 +54,7 @@ android {
         compose = true
         buildConfig = true
     }
-
+ 
     // Telephone et Android Automotive OS ne peuvent pas tenir dans un seul artefact : le format
     // voiture doit declarer <uses-feature android.hardware.type.automotive> et exposer
     // CarAppActivity en LAUNCHER, la ou le telephone expose ses alias d'icone. Les deux manifestes
@@ -176,6 +176,8 @@ dependencies {
     implementation(libs.play.services.nearby)
     // Scanner QR en direct (Google Code Scanner, sans prise de photo)
     implementation(libs.play.services.code.scanner)
+    // Stack reseau Chromium via Google Play Services (contourne les resets TLS 1.2 Conscrypt sur ISDE Canada)
+    implementation(libs.play.services.cronet)
 
     implementation(libs.kotlinx.coroutines.play.services)
     // Net

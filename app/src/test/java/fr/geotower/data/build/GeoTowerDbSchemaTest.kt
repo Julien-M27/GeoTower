@@ -12,15 +12,15 @@ class GeoTowerDbSchemaTest {
      */
     private val requiredColumnsByTable = mapOf(
         "localisation" to listOf(
-            "id_anfr", "operateur_id", "latitude", "longitude", "azimuts",
+            "station_id", "id_anfr", "operateur_id", "latitude", "longitude", "azimuts",
             "code_insee", "azimuts_fh", "tech_mask", "band_mask", "arcep_nidt", "is_zb"
         ),
         "technique" to listOf(
-            "id_anfr", "adm_id", "statut_id", "date_implantation", "date_service",
+            "station_id", "adm_id", "statut_id", "date_implantation", "date_service",
             "date_modif", "details_frequences", "adresse", "has_active"
         ),
-        "support" to listOf("id_anfr", "id_support", "nat_id", "tpo_id", "hauteur"),
-        "antenne" to listOf("aer_id", "id_anfr", "id_support", "tae_id", "azimut", "hauteur_bas", "is_fh"),
+        "support" to listOf("station_id", "id_support", "nat_id", "tpo_id", "hauteur"),
+        "antenne" to listOf("aer_id", "station_id", "id_support", "tae_id", "azimut", "hauteur_bas", "is_fh"),
         "ref_operateur" to listOf("id", "libelle"),
         "ref_nature" to listOf("nat_id", "libelle"),
         "ref_proprietaire" to listOf("tpo_id", "libelle"),
@@ -77,19 +77,19 @@ class GeoTowerDbSchemaTest {
 
     @Test
     fun roomStampsAreConsistent() {
-        assertEquals(8, GeoTowerDbSchema.SCHEMA_VERSION)
+        assertEquals(10, GeoTowerDbSchema.SCHEMA_VERSION)
         assertEquals("FR", GeoTowerDbSchema.COUNTRY_CODE)
         assertEquals("ANFR", GeoTowerDbSchema.SOURCE)
         assertEquals(32, GeoTowerDbSchema.ROOM_IDENTITY_HASH.length)
-        assertEquals("10080ab6df5dd01987800ed39f1c3b46", GeoTowerDbSchema.ROOM_IDENTITY_HASH)
+        assertEquals("cea3578a22f152830d9a4394acca3eff", GeoTowerDbSchema.ROOM_IDENTITY_HASH)
         assertTrue(GeoTowerDbSchema.INSERT_ROOM_IDENTITY.contains(GeoTowerDbSchema.ROOM_IDENTITY_HASH))
-        assertEquals("PRAGMA user_version = 8", GeoTowerDbSchema.SET_USER_VERSION)
+        assertEquals("PRAGMA user_version = 10", GeoTowerDbSchema.SET_USER_VERSION)
     }
 
     @Test
     fun schemaContainsExpectedStatementCount() {
-        // 15 tables metier/reference (dont fh_link) + source_versions + 2 tables de stats + 2 tables de stats departementales.
-        assertEquals(19, GeoTowerDbSchema.CREATE_TABLE_STATEMENTS.size)
+        // 15 tables metier/reference (dont fh_link) + 1 index unique localisation(id_anfr) + source_versions + 2 tables de stats + 2 tables de stats departementales.
+        assertEquals(20, GeoTowerDbSchema.CREATE_TABLE_STATEMENTS.size)
         assertTrue(
             GeoTowerDbSchema.CREATE_TABLE_STATEMENTS.any { it.contains("source_versions") }
         )

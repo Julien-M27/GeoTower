@@ -295,6 +295,50 @@ private fun OutageServerCopySection(
         iconColumnWidth = iconColumnWidth,
         textStartPadding = textStartPadding
     )
+    val localVersionValue = if (summary.hasCopy) {
+        when {
+            isDaily -> when {
+                summary.serverDate != "-" -> LocalizedDateLabels.formatVersionDate(
+                    context,
+                    summary.serverDate,
+                    AppConfig.appLanguage.value
+                )
+                summary.serverGeneratedAtMillis > 0L -> LocalizedDateLabels.formatShortDate(
+                    context,
+                    summary.serverGeneratedAtMillis,
+                    AppConfig.appLanguage.value
+                )
+                else -> txtNever
+            }
+            summary.serverGeneratedAtMillis > 0L -> LocalizedDateLabels.formatShortDateTime(
+                context,
+                summary.serverGeneratedAtMillis,
+                AppConfig.appLanguage.value
+            )
+            summary.serverDate != "-" -> summary.serverDate
+            else -> txtNever
+        }
+    } else {
+        stringResource(R.string.outage_download_no_copy)
+    }
+    val localReceivedLabel = if (summary.hasCopy && summary.downloadedAtMillis > 0L) {
+        val formattedReceivedAt = if (isDaily) {
+            LocalizedDateLabels.formatShortDate(
+                context,
+                summary.downloadedAtMillis,
+                AppConfig.appLanguage.value
+            )
+        } else {
+            LocalizedDateLabels.formatShortDateTime(
+                context,
+                summary.downloadedAtMillis,
+                AppConfig.appLanguage.value
+            )
+        }
+        stringResource(R.string.outage_download_received_on_device, formattedReceivedAt)
+    } else {
+        null
+    }
     OutageInfoRow(
         icon = {
             Icon(
@@ -305,23 +349,8 @@ private fun OutageServerCopySection(
             )
         },
         label = stringResource(R.string.outage_download_local_copy),
-        value = if (summary.hasCopy && summary.downloadedAtMillis > 0L) {
-            if (isDaily) {
-                LocalizedDateLabels.formatShortDate(
-                    context,
-                    summary.downloadedAtMillis,
-                    AppConfig.appLanguage.value
-                )
-            } else {
-                LocalizedDateLabels.formatShortDateTime(
-                    context,
-                    summary.downloadedAtMillis,
-                    AppConfig.appLanguage.value
-                )
-            }
-        } else {
-            stringResource(R.string.outage_download_no_copy)
-        },
+        value = localVersionValue,
+        secondaryText = localReceivedLabel,
         iconColumnWidth = iconColumnWidth,
         textStartPadding = textStartPadding
     )
@@ -507,7 +536,8 @@ private fun OutageInfoRow(
     label: String,
     value: String,
     iconColumnWidth: Dp,
-    textStartPadding: Dp
+    textStartPadding: Dp,
+    secondaryText: String? = null
 ) {
     val sizing = LocalGeoTowerUiStyle.current.sizing
     Row(
@@ -524,6 +554,13 @@ private fun OutageInfoRow(
         Column {
             Text(text = label, fontWeight = FontWeight.SemiBold, fontSize = sizing.text(14.sp), color = MaterialTheme.colorScheme.onSurface)
             Text(text = value, fontWeight = FontWeight.Bold, fontSize = sizing.text(13.sp), color = MaterialTheme.colorScheme.primary)
+            secondaryText?.let {
+                Text(
+                    text = it,
+                    style = sizing.textStyle(MaterialTheme.typography.bodySmall),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
 }

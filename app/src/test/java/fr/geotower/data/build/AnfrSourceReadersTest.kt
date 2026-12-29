@@ -175,7 +175,7 @@ class AnfrSourceReadersTest {
         )
 
         DriverManager.getConnection("jdbc:sqlite:${dbFile.absolutePath}").use { conn ->
-            assertEquals(8, conn.int("PRAGMA user_version"))
+            assertEquals(10, conn.int("PRAGMA user_version"))
             assertEquals(2L, conn.count("localisation"))
             assertEquals(2L, conn.count("support"))
             assertEquals(2L, conn.count("antenne"))
@@ -187,7 +187,7 @@ class AnfrSourceReadersTest {
             assertEquals("NIDT1", locA["arcep_nidt"])
 
             // Adresse composee via le referentiel communes injecte.
-            val techA = conn.one("SELECT * FROM technique WHERE id_anfr = '0000000001'")!!
+            val techA = conn.one("SELECT t.* FROM technique t JOIN localisation l ON t.station_id = l.station_id WHERE l.id_anfr = '0000000001'")!!
             assertEquals("Rue X, 75001 PARIS", techA["adresse"])
             // Le type d'antenne provient du referentiel SUP_TYPE_ANTENNE lu dans le ZIP.
             assertEquals(

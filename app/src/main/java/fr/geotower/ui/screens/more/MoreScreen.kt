@@ -170,7 +170,7 @@ fun MoreScreen(navController: NavController) {
     val showFhMap by AppConfig.moreShowFhMap
     val showStats by AppConfig.moreShowStats
     val showSpeedtestFab = prefs.getBoolean("show_home_speedtests", true)
-    val showUploadQueueFab = prefs.getBoolean("show_home_upload_queue", true)
+    val showUploadQueueFab = prefs.getBoolean("show_home_upload_queue", true) && !AppConfig.blockCommunityAndUpdates()
     val reorderEnabled = AppConfig.moreLongPressReorder.value
 
     val helpButtonPosition by AppConfig.homeHelpPosition

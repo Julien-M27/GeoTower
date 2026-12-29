@@ -97,7 +97,7 @@ class GeoTowerDbBuilderTest {
 
         DriverManager.getConnection("jdbc:sqlite:${file.absolutePath}").use { conn ->
             // Estampilles Room.
-            assertEquals(8, conn.int("PRAGMA user_version"))
+            assertEquals(10, conn.int("PRAGMA user_version"))
             assertEquals(
                 GeoTowerDbSchema.ROOM_IDENTITY_HASH,
                 conn.one("SELECT identity_hash FROM room_master_table WHERE id = 42")!!["identity_hash"],
@@ -105,7 +105,7 @@ class GeoTowerDbBuilderTest {
 
             // Metadata (attendue par le validateur).
             val meta = conn.one("SELECT * FROM metadata")!!
-            assertEquals(8, (meta["schema_version"] as Number).toInt())
+            assertEquals(10, (meta["schema_version"] as Number).toInt())
             assertEquals("FR", meta["country_code"])
             assertEquals("20260601_1200", meta["version"])
             assertEquals("2026-06-01", meta["date_maj_anfr"])
@@ -131,9 +131,9 @@ class GeoTowerDbBuilderTest {
             assertEquals(null, locB["arcep_nidt"])
 
             // Technique station 1 : actif, adresse composee, details_frequences decodables.
-            val techA = conn.one("SELECT * FROM technique WHERE id_anfr = '0000000001'")!!
+            val techA = conn.one("SELECT t.* FROM technique t JOIN localisation l ON t.station_id = l.station_id WHERE l.id_anfr = '0000000001'")!!
             assertEquals("{\"LTE 800\":[0,120,240]}", techA["details_azimuts_frequences"])
-            assertEquals(listOf("TEXT"), conn.column(
+            assertEquals(listOf("BLOB"), conn.column(
                 "SELECT type FROM pragma_table_info('technique') WHERE name = 'details_azimuts_frequences'",
             ))
             assertEquals(listOf("0"), conn.column(
@@ -147,7 +147,7 @@ class GeoTowerDbBuilderTest {
             )
 
             // Technique station 2 : non actif (En projet), sans dimension declaree -> pas de tag [DIM].
-            val techB = conn.one("SELECT * FROM technique WHERE id_anfr = '0000000002'")!!
+            val techB = conn.one("SELECT t.* FROM technique t JOIN localisation l ON t.station_id = l.station_id WHERE l.id_anfr = '0000000002'")!!
             assertEquals(null, techB["details_azimuts_frequences"])
             assertEquals(0, (techB["has_active"] as Number).toInt())
             val detailsB = FrequencyDetailsCodec.decode(techB["details_frequences"] as String?)!!
@@ -244,7 +244,7 @@ class GeoTowerDbBuilderTest {
             assertEquals("90,270", loc["azimuts"])
 
             // details_frequences : une ligne par emetteur, triees ; l'emetteur multi-bandes joint ses bandes.
-            val tech = conn.one("SELECT * FROM technique WHERE id_anfr = '0000000003'")!!
+            val tech = conn.one("SELECT t.* FROM technique t JOIN localisation l ON t.station_id = l.station_id WHERE l.id_anfr = '0000000003'")!!
             assertEquals(
                 "LTE 2600 : 2500-2570 MHz, 2620-2690 MHz | En service | 2026-02-02 | Panneau : 270° (22m) [AER_ID: AE4]\n" +
                     "LTE 800 : 791-801 MHz | En service | 2026-02-01 | Panneau : 90° (20m) [AER_ID: AE3]",
@@ -291,7 +291,7 @@ class GeoTowerDbBuilderTest {
         }
 
         DriverManager.getConnection("jdbc:sqlite:${file.absolutePath}").use { conn ->
-            val tech = conn.one("SELECT * FROM technique WHERE id_anfr = '0000000004'")!!
+            val tech = conn.one("SELECT t.* FROM technique t JOIN localisation l ON t.station_id = l.station_id WHERE l.id_anfr = '0000000004'")!!
             assertEquals(
                 "LTE 800 : 791-801 MHz | En service | 2026-03-01 | Panneau : 90° (20m) [AER_ID: AE5]",
                 FrequencyDetailsCodec.decode(tech["details_frequences"] as String?),
@@ -442,7 +442,7 @@ class GeoTowerDbBuilderTest {
                 (loc["tech_mask"] as Number).toInt(),
             )
             val panneau = "Panneau : 185° (28,7m) [AER_ID: 115577]"
-            val tech = conn.one("SELECT * FROM technique WHERE id_anfr = '0122290040'")!!
+            val tech = conn.one("SELECT t.* FROM technique t JOIN localisation l ON t.station_id = l.station_id WHERE l.id_anfr = '0122290040'")!!
             assertEquals(
                 "5G NR 2100 :  | Projet approuvé |  | Azimut non specifie\n" +
                     "GSM 900 : 933,9-937,9 MHz, 897,1-897,3 MHz, 942,1-942,3 MHz, 888,9-892,9 MHz " +
@@ -486,7 +486,7 @@ class GeoTowerDbBuilderTest {
         }
 
         DriverManager.getConnection("jdbc:sqlite:${file.absolutePath}").use { conn ->
-            val tech = conn.one("SELECT * FROM technique WHERE id_anfr = '0000000020'")!!
+            val tech = conn.one("SELECT t.* FROM technique t JOIN localisation l ON t.station_id = l.station_id WHERE l.id_anfr = '0000000020'")!!
             assertEquals(
                 "{\"5G NR 3500\":[60],\"LTE 700\":[0,180]}",
                 tech["details_azimuts_frequences"],
@@ -536,7 +536,7 @@ class GeoTowerDbBuilderTest {
         }
 
         DriverManager.getConnection("jdbc:sqlite:${file.absolutePath}").use { conn ->
-            val sup = conn.one("SELECT * FROM support WHERE id_anfr = '0032750221'") ?: error("support row missing")
+            val sup = conn.one("SELECT s.* FROM support s JOIN localisation l ON s.station_id = l.station_id WHERE l.id_anfr = '0032750221'") ?: error("support row missing")
             assertEquals("23444", sup["id_support"])
             assertEquals(23, sup["nat_id"])
             assertEquals(72, sup["tpo_id"])
@@ -545,7 +545,7 @@ class GeoTowerDbBuilderTest {
             val loc = conn.one("SELECT * FROM localisation WHERE id_anfr = '0032750221'")!!
             assertEquals("03258", loc["code_insee"])
 
-            val tech = conn.one("SELECT * FROM technique WHERE id_anfr = '0032750221'")!!
+            val tech = conn.one("SELECT t.* FROM technique t JOIN localisation l ON t.station_id = l.station_id WHERE l.id_anfr = '0032750221'")!!
             assertEquals("LE BOUCHEREAUD, rte de vendat, 03110 Vendat", tech["adresse"])
         }
     }

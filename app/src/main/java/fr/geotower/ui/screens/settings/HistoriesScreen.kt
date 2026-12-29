@@ -169,14 +169,16 @@ fun HistoriesScreen(
                         else onOpenPhotoUploadHistory()
                     }
                 )
-                PhotoReportsShortcut(
-                    cardShape = cardShape,
-                    cardColor = cardColor,
-                    onOpenReports = {
-                        if (isSplitPane) activePane = HistoriesPane.PHOTO_REPORTS
-                        else onOpenPhotoReports()
-                    }
-                )
+                if (!AppConfig.blockCommunityAndUpdates()) {
+                    PhotoReportsShortcut(
+                        cardShape = cardShape,
+                        cardColor = cardColor,
+                        onOpenReports = {
+                            if (isSplitPane) activePane = HistoriesPane.PHOTO_REPORTS
+                            else onOpenPhotoReports()
+                        }
+                    )
+                }
                 ShareHistoryShortcut(
                     cardShape = cardShape,
                     cardColor = cardColor,

@@ -59,7 +59,7 @@ object DepartmentStatsBuilder {
             t.details_frequences AS details_frequences
         FROM localisation l
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
-        LEFT JOIN technique t ON t.id_anfr = l.id_anfr
+        LEFT JOIN technique t ON t.station_id = l.station_id
         LEFT JOIN ref_statut st ON t.statut_id = st.id
     """.trimIndent()
 
@@ -117,7 +117,8 @@ object DepartmentStatsBuilder {
                 COUNT(DISTINCT sup.id_support) AS supports,
                 COUNT(DISTINCT CASE WHEN d.is_active = 1 THEN sup.id_support END) AS supports_active
             FROM $STAGING_TABLE d
-            INNER JOIN support sup ON sup.id_anfr = d.id_anfr
+            INNER JOIN localisation l ON l.id_anfr = d.id_anfr
+            INNER JOIN support sup ON sup.station_id = l.station_id
             GROUP BY d.dept, d.operator, d.tech
         ) s ON s.dept = c.dept AND s.operator = c.operator AND s.tech = c.tech
     """.trimIndent()
@@ -156,7 +157,8 @@ object DepartmentStatsBuilder {
                 COUNT(DISTINCT sup.id_support) AS supports,
                 COUNT(DISTINCT CASE WHEN d.is_active = 1 THEN sup.id_support END) AS supports_active
             FROM $STAGING_TABLE d
-            INNER JOIN support sup ON sup.id_anfr = d.id_anfr
+            INNER JOIN localisation l ON l.id_anfr = d.id_anfr
+            INNER JOIN support sup ON sup.station_id = l.station_id
             GROUP BY d.dept, d.tech
         ) s ON s.dept = c.dept AND s.tech = c.tech
     """.trimIndent()

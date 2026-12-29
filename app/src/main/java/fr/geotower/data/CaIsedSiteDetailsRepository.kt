@@ -89,14 +89,18 @@ object CaIsedSiteDetailsRepository {
             ).use { it.moveToFirst() }
             if (!hasTable) return null
 
-            val encoded = db.query(
+            val json = db.query(
                 "SELECT payload FROM ca_ised_site_details WHERE id_anfr = ? LIMIT 1",
                 arrayOf(idAnfr)
             ).use { cursor ->
-                if (cursor.moveToFirst()) cursor.getString(0) else null
+                if (!cursor.moveToFirst()) return@use null
+                if (cursor.getType(0) == android.database.Cursor.FIELD_TYPE_BLOB) {
+                    FrequencyDetailsCodec.decodeBlob(cursor.getBlob(0))
+                } else {
+                    FrequencyDetailsCodec.decode(cursor.getString(0))
+                }
             } ?: return null
 
-            val json = FrequencyDetailsCodec.decode(encoded) ?: return null
             gson.fromJson(json, CaIsedSiteDetails::class.java)
         } catch (_: Exception) {
             null

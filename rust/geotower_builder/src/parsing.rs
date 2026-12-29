@@ -284,25 +284,391 @@ pub fn update_masks_from_system_and_band(
     }
 }
 
-pub fn encode_frequency_details(value: &str) -> Option<String> {
+/// Encodes an unsigned integer as LEB128 varint.
+pub fn write_uvarint(mut n: u64, out: &mut Vec<u8>) {
+    while n >= 0x80 {
+        out.push(((n as u8) & 0x7F) | 0x80);
+        n >>= 7;
+    }
+    out.push(n as u8);
+}
+
+/// Decodes an unsigned LEB128 varint from `buf` at `pos`.
+pub fn read_uvarint(buf: &[u8], pos: &mut usize) -> Option<u64> {
+    let mut val: u64 = 0;
+    let mut shift = 0u32;
+    loop {
+        let b = *buf.get(*pos)?;
+        *pos += 1;
+        val |= ((b & 0x7F) as u64) << shift;
+        if (b & 0x80) == 0 {
+            return Some(val);
+        }
+        shift += 7;
+        if shift >= 64 {
+            return None;
+        }
+    }
+}
+
+/// Encodes a `YYYY-MM-DD` date string as days since 1970-01-01 (Howard Hinnant's civil algorithm).
+pub fn iso_date_to_epoch_day(raw: &str) -> Option<i64> {
+    let s = raw.trim();
+    if s.len() < 10 || s.as_bytes()[4] != b'-' || s.as_bytes()[7] != b'-' {
+        return None;
+    }
+    let y: i64 = s[0..4].parse().ok()?;
+    let m: i64 = s[5..7].parse().ok()?;
+    let d: i64 = s[8..10].parse().ok()?;
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = if y >= 0 { y } else { y - 399 } / 400;
+    let yoe = y - era * 400;
+    let mp = if m > 2 { m - 3 } else { m + 9 };
+    let doy = (153 * mp + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    Some(era * 146097 + doe - 719468)
+}
+
+pub fn epoch_day_to_iso_date(z: i64) -> String {
+    let z = z + 719468;
+    let era = if z >= 0 { z } else { z - 146096 } / 146097;
+    let doe = z - era * 146097;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    let y = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = if m <= 2 { y + 1 } else { y };
+    format!("{y:04}-{m:02}-{d:02}")
+}
+
+/// Encodes `details_azimuts_frequences` map `[(sys_id, [azimuts])]` as a compact v9 binary BLOB
+/// with magic byte `0x03` (zero JSON text, zero zlib, instant read & ultra-compressible in gzip).
+pub fn encode_azimuth_map_varint(entries: &[(u64, &[i32])]) -> Option<Vec<u8>> {
+    if entries.is_empty() {
+        return None;
+    }
+    let mut out = Vec::with_capacity(entries.len() * 6);
+    out.push(0x03);
+    write_uvarint(entries.len() as u64, &mut out);
+    for (sys_id, azs) in entries {
+        write_uvarint(*sys_id, &mut out);
+        write_uvarint(azs.len() as u64, &mut out);
+        for &a in *azs {
+            write_uvarint(a.rem_euclid(360) as u64, &mut out);
+        }
+    }
+    Some(out)
+}
+
+/// Encodes structured per-station emitter details into a Variant-C v9 binary BLOB (`0x02`):
+/// - Deduplicates `physique` strings per station (e.g. 3 sectors instead of 18 copies)
+/// - Stores `(sys_id, bande_id, statut_id, date_day, phys_idx)` as LEB128 varints
+/// - Preserves any free-form `extras` lines losslessly at the end
+/// - Zero zlib inside -> instant decode on Android AND ~3x smaller under `.db.gz`!
+pub fn encode_details_v9_blob(
+    phys_list: &[String],
+    rows: &[(u64, u64, u64, Option<i64>, u64)],
+    extras: &[String],
+) -> Option<Vec<u8>> {
+    if rows.is_empty() && extras.is_empty() {
+        return None;
+    }
+    let mut out = Vec::with_capacity(32 + rows.len() * 7 + phys_list.len() * 32);
+    out.push(0x02);
+    write_uvarint(phys_list.len() as u64, &mut out);
+    for p in phys_list {
+        let b = p.as_bytes();
+        write_uvarint(b.len() as u64, &mut out);
+        out.extend_from_slice(b);
+    }
+    write_uvarint(rows.len() as u64, &mut out);
+    for &(sys_id, bande_id, statut_id, date_day, phys_idx) in rows {
+        write_uvarint(sys_id, &mut out);
+        write_uvarint(bande_id, &mut out);
+        write_uvarint(statut_id, &mut out);
+        match date_day {
+            None => write_uvarint(0, &mut out),
+            Some(d) => {
+                let zz = ((d << 1) ^ (d >> 63)) as u64;
+                write_uvarint(zz.saturating_add(1), &mut out);
+            }
+        }
+        write_uvarint(phys_idx, &mut out);
+    }
+    write_uvarint(extras.len() as u64, &mut out);
+    for ex in extras {
+        let b = ex.as_bytes();
+        write_uvarint(b.len() as u64, &mut out);
+        out.extend_from_slice(b);
+    }
+    Some(out)
+}
+
+/// Decodes a `0x02` Variant-C v9 binary BLOB back to the exact newline-separated lines.
+pub fn decode_details_v9_blob(
+    buf: &[u8],
+    sys_by_id: &std::collections::HashMap<u64, String>,
+    bande_by_id: &std::collections::HashMap<u64, String>,
+    statut_by_id: &std::collections::HashMap<u64, String>,
+) -> Option<String> {
+    if buf.first() != Some(&0x02) {
+        return None;
+    }
+    let mut pos = 1usize;
+    let phys_count = read_uvarint(buf, &mut pos)? as usize;
+    let mut phys_list = Vec::with_capacity(phys_count);
+    for _ in 0..phys_count {
+        let len = read_uvarint(buf, &mut pos)? as usize;
+        let slice = buf.get(pos..pos + len)?;
+        pos += len;
+        phys_list.push(std::str::from_utf8(slice).ok()?.to_string());
+    }
+    let row_count = read_uvarint(buf, &mut pos)? as usize;
+    let mut lines: Vec<String> = Vec::with_capacity(row_count);
+    for _ in 0..row_count {
+        let sys_id = read_uvarint(buf, &mut pos)?;
+        let bande_id = read_uvarint(buf, &mut pos)?;
+        let statut_id = read_uvarint(buf, &mut pos)?;
+        let dd_raw = read_uvarint(buf, &mut pos)?;
+        let phys_idx = read_uvarint(buf, &mut pos)? as usize;
+
+        let sys = sys_by_id.get(&sys_id).map(|s| s.as_str()).unwrap_or("Inconnu");
+        let freqs = if bande_id == 0 {
+            ""
+        } else {
+            bande_by_id.get(&bande_id).map(|s| s.as_str()).unwrap_or("")
+        };
+        let stat = statut_by_id.get(&statut_id).map(|s| s.as_str()).unwrap_or("Inconnu");
+        let dt = if dd_raw == 0 {
+            String::new()
+        } else {
+            let zz = dd_raw - 1;
+            let day = ((zz >> 1) as i64) ^ -((zz & 1) as i64);
+            epoch_day_to_iso_date(day)
+        };
+        let phys = phys_list.get(phys_idx).map(|s| s.as_str()).unwrap_or("Azimut non specifie");
+        lines.push(format!("{sys} : {freqs} | {stat} | {dt} | {phys}"));
+    }
+    let extra_count = read_uvarint(buf, &mut pos)? as usize;
+    for _ in 0..extra_count {
+        let len = read_uvarint(buf, &mut pos)? as usize;
+        let slice = buf.get(pos..pos + len)?;
+        pos += len;
+        lines.push(std::str::from_utf8(slice).ok()?.to_string());
+    }
+    Some(lines.join("\n"))
+}
+
+/// Compact Level-1 antenna entry inside a `0x04` `details_frequences` BLOB:
+/// either 5 LEB128 varints (~9 bytes) or a lossless raw fallback string.
+#[derive(Clone, PartialEq, Eq, Hash)]
+pub enum PhysEntry {
+    Compact {
+        tae_id: u64,
+        azimut: Option<u64>,
+        h_dm: Option<u64>,
+        aer_id: u64,
+        dim_dm: Option<u64>,
+    },
+    Raw(String),
+}
+
+fn format_dm_fr(dm: u64) -> String {
+    if dm % 10 == 0 {
+        format!("{}", dm / 10)
+    } else {
+        format!("{},{}", dm / 10, dm % 10)
+    }
+}
+
+/// Parses `[DIM: 2,3m]` from a `physique` string into decimeters (`Some(23)`).
+pub fn parse_dim_dm_from_physique(phys: &str) -> Option<u64> {
+    let tag = "[DIM:";
+    let pos = phys.find(tag)?;
+    let rest = &phys[pos + tag.len()..];
+    let end = rest.find(']')?;
+    let val = rest[..end].trim().trim_end_matches('m').trim().replace(',', ".");
+    let f: f64 = val.parse().ok()?;
+    if f > 0.0 && f.is_finite() {
+        Some((f * 10.0).round() as u64)
+    } else {
+        None
+    }
+}
+
+/// Encodes structured per-station emitter details into a Level-1 Variant-C binary BLOB (`0x04`):
+/// replaces ~55-byte antenna text strings with 5 varints (~9 bytes), keeping lossless fallback.
+pub fn encode_details_v9_l1_blob(
+    phys_list: &[PhysEntry],
+    rows: &[(u64, u64, u64, Option<i64>, u64)],
+    extras: &[String],
+) -> Option<Vec<u8>> {
+    if rows.is_empty() && extras.is_empty() {
+        return None;
+    }
+    let mut out = Vec::with_capacity(16 + rows.len() * 6 + phys_list.len() * 10);
+    out.push(0x04);
+    write_uvarint(phys_list.len() as u64, &mut out);
+    for p in phys_list {
+        match p {
+            PhysEntry::Compact {
+                tae_id,
+                azimut,
+                h_dm,
+                aer_id,
+                dim_dm,
+            } => {
+                out.push(1);
+                write_uvarint(*tae_id, &mut out);
+                write_uvarint(azimut.map(|a| a + 1).unwrap_or(0), &mut out);
+                write_uvarint(h_dm.map(|h| h + 1).unwrap_or(0), &mut out);
+                write_uvarint(*aer_id, &mut out);
+                write_uvarint(dim_dm.map(|d| d + 1).unwrap_or(0), &mut out);
+            }
+            PhysEntry::Raw(s) => {
+                out.push(0);
+                let b = s.as_bytes();
+                write_uvarint(b.len() as u64, &mut out);
+                out.extend_from_slice(b);
+            }
+        }
+    }
+    write_uvarint(rows.len() as u64, &mut out);
+    for &(sys_id, bande_id, statut_id, date_day, phys_idx) in rows {
+        write_uvarint(sys_id, &mut out);
+        write_uvarint(bande_id, &mut out);
+        write_uvarint(statut_id, &mut out);
+        match date_day {
+            None => write_uvarint(0, &mut out),
+            Some(d) => {
+                let zz = ((d << 1) ^ (d >> 63)) as u64;
+                write_uvarint(zz.saturating_add(1), &mut out);
+            }
+        }
+        write_uvarint(phys_idx, &mut out);
+    }
+    write_uvarint(extras.len() as u64, &mut out);
+    for ex in extras {
+        let b = ex.as_bytes();
+        write_uvarint(b.len() as u64, &mut out);
+        out.extend_from_slice(b);
+    }
+    Some(out)
+}
+
+/// Decodes a `0x04` Level-1 Variant-C binary BLOB back to the exact newline-separated lines.
+pub fn decode_details_v9_l1_blob(
+    buf: &[u8],
+    sys_by_id: &std::collections::HashMap<u64, String>,
+    bande_by_id: &std::collections::HashMap<u64, String>,
+    statut_by_id: &std::collections::HashMap<u64, String>,
+    tae_by_id: &std::collections::HashMap<u64, String>,
+) -> Option<String> {
+    if buf.first() != Some(&0x04) {
+        return None;
+    }
+    let mut pos = 1usize;
+    let phys_count = read_uvarint(buf, &mut pos)? as usize;
+    let mut phys_list = Vec::with_capacity(phys_count);
+    for _ in 0..phys_count {
+        let tag = *buf.get(pos)?;
+        pos += 1;
+        if tag == 1 {
+            let tae_id = read_uvarint(buf, &mut pos)?;
+            let az_raw = read_uvarint(buf, &mut pos)?;
+            let h_raw = read_uvarint(buf, &mut pos)?;
+            let aer_id = read_uvarint(buf, &mut pos)?;
+            let dim_raw = read_uvarint(buf, &mut pos)?;
+
+            let type_txt = if tae_id == 0 {
+                "Antenne"
+            } else {
+                tae_by_id.get(&tae_id).map(|s| s.as_str()).unwrap_or("Antenne")
+            };
+            let az_txt = if az_raw == 0 {
+                "N/A".to_string()
+            } else {
+                format!("{}", az_raw - 1)
+            };
+            let h_txt = if h_raw == 0 {
+                "N/A".to_string()
+            } else {
+                format_dm_fr(h_raw - 1)
+            };
+            let s = if dim_raw == 0 {
+                format!("{type_txt} : {az_txt}° ({h_txt}m) [AER_ID: {aer_id}]")
+            } else {
+                let d_txt = format_dm_fr(dim_raw - 1);
+                format!("{type_txt} : {az_txt}° ({h_txt}m) [AER_ID: {aer_id}] [DIM: {d_txt}m]")
+            };
+            phys_list.push(s);
+        } else {
+            let len = read_uvarint(buf, &mut pos)? as usize;
+            let slice = buf.get(pos..pos + len)?;
+            pos += len;
+            phys_list.push(std::str::from_utf8(slice).ok()?.to_string());
+        }
+    }
+    let row_count = read_uvarint(buf, &mut pos)? as usize;
+    let mut lines: Vec<String> = Vec::with_capacity(row_count);
+    for _ in 0..row_count {
+        let sys_id = read_uvarint(buf, &mut pos)?;
+        let bande_id = read_uvarint(buf, &mut pos)?;
+        let statut_id = read_uvarint(buf, &mut pos)?;
+        let dd_raw = read_uvarint(buf, &mut pos)?;
+        let phys_idx = read_uvarint(buf, &mut pos)? as usize;
+
+        let sys = sys_by_id.get(&sys_id).map(|s| s.as_str()).unwrap_or("Inconnu");
+        let freqs = if bande_id == 0 {
+            ""
+        } else {
+            bande_by_id.get(&bande_id).map(|s| s.as_str()).unwrap_or("")
+        };
+        let stat = statut_by_id.get(&statut_id).map(|s| s.as_str()).unwrap_or("Inconnu");
+        let dt = if dd_raw == 0 {
+            String::new()
+        } else {
+            let zz = dd_raw - 1;
+            let day = ((zz >> 1) as i64) ^ -((zz & 1) as i64);
+            epoch_day_to_iso_date(day)
+        };
+        let phys = phys_list.get(phys_idx).map(|s| s.as_str()).unwrap_or("Azimut non specifie");
+        lines.push(format!("{sys} : {freqs} | {stat} | {dt} | {phys}"));
+    }
+    let extra_count = read_uvarint(buf, &mut pos)? as usize;
+    for _ in 0..extra_count {
+        let len = read_uvarint(buf, &mut pos)? as usize;
+        let slice = buf.get(pos..pos + len)?;
+        pos += len;
+        lines.push(std::str::from_utf8(slice).ok()?.to_string());
+    }
+    Some(lines.join("\n"))
+}
+
+/// Encodes a text detail into a compact v9 binary BLOB without Base64 overhead:
+/// `0x01` + raw zlib (level 9) if smaller, otherwise `0x00` + raw UTF-8 bytes.
+pub fn encode_frequency_details(value: &str) -> Option<Vec<u8>> {
     if value.is_empty() {
         return None;
     }
-    let mut encoder = ZlibEncoder::new(Vec::with_capacity(value.len() / 2), Compression::fast());
-    if encoder.write_all(value.as_bytes()).is_err() {
-        return Some(value.to_string());
+    let raw = value.as_bytes();
+    let mut encoder = ZlibEncoder::new(Vec::with_capacity(raw.len() / 2), Compression::best());
+    if encoder.write_all(raw).is_ok() {
+        if let Ok(compressed) = encoder.finish() {
+            if compressed.len() < raw.len() {
+                let mut out = Vec::with_capacity(1 + compressed.len());
+                out.push(0x01);
+                out.extend_from_slice(&compressed);
+                return Some(out);
+            }
+        }
     }
-    let compressed = match encoder.finish() {
-        Ok(c) => c,
-        Err(_) => return Some(value.to_string()),
-    };
-    let b64 = STANDARD.encode(&compressed);
-    let encoded_len = 3 + b64.len();
-    if encoded_len < value.len() {
-        Some(format!("Z1:{b64}"))
-    } else {
-        Some(value.to_string())
-    }
+    let mut out = Vec::with_capacity(1 + raw.len());
+    out.push(0x00);
+    out.extend_from_slice(raw);
+    Some(out)
 }
 
 pub fn normalize_azimuth(v: i32) -> Option<i32> {

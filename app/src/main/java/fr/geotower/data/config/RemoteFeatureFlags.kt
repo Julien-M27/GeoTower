@@ -146,9 +146,20 @@ data class RemoteHomeAnnouncement(
         )
         val normalizedTag = normalizeLanguageTag(languageTag)
         val languageOnly = normalizedTag.substringBefore("-")
-        val translated = translations[normalizedTag]
-            ?: translations[languageOnly]
-            ?: translations["fr"]
+        val directTranslation = translations[normalizedTag] ?: translations[languageOnly]
+        if (directTranslation != null) {
+            return RemoteHomeAnnouncementText(
+                title = directTranslation.title.ifBlank { fallback.title },
+                message = directTranslation.message.ifBlank { fallback.message },
+                actionLabel = directTranslation.actionLabel.ifBlank { fallback.actionLabel }
+            )
+        }
+        // Le serveur place parfois le texte français à la racine sans dupliquer la clé "fr"
+        // dans translations : éviter de retomber sur "en" pour un utilisateur francophone.
+        if (languageOnly == "fr" && fallback.hasContent()) {
+            return fallback
+        }
+        val translated = translations["fr"]
             ?: translations["en"]
             ?: translations.values.firstOrNull { it.hasContent() }
         return RemoteHomeAnnouncementText(

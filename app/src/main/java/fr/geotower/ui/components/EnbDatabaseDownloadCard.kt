@@ -378,6 +378,15 @@ fun EnbDatabaseDownloadCard(
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                } else if (!featureFlags.isDatabaseDownloadAllowed(RemoteFeatureFlags.DatabaseTarget.ENB, remoteVersionRaw)) {
+                    Text(
+                        text = stringResource(R.string.database_download_disabled_by_server),
+                        modifier = Modifier.fillMaxWidth().padding(bottom = sizing.spacing(8.dp)),
+                        style = sizing.textStyle(MaterialTheme.typography.bodySmall),
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.error,
+                        textAlign = TextAlign.Center
+                    )
                 }
                 Button(
                     onClick = {

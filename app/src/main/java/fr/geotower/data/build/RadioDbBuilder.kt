@@ -366,48 +366,60 @@ object RadioDbBuilder {
         // 9/ Emission des tables finales en streamant les supports (jointure RAM sur les agregats).
         onProgress(90, 0L)
         val siteInserter = BatchInserter(
-            db, "INSERT INTO non_mobile_site VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            db, "INSERT INTO non_mobile_site VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         )
-        val detailInserter = BatchInserter(db, "INSERT INTO non_mobile_detail VALUES (?, ?, ?)")
+        val chunkInserter = BatchInserter(db, "INSERT INTO non_mobile_detail_chunk (chunk_id, data) VALUES (?, ?)")
         val usedAdm = HashSet<Int>()
         val usedNat = HashSet<Int>()
         val usedTpo = HashSet<Int>()
-        val encoder = FrequencyDetailsEncoder.Session()
-        var emitted = 0L
-        try {
-            db.query(
-                "SELECT sta, sup, lat_e6, lon_e6, nat_id, tpo_id, height_dm, code_insee, address FROM stg_r_support",
-            ) { row ->
-                val sta = row.getString("sta") ?: ""
-                val sup = row.getString("sup") ?: ""
-                val agg = aggregates[compositeKey(sta, sup)]
-                // Filtre par categorie de service : un site avec au moins un service demande est emis.
-                if (agg != null && (agg.serviceMask and allowedServiceMask) != 0) {
-                    val natId = row.getIntOrNull("nat_id")
-                    val tpoId = row.getIntOrNull("tpo_id")
-                    val heightDm = row.getIntOrNull("height_dm")
-                    val info = antennaInfo[compositeKey(sta, sup)]
-                    siteInserter.add(
-                        listOf(
-                            sta, sup, agg.admId, row.getIntOrNull("lat_e6"), row.getIntOrNull("lon_e6"),
-                            natId, tpoId, heightDm, row.getString("code_insee"),
-                            agg.serviceMask, agg.systemMask, agg.emitterCount, info?.count ?: 0,
-                            agg.freqRangeCount, agg.minKhz, agg.maxKhz,
-                        ),
-                    )
-                    val detail = detailText(agg, natId, tpoId, heightDm, row.getString("address"), info, actorLabels, natureLabels, ownerLabels)
-                    encoder.encode(detail)?.let { detailInserter.add(listOf(sta, sup, it)) }
-                    agg.admId?.let { usedAdm.add(it) }
-                    natId?.let { usedNat.add(it) }
-                    tpoId?.let { usedTpo.add(it) }
-                }
-                if (++emitted % EMIT_EVERY == 0L) onProgress(96, emitted)
-            }
-        } finally {
-            encoder.close()
+        val chunkSize = 64
+        var chunkId = 0L
+        val chunkBuf = ArrayList<String>(chunkSize)
+        fun flushChunk() {
+            if (chunkBuf.isEmpty()) return
+            val joined = chunkBuf.joinToString("\n").toByteArray(Charsets.UTF_8)
+            val baos = java.io.ByteArrayOutputStream()
+            baos.write(0x01)
+            java.util.zip.DeflaterOutputStream(baos).use { it.write(joined) }
+            chunkInserter.add(listOf(chunkId, baos.toByteArray()))
+            chunkBuf.clear()
+            chunkId++
         }
+        var emitted = 0L
+        db.query(
+            "SELECT sta, sup, lat_e6, lon_e6, nat_id, tpo_id, height_dm, code_insee, address FROM stg_r_support ORDER BY sta, sup",
+        ) { row ->
+            val sta = row.getString("sta") ?: ""
+            val sup = row.getString("sup") ?: ""
+            val agg = aggregates[compositeKey(sta, sup)]
+            // Filtre par categorie de service : un site avec au moins un service demande est emis.
+            if (agg != null && (agg.serviceMask and allowedServiceMask) != 0) {
+                val natId = row.getIntOrNull("nat_id")
+                val tpoId = row.getIntOrNull("tpo_id")
+                val heightDm = row.getIntOrNull("height_dm")
+                val info = antennaInfo[compositeKey(sta, sup)]
+                val currentChunk = chunkId
+                siteInserter.add(
+                    listOf(
+                        sta, sup, agg.admId, row.getIntOrNull("lat_e6"), row.getIntOrNull("lon_e6"),
+                        natId, tpoId, heightDm, row.getString("code_insee"),
+                        agg.serviceMask, agg.systemMask, agg.emitterCount, info?.count ?: 0,
+                        agg.freqRangeCount, agg.minKhz, agg.maxKhz, currentChunk,
+                    ),
+                )
+                val detail = detailText(agg, natId, tpoId, heightDm, row.getString("address"), info, actorLabels, natureLabels, ownerLabels)
+                val escaped = detail.replace("\n", "\u001f").replace("\t", " ")
+                chunkBuf.add("$sta\t$sup\t$escaped")
+                if (chunkBuf.size >= chunkSize) flushChunk()
+                agg.admId?.let { usedAdm.add(it) }
+                natId?.let { usedNat.add(it) }
+                tpoId?.let { usedTpo.add(it) }
+            }
+            if (++emitted % EMIT_EVERY == 0L) onProgress(96, emitted)
+        }
+        flushChunk()
         siteInserter.flush()
-        detailInserter.flush()
+        chunkInserter.flush()
 
         // 10/ Referentiels (uniquement les ids utilises) + metadonnees.
         db.insertBatch(
@@ -450,7 +462,7 @@ object RadioDbBuilder {
         if (db.stagingPrefix.isEmpty()) db.execSql("VACUUM")
         onProgress(100, 0L)
 
-        return RadioBuildResult(siteInserter.total, detailInserter.total)
+        return RadioBuildResult(siteInserter.total, siteInserter.total)
     }
 
     /** Port de `detail_for` : lignes `Cle: valeur` (valeurs vides omises), lues par `RadioRepository`. */
