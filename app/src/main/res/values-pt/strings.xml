@@ -3924,4 +3924,5 @@
     <string name="db_inspector_origin_server">Servidor GeoTower</string>
     <string name="appstrings_release_v2212_db_and_onboarding">Bases de dados e transferências: modo automático temporário no primeiro arranque se um servidor forçado estiver inacessível, esquemas SQLite atualizados e transferências otimizadas</string>
     <string name="appstrings_release_v2212_voice_watch_and_ui">Respostas de voz localizadas, melhor sincronização Wear OS com nomes de localidades resolvidos e melhorias nos filtros do mapa, definições e idiomas</string>
+    <string name="appstrings_release_v2213_manifest_per_server">Maior fiabilidade nas transferências: a verificação de atualidade do manifesto passa a ser feita por servidor para evitar recusas indevidas ao alternar para um servidor secundário</string>
 </resources>

@@ -129,7 +129,8 @@ object DownloadManifestRepository {
         }
     }
 
-    private val highestAcceptedGeneratedAt = java.util.concurrent.atomic.AtomicLong(0L)
+    private val highestAcceptedGeneratedAtByServer =
+        ConcurrentHashMap<ApiServer, java.util.concurrent.atomic.AtomicLong>()
 
     private fun fetchVerifiedDownloadManifest(server: ApiServer): ServedFrom<DownloadManifest>? {
         val request = Request.Builder()
@@ -143,12 +144,15 @@ object DownloadManifestRepository {
             manifestClient.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return null
                 val body = response.body?.string() ?: return null
-                val minGeneratedAt = highestAcceptedGeneratedAt.get()
+                val serverHighWater = highestAcceptedGeneratedAtByServer.computeIfAbsent(server) {
+                    java.util.concurrent.atomic.AtomicLong(0L)
+                }
+                val minGeneratedAt = serverHighWater.get()
                 val manifest = DownloadManifestVerifier.verifyAndParse(
                     rawJson = body,
                     minGeneratedAt = minGeneratedAt
                 ) ?: return null
-                highestAcceptedGeneratedAt.accumulateAndGet(manifest.generatedAt, ::maxOf)
+                serverHighWater.accumulateAndGet(manifest.generatedAt, ::maxOf)
                 ServedFrom(manifest, response.request.url.host)
             }
         } catch (_: Exception) {

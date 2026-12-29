@@ -3926,4 +3926,5 @@
     <string name="db_inspector_origin_server">Serveur GeoTower</string>
     <string name="appstrings_release_v2212_db_and_onboarding">Bases de données et téléchargements : bascule temporaire en mode auto au premier démarrage si un serveur forcé est inaccessible, schémas mis à jour et téléchargements optimisés</string>
     <string name="appstrings_release_v2212_voice_watch_and_ui">Réponses vocales localisées, meilleure synchronisation Wear OS avec résolution des noms de communes, et améliorations des filtres carte, réglages et langues</string>
+    <string name="appstrings_release_v2213_manifest_per_server">Amélioration de la fiabilité des téléchargements : le contrôle d\'ancienneté du manifeste est désormais suivi indépendamment par serveur afin d\'éviter les faux refus lors d\'une bascule vers un serveur secondaire</string>
 </resources>
