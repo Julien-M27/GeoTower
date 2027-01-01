@@ -582,13 +582,6 @@ fun SettingsScreen(
     } else {
         0f
     }
-    // ✅ NOUVEAU : Auto-scroll vers la section demandée (ex: database)
-    suspend fun alignAnchorToViewportTop(anchorRootY: Float?) {
-        if (anchorRootY == null || anchorRootY.isNaN() || scrollState.maxValue <= 0) return
-        val target = (scrollState.value + (anchorRootY - scrollViewportTop - fadeInsetPx).roundToInt())
-            .coerceIn(0, scrollState.maxValue)
-        scrollState.animateScrollTo(target)
-    }
 
     fun isDisplayedAsMuchAsPossible(bounds: SettingsSectionBounds): Boolean {
         if (bounds.top.isNaN() || bounds.height <= 0 || scrollViewportBottom <= scrollViewportTop) return false
@@ -632,7 +625,15 @@ fun SettingsScreen(
     }
 
     LaunchedEffect(isSearchActive) {
-        if (isSearchActive) lockedAnchorTarget = null
+        if (isSearchActive) {
+            lockedAnchorTarget = null
+            // Le contenu défilant quitte la composition pendant la recherche :
+            // on efface les anciennes positions pour éviter tout défilement vers une ancre périmée.
+            sectionRootPositions.clear()
+            sectionBounds.clear()
+            databaseCardBounds.clear()
+            offlineMapsBounds = SettingsSectionBounds()
+        }
     }
 
     LaunchedEffect(initialSection) {
@@ -1016,11 +1017,7 @@ fun SettingsScreen(
                 openSection(SECTION_BACKGROUND)
             } else {
                 activeSectionIndex = SECTION_BACKGROUND
-                scope.launch {
-                    sectionBringIntoViewRequesters[SECTION_BACKGROUND].bringIntoView()
-                    kotlinx.coroutines.delay(80)
-                    alignAnchorToViewportTop(sectionRootPositions[SECTION_BACKGROUND])
-                }
+                lockedAnchorTarget = SettingsAnchorTarget.Section(SECTION_BACKGROUND)
             }
             showWidgetPickerSheet = true
         }
@@ -1036,11 +1033,7 @@ fun SettingsScreen(
                 openSection(SECTION_SYSTEM)
             } else {
                 activeSectionIndex = SECTION_SYSTEM
-                scope.launch {
-                    sectionBringIntoViewRequesters[SECTION_SYSTEM].bringIntoView()
-                    kotlinx.coroutines.delay(80)
-                    alignAnchorToViewportTop(sectionRootPositions[SECTION_SYSTEM])
-                }
+                lockedAnchorTarget = SettingsAnchorTarget.Section(SECTION_SYSTEM)
             }
         }
     }
@@ -1098,7 +1091,6 @@ fun SettingsScreen(
         onElevationProfile = { safeClick { showElevationDefaultsSheet = true } },
         onThroughputCalculator = { safeClick { showThroughputCalculatorSettingsSheet = true } }
     )
-    val sectionRootSnapshot = sectionRootPositions.toMap()
     val sectionBoundsSnapshot = sectionBounds.toMap()
     val databaseBounds = sectionBoundsSnapshot[SECTION_DATABASE] ?: SettingsSectionBounds()
     val sectionAnchorModifiers = sectionBringIntoViewRequesters.mapIndexed { index, requester ->
@@ -1360,21 +1352,26 @@ fun SettingsScreen(
     if (isWideScreen && navMode == 0) {
         LaunchedEffect(
             scrollState,
-            sectionRootSnapshot,
+            visibleMenuItems,
             scrollViewportTop
         ) {
             androidx.compose.runtime.snapshotFlow {
-                Triple(scrollState.value, scrollState.maxValue, scrollState.canScrollForward)
-            }.collect { (_, maxValue, canScrollForward) ->
-                if (sectionRootSnapshot.size >= menuItems.size) {
-                    val activationLine = scrollViewportTop + 24f
-                    val databaseSectionIndex = menuItems.last().third
-                    val regularSectionIndices = menuItems.dropLast(1).map { it.third }.toSet()
+                Triple(
+                    Triple(scrollState.value, scrollState.maxValue, scrollState.canScrollForward),
+                    sectionRootPositions.toMap(),
+                    scrollViewportTop
+                )
+            }.collect { (scrollMetrics, roots, viewportTop) ->
+                val (_, maxValue, canScrollForward) = scrollMetrics
+                if (visibleMenuItems.isNotEmpty() && roots.size >= visibleMenuItems.size) {
+                    val activationLine = viewportTop + 24f
+                    val databaseSectionIndex = visibleMenuItems.last().third
+                    val regularSectionIndices = visibleMenuItems.dropLast(1).map { it.third }.toSet()
                     // La dernière section est difficile à « activer » au défilement : on l'autorise
                     // quand on y arrive par un lien profond.
                     val allowDatabaseSelectionBeforeEnd =
                         initialSection == "database" || initialDatabaseCardAnchor != null
-                    val selectableSectionRoots = sectionRootSnapshot.filterKeys {
+                    val selectableSectionRoots = roots.filterKeys {
                         it in regularSectionIndices || (allowDatabaseSelectionBeforeEnd && it == databaseSectionIndex)
                     }
                     val isAtScrollEnd = maxValue > 0 && !canScrollForward
@@ -1559,14 +1556,10 @@ fun SettingsScreen(
                             visibleMenuItems.forEach { (title, icon, index) ->
                                 val isSelected = if (useWideSections) openedSection == index else activeSectionIndex == index
                                 NavigationMenuItem(title, icon, isSelected, isDark) {
-                                    lockedAnchorTarget = null
+                                    if (isSearchActive) settingsSearchQuery = ""
                                     activeSectionIndex = index
                                     if (navMode == 0) {
-                                        scope.launch {
-                                            sectionBringIntoViewRequesters[index].bringIntoView()
-                                            kotlinx.coroutines.delay(80)
-                                            alignAnchorToViewportTop(sectionRootPositions[index])
-                                        }
+                                        lockedAnchorTarget = SettingsAnchorTarget.Section(index)
                                     } else {
                                         // Mode « pages » : la nouvelle section remplace l'ancienne (ou
                                         // l'accueil), on repart de son début (sinon on hérite du

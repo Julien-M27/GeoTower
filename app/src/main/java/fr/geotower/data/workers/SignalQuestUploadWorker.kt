@@ -628,6 +628,7 @@ class SignalQuestUploadWorker(context: Context, params: WorkerParameters) : Coro
 
     private fun createUploadPendingIntent(manifest: SignalQuestUploadManifest, requestCode: Int): PendingIntent {
         val intent = Intent(applicationContext, MainActivity::class.java).apply {
+            action = Intent.ACTION_VIEW
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
             data = Uri.parse("geotower://support/${Uri.encode(manifest.siteId)}")
         }

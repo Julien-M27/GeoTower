@@ -3925,4 +3925,6 @@
     <string name="appstrings_release_v2212_db_and_onboarding">Datenbanken und Downloads: temporärer Automatik-Fallback beim ersten Start, aktualisierte SQLite-Schemata und optimierte Streaming-Downloads</string>
     <string name="appstrings_release_v2212_voice_watch_and_ui">Lokalisierte Sprachantworten, verbesserte Wear-OS-Synchronisierung mit aufgelösten Ortsnamen sowie Verbesserungen an Kartenfiltern, Einstellungen und Sprache</string>
     <string name="appstrings_release_v2213_manifest_per_server">Verbesserte Download-Zuverlässigkeit: Die Aktualitätsprüfung des Manifests wird jetzt pro Server getrennt geführt, damit gültige Ausweichserver nicht fälschlich abgelehnt werden</string>
+    <string name="appstrings_release_v2214_maplibre_radio_and_backups">MapLibre zeigt jetzt Radiomarker und Azimute (UKW, DAB+, TV, PMR) mit optimierten Symbolen an; Backups behalten Vorschaubilder und Links für Favoriten-, Melde- und Speedtest-Fotos</string>
+    <string name="appstrings_release_v2214_db_server_and_stability">Datenbank-Karten zeigen jetzt den Quellserver für lokale und entfernte Versionen; Stabilitätskorrekturen für Verläufe, Benachrichtigungen, Widgets und Deep-Links nach Updates</string>
 </resources>

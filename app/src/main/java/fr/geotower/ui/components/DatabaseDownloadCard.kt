@@ -105,8 +105,10 @@ fun DatabaseDownloadCard(
     var dbSizeMb by remember { mutableDoubleStateOf(-1.0) }
     var localDbVersion by remember { mutableStateOf(txtSearching) }
     var localDbVersionRaw by remember { mutableStateOf<String?>(null) }
+    var localDbHost by remember { mutableStateOf<String?>(null) }
     var remoteDbVersion by remember { mutableStateOf(txtSearching) }
     var remoteDbVersionRaw by remember { mutableStateOf<String?>(null) }
+    var remoteDbHost by remember { mutableStateOf<String?>(null) }
     var remoteDbUpdateInfo by remember { mutableStateOf<fr.geotower.data.api.DatabaseDownloader.UpdateInfo?>(null) }
     var localAnfrDate by remember { mutableStateOf("") }
     var localAntennaCount by remember { mutableStateOf<Int?>(null) }
@@ -180,29 +182,7 @@ fun DatabaseDownloadCard(
 
                                     if (it.columnCount > 1 && !it.isNull(1)) {
                                         val raw = it.getString(1)
-                                        anfrDateFormatee = try {
-                                            if (raw.contains("T")) {
-                                                val datePart = raw.substringBefore("T")
-                                                val timePart = raw.substringAfter("T")
-
-                                                val dParts = datePart.split("-")
-                                                val tParts = timePart.split(":")
-
-                                                if (dParts.size >= 3 && tParts.size >= 2) {
-                                                    "${dParts[2]}/${dParts[1]}/${dParts[0]} - ${tParts[0]}:${tParts[1]}"
-                                                } else {
-                                                    raw
-                                                }
-                                            } else {
-                                                when (raw.length) {
-                                                    13 -> "${raw.substring(6, 8)}/${raw.substring(4, 6)}/${raw.substring(0, 4)} - ${raw.substring(9, 11)}:${raw.substring(11, 13)}"
-                                                    8 -> "${raw.substring(6, 8)}/${raw.substring(4, 6)}/${raw.substring(0, 4)}"
-                                                    else -> raw
-                                                }
-                                            }
-                                        } catch (e: Exception) {
-                                            raw
-                                        }
+                                        anfrDateFormatee = formatWeeklySourceDate(raw)
                                     }
                                 }
 
@@ -234,6 +214,15 @@ fun DatabaseDownloadCard(
             // générée y clignote quelques secondes le temps des appels réseau qui suivent.
             val mobileProvenance = LocalDbProvenance.readMobile(context)
             isLocallyGenerated = effectiveCountry == fr.geotower.data.db.DatabaseCountry.FR && mobileProvenance.locallyBuilt
+            localDbHost = if (mobileProvenance.locallyBuilt || nextLocalRawVersion == null) {
+                null
+            } else {
+                InstalledDatabaseArtifactIdentity.readInstalledMobileHost(
+                    context,
+                    context.getDatabasePath(effectiveCountry.dbFileName),
+                    effectiveCountry
+                )
+            }
             canRebuildLocally = effectiveCountry == fr.geotower.data.db.DatabaseCountry.FR &&
                 LocalDbRebuildOffer.forMobile(context, mobileProvenance)
 
@@ -241,10 +230,12 @@ fun DatabaseDownloadCard(
                 val remote = fr.geotower.data.api.DatabaseDownloader.getLatestDatabaseUpdateInfo(country = effectiveCountry)
                 remoteDbUpdateInfo = remote
                 remoteDbVersionRaw = remote?.version
+                remoteDbHost = if (remote?.version != null) remote.host else null
                 if (remote?.version != null) formatVersion(remote.version) else txtUnknown
             } catch (e: Exception) {
                 remoteDbUpdateInfo = null
                 remoteDbVersionRaw = null
+                remoteDbHost = null
                 txtUnknown
             }
 
@@ -393,7 +384,12 @@ fun DatabaseDownloadCard(
 
                 Column {
                     Text(text = txtLatestDb, fontWeight = FontWeight.SemiBold, fontSize = sizing.text(14.sp), color = MaterialTheme.colorScheme.onSurface)
-                    Text(text = remoteDbVersion, fontWeight = FontWeight.Bold, fontSize = sizing.text(13.sp), color = MaterialTheme.colorScheme.primary)
+                    Text(
+                        text = formatRemoteDatabaseVersionWithServer(remoteDbVersion, remoteDbHost),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = sizing.text(13.sp),
+                        color = MaterialTheme.colorScheme.primary
+                    )
                 }
             }
 
@@ -421,7 +417,13 @@ fun DatabaseDownloadCard(
                     Column {
                         Text(text = txtDownloadedDb, fontWeight = FontWeight.SemiBold, fontSize = sizing.text(14.sp), color = MaterialTheme.colorScheme.onSurface)
                         Text(
-                            text = if (isGeneratingMobile && localDbVersion == txtNoDb) txtGenerating else localDbVersion,
+                            text = if (isGeneratingMobile && localDbVersion == txtNoDb) {
+                                txtGenerating
+                            } else if (localDbVersion == txtNoDb || localDbVersion == txtInvalidDb || localDbVersion == txtUnknown || localDbVersion == txtSearching || localDbVersion == txtOldDb) {
+                                localDbVersion
+                            } else {
+                                formatRemoteDatabaseVersionWithServer(localDbVersion, localDbHost)
+                            },
                             fontWeight = FontWeight.Bold,
                             fontSize = sizing.text(13.sp),
                             color = MaterialTheme.colorScheme.primary
@@ -749,5 +751,61 @@ fun DatabaseDownloadCard(
                 DialogNeutralButton(text = stringResource(R.string.common_no), onClick = { showDeleteDialog = false })
             }
         )
+    }
+}
+
+@Composable
+internal fun formatRemoteDatabaseVersionWithServer(
+    formattedVersion: String,
+    servedHost: String?
+): String {
+    val serverLabel = when {
+        servedHost.equals(fr.geotower.data.api.ApiServer.MIRROR.host, ignoreCase = true) ->
+            stringResource(R.string.appstrings_src_server_mirror)
+        servedHost.equals(fr.geotower.data.api.ApiServer.PRIMARY.host, ignoreCase = true) ->
+            stringResource(R.string.appstrings_src_server_primary)
+        else -> null
+    }
+    return if (serverLabel != null && formattedVersion.isNotBlank()) {
+        "$formattedVersion ($serverLabel)"
+    } else {
+        formattedVersion
+    }
+}
+
+internal fun formatWeeklySourceDate(raw: String?): String {
+    val trimmed = raw?.trim().orEmpty()
+    if (trimmed.isEmpty()) return ""
+    return try {
+        val dateTimeSeparator = when {
+            trimmed.contains('T') -> 'T'
+            trimmed.contains(' ') -> ' '
+            else -> null
+        }
+        if (dateTimeSeparator != null) {
+            val datePart = trimmed.substringBefore(dateTimeSeparator)
+            val timePart = trimmed.substringAfter(dateTimeSeparator).trim()
+            val dParts = datePart.split("-")
+            val tParts = timePart.split(":")
+            if (dParts.size == 3 && dParts[0].length == 4 && tParts.size >= 2 && tParts[0].length >= 2 && tParts[1].length >= 2) {
+                val hour = tParts[0].take(2)
+                val minute = tParts[1].take(2)
+                "${dParts[2]}/${dParts[1]}/${dParts[0]} - $hour:$minute"
+            } else {
+                trimmed
+            }
+        } else {
+            val dParts = trimmed.split("-")
+            when {
+                dParts.size == 3 && dParts[0].length == 4 -> "${dParts[2]}/${dParts[1]}/${dParts[0]}"
+                trimmed.length == 13 && trimmed[8] == '_' ->
+                    "${trimmed.substring(6, 8)}/${trimmed.substring(4, 6)}/${trimmed.substring(0, 4)} - ${trimmed.substring(9, 11)}:${trimmed.substring(11, 13)}"
+                trimmed.length == 8 && trimmed.all { it.isDigit() } ->
+                    "${trimmed.substring(6, 8)}/${trimmed.substring(4, 6)}/${trimmed.substring(0, 4)}"
+                else -> trimmed
+            }
+        }
+    } catch (e: Exception) {
+        trimmed
     }
 }

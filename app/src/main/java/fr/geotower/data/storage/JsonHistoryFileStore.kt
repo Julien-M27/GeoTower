@@ -16,7 +16,8 @@ class JsonHistoryFileStore<T>(
     private val arrayClass: Class<Array<T>>,
     private val timestampOf: (T) -> Long,
     private val keyOf: (T) -> String,
-    private val gson: Gson = sharedGson
+    private val gson: Gson = sharedGson,
+    private val sanitize: (T) -> T? = { it }
 ) {
     fun file(context: Context): File = File(context.applicationContext.filesDir, fileName)
 
@@ -24,7 +25,9 @@ class JsonHistoryFileStore<T>(
         val target = file(context)
         if (!target.isFile) return emptyList()
         return runCatching {
-            gson.fromJson(target.readText(), arrayClass)?.toList().orEmpty()
+            gson.fromJson(target.readText(), arrayClass)
+                ?.mapNotNull { entry -> if (entry != null) sanitize(entry) else null }
+                .orEmpty()
         }.getOrDefault(emptyList())
     }
 

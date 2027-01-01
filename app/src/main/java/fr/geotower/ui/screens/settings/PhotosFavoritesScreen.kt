@@ -2,6 +2,7 @@ package fr.geotower.ui.screens.settings
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -32,6 +33,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.BrokenImage
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Download
@@ -85,6 +87,8 @@ import fr.geotower.data.api.SignalQuestClient
 import fr.geotower.data.api.SqPhotoData
 import fr.geotower.data.api.getAllSitePhotos
 import fr.geotower.data.community.CommunityDataPreferences
+import fr.geotower.data.community.PhotoThumbnailStore
+import java.io.File
 import fr.geotower.ui.components.GeoTowerBackTopBar
 import fr.geotower.ui.components.GeoTowerLoadingMessage
 import fr.geotower.ui.components.PhotoAsyncImage
@@ -123,7 +127,8 @@ private const val VIEWER_DOUBLE_TAP_SCALE = 2.5f
 /** Une photo favorite enregistrée + sa version résolue (URL, auteur, date…), null si indisponible. */
 private data class FavoritePhotoUi(
     val entry: CommunityDataPreferences.FavoritePhotoEntry,
-    val photo: CommunityPhoto?
+    val photo: CommunityPhoto?,
+    val localThumbnailFile: File? = null
 )
 
 /** Les photos favorites d'un même site physique, avec un titre affichable. */
@@ -254,6 +259,17 @@ fun PhotosFavoritesScreen(
                         FavoriteSiteSection(
                             group = group,
                             columns = columns,
+                            onOpenSite = {
+                                val operatorKey = group.photos
+                                    .mapNotNull { CommunityDataPreferences.favoriteBucketOperatorKey(it.entry.bucketId) }
+                                    .distinct()
+                                    .singleOrNull()
+                                val operatorParam = operatorKey
+                                    ?.takeIf { it.isNotBlank() }
+                                    ?.let { "?operator=${Uri.encode(it)}" }
+                                    .orEmpty()
+                                navController.navigate("support_detail/${Uri.encode(group.siteId)}$operatorParam")
+                            },
                             onOpenPhoto = { clicked ->
                                 val resolved = group.photos.mapNotNull { it.photo }
                                 val index = resolved.indexOfFirst { it === clicked.photo }
@@ -292,6 +308,15 @@ fun PhotosFavoritesScreen(
                         siteId = target.entry.siteId,
                         sourceId = target.entry.bucketId,
                         photoId = null
+                    )
+                    PhotoThumbnailStore.delete(
+                        context = context,
+                        category = PhotoThumbnailStore.CATEGORY_FAVORITES,
+                        key = PhotoThumbnailStore.favoriteKey(
+                            target.entry.siteId,
+                            target.entry.bucketId,
+                            target.entry.photoId
+                        )
                     )
                     fr.geotower.services.LiveTrackingController.refreshNotification(context)
                     // Mise à jour optimiste : on évite un re-fetch réseau après le retrait.
@@ -358,6 +383,7 @@ private fun FavoritesEmptyState(modifier: Modifier) {
 private fun FavoriteSiteSection(
     group: FavoriteSiteGroup,
     columns: Int,
+    onOpenSite: () -> Unit,
     onOpenPhoto: (FavoritePhotoUi) -> Unit,
     onRemovePhoto: (FavoritePhotoUi) -> Unit
 ) {
@@ -373,21 +399,38 @@ private fun FavoriteSiteSection(
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(sizing.spacing(16.dp))) {
-            Text(
-                text = group.title,
-                style = sizing.textStyle(MaterialTheme.typography.titleMedium),
-                fontWeight = FontWeight.Bold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (group.subtitle.isNotBlank()) {
-                Spacer(Modifier.height(sizing.spacing(2.dp)))
-                Text(
-                    text = group.subtitle,
-                    style = sizing.textStyle(MaterialTheme.typography.bodySmall),
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(sizing.component(10.dp)))
+                    .clickable(onClick = onOpenSite)
+                    .padding(vertical = sizing.spacing(2.dp)),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = group.title,
+                        style = sizing.textStyle(MaterialTheme.typography.titleMedium),
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (group.subtitle.isNotBlank()) {
+                        Spacer(Modifier.height(sizing.spacing(2.dp)))
+                        Text(
+                            text = group.subtitle,
+                            style = sizing.textStyle(MaterialTheme.typography.bodySmall),
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                Icon(
+                    imageVector = Icons.Default.ChevronRight,
+                    contentDescription = stringResource(R.string.photo_reports_open_site),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                    modifier = Modifier.size(sizing.component(22.dp))
                 )
             }
             Spacer(Modifier.height(sizing.spacing(14.dp)))
@@ -428,9 +471,10 @@ private fun FavoritePhotoThumbnail(
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
             .then(if (photo != null) Modifier.clickable { onOpen() } else Modifier)
     ) {
-        if (photo != null) {
+        val imageModel: Any? = photo?.url ?: item.localThumbnailFile
+        if (imageModel != null) {
             PhotoAsyncImage(
-                model = photo.url,
+                model = imageModel,
                 contentDescription = stringResource(R.string.appstrings_site_photo_desc),
                 contentScale = ContentScale.Crop,
                 fallback = painterResource(id = R.drawable.ic_support_water_tower),
@@ -821,7 +865,26 @@ private suspend fun loadFavoriteGroups(
                     )
                 }
             }
-            FavoritePhotoUi(entry = entry, photo = resolved)
+            val thumbKey = PhotoThumbnailStore.favoriteKey(entry.siteId, entry.bucketId, entry.photoId)
+            val existingThumb = PhotoThumbnailStore.existingThumbnailFile(
+                context,
+                PhotoThumbnailStore.CATEGORY_FAVORITES,
+                thumbKey
+            )
+            if (existingThumb == null && resolved != null) {
+                PhotoThumbnailStore.downloadAndSaveThumbnail(
+                    context = context,
+                    category = PhotoThumbnailStore.CATEGORY_FAVORITES,
+                    key = thumbKey,
+                    url = resolved.url
+                )
+            }
+            val thumbFile = PhotoThumbnailStore.existingThumbnailFile(
+                context,
+                PhotoThumbnailStore.CATEGORY_FAVORITES,
+                thumbKey
+            )
+            FavoritePhotoUi(entry = entry, photo = resolved, localThumbnailFile = thumbFile)
         }
 
         val title = address ?: commune

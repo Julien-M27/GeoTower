@@ -47,7 +47,8 @@ object DatabaseDownloader {
     /** Identite de la base mobile proposee par le manifeste signe actuellement lu. */
     data class UpdateInfo(
         val version: String?,
-        val sha256: String
+        val sha256: String,
+        val host: String? = null
     ) {
         val identity: DatabaseArtifactIdentity get() = DatabaseArtifactIdentity(version, sha256)
     }
@@ -77,8 +78,12 @@ object DatabaseDownloader {
         }
         return withContext(Dispatchers.IO) {
             try {
-                DownloadManifestRepository.getPreferredMobileDatabase(forceRefresh, country)?.value?.let { database ->
-                    UpdateInfo(version = database.version, sha256 = database.sha256)
+                DownloadManifestRepository.getPreferredMobileDatabase(forceRefresh, country)?.let { served ->
+                    UpdateInfo(
+                        version = served.value.version,
+                        sha256 = served.value.sha256,
+                        host = served.host
+                    )
                 }
             } catch (e: Exception) {
                 null
@@ -222,7 +227,8 @@ object DatabaseDownloader {
                     context,
                     dbFile,
                     DatabaseArtifactIdentity(remoteInfo.version, remoteInfo.sha256),
-                    country
+                    country,
+                    servedHost = served.host
                 )
                 DatabaseStorageCleanup.clearTransientArtifacts(context, dbName)
                 true

@@ -97,7 +97,17 @@ class AntennaWidget : GlanceAppWidget() {
         if (jsonData != null) {
             try {
                 val type = object : TypeToken<List<WidgetSiteData>>() {}.type
-                realSites = Gson().fromJson(jsonData, type) ?: emptyList()
+                val parsed: List<WidgetSiteData>? = Gson().fromJson(jsonData, type)
+                realSites = parsed.orEmpty().mapNotNull { site ->
+                    val id = (site.id as String?)?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                    WidgetSiteData(
+                        id = id,
+                        operateur = (site.operateur as String?).orEmpty(),
+                        distance = (site.distance as String?).orEmpty(),
+                        adresse = (site.adresse as String?).orEmpty(),
+                        colorHex = (site.colorHex as String?).orEmpty()
+                    )
+                }
             } catch (e: Exception) {
                 AppLogger.w(TAG_WIDGET, "Widget cached data could not be read", e)
             }

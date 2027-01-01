@@ -3925,4 +3925,6 @@
     <string name="appstrings_release_v2212_db_and_onboarding">Database and download improvements: temporary automatic server fallback during first launch, updated SQLite schemas, and faster streaming downloads</string>
     <string name="appstrings_release_v2212_voice_watch_and_ui">Localized voice query responses, improved Wear OS nearby tower sync with resolved city names, and map filter, settings, and language refinements</string>
     <string name="appstrings_release_v2213_manifest_per_server">Improved download reliability: manifest freshness checks are now tracked independently per server to prevent valid fallback servers from being rejected</string>
+    <string name="appstrings_release_v2214_maplibre_radio_and_backups">MapLibre now displays radio markers and azimuths (FM, DAB+, TV, PMR) with optimized icons; backups now preserve thumbnails and links for favorite, reported, and speedtest photos</string>
+    <string name="appstrings_release_v2214_db_server_and_stability">Database download cards now show the source server for local and remote versions; fixed history, notification, widget, and deep-link stability across updates</string>
 </resources>

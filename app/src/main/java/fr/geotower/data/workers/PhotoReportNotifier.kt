@@ -88,7 +88,8 @@ object PhotoReportNotifier {
         }
 
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse("geotower://photo_reports")).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            setClass(context, fr.geotower.MainActivity::class.java)
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
         val pendingIntent = PendingIntent.getActivity(
             context,

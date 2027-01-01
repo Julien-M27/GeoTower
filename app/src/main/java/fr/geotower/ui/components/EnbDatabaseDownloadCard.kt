@@ -118,8 +118,10 @@ fun EnbDatabaseDownloadCard(
     var dbSizeMb by remember { mutableDoubleStateOf(-1.0) }
     var localVersion by remember { mutableStateOf(txtSearching) }
     var localVersionRaw by remember { mutableStateOf<String?>(null) }
+    var localVersionHost by remember { mutableStateOf<String?>(null) }
     var remoteVersion by remember { mutableStateOf(txtSearching) }
     var remoteVersionRaw by remember { mutableStateOf<String?>(null) }
+    var remoteVersionHost by remember { mutableStateOf<String?>(null) }
     var localSourceDate by remember { mutableStateOf("") }
     var localRowCount by remember { mutableStateOf<Int?>(null) }
     var localOperatorCounts by remember { mutableStateOf<List<EnbOperatorCount>>(emptyList()) }
@@ -154,16 +156,24 @@ fun EnbDatabaseDownloadCard(
 
             localVersion = nextLocalVersion
             localVersionRaw = nextLocalVersionRaw
+            localVersionHost = if (nextLocalVersionRaw == null) {
+                null
+            } else {
+                fr.geotower.data.db.InstalledDatabaseArtifactIdentity.readInstalledEnbHost(context, dbPath)
+            }
             localSourceDate = nextSourceDate
             localRowCount = nextRowCount
             localOperatorCounts = nextOperatorCounts
 
             remoteVersion = try {
-                val remote = EnbDatabaseDownloader.getLatestDatabaseVersion()
+                val served = EnbDatabaseDownloader.getLatestDatabaseInfo()
+                val remote = served?.value?.version
                 remoteVersionRaw = remote
+                remoteVersionHost = if (remote != null) served.host else null
                 formatEnbVersion(remote) ?: txtUnknown
             } catch (e: Exception) {
                 remoteVersionRaw = null
+                remoteVersionHost = null
                 txtUnknown
             }
 
@@ -217,7 +227,7 @@ fun EnbDatabaseDownloadCard(
                     )
                 },
                 label = txtLatestDb,
-                value = remoteVersion,
+                value = formatRemoteDatabaseVersionWithServer(remoteVersion, remoteVersionHost),
                 iconColumnWidth = iconColumnWidth,
                 textStartPadding = textStartPadding
             )
@@ -231,7 +241,11 @@ fun EnbDatabaseDownloadCard(
                     )
                 },
                 label = txtDownloadedDb,
-                value = localVersion,
+                value = if (localVersion == txtNoDb || localVersion == txtInvalidDb || localVersion == txtUnknown || localVersion == txtSearching) {
+                    localVersion
+                } else {
+                    formatRemoteDatabaseVersionWithServer(localVersion, localVersionHost)
+                },
                 iconColumnWidth = iconColumnWidth,
                 textStartPadding = textStartPadding
             )
@@ -563,14 +577,13 @@ private fun formatEnbVersion(raw: String?): String? {
 }
 
 private fun formatEnbDate(raw: String?): String? {
-    if (raw.isNullOrBlank()) return null
-    val parts = raw.substringBefore("T").split("-")
-    return if (parts.size == 3) "${parts[2]}/${parts[1]}/${parts[0]}" else raw
+    return formatWeeklySourceDate(raw).takeIf { it.isNotEmpty() }
 }
 
 private fun deleteEnbDatabase(context: Context) {
     val dbFile = context.getDatabasePath(EnbDatabaseValidator.DB_NAME)
     context.deleteDatabase(EnbDatabaseValidator.DB_NAME)
+    fr.geotower.data.db.InstalledDatabaseArtifactIdentity.clearEnb(context)
     listOf(
         File(dbFile.path + "-wal"),
         File(dbFile.path + "-shm"),

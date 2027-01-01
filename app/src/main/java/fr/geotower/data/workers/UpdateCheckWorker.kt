@@ -260,6 +260,7 @@ class UpdateCheckWorker(private val context: Context, params: WorkerParameters) 
 
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse("geotower://settings?section=$section")).apply {
             setPackage(context.packageName)
+            setClass(context, fr.geotower.MainActivity::class.java)
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
         val pendingIntent = PendingIntent.getActivity(

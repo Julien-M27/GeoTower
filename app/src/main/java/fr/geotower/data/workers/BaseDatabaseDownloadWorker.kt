@@ -269,6 +269,7 @@ abstract class BaseDatabaseDownloadWorker(
 
     private fun settingsPendingIntent(requestCode: Int, showSuccessPopup: Boolean): PendingIntent {
         val intent = Intent(appContext, MainActivity::class.java).apply {
+            action = Intent.ACTION_VIEW
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
             data = Uri.parse("geotower://settings?section=${settingsSectionAnchor()}")
             if (showSuccessPopup) {
@@ -276,9 +277,10 @@ abstract class BaseDatabaseDownloadWorker(
                 putExtra(DownloadNotificationCenter.EXTRA_DATABASE_DISPLAY_NAME, databaseDisplayName())
             }
         }
+        val uniqueRequestCode = if (requestCode == 0) progressNotificationId else resultNotificationId + requestCode
         return PendingIntent.getActivity(
             appContext,
-            requestCode,
+            uniqueRequestCode,
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )

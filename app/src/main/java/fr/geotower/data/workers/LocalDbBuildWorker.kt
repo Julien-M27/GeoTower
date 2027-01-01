@@ -473,6 +473,7 @@ class LocalDbBuildWorker(
         // Cible le bloc « generation locale » (LocalDbBuildCard) precisement, pas seulement le haut
         // de la section « Base de donnees ».
         val intent = Intent(context, MainActivity::class.java).apply {
+            action = Intent.ACTION_VIEW
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
             data = android.net.Uri.parse("geotower://settings?section=db_local_build")
             if (showSuccessPopup && databaseName != null) {
@@ -483,7 +484,7 @@ class LocalDbBuildWorker(
         }
         return PendingIntent.getActivity(
             context,
-            if (showSuccessPopup) 1 else 0,
+            if (showSuccessPopup) RESULT_NOTIFICATION_ID else PROGRESS_NOTIFICATION_ID,
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )

@@ -28,10 +28,19 @@ object AppChangelogRepository {
     val milestones: List<ChangelogMilestone> by lazy {
         listOf(
         ChangelogMilestone(
-            versionName = "2.2.13",
-            releaseDate = "2026-12-30",
+            versionName = "2.2.14",
+            releaseDate = "2027-01-01",
             isCurrent = true,
             badge = MilestoneBadge.CURRENT,
+            summary = "Marqueurs et azimuts radio (FM, DAB+, TV, PMR) dans MapLibre, sauvegardes enrichies avec vignettes des photos favorites/signalées, affichage du serveur des bases de données et correctifs de stabilité",
+            itemResIds = listOf(
+                R.string.appstrings_release_v2214_maplibre_radio_and_backups,
+                R.string.appstrings_release_v2214_db_server_and_stability
+            )
+        ),
+        ChangelogMilestone(
+            versionName = "2.2.13",
+            releaseDate = "2026-12-30",
             summary = "Fiabilité des téléchargements : suivi indépendant de l'ancienneté du manifeste par serveur lors des bascules",
             itemResIds = listOf(
                 R.string.appstrings_release_v2213_manifest_per_server

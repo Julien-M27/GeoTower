@@ -1205,11 +1205,13 @@ class LiveTrackingService : Service() {
             val anfrId = antLoc?.idAnfr?.takeIf { it.isNotBlank() }
             if (supId != null) {
                 val opQuery = operator?.takeIf { it.isNotBlank() }?.let { "?operator=${Uri.encode(it)}" }.orEmpty()
+                action = Intent.ACTION_VIEW
                 data = Uri.parse("geotower://support/${Uri.encode(supId)}$opQuery")
                 putExtra("TARGET_SUPPORT_ID", supId)
                 if (anfrId != null) putExtra("TARGET_SITE_ID", anfrId)
                 if (!operator.isNullOrBlank()) putExtra("TARGET_OPERATOR", operator)
             } else if (anfrId != null) {
+                action = Intent.ACTION_VIEW
                 data = Uri.parse("geotower://site/${Uri.encode(anfrId)}")
                 putExtra("TARGET_SITE_ID", anfrId)
             } else {

@@ -65,8 +65,10 @@ import fr.geotower.ui.components.rememberSafeClick
 import fr.geotower.utils.PageScrollPrefs
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -74,12 +76,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
+import coil.compose.AsyncImage
 import fr.geotower.R
 import fr.geotower.data.AnfrRepository
 import fr.geotower.data.api.SignalQuestOperators
 import fr.geotower.data.api.SignalQuestPhotoReportReasons
 import fr.geotower.data.community.PhotoReportHistoryEntry
 import fr.geotower.data.community.PhotoReportHistoryStore
+import fr.geotower.data.community.PhotoThumbnailStore
 import fr.geotower.utils.PreferenceStores
 import fr.geotower.ui.components.GeoTowerBackTopBar
 import fr.geotower.ui.components.dragSelectItem
@@ -640,16 +644,35 @@ private fun PhotoReportRow(
                 Spacer(modifier = Modifier.width(sizing.spacing(12.dp)))
             }
 
-            Icon(
-                imageVector = if (removed) Icons.Default.CheckCircle else Icons.Default.Schedule,
-                contentDescription = null,
-                tint = if (removed) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-                modifier = Modifier.size(sizing.component(24.dp))
-            )
+            val thumbnailModel: Any? = remember(entry.id, entry.photoUrl) {
+                PhotoThumbnailStore.existingThumbnailFile(
+                    context,
+                    PhotoThumbnailStore.CATEGORY_REPORTS,
+                    PhotoThumbnailStore.reportKey(entry.id)
+                ) ?: entry.photoUrl?.takeIf { it.isNotBlank() }
+            }
+            if (thumbnailModel != null) {
+                AsyncImage(
+                    model = thumbnailModel,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(sizing.component(44.dp))
+                        .clip(RoundedCornerShape(sizing.component(10.dp)))
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                )
+            } else {
+                Icon(
+                    imageVector = if (removed) Icons.Default.CheckCircle else Icons.Default.Schedule,
+                    contentDescription = null,
+                    tint = if (removed) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    modifier = Modifier.size(sizing.component(24.dp))
+                )
+            }
             Spacer(modifier = Modifier.width(sizing.spacing(12.dp)))
 
             Column(

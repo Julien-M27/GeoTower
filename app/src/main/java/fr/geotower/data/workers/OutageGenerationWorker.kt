@@ -219,6 +219,7 @@ class OutageGenerationWorker(
         // La récupération des pannes se pilote depuis « Provenance des données » (crans « pannes en local ») : on ouvre
         // cette page, pas la racine des réglages.
         val intent = Intent(context, MainActivity::class.java).apply {
+            action = Intent.ACTION_VIEW
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
             data = Uri.parse("geotower://local_mode")
         }

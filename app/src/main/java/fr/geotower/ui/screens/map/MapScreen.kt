@@ -3050,43 +3050,10 @@ fun MapScreen(
     val txtRadioOther = stringResource(R.string.appstrings_radio_category_other)
     val txtSignalQuestCoverage = stringResource(R.string.appstrings_signalquest_coverage_title)
     val txtNoActiveFilterValue = stringResource(R.string.appstrings_map_active_filters_none)
-    val activeMapFilterSummary = buildActiveMapFilterSummary(
-        selectedOperatorKeys = AppConfig.selectedOperatorKeys.value,
-        frequencyFilter = FrequencyFilterSelection.fromMapConfig(),
-        reference = MapFilterDefaults.reference(prefs),
-        showSitesInService = AppConfig.showSitesInService.value,
-        showSitesOutOfService = AppConfig.showSitesOutOfService.value,
-        showProjectSites = AppConfig.showProjectSites.value,
-        hideUndergroundSites = AppConfig.hideUndergroundSites.value,
-        showOnlyZbSites = AppConfig.showOnlyZbSites.value,
-        showRadioTv = AppConfig.showRadioTv.value,
-        showRadioBroadcast = AppConfig.showRadioBroadcast.value,
-        showRadioPrivateMobile = AppConfig.showRadioPrivateMobile.value,
-        showRadioFh = AppConfig.showRadioFh.value,
-        showRadioOther = AppConfig.showRadioOther.value,
-        showSignalQuestCoveragePoints = canUseSignalQuestCoverage && AppConfig.showSignalQuestCoveragePoints.value,
-        selectedSignalQuestCoverageOperatorKeys = AppConfig.selectedSignalQuestCoverageOperatorKeys.value,
-        operatorsLabel = txtOperatorsTitle,
-        technologiesLabel = txtTechnologiesTitle,
-        frequenciesLabel = txtFrequenciesTitle,
-        siteDisplayLabel = txtSiteDisplayTitle,
-        radioLabel = txtRadioTitle,
-        signalQuestCoverageLabel = txtSignalQuestCoverage,
-        technologyOnlyLabel = txtTechnologyOnlyTitle,
-        technologyOnlyValueLabel = { technologyOnly -> technologyOnlyLabels.getValue(technologyOnly) },
-        inServiceLabel = txtInService,
-        outOfServiceLabel = txtOutOfService,
-        projectLabel = txtProjectSites,
-        hideUndergroundLabel = txtHideUndergroundSites,
-        onlyZbLabel = txtOnlyZbSites,
-        radioTvLabel = txtRadioTv,
-        radioBroadcastLabel = txtRadioBroadcast,
-        radioPrivateMobileLabel = txtRadioPrivateMobile,
-        radioFhLabel = txtRadioFh,
-        radioOtherLabel = txtRadioOther,
-        noneLabel = txtNoActiveFilterValue,
-        exceptLabel = { value -> resources.getString(R.string.appstrings_map_active_filters_except, value) },
-        moreLabel = { count -> resources.getString(R.string.appstrings_map_active_filters_more, count) }
+    val activeMapFilterSummary = buildCurrentActiveMapFilterSummary(
+        prefs = prefs,
+        resources = resources,
+        canUseSignalQuestCoverage = canUseSignalQuestCoverage
     )
 
     val txtWarningTitle = stringResource(R.string.appstrings_warning_title)
@@ -3839,51 +3806,28 @@ fun MapScreen(
         }
     }
 
-    fun openRadioSupportDetailFromMap(map: MapView, marker: RadioMapMarker) {
+    fun openRadioSupportDetailFromMap(map: MapView?, marker: RadioMapMarker) {
         if (marker.supportId.isBlank()) {
             AppLogger.w("GeoTowerMap", "Cannot open radio support detail for marker=${marker.id}")
             return
         }
-
-        prefs.edit().apply {
-            putFloat("clicked_lat", marker.latitude.toFloat())
-            putFloat("clicked_lon", marker.longitude.toFloat())
-            if (plannedTripId.isNullOrBlank()) {
-                putFloat("last_map_lat", marker.latitude.toFloat())
-                putFloat("last_map_lon", marker.longitude.toFloat())
-                putFloat("last_map_zoom", 18f)
-            }
-            apply()
-        }
-
         val targetPoint = GeoPoint(marker.latitude, marker.longitude)
         lastStableMapCenter = targetPoint
-
-        if (onSupportClick?.invoke(marker.supportId, null, marker.latitude, marker.longitude) == true) {
-            if (isMapLibreShown) {
-                map3dLat = targetPoint.latitude
-                map3dLon = targetPoint.longitude
-                map3dPanTrigger++
-            }
-            map.post {
-                map.controller.animateTo(targetPoint, map.zoomLevelDouble, 400L)
-            }
-            return
-        }
-
-        map.post {
-            try {
-                val isIdSearch = submittedSearchQuery?.let { q -> q.startsWith("#") || (q.isNotBlank() && q.all { it.isDigit() }) } == true
-                val fromMapParam = if (isIdSearch) "false" else "true"
-                val photoDraftParam = pendingSharedPhotoDraftId
-                    ?.let { "&photoDraftId=${Uri.encode(it)}" }
-                    .orEmpty()
-                navController.navigate("support_detail/${Uri.encode(marker.supportId)}?operator=&fromMap=$fromMapParam$photoDraftParam") {
-                    launchSingleTop = true
-                }
-            } catch (e: Exception) {
-                AppLogger.w("GeoTowerMap", "Radio marker navigation failed for marker=${marker.id}", e)
-            }
+        val handled = handleRadioSupportNavigation(
+            map = map,
+            marker = marker,
+            prefs = prefs,
+            plannedTripId = plannedTripId,
+            isMapLibreShown = isMapLibreShown,
+            submittedSearchQuery = submittedSearchQuery,
+            pendingSharedPhotoDraftId = pendingSharedPhotoDraftId,
+            navController = navController,
+            onSupportClick = onSupportClick
+        )
+        if (handled && isMapLibreShown) {
+            map3dLat = targetPoint.latitude
+            map3dLon = targetPoint.longitude
+            map3dPanTrigger++
         }
     }
 
@@ -4538,30 +4482,30 @@ fun MapScreen(
         }
     }
 
-    LaunchedEffect(radioMarkers, filteredAntennas, AppConfig.radioMapCategoryMask(), isMeasuringMode, satelliteMarkerContrast) {
-        mapViewRef?.let { map ->
-            updateRadioMarkers(map, radioMarkers)
-        }
-    }
+    RadioMapEffects(
+        mapViewRef = mapViewRef,
+        radioMarkers = radioMarkers,
+        filteredAntennas = filteredAntennas,
+        categoryMask = AppConfig.radioMapCategoryMask(),
+        isMeasuringMode = isMeasuringMode,
+        satelliteMarkerContrast = satelliteMarkerContrast,
+        onUpdate = ::updateRadioMarkers
+    )
 
-    LaunchedEffect(signalQuestCoveragePoints) {
-        signalQuestCoverageOverlay.setPoints(signalQuestCoveragePoints)
-        mapViewRef?.invalidate()
-    }
-
-    LaunchedEffect(showSpeedtestMapMarkers, speedtestEntries, mapViewRef) {
-        val map = mapViewRef ?: return@LaunchedEffect
-        speedtestOverlay.updateEntries(
-            context = context,
-            mapView = map,
-            entries = if (showSpeedtestMapMarkers) speedtestEntries else emptyList(),
-            onClickEntry = { entry ->
-                navController.navigate("speedtests/${android.net.Uri.encode(entry.id)}") {
-                    launchSingleTop = true
-                }
+    SignalQuestAndSpeedtestMapEffects(
+        context = context,
+        mapViewRef = mapViewRef,
+        signalQuestCoverageOverlay = signalQuestCoverageOverlay,
+        signalQuestCoveragePoints = signalQuestCoveragePoints,
+        speedtestOverlay = speedtestOverlay,
+        showSpeedtestMapMarkers = showSpeedtestMapMarkers,
+        speedtestEntries = speedtestEntries,
+        onOpenSpeedtest = { id ->
+            navController.navigate("speedtests/${android.net.Uri.encode(id)}") {
+                launchSingleTop = true
             }
-        )
-    }
+        }
+    )
 
     SitePhotoMapEffects(
         context = context,
@@ -4577,29 +4521,18 @@ fun MapScreen(
         }
     )
 
-    LaunchedEffect(
-        canUseSignalQuestCoverage,
-        AppConfig.showSignalQuestCoveragePoints.value,
-        AppConfig.selectedSignalQuestCoverageOperatorKeys.value
-    ) {
-        if (isMapLibreShown) {
-            if (!canUseSignalQuestCoverage) {
-                viewModel.clearSignalQuestCoveragePoints()
-            } else {
-                map3dViewportReloadTrigger++
-            }
-        }
-        mapViewRef?.loadVisibleSignalQuestCoverage(viewModel, canUseSignalQuestCoverage)
-    }
-
-    LaunchedEffect(AppConfig.radioMapCategoryMask()) {
-        if (isMapLibreShown) {
-            map3dViewportReloadTrigger++
-        }
-        mapViewRef?.let { map ->
-            map.loadVisibleAntennas(viewModel)
-        }
-    }
+    MapLayerReloadEffects(
+        canUseSignalQuestCoverage = canUseSignalQuestCoverage,
+        isMapLibreShown = isMapLibreShown,
+        mapViewRef = mapViewRef,
+        viewModel = viewModel,
+        onReloadViewport = { map3dViewportReloadTrigger++ },
+        showCityStatsDetail = showCityStatsDetail,
+        currentCityInseeCode = currentCityInseeCode,
+        currentAdminArea = currentAdminArea,
+        currentAdminAreaCode = currentAdminAreaCode,
+        statsAntennasForDetail = if (currentAdminArea != null) adminAreaStatsAntennas else antennas
+    )
 
     // Le contour d'un département vient du réseau : il arrive après les sites, et seulement si la
     // zone dessinée est bien celle qui est sélectionnée.
@@ -4614,131 +4547,36 @@ fun MapScreen(
     // représente toute la commune sélectionnée, comme la fiche d'un département.
     val statsAntennasForDetail = if (currentAdminArea != null) adminAreaStatsAntennas else antennas
 
-    LaunchedEffect(
-        showCityStatsDetail,
-        currentCityInseeCode,
-        currentAdminArea?.let { "${it.kind.name}:${it.code}" },
-        statsAntennasForDetail
-    ) {
-        if (showCityStatsDetail) {
-            // La fiche d'une zone compte toutes ses stations, pas uniquement les points visibles
-            // après regroupement sur la carte. Le chargement reste asynchrone pour afficher tout de
-            // suite les supports/stations pendant que les panneaux sont détaillés.
-            viewModel.loadCityStatsTechniques(
-                statsAntennasForDetail.map { it.idAnfr }.distinct()
-            )
-            if (currentAdminArea == null) {
-                viewModel.loadCityStatsReference(currentCityInseeCode)
-            } else {
-                viewModel.loadAdminAreaStatsReference(currentAdminArea)
-            }
-        } else {
-            viewModel.clearCityStatsTechniques()
-            viewModel.clearCityStatsReference()
-        }
-    }
+    SearchBoundaryAndMeasureEffects(
+        mapViewRef = mapViewRef,
+        currentSearchAreaBoundsEncoded = currentSearchAreaBoundsEncoded,
+        currentCityPolygonsEncoded = currentCityPolygonsEncoded,
+        currentAdminAreaCode = currentAdminAreaCode,
+        searchBoundaryPolygons = searchBoundaryPolygons,
+        adminAreaOutlinePolygons = adminAreaOutline?.takeIf { it.areaCode == currentAdminAreaCode }?.polygons,
+        isMapLibreShown = isMapLibreShown,
+        isMeasuringMode = isMeasuringMode,
+        myCurrentLoc = myCurrentLoc,
+        hasMeasuredItems = measuredSites.isNotEmpty() || measuredVertices.isNotEmpty(),
+        measuredVerticesSize = measuredVertices.size,
+        measuredLinkedToPrevSize = measuredLinkedToPrev.size,
+        measuredLoopClosed = measuredLoopClosed,
+        onRefreshSearchBoundary = ::refreshSearchBoundaryOverlay,
+        onLoadCurrentCitySearch = ::loadCurrentCitySearchIfNeeded,
+        onApplyAdminAreaFilter = ::applyCurrentAdminAreaFilter,
+        onReloadViewport = { map3dViewportReloadTrigger++ },
+        onLoadVisibleAntennas = { map -> map.loadVisibleAntennas(viewModel) },
+        onRefreshMeasureLayers = ::refreshMeasureLayers
+    )
 
-    LaunchedEffect(currentAdminAreaCode) {
-        val area = currentAdminArea
-        val areaCode = currentAdminAreaCode
-        if (area == null || areaCode == null) {
-            viewModel.clearAdminAreaOutline()
-        } else {
-            val isCanada = area.kind == FrenchAdminAreas.Kind.PROVINCE
-            viewModel.loadAdminAreaOutline(
-                areaCode = areaCode,
-                areaName = area.name,
-                isRegion = area.kind != FrenchAdminAreas.Kind.DEPARTMENT,
-                countryName = if (isCanada) "Canada" else "France",
-                countryCode = if (isCanada) "CA" else "FR"
-            )
-        }
-    }
-
-    LaunchedEffect(
-        mapViewRef,
-        currentSearchAreaBoundsEncoded,
-        currentCityPolygonsEncoded,
-        currentAdminAreaCode,
-        searchBoundaryPolygons
-    ) {
-        mapViewRef?.let { map ->
-            refreshSearchBoundaryOverlay(map, searchBoundaryPolygons)
-            loadCurrentCitySearchIfNeeded()
-        }
-        val areaFilterChanged = applyCurrentAdminAreaFilter(
-            adminAreaOutline?.takeIf { it.areaCode == currentAdminAreaCode }?.polygons
-        )
-        if (areaFilterChanged) {
-            if (isMapLibreShown) {
-                map3dViewportReloadTrigger++
-            } else {
-                mapViewRef?.loadVisibleAntennas(viewModel)
-            }
-        }
-    }
-
-    LaunchedEffect(
-        sitesHs,
-        hiddenSites,
-        AppConfig.selectedOperatorKeys.value,
-        AppConfig.showSitesInService.value,
-        AppConfig.showSitesOutOfService.value,
-        AppConfig.hideUndergroundSites.value,
-        AppConfig.showOnlyZbSites.value,
-        AppConfig.showProjectSites.value,
-        AppConfig.showTechnoFH.value,
-        AppConfig.showTechno2G.value,
-        AppConfig.showTechno3G.value,
-        AppConfig.showTechno4G.value,
-        AppConfig.showTechno5G.value,
-        AppConfig.mobileTechnologyOnly.value,
-        AppConfig.f2G_900.value,
-        AppConfig.f2G_1800.value,
-        AppConfig.f3G_900.value,
-        AppConfig.f3G_1900.value,
-        AppConfig.f3G_2100.value,
-        AppConfig.f4G_600.value,
-        AppConfig.f4G_700.value,
-        AppConfig.f4G_800.value,
-        AppConfig.f4G_900.value,
-        AppConfig.f4G_1800.value,
-        AppConfig.f4G_2100.value,
-        AppConfig.f4G_2300.value,
-        AppConfig.f4G_2600.value,
-        AppConfig.f4G_3500.value,
-        AppConfig.f5G_600.value,
-        AppConfig.f5G_700.value,
-        AppConfig.f5G_850.value,
-        AppConfig.f5G_1400.value,
-        AppConfig.f5G_1900.value,
-        AppConfig.f5G_2000.value,
-        AppConfig.f5G_2100.value,
-        AppConfig.f5G_2600.value,
-        AppConfig.f5G_3500.value,
-        AppConfig.f5G_3800.value,
-        AppConfig.f5G_4200.value,
-        AppConfig.f5G_26000.value
-    ) {
-        if (isMapLibreShown) {
-            map3dViewportReloadTrigger++
-        }
-        mapViewRef?.let { map ->
-            map.loadVisibleAntennas(viewModel)
-        }
-    }
-
-    LaunchedEffect(myCurrentLoc) {
-        if (isMeasuringMode && (measuredSites.isNotEmpty() || measuredVertices.isNotEmpty())) {
-            mapViewRef?.let { refreshMeasureLayers(it) }
-        }
-    }
-
-    LaunchedEffect(isMeasuringMode, measuredVertices.size, measuredLinkedToPrev.size, measuredLoopClosed, mapViewRef) {
-        if (isMeasuringMode && measuredVertices.isNotEmpty()) {
-            mapViewRef?.let { refreshMeasureLayers(it) }
-        }
-    }
+    AntennaFilterReloadEffect(
+        sitesHs = sitesHs,
+        hiddenSites = hiddenSites,
+        isMapLibreShown = isMapLibreShown,
+        mapViewRef = mapViewRef,
+        onReloadViewport = { map3dViewportReloadTrigger++ },
+        onLoadVisibleAntennas = { map -> map.loadVisibleAntennas(viewModel) }
+    )
 
     // Traits de la chaîne, extrémités résolues. Recalculé à chaque changement de sommet et à chaque
     // déplacement de « ma position », qui est un sommet mouvant.
@@ -5733,6 +5571,24 @@ fun MapScreen(
                             hideSiteChoices = HiddenSitesStore.recordsFor(siteAntennas)
                         }
                     }
+                },
+                onRadioSiteClick = { marker ->
+                    handleRadioSiteClick(
+                        marker = marker,
+                        context = context,
+                        isEditingTrip = plannerPlan != null && tripMode == TRIP_MODE_EDIT,
+                        isMeasuringMode = isMeasuringMode,
+                        mapViewRef = mapViewRef,
+                        onAddTripStep = { lat, lon, label ->
+                            addTripStep(latitude = lat, longitude = lon, label = label, kind = TripStep.KIND_SITE)
+                            mapViewRef?.let { refreshTripLayers(it) }
+                        },
+                        onAddMeasureVertex = { lat, lon ->
+                            addMeasureVertex(MeasureVertex.Fixed(GeoPoint(lat, lon)))
+                            mapViewRef?.let { refreshMeasureLayers(it) }
+                        },
+                        onOpenDetail = { openRadioSupportDetailFromMap(mapViewRef, marker) }
+                    )
                 },
                 onMapLibreReady = { mapLibreMapRef = it },
                 useTextureMode = onCloseSplitScreen != null,
@@ -8970,6 +8826,350 @@ private fun ZoomControlSegmentButton(
         Box(contentAlignment = Alignment.Center) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(sizing.component(26.dp)))
         }
+    }
+}
+
+private fun handleRadioSupportNavigation(
+    map: MapView?,
+    marker: RadioMapMarker,
+    prefs: android.content.SharedPreferences,
+    plannedTripId: String?,
+    isMapLibreShown: Boolean,
+    submittedSearchQuery: String?,
+    pendingSharedPhotoDraftId: String?,
+    navController: NavController,
+    onSupportClick: ((supportId: String, operator: String?, latitude: Double, longitude: Double) -> Boolean)?
+): Boolean {
+    prefs.edit().apply {
+        putFloat("clicked_lat", marker.latitude.toFloat())
+        putFloat("clicked_lon", marker.longitude.toFloat())
+        if (plannedTripId.isNullOrBlank()) {
+            putFloat("last_map_lat", marker.latitude.toFloat())
+            putFloat("last_map_lon", marker.longitude.toFloat())
+            putFloat("last_map_zoom", 18f)
+        }
+        apply()
+    }
+
+    val targetPoint = GeoPoint(marker.latitude, marker.longitude)
+    if (onSupportClick?.invoke(marker.supportId, null, marker.latitude, marker.longitude) == true) {
+        map?.post {
+            map.controller.animateTo(targetPoint, map.zoomLevelDouble, 400L)
+        }
+        return true
+    }
+
+    val navigateAction = {
+        try {
+            val isIdSearch = submittedSearchQuery?.let { q -> q.startsWith("#") || (q.isNotBlank() && q.all { it.isDigit() }) } == true
+            val fromMapParam = if (isIdSearch) "false" else "true"
+            val photoDraftParam = pendingSharedPhotoDraftId
+                ?.let { "&photoDraftId=${Uri.encode(it)}" }
+                .orEmpty()
+            navController.navigate("support_detail/${Uri.encode(marker.supportId)}?operator=&fromMap=$fromMapParam$photoDraftParam") {
+                launchSingleTop = true
+            }
+        } catch (e: Exception) {
+            AppLogger.w("GeoTowerMap", "Radio marker navigation failed for marker=${marker.id}", e)
+        }
+    }
+    if (map != null) {
+        map.post { navigateAction() }
+    } else {
+        navigateAction()
+    }
+    return false
+}
+
+@Composable
+private fun MapLayerReloadEffects(
+    canUseSignalQuestCoverage: Boolean,
+    isMapLibreShown: Boolean,
+    mapViewRef: MapView?,
+    viewModel: MapViewModel,
+    onReloadViewport: () -> Unit,
+    showCityStatsDetail: Boolean,
+    currentCityInseeCode: String?,
+    currentAdminArea: FrenchAdminAreas.Area?,
+    currentAdminAreaCode: String?,
+    statsAntennasForDetail: List<LocalisationEntity>
+) {
+    LaunchedEffect(
+        canUseSignalQuestCoverage,
+        AppConfig.showSignalQuestCoveragePoints.value,
+        AppConfig.selectedSignalQuestCoverageOperatorKeys.value
+    ) {
+        if (isMapLibreShown) {
+            if (!canUseSignalQuestCoverage) {
+                viewModel.clearSignalQuestCoveragePoints()
+            } else {
+                onReloadViewport()
+            }
+        }
+        mapViewRef?.loadVisibleSignalQuestCoverage(viewModel, canUseSignalQuestCoverage)
+    }
+    LaunchedEffect(AppConfig.radioMapCategoryMask()) {
+        if (isMapLibreShown) {
+            onReloadViewport()
+        }
+        mapViewRef?.loadVisibleAntennas(viewModel)
+    }
+    LaunchedEffect(
+        showCityStatsDetail,
+        currentCityInseeCode,
+        currentAdminArea?.let { "${it.kind.name}:${it.code}" },
+        statsAntennasForDetail
+    ) {
+        if (showCityStatsDetail) {
+            viewModel.loadCityStatsTechniques(statsAntennasForDetail.map { it.idAnfr }.distinct())
+            if (currentAdminArea == null) {
+                viewModel.loadCityStatsReference(currentCityInseeCode)
+            } else {
+                viewModel.loadAdminAreaStatsReference(currentAdminArea)
+            }
+        } else {
+            viewModel.clearCityStatsTechniques()
+            viewModel.clearCityStatsReference()
+        }
+    }
+    LaunchedEffect(currentAdminAreaCode) {
+        val area = currentAdminArea
+        val areaCode = currentAdminAreaCode
+        if (area == null || areaCode == null) {
+            viewModel.clearAdminAreaOutline()
+        } else {
+            val isCanada = area.kind == FrenchAdminAreas.Kind.PROVINCE
+            viewModel.loadAdminAreaOutline(
+                areaCode = areaCode,
+                areaName = area.name,
+                isRegion = area.kind != FrenchAdminAreas.Kind.DEPARTMENT,
+                countryName = if (isCanada) "Canada" else "France",
+                countryCode = if (isCanada) "CA" else "FR"
+            )
+        }
+    }
+}
+
+@Composable
+private fun SignalQuestAndSpeedtestMapEffects(
+    context: android.content.Context,
+    mapViewRef: MapView?,
+    signalQuestCoverageOverlay: SignalQuestCoverageOverlay,
+    signalQuestCoveragePoints: List<SignalQuestCoveragePoint>,
+    speedtestOverlay: fr.geotower.ui.screens.speedtests.SpeedtestMapOverlay,
+    showSpeedtestMapMarkers: Boolean,
+    speedtestEntries: List<fr.geotower.data.speedtest.SpeedtestEntryEntity>,
+    onOpenSpeedtest: (String) -> Unit
+) {
+    LaunchedEffect(signalQuestCoveragePoints) {
+        signalQuestCoverageOverlay.setPoints(signalQuestCoveragePoints)
+        mapViewRef?.invalidate()
+    }
+    LaunchedEffect(showSpeedtestMapMarkers, speedtestEntries, mapViewRef) {
+        val map = mapViewRef ?: return@LaunchedEffect
+        speedtestOverlay.updateEntries(
+            context = context,
+            mapView = map,
+            entries = if (showSpeedtestMapMarkers) speedtestEntries else emptyList(),
+            onClickEntry = { entry -> onOpenSpeedtest(entry.id) }
+        )
+    }
+}
+
+private fun buildCurrentActiveMapFilterSummary(
+    prefs: android.content.SharedPreferences,
+    resources: android.content.res.Resources,
+    canUseSignalQuestCoverage: Boolean
+) = buildActiveMapFilterSummary(
+    selectedOperatorKeys = AppConfig.selectedOperatorKeys.value,
+    frequencyFilter = FrequencyFilterSelection.fromMapConfig(),
+    reference = MapFilterDefaults.reference(prefs),
+    showSitesInService = AppConfig.showSitesInService.value,
+    showSitesOutOfService = AppConfig.showSitesOutOfService.value,
+    showProjectSites = AppConfig.showProjectSites.value,
+    hideUndergroundSites = AppConfig.hideUndergroundSites.value,
+    showOnlyZbSites = AppConfig.showOnlyZbSites.value,
+    showRadioTv = AppConfig.showRadioTv.value,
+    showRadioBroadcast = AppConfig.showRadioBroadcast.value,
+    showRadioPrivateMobile = AppConfig.showRadioPrivateMobile.value,
+    showRadioFh = AppConfig.showRadioFh.value,
+    showRadioOther = AppConfig.showRadioOther.value,
+    showSignalQuestCoveragePoints = canUseSignalQuestCoverage && AppConfig.showSignalQuestCoveragePoints.value,
+    selectedSignalQuestCoverageOperatorKeys = AppConfig.selectedSignalQuestCoverageOperatorKeys.value,
+    operatorsLabel = resources.getString(R.string.appstrings_operators_title),
+    technologiesLabel = resources.getString(R.string.appstrings_technologies_title),
+    frequenciesLabel = resources.getString(R.string.appstrings_frequencies_title),
+    siteDisplayLabel = resources.getString(R.string.appstrings_site_display_title),
+    radioLabel = resources.getString(R.string.appstrings_radio_share_radio_title),
+    signalQuestCoverageLabel = resources.getString(R.string.appstrings_signalquest_coverage_title),
+    technologyOnlyLabel = resources.getString(R.string.appstrings_map_technology_only_title),
+    technologyOnlyValueLabel = { technologyOnly ->
+        when (technologyOnly) {
+            MobileTechnologyOnly.NONE -> resources.getString(R.string.appstrings_map_technology_only_none)
+            MobileTechnologyOnly.TWO_G -> resources.getString(R.string.appstrings_map_technology_only_2g)
+            MobileTechnologyOnly.THREE_G -> resources.getString(R.string.appstrings_map_technology_only_3g)
+            MobileTechnologyOnly.FOUR_G -> resources.getString(R.string.appstrings_map_technology_only_4g)
+            MobileTechnologyOnly.FIVE_G -> resources.getString(R.string.appstrings_map_technology_only_5g)
+        }
+    },
+    inServiceLabel = resources.getString(R.string.appstrings_sites_in_service_label),
+    outOfServiceLabel = resources.getString(R.string.appstrings_sites_out_of_service_label),
+    projectLabel = resources.getString(R.string.appstrings_sites_project_label),
+    hideUndergroundLabel = resources.getString(R.string.appstrings_hide_underground_sites_label),
+    onlyZbLabel = resources.getString(R.string.appstrings_show_only_zb_sites_label),
+    radioTvLabel = resources.getString(R.string.appstrings_radio_category_tv),
+    radioBroadcastLabel = resources.getString(R.string.appstrings_radio_category_radio),
+    radioPrivateMobileLabel = resources.getString(R.string.appstrings_radio_category_private_mobile),
+    radioFhLabel = resources.getString(R.string.appstrings_radio_category_fh),
+    radioOtherLabel = resources.getString(R.string.appstrings_radio_category_other),
+    noneLabel = resources.getString(R.string.appstrings_map_active_filters_none),
+    exceptLabel = { value -> resources.getString(R.string.appstrings_map_active_filters_except, value) },
+    moreLabel = { count -> resources.getString(R.string.appstrings_map_active_filters_more, count) }
+)
+
+@Composable
+private fun RadioMapEffects(
+    mapViewRef: MapView?,
+    radioMarkers: List<RadioMapMarker>,
+    filteredAntennas: List<LocalisationEntity>,
+    categoryMask: Int,
+    isMeasuringMode: Boolean,
+    satelliteMarkerContrast: Boolean,
+    onUpdate: (MapView, List<RadioMapMarker>) -> Unit
+) {
+    LaunchedEffect(radioMarkers, filteredAntennas, categoryMask, isMeasuringMode, satelliteMarkerContrast) {
+        mapViewRef?.let { map -> onUpdate(map, radioMarkers) }
+    }
+}
+
+@Composable
+private fun SearchBoundaryAndMeasureEffects(
+    mapViewRef: MapView?,
+    currentSearchAreaBoundsEncoded: String?,
+    currentCityPolygonsEncoded: String?,
+    currentAdminAreaCode: String?,
+    searchBoundaryPolygons: List<List<GeoPoint>>?,
+    adminAreaOutlinePolygons: List<List<GeoPoint>>?,
+    isMapLibreShown: Boolean,
+    isMeasuringMode: Boolean,
+    myCurrentLoc: GeoPoint?,
+    hasMeasuredItems: Boolean,
+    measuredVerticesSize: Int,
+    measuredLinkedToPrevSize: Int,
+    measuredLoopClosed: Boolean,
+    onRefreshSearchBoundary: (MapView, List<List<GeoPoint>>?) -> Unit,
+    onLoadCurrentCitySearch: () -> Unit,
+    onApplyAdminAreaFilter: (List<List<GeoPoint>>?) -> Boolean,
+    onReloadViewport: () -> Unit,
+    onLoadVisibleAntennas: (MapView) -> Unit,
+    onRefreshMeasureLayers: (MapView) -> Unit
+) {
+    LaunchedEffect(
+        mapViewRef,
+        currentSearchAreaBoundsEncoded,
+        currentCityPolygonsEncoded,
+        currentAdminAreaCode,
+        searchBoundaryPolygons
+    ) {
+        mapViewRef?.let { map ->
+            onRefreshSearchBoundary(map, searchBoundaryPolygons)
+            onLoadCurrentCitySearch()
+        }
+        val areaFilterChanged = onApplyAdminAreaFilter(adminAreaOutlinePolygons)
+        if (areaFilterChanged) {
+            if (isMapLibreShown) {
+                onReloadViewport()
+            } else {
+                mapViewRef?.let(onLoadVisibleAntennas)
+            }
+        }
+    }
+
+    LaunchedEffect(myCurrentLoc) {
+        if (isMeasuringMode && hasMeasuredItems) {
+            mapViewRef?.let(onRefreshMeasureLayers)
+        }
+    }
+
+    LaunchedEffect(isMeasuringMode, measuredVerticesSize, measuredLinkedToPrevSize, measuredLoopClosed, mapViewRef) {
+        if (isMeasuringMode && measuredVerticesSize > 0) {
+            mapViewRef?.let(onRefreshMeasureLayers)
+        }
+    }
+}
+
+@Composable
+private fun AntennaFilterReloadEffect(
+    sitesHs: List<*>,
+    hiddenSites: List<*>,
+    isMapLibreShown: Boolean,
+    mapViewRef: MapView?,
+    onReloadViewport: () -> Unit,
+    onLoadVisibleAntennas: (MapView) -> Unit
+) {
+    LaunchedEffect(
+        sitesHs,
+        hiddenSites,
+        AppConfig.selectedOperatorKeys.value,
+        AppConfig.showSitesInService.value,
+        AppConfig.showSitesOutOfService.value,
+        AppConfig.hideUndergroundSites.value,
+        AppConfig.showOnlyZbSites.value,
+        AppConfig.showProjectSites.value,
+        AppConfig.showTechnoFH.value,
+        AppConfig.showTechno2G.value,
+        AppConfig.showTechno3G.value,
+        AppConfig.showTechno4G.value,
+        AppConfig.showTechno5G.value,
+        AppConfig.mobileTechnologyOnly.value,
+        AppConfig.f2G_900.value,
+        AppConfig.f2G_1800.value,
+        AppConfig.f3G_900.value,
+        AppConfig.f3G_1900.value,
+        AppConfig.f3G_2100.value,
+        AppConfig.f4G_600.value,
+        AppConfig.f4G_700.value,
+        AppConfig.f4G_800.value,
+        AppConfig.f4G_900.value,
+        AppConfig.f4G_1800.value,
+        AppConfig.f4G_2100.value,
+        AppConfig.f4G_2300.value,
+        AppConfig.f4G_2600.value,
+        AppConfig.f4G_3500.value,
+        AppConfig.f5G_600.value,
+        AppConfig.f5G_700.value,
+        AppConfig.f5G_850.value,
+        AppConfig.f5G_1400.value,
+        AppConfig.f5G_1900.value,
+        AppConfig.f5G_2000.value,
+        AppConfig.f5G_2100.value,
+        AppConfig.f5G_2600.value,
+        AppConfig.f5G_3500.value,
+        AppConfig.f5G_3800.value,
+        AppConfig.f5G_4200.value,
+        AppConfig.f5G_26000.value
+    ) {
+        if (isMapLibreShown) {
+            onReloadViewport()
+        }
+        mapViewRef?.let(onLoadVisibleAntennas)
+    }
+}
+
+private fun handleRadioSiteClick(
+    marker: RadioMapMarker,
+    context: android.content.Context,
+    isEditingTrip: Boolean,
+    isMeasuringMode: Boolean,
+    mapViewRef: MapView?,
+    onAddTripStep: (Double, Double, String) -> Unit,
+    onAddMeasureVertex: (Double, Double) -> Unit,
+    onOpenDetail: () -> Unit
+) {
+    when {
+        isEditingTrip -> onAddTripStep(marker.latitude, marker.longitude, marker.title(context))
+        isMeasuringMode -> onAddMeasureVertex(marker.latitude, marker.longitude)
+        else -> onOpenDetail()
     }
 }
 

@@ -44,8 +44,24 @@ object PhotoReportHistoryStore {
         maxEntries = MAX_ENTRIES,
         arrayClass = Array<PhotoReportHistoryEntry>::class.java,
         timestampOf = { it.createdAtMillis },
-        keyOf = { it.photoId }
+        keyOf = { it.photoId },
+        sanitize = ::sanitizeEntry
     )
+
+    private fun sanitizeEntry(entry: PhotoReportHistoryEntry): PhotoReportHistoryEntry? {
+        val id = (entry.id as String?)?.takeIf { it.isNotBlank() } ?: return null
+        val photoId = (entry.photoId as String?)?.takeIf { it.isNotBlank() } ?: return null
+        val siteId = (entry.siteId as String?)?.takeIf { it.isNotBlank() } ?: return null
+        val reason = (entry.reason as String?).orEmpty()
+        val status = (entry.status as String?)?.takeIf { it.isNotBlank() } ?: return null
+        return entry.copy(
+            id = id,
+            photoId = photoId,
+            siteId = siteId,
+            reason = reason,
+            status = status
+        )
+    }
 
     @Synchronized
     fun hasReported(context: Context, photoId: String): Boolean {

@@ -3925,4 +3925,6 @@
     <string name="appstrings_release_v2212_db_and_onboarding">Bases de datos y descargas: cambio temporal a modo automático en el primer inicio si un servidor forzado falla, esquemas SQLite actualizados y descargas optimizadas</string>
     <string name="appstrings_release_v2212_voice_watch_and_ui">Respuestas de voz localizadas, mejor sincronización con Wear OS con nombres de municipio resueltos y mejoras en filtros de mapa, ajustes e idiomas</string>
     <string name="appstrings_release_v2213_manifest_per_server">Mejora de la fiabilidad de las descargas: el control de antigüedad del manifiesto ahora se sigue de forma independiente por servidor para evitar rechazos al cambiar a un servidor secundario</string>
+    <string name="appstrings_release_v2214_maplibre_radio_and_backups">MapLibre ahora muestra marcadores y acimuts de radio (FM, DAB+, TV, PMR) con iconos optimizados; las copias de seguridad conservan miniaturas y enlaces de fotos favoritas, notificadas y de speedtest</string>
+    <string name="appstrings_release_v2214_db_server_and_stability">Las tarjetas de descarga muestran ahora el servidor de origen para las versiones local y remota; mejoras de estabilidad en historiales, notificaciones, widgets y enlaces profundos tras actualizar</string>
 </resources>

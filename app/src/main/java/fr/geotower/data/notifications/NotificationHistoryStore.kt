@@ -10,11 +10,10 @@ import java.util.UUID
  * partages, on ne garde que des données brutes (type, statut, paramètre) : le libellé est reconstruit
  * à l'affichage, sinon un changement de langue figerait le journal dans l'ancienne.
  *
- * Tous les champs sont scalaires : un champ collection imposerait une règle `-keep` (voir
- * proguard-rules.pro), R8 en mode complet effaçant le type générique. Un champ ajouté après coup
- * DOIT l'être à la fin et rester nullable ou pourvu d'une valeur par défaut scalaire — Gson
- * n'applique pas les valeurs par défaut de Kotlin, une entrée écrite par une version précédente le
- * relirait à `null` et un type non nullable planterait à la première lecture.
+ * Les noms de champs sont figés par une règle `-keep` dans `proguard-rules.pro` afin qu'une mise
+ * à jour de l'application ne renomme pas les clés JSON (ce qui ferait relire les champs `String`
+ * à `null` par Gson, malgré la null-safety Kotlin). Un champ ajouté après coup DOIT l'être à la fin
+ * et rester nullable ou normalisé dans `sanitizeEntry`.
  */
 data class NotificationHistoryEntry(
     val id: String,
@@ -177,6 +176,21 @@ object NotificationHistoryStore {
         maxEntries = MAX_ENTRIES,
         arrayClass = Array<NotificationHistoryEntry>::class.java,
         timestampOf = { it.createdAtMillis },
-        keyOf = { it.id }
+        keyOf = { it.id },
+        sanitize = ::sanitizeEntry
     )
+
+    private fun sanitizeEntry(entry: NotificationHistoryEntry): NotificationHistoryEntry? {
+        val id = (entry.id as String?)?.takeIf { it.isNotBlank() } ?: return null
+        val type = (entry.type as String?)?.takeIf { it.isNotBlank() } ?: return null
+        val status = (entry.status as String?)?.takeIf { it.isNotBlank() } ?: return null
+        return entry.copy(
+            id = id,
+            type = type,
+            status = status,
+            label = (entry.label as String?).orEmpty(),
+            detail = (entry.detail as String?).orEmpty(),
+            target = (entry.target as String?).orEmpty()
+        )
+    }
 }

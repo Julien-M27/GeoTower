@@ -54,17 +54,21 @@ object EnbDatabaseDownloader {
         }
     }
 
-    suspend fun getLatestDatabaseVersion(forceRefresh: Boolean = false): String? {
+    suspend fun getLatestDatabaseInfo(forceRefresh: Boolean = false): ServedFrom<DownloadManifestDatabase>? {
         if (!isEnbDatabaseUpdateCheckEnabled()) {
             return null
         }
         return withContext(Dispatchers.IO) {
             try {
-                DownloadManifestRepository.getPreferredEnbDatabase(forceRefresh)?.value?.version
+                DownloadManifestRepository.getPreferredEnbDatabase(forceRefresh)
             } catch (e: Exception) {
                 null
             }
         }
+    }
+
+    suspend fun getLatestDatabaseVersion(forceRefresh: Boolean = false): String? {
+        return getLatestDatabaseInfo(forceRefresh)?.value?.version
     }
 
     suspend fun getRemoteOperatorDates(forceRefresh: Boolean = false): List<fr.geotower.data.db.EnbOperatorDateInfo>? {
@@ -190,6 +194,11 @@ object EnbDatabaseDownloader {
                 }
 
                 DatabaseStorageCleanup.clearTransientArtifacts(context, DB_NAME)
+                fr.geotower.data.db.InstalledDatabaseArtifactIdentity.recordEnbServerDownload(
+                    context,
+                    dbFile,
+                    served.host
+                )
                 true
             } catch (e: CancellationException) {
                 if (tempFile.exists()) tempFile.delete()

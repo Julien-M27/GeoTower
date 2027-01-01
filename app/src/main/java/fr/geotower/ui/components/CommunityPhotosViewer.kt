@@ -1087,6 +1087,7 @@ fun CommunityPhotosSectionShared(
         val bucketId = photo.favoriteBucketId() ?: return false
         return favoritePhotoIdsByBucket[bucketId] == photo.stableId
     }
+    val favoriteThumbScope = rememberCoroutineScope()
     fun toggleFavoritePhoto(photo: CommunityPhoto) {
         val scopeId = favoriteScopeId?.trim()?.takeIf { it.isNotBlank() } ?: return
         val bucketId = photo.favoriteBucketId() ?: return
@@ -1098,10 +1099,31 @@ fun CommunityPhotosSectionShared(
             sourceId = bucketId,
             photoId = nextFavoriteId
         )
-        favoritePhotoIdsByBucket = if (nextFavoriteId == null) {
-            favoritePhotoIdsByBucket - bucketId
+        val thumbKey = fr.geotower.data.community.PhotoThumbnailStore.favoriteKey(
+            scopeId,
+            bucketId,
+            photo.stableId
+        )
+        val appContext = context.applicationContext
+        if (nextFavoriteId == null) {
+            favoritePhotoIdsByBucket = favoritePhotoIdsByBucket - bucketId
+            favoriteThumbScope.launch(Dispatchers.IO) {
+                fr.geotower.data.community.PhotoThumbnailStore.delete(
+                    appContext,
+                    fr.geotower.data.community.PhotoThumbnailStore.CATEGORY_FAVORITES,
+                    thumbKey
+                )
+            }
         } else {
-            favoritePhotoIdsByBucket + (bucketId to nextFavoriteId)
+            favoritePhotoIdsByBucket = favoritePhotoIdsByBucket + (bucketId to nextFavoriteId)
+            favoriteThumbScope.launch(Dispatchers.IO) {
+                fr.geotower.data.community.PhotoThumbnailStore.downloadAndSaveThumbnail(
+                    context = appContext,
+                    category = fr.geotower.data.community.PhotoThumbnailStore.CATEGORY_FAVORITES,
+                    key = thumbKey,
+                    url = photo.url
+                )
+            }
         }
         fr.geotower.services.LiveTrackingController.refreshNotification(context)
     }

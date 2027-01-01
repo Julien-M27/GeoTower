@@ -150,6 +150,78 @@ class AppBackupCodecTest {
     }
 
     @Test
+    fun reportEntryCarriesSiteLinkAndThumbnail() {
+        val entry = PhotoReportHistoryEntry(
+            id = "report-2",
+            photoId = "photo-888",
+            siteId = "654321",
+            reason = "blurry",
+            description = null,
+            photoUrl = "https://example.invalid/888.jpg",
+            operatorLabel = "Orange",
+            createdAtMillis = 1_755_400_000_000L,
+            status = "sent"
+        )
+
+        val json = AppBackupCodec.reportEntryToJson(
+            entry = entry,
+            thumbnailBase64 = "AQID",
+            siteLink = "geotower://support/654321?operator=orange"
+        )
+        val decoded = JSONObject(json.toString())
+
+        assertEquals(entry, AppBackupCodec.reportEntryFromJson(decoded))
+        assertEquals("AQID", AppBackupCodec.reportThumbnailBase64(decoded))
+        assertEquals("geotower://support/654321?operator=orange", AppBackupCodec.reportSiteLink(decoded))
+    }
+
+    @Test
+    fun favoriteEntryCarriesPhotoUrlSiteLinkAndThumbnail() {
+        val json = AppBackupCodec.favoriteEntryToJson(
+            siteId = "123456",
+            bucketId = "signalquest_orange",
+            photoId = "sq-42",
+            photoUrl = "https://example.invalid/42.jpg",
+            siteLink = "geotower://support/123456?operator=orange",
+            thumbnailBase64 = "BAUG"
+        )
+        val decoded = JSONObject(json.toString())
+
+        assertEquals("123456", decoded.getString("siteId"))
+        assertEquals("signalquest_orange", decoded.getString("bucketId"))
+        assertEquals("sq-42", decoded.getString("photoId"))
+        assertEquals("https://example.invalid/42.jpg", AppBackupCodec.favoritePhotoUrl(decoded))
+        assertEquals("geotower://support/123456?operator=orange", AppBackupCodec.favoriteSiteLink(decoded))
+        assertEquals("BAUG", AppBackupCodec.favoriteThumbnailBase64(decoded))
+    }
+
+    @Test
+    fun uploadEntryCarriesSiteLink() {
+        val entry = ExternalPhotoUploadHistoryEntry(
+            id = "upload-3",
+            uploadId = "queue-44",
+            sourceName = "SignalQuest",
+            supportId = "112233",
+            operator = "Free",
+            createdAtMillis = 1_755_200_000_000L,
+            thumbnailPath = null,
+            status = "success",
+            stripExifBeforeUpload = true
+        )
+
+        val json = AppBackupCodec.uploadEntryToJson(
+            entry = entry,
+            thumbnailBase64 = "AAEC",
+            siteLink = "geotower://support/112233?operator=free"
+        )
+        val decoded = JSONObject(json.toString())
+
+        assertEquals(entry, AppBackupCodec.uploadEntryFromJson(decoded))
+        assertEquals("AAEC", AppBackupCodec.uploadThumbnailBase64(decoded))
+        assertEquals("geotower://support/112233?operator=free", AppBackupCodec.uploadSiteLink(decoded))
+    }
+
+    @Test
     fun tripSurvivesTheRoundTripWithItsStepsAndLegs() {
         val plan = TripPlan(
             id = "trip-1",

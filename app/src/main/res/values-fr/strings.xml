@@ -2969,7 +2969,7 @@
     <string name="backup_export_title">Exporter</string>
     <string name="backup_export_desc">Choisissez ce que vous emportez.</string>
     <string name="backup_export_thumbnails">Inclure les vignettes des photos</string>
-    <string name="backup_export_thumbnails_desc">Fichier plus lourd, mais les photos envoyées gardent leur aperçu</string>
+    <string name="backup_export_thumbnails_desc">Fichier plus lourd, mais les photos envoyées, favorites et signalées (et les speedtests) gardent leur aperçu</string>
     <string name="backup_export_save">Enregistrer</string>
     <string name="backup_export_share">Partager</string>
     <string name="backup_export_saved">Sauvegarde enregistrée</string>
@@ -3927,4 +3927,6 @@
     <string name="appstrings_release_v2212_db_and_onboarding">Bases de données et téléchargements : bascule temporaire en mode auto au premier démarrage si un serveur forcé est inaccessible, schémas mis à jour et téléchargements optimisés</string>
     <string name="appstrings_release_v2212_voice_watch_and_ui">Réponses vocales localisées, meilleure synchronisation Wear OS avec résolution des noms de communes, et améliorations des filtres carte, réglages et langues</string>
     <string name="appstrings_release_v2213_manifest_per_server">Amélioration de la fiabilité des téléchargements : le contrôle d\'ancienneté du manifeste est désormais suivi indépendamment par serveur afin d\'éviter les faux refus lors d\'une bascule vers un serveur secondaire</string>
+    <string name="appstrings_release_v2214_maplibre_radio_and_backups">MapLibre affiche désormais les marqueurs et azimuts radio (FM, DAB+, TV, PMR) avec icônes optimisées ; les sauvegardes conservent les vignettes et liens des photos favorites, signalées et de speedtest</string>
+    <string name="appstrings_release_v2214_db_server_and_stability">Les cartes de téléchargement affichent le serveur d\'origine pour les bases locale et distante ; correctifs de stabilité sur les historiques, notifications, widgets et liens profonds après mise à jour</string>
 </resources>

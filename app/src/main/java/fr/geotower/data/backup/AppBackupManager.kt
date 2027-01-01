@@ -7,10 +7,14 @@ import android.net.Uri
 import android.os.Build
 import android.util.Base64
 import androidx.core.content.FileProvider
+import fr.geotower.data.api.SignalQuestClient
+import fr.geotower.data.api.getAllSitePhotos
 import fr.geotower.data.build.LocalBuildSourceStore
 import fr.geotower.data.community.CommunityDataPreferences
+import fr.geotower.data.community.PhotoThumbnailStore
 import fr.geotower.data.hidden.HiddenSiteRecord
 import fr.geotower.data.hidden.HiddenSitesStore
+import fr.geotower.data.community.PhotoReportHistoryEntry
 import fr.geotower.data.community.PhotoReportHistoryStore
 import fr.geotower.data.notifications.NotificationHistoryStore
 import fr.geotower.data.outages.OutageLocalConfig
@@ -22,6 +26,7 @@ import fr.geotower.data.trip.TripPlanStore
 import fr.geotower.data.upload.ExternalPhotoUploadHistoryEntry
 import fr.geotower.data.upload.ExternalPhotoUploadHistoryStore
 import fr.geotower.utils.MapFilterDefaults
+import fr.geotower.utils.OperatorColors
 import fr.geotower.utils.PreferenceProfileImportResolution
 import fr.geotower.utils.PreferenceProfileManager
 import fr.geotower.utils.PreferenceProfileValue
@@ -136,7 +141,11 @@ object AppBackupManager {
                     ExternalPhotoUploadHistoryStore.read(context).map { entry ->
                         AppBackupCodec.uploadEntryToJson(
                             entry = entry,
-                            thumbnailBase64 = if (includeThumbnails) encodedThumbnail(context, entry) else null
+                            thumbnailBase64 = if (includeThumbnails) encodedThumbnail(context, entry) else null,
+                            siteLink = PhotoThumbnailStore.siteDeepLink(
+                                entry.supportId,
+                                OperatorColors.keyFor(entry.operator)
+                            )
                         )
                     }
                 )
@@ -145,7 +154,18 @@ object AppBackupManager {
         if (BackupSection.PHOTO_REPORTS in sections) {
             sectionsJson.put(
                 BackupSection.PHOTO_REPORTS,
-                entriesSection(PhotoReportHistoryStore.read(context).map(AppBackupCodec::reportEntryToJson))
+                entriesSection(
+                    PhotoReportHistoryStore.read(context).map { entry ->
+                        AppBackupCodec.reportEntryToJson(
+                            entry = entry,
+                            thumbnailBase64 = if (includeThumbnails) encodedReportThumbnail(context, entry) else null,
+                            siteLink = PhotoThumbnailStore.siteDeepLink(
+                                entry.siteId,
+                                OperatorColors.keyFor(entry.operatorLabel)
+                            )
+                        )
+                    }
+                )
             )
         }
         if (BackupSection.TRIPS in sections) {
@@ -155,11 +175,42 @@ object AppBackupManager {
             )
         }
         if (BackupSection.PHOTO_FAVORITES in sections) {
-            val favorites = CommunityDataPreferences.favoritePhotoEntries(prefs).map { favorite ->
-                JSONObject()
-                    .put("siteId", favorite.siteId)
-                    .put("bucketId", favorite.bucketId)
-                    .put("photoId", favorite.photoId)
+            val favoriteEntries = CommunityDataPreferences.favoritePhotoEntries(prefs)
+            val signalQuestUrlsBySite = if (includeThumbnails) {
+                favoriteEntries
+                    .filter {
+                        CommunityDataPreferences.favoriteBucketBaseSourceId(it.bucketId) ==
+                            CommunityDataPreferences.SOURCE_SIGNALQUEST
+                    }
+                    .groupBy { it.siteId }
+                    .mapValues { (siteId, _) ->
+                        runCatching {
+                            SignalQuestClient.api.getAllSitePhotos(siteId = siteId)
+                                .associate { (it.id ?: it.imageUrl) to it.imageUrl }
+                        }.getOrDefault(emptyMap())
+                    }
+            } else {
+                emptyMap()
+            }
+            val favorites = favoriteEntries.map { favorite ->
+                val baseSource = CommunityDataPreferences.favoriteBucketBaseSourceId(favorite.bucketId)
+                val resolvedUrl = when (baseSource) {
+                    CommunityDataPreferences.SOURCE_CELLULARFR -> favorite.photoId
+                    else -> signalQuestUrlsBySite[favorite.siteId]?.get(favorite.photoId)
+                }?.takeIf { it.startsWith("http://", ignoreCase = true) || it.startsWith("https://", ignoreCase = true) }
+                val operatorKey = CommunityDataPreferences.favoriteBucketOperatorKey(favorite.bucketId)
+                AppBackupCodec.favoriteEntryToJson(
+                    siteId = favorite.siteId,
+                    bucketId = favorite.bucketId,
+                    photoId = favorite.photoId,
+                    photoUrl = resolvedUrl,
+                    siteLink = PhotoThumbnailStore.siteDeepLink(favorite.siteId, operatorKey),
+                    thumbnailBase64 = if (includeThumbnails) {
+                        encodedFavoriteThumbnail(context, favorite, resolvedUrl)
+                    } else {
+                        null
+                    }
+                )
             }
             sectionsJson.put(BackupSection.PHOTO_FAVORITES, entriesSection(favorites))
         }
@@ -429,10 +480,7 @@ object AppBackupManager {
                 )
             )
             BackupSection.PHOTO_UPLOADS -> BackupSectionOutcome(section, importUploads(context, entries))
-            BackupSection.PHOTO_REPORTS -> BackupSectionOutcome(
-                section,
-                PhotoReportHistoryStore.mergeEntries(context, entries.mapNotNull(AppBackupCodec::reportEntryFromJson))
-            )
+            BackupSection.PHOTO_REPORTS -> BackupSectionOutcome(section, importReports(context, entries))
             BackupSection.TRIPS -> {
                 val merged = TripPlanStore.mergePlans(context, entries.mapNotNull(AppBackupCodec::tripFromJson))
                 BackupSectionOutcome(section, merged.added, merged.refreshed)
@@ -474,14 +522,66 @@ object AppBackupManager {
         val editor = prefs.edit()
         var added = 0
         entries.forEach { json ->
-            val key = favoritePrefKey(json) ?: return@forEach
+            val siteId = json.stringOrNull("siteId") ?: return@forEach
+            val bucketId = json.stringOrNull("bucketId") ?: return@forEach
             val photoId = json.stringOrNull("photoId") ?: return@forEach
-            if (prefs.contains(key)) return@forEach
-            editor.putString(key, photoId)
-            added++
+            val key = CommunityDataPreferences.sitePhotoFavoritePrefKey(siteId, bucketId)
+            val isNew = !prefs.contains(key)
+            if (isNew) {
+                editor.putString(key, photoId)
+                added++
+            }
+            val thumbKey = PhotoThumbnailStore.favoriteKey(siteId, bucketId, photoId)
+            val hasLocalThumb = PhotoThumbnailStore.existingThumbnailFile(
+                context,
+                PhotoThumbnailStore.CATEGORY_FAVORITES,
+                thumbKey
+            ) != null
+            if (isNew || !hasLocalThumb) {
+                saveBase64Thumbnail(
+                    context = context,
+                    category = PhotoThumbnailStore.CATEGORY_FAVORITES,
+                    key = thumbKey,
+                    base64 = AppBackupCodec.favoriteThumbnailBase64(json)
+                )
+            }
         }
         if (added > 0) editor.apply()
         return added
+    }
+
+    private fun importReports(context: Context, entries: List<JSONObject>): Int {
+        val parsed = mutableListOf<PhotoReportHistoryEntry>()
+        entries.forEach { json ->
+            val entry = AppBackupCodec.reportEntryFromJson(json) ?: return@forEach
+            parsed += entry
+            val thumbKey = PhotoThumbnailStore.reportKey(entry.id)
+            val hasLocalThumb = PhotoThumbnailStore.existingThumbnailFile(
+                context,
+                PhotoThumbnailStore.CATEGORY_REPORTS,
+                thumbKey
+            ) != null
+            if (!hasLocalThumb) {
+                saveBase64Thumbnail(
+                    context = context,
+                    category = PhotoThumbnailStore.CATEGORY_REPORTS,
+                    key = thumbKey,
+                    base64 = AppBackupCodec.reportThumbnailBase64(json)
+                )
+            }
+        }
+        return PhotoReportHistoryStore.mergeEntries(context, parsed)
+    }
+
+    private fun saveBase64Thumbnail(
+        context: Context,
+        category: String,
+        key: String,
+        base64: String?
+    ) {
+        if (base64.isNullOrBlank()) return
+        val bytes = runCatching { Base64.decode(base64, Base64.DEFAULT) }.getOrNull() ?: return
+        PhotoThumbnailStore.writeBytes(context, category, key, bytes)
     }
 
     /**
@@ -835,6 +935,43 @@ object AppBackupManager {
 
     private fun encodedThumbnail(context: Context, entry: ExternalPhotoUploadHistoryEntry): String? {
         val bytes = ExternalPhotoUploadHistoryStore.readThumbnailBytes(context, entry) ?: return null
+        return Base64.encodeToString(bytes, Base64.NO_WRAP)
+    }
+
+    private fun encodedFavoriteThumbnail(
+        context: Context,
+        favorite: CommunityDataPreferences.FavoritePhotoEntry,
+        resolvedUrl: String?
+    ): String? {
+        val key = PhotoThumbnailStore.favoriteKey(favorite.siteId, favorite.bucketId, favorite.photoId)
+        val bytes = PhotoThumbnailStore.readBytes(context, PhotoThumbnailStore.CATEGORY_FAVORITES, key)
+            ?: resolvedUrl?.let { url ->
+                PhotoThumbnailStore.downloadAndSaveThumbnail(
+                    context = context,
+                    category = PhotoThumbnailStore.CATEGORY_FAVORITES,
+                    key = key,
+                    url = url
+                )
+            }
+            ?: return null
+        return Base64.encodeToString(bytes, Base64.NO_WRAP)
+    }
+
+    private fun encodedReportThumbnail(
+        context: Context,
+        entry: PhotoReportHistoryEntry
+    ): String? {
+        val key = PhotoThumbnailStore.reportKey(entry.id)
+        val bytes = PhotoThumbnailStore.readBytes(context, PhotoThumbnailStore.CATEGORY_REPORTS, key)
+            ?: entry.photoUrl?.takeIf { it.isNotBlank() }?.let { url ->
+                PhotoThumbnailStore.downloadAndSaveThumbnail(
+                    context = context,
+                    category = PhotoThumbnailStore.CATEGORY_REPORTS,
+                    key = key,
+                    url = url
+                )
+            }
+            ?: return null
         return Base64.encodeToString(bytes, Base64.NO_WRAP)
     }
 

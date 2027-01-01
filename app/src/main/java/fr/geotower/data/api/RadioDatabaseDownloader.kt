@@ -43,17 +43,21 @@ object RadioDatabaseDownloader {
         }
     }
 
-    suspend fun getLatestDatabaseVersion(forceRefresh: Boolean = false): String? {
+    suspend fun getLatestDatabaseInfo(forceRefresh: Boolean = false): ServedFrom<DownloadManifestDatabase>? {
         if (!RemoteFeatureFlags.isDatabaseUpdateCheckAllowed(RemoteFeatureFlags.DatabaseTarget.RADIO)) {
             return null
         }
         return withContext(Dispatchers.IO) {
             try {
-                DownloadManifestRepository.getPreferredRadioDatabase(forceRefresh)?.value?.version
+                DownloadManifestRepository.getPreferredRadioDatabase(forceRefresh)
             } catch (e: Exception) {
                 null
             }
         }
+    }
+
+    suspend fun getLatestDatabaseVersion(forceRefresh: Boolean = false): String? {
+        return getLatestDatabaseInfo(forceRefresh)?.value?.version
     }
 
     suspend fun downloadUpdate(context: Context, onProgress: suspend (Int) -> Unit): Boolean {
@@ -139,6 +143,11 @@ object RadioDatabaseDownloader {
 
                 DatabaseStorageCleanup.clearTransientArtifacts(context, DB_NAME)
                 LocalDbProvenance.clearRadioLocalBuildMarker(context)
+                fr.geotower.data.db.InstalledDatabaseArtifactIdentity.recordRadioServerDownload(
+                    context,
+                    dbFile,
+                    served.host
+                )
                 true
             } catch (e: CancellationException) {
                 if (tempFile.exists()) tempFile.delete()

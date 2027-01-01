@@ -29,11 +29,15 @@
 # raw `ArrayList` in 2.0.11 -- so Gson loses the element type, fills the list with LinkedTreeMap,
 # and the first read crashes with a ClassCastException.
 #
-# Deliberately NOT listed, because keeping a class also freezes its field names and would make the
-# files already on devices unreadable once: ShareHistoryEntry, NotificationHistoryEntry,
-# ExternalPhotoUploadHistoryEntry and WidgetSiteData. They are flat (no collection field) and
-# therefore safe as they stand -- but add a List/Map/Set field to any of them and it MUST be kept
-# here, along with a migration for the entries users would otherwise lose.
+# Persisted local JSON models read back via Gson: keeping them freezes their field names across
+# release builds so R8 never renames keys between updates (which previously caused Gson to leave
+# Kotlin non-null String fields as null and crash with a NullPointerException in
+# NotificationHistoryScreen).
+-keep class fr.geotower.data.share.ShareHistoryEntry { *; }
+-keep class fr.geotower.data.notifications.NotificationHistoryEntry { *; }
+-keep class fr.geotower.data.community.PhotoReportHistoryEntry { *; }
+-keep class fr.geotower.data.upload.ExternalPhotoUploadHistoryEntry { *; }
+-keep class fr.geotower.widget.WidgetSiteData { *; }
 -keep class fr.geotower.data.api.** { *; }
 -keep class fr.geotower.data.models.** { *; }
 -keep class fr.geotower.data.CaIsedSiteDetails { *; }

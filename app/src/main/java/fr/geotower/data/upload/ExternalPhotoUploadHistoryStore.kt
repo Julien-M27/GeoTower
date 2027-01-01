@@ -380,9 +380,22 @@ object ExternalPhotoUploadHistoryStore {
         if (!file.isFile) return emptyList()
         return runCatching {
             gson.fromJson(file.readText(), Array<ExternalPhotoUploadHistoryEntry>::class.java)
-                ?.toList()
+                ?.mapNotNull { entry -> if (entry != null) sanitizeEntry(entry) else null }
                 .orEmpty()
         }.getOrDefault(emptyList())
+    }
+
+    private fun sanitizeEntry(entry: ExternalPhotoUploadHistoryEntry): ExternalPhotoUploadHistoryEntry? {
+        val id = (entry.id as String?)?.takeIf { it.isNotBlank() } ?: return null
+        val status = (entry.status as String?)?.takeIf { it.isNotBlank() } ?: return null
+        return entry.copy(
+            id = id,
+            uploadId = (entry.uploadId as String?).orEmpty(),
+            sourceName = (entry.sourceName as String?).orEmpty(),
+            supportId = (entry.supportId as String?).orEmpty(),
+            operator = (entry.operator as String?).orEmpty(),
+            status = status
+        )
     }
 
     private fun saveInternal(context: Context, entries: List<ExternalPhotoUploadHistoryEntry>) {

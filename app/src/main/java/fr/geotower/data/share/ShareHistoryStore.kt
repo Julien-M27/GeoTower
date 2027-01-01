@@ -185,8 +185,24 @@ object ShareHistoryStore {
         maxEntries = MAX_ENTRIES,
         arrayClass = Array<ShareHistoryEntry>::class.java,
         timestampOf = { it.createdAtMillis },
-        keyOf = { it.id }
+        keyOf = { it.id },
+        sanitize = ::sanitizeEntry
     )
+
+    private fun sanitizeEntry(entry: ShareHistoryEntry): ShareHistoryEntry? {
+        val id = (entry.id as String?)?.takeIf { it.isNotBlank() } ?: return null
+        val kind = (entry.kind as String?)?.takeIf { it.isNotBlank() } ?: return null
+        val destination = (entry.destination as String?)?.takeIf { it.isNotBlank() } ?: return null
+        return entry.copy(
+            id = id,
+            kind = kind,
+            destination = destination,
+            supportId = (entry.supportId as String?).orEmpty(),
+            stationId = (entry.stationId as String?).orEmpty(),
+            label = (entry.label as String?).orEmpty(),
+            address = (entry.address as String?).orEmpty()
+        )
+    }
 
     @Synchronized
     fun record(

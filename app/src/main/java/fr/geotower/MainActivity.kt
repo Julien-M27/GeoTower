@@ -478,6 +478,70 @@ class MainActivity : ComponentActivity() {
         return SignalQuestUploadDraftStore.put(uris.map { it.toString() })
     }
 
+    private fun resolveGeoTowerDeepLinkRoute(uri: Uri?): String? {
+        if (uri == null || !uri.scheme.equals("geotower", ignoreCase = true)) return null
+        return when (uri.host?.lowercase()) {
+            "settings" -> {
+                val section = uri.getQueryParameter("section")?.takeIf { it.isNotBlank() }
+                val targetMap = uri.getQueryParameter("target_map")?.takeIf { it.isNotBlank() }
+                val profileData = uri.getQueryParameter("profile_data")?.takeIf { it.isNotBlank() }
+                val params = buildList {
+                    if (section != null) add("section=${Uri.encode(section)}")
+                    if (targetMap != null) add("target_map=${Uri.encode(targetMap)}")
+                    if (profileData != null) add("profile_data=${Uri.encode(profileData)}")
+                }
+                if (params.isEmpty()) "settings" else "settings?${params.joinToString("&")}"
+            }
+            "profile" -> {
+                val profileData = uri.getQueryParameter("data")?.takeIf { it.isNotBlank() }
+                if (profileData != null) {
+                    "settings?section=preference_profiles&profile_data=${Uri.encode(profileData)}"
+                } else {
+                    "settings?section=preference_profiles"
+                }
+            }
+            "preference_profiles" -> "settings?section=preference_profiles"
+            "trips" -> "trips"
+            "local_mode", "outage_source" -> "local_mode"
+            "photo_reports" -> "photo_reports"
+            "changelogs" -> "changelogs"
+            "diagnostic" -> "diagnostic"
+            "network_log" -> "network_log"
+            "backup" -> "backup"
+            "hidden_sites" -> "hidden_sites"
+            "support" -> {
+                val supportId = uri.pathSegments.firstOrNull()?.takeIf { it.isNotBlank() } ?: return null
+                val operator = uri.getQueryParameter("operator")?.takeIf { it.isNotBlank() }
+                val opQuery = operator?.let { "?operator=${Uri.encode(it)}" }.orEmpty()
+                "support_detail/${Uri.encode(supportId)}$opQuery"
+            }
+            "site" -> {
+                val siteId = uri.pathSegments.firstOrNull()?.takeIf { it.isNotBlank() } ?: return null
+                "site_detail/${Uri.encode(siteId)}"
+            }
+            "radio" -> {
+                val stationId = uri.pathSegments.getOrNull(0)?.takeIf { it.isNotBlank() } ?: return null
+                val supportId = uri.pathSegments.getOrNull(1)?.takeIf { it.isNotBlank() } ?: return null
+                "radio_site_detail/${Uri.encode(stationId)}/${Uri.encode(supportId)}"
+            }
+            "elevation_profile" -> {
+                val id = uri.pathSegments.firstOrNull()?.takeIf { it.isNotBlank() } ?: return null
+                "elevation_profile/${Uri.encode(id)}"
+            }
+            "coverage" -> {
+                val id = uri.pathSegments.firstOrNull()?.takeIf { it.isNotBlank() } ?: return null
+                "theoretical_coverage/${Uri.encode(id)}"
+            }
+            "throughput" -> {
+                val id = uri.pathSegments.firstOrNull()?.takeIf { it.isNotBlank() } ?: return null
+                val cfg = uri.getQueryParameter("cfg")?.takeIf { it.isNotBlank() }
+                val cfgQuery = cfg?.let { "?cfg=${Uri.encode(it)}" }.orEmpty()
+                "throughput_calculator/${Uri.encode(id)}$cfgQuery"
+            }
+            else -> null
+        }
+    }
+
     private fun mapDeepLinkDestination(intent: Intent?): String? {
         val uri = intent?.data ?: return null
         if (uri.scheme != "geotower" || uri.host != "map") return null
@@ -829,6 +893,7 @@ class MainActivity : ComponentActivity() {
         if (isPhotoShareDeepLink && !isFirstRun) {
             fr.geotower.data.upload.share.PhotoShareRelayClient.setPendingInvite(deepLinkUri.toString())
         }
+        val resolvedDeepLinkRoute = if (isFirstRun) null else resolveGeoTowerDeepLinkRoute(deepLinkUri)
         val isDeepLink = deepLinkUri != null && (deepLinkUri.scheme == "geotower" || isPhotoShareDeepLink)
         val sharedPhotoRoute = if (isFirstRun) null else sharedPhotoMapRoute(intent)
         val mapDeepLinkRoute = if (isFirstRun) null else mapDeepLinkDestination(intent)
@@ -877,6 +942,8 @@ class MainActivity : ComponentActivity() {
             mapDeepLinkRoute
         } else if (isPhotoShareDeepLink) {
             "photo_share"
+        } else if (resolvedDeepLinkRoute != null) {
+            resolvedDeepLinkRoute
         } else if (isDeepLink) {
             // ✅ On laisse le NavHost gérer la navigation profonde
             when {
@@ -1076,14 +1143,21 @@ class MainActivity : ComponentActivity() {
                     navigateToSiteFlow.collect { destination ->
                         runCatching {
                             if (destination.startsWith("geotower://")) {
-                                // ✅ C'est un Deep Link (QR Code ou Notif moderne)
-                                navController.handleDeepLink(Intent(Intent.ACTION_VIEW, Uri.parse(destination)))
+                                val uri = Uri.parse(destination)
+                                val resolvedRoute = resolveGeoTowerDeepLinkRoute(uri)
+                                if (resolvedRoute != null) {
+                                    navController.navigate(resolvedRoute) { launchSingleTop = true }
+                                } else {
+                                    navController.handleDeepLink(Intent(Intent.ACTION_VIEW, uri))
+                                }
                             } else if (destination == "map") {
                                 navController.navigate(destination) { launchSingleTop = true }
                             } else {
                                 // ✅ C'est une route interne (Widget ou ancien code)
-                                navController.navigate(destination)
+                                navController.navigate(destination) { launchSingleTop = true }
                             }
+                        }.onFailure { error ->
+                            fr.geotower.utils.AppLogger.w("MainActivity", "Navigation deep link failed for $destination", error)
                         }
                     }
                 }
@@ -2164,31 +2238,9 @@ class MainActivity : ComponentActivity() {
 
                                     target.startsWith("geotower://") -> {
                                         val uri = Uri.parse(target)
-                                        val internalRoute = when (uri.host) {
-                                            "settings" -> {
-                                                val sec = uri.getQueryParameter("section")
-                                                val mapFile = uri.getQueryParameter("target_map")
-                                                val params = buildList {
-                                                    if (!sec.isNullOrBlank()) add("section=${Uri.encode(sec)}")
-                                                    if (!mapFile.isNullOrBlank()) add("target_map=${Uri.encode(mapFile)}")
-                                                }
-                                                if (params.isEmpty()) "settings" else "settings?${params.joinToString("&")}"
-                                            }
-                                            "local_mode" -> "local_mode"
-                                            "trips" -> "trips"
-                                            "photo_reports" -> "photo_reports"
-                                            "support" -> uri.pathSegments.firstOrNull()?.takeIf { it.isNotBlank() }?.let { sup ->
-                                                val op = uri.getQueryParameter("operator")?.takeIf { it.isNotBlank() }
-                                                    ?.let { "?operator=${Uri.encode(it)}" }.orEmpty()
-                                                "support_detail/${Uri.encode(sup)}$op"
-                                            }
-                                            "site" -> uri.pathSegments.firstOrNull()?.takeIf { it.isNotBlank() }?.let { site ->
-                                                "site_detail/${Uri.encode(site)}"
-                                            }
-                                            else -> null
-                                        }
+                                        val internalRoute = resolveGeoTowerDeepLinkRoute(uri)
                                         if (internalRoute != null) {
-                                            runCatching { navController.navigate(internalRoute) }.isSuccess
+                                            runCatching { navController.navigate(internalRoute) { launchSingleTop = true } }.isSuccess
                                         } else {
                                             navController.handleDeepLink(Intent(Intent.ACTION_VIEW, uri))
                                         }

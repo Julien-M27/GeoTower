@@ -210,10 +210,16 @@ fun BackupScreen(
                     )
                 }
 
-                if (sizes.any { it.section == BackupSection.PHOTO_UPLOADS && it.itemCount > 0 }) {
+                val thumbnailSections = setOf(
+                    BackupSection.PHOTO_UPLOADS,
+                    BackupSection.PHOTO_FAVORITES,
+                    BackupSection.PHOTO_REPORTS,
+                    BackupSection.SPEEDTESTS
+                )
+                if (sizes.any { it.section in thumbnailSections && it.itemCount > 0 }) {
                     BackupCheckRow(
                         checked = includeThumbnails,
-                        enabled = BackupSection.PHOTO_UPLOADS in exportSections,
+                        enabled = exportSections.any { it in thumbnailSections },
                         title = stringResource(R.string.backup_export_thumbnails),
                         subtitle = stringResource(R.string.backup_export_thumbnails_desc),
                         onCheckedChange = { includeThumbnails = it }

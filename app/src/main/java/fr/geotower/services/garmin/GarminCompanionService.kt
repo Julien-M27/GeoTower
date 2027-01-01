@@ -206,14 +206,14 @@ class GarminCompanionService : Service() {
 
     private fun getPendingIntent(): PendingIntent {
         val tapIntent = Intent(this, MainActivity::class.java).apply {
-            action = "ACTION_SHOW_GARMIN_SETTINGS"
+            action = Intent.ACTION_VIEW
             putExtra("widget_dest", "garmin")
             data = android.net.Uri.parse("geotower://settings?section=garmin")
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
         return PendingIntent.getActivity(
             this,
-            0,
+            NOTIFICATION_ID,
             tapIntent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )

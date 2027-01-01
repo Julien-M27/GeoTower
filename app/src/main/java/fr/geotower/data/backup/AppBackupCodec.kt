@@ -101,7 +101,8 @@ internal object AppBackupCodec {
      */
     fun uploadEntryToJson(
         entry: ExternalPhotoUploadHistoryEntry,
-        thumbnailBase64: String?
+        thumbnailBase64: String?,
+        siteLink: String? = null
     ): JSONObject = JSONObject()
         .put("id", entry.id)
         .put("uploadId", entry.uploadId)
@@ -116,6 +117,7 @@ internal object AppBackupCodec {
         .putOrNull("remoteUploadedAt", entry.remoteUploadedAt)
         .putOrNull("lastValidationCheckAtMillis", entry.lastValidationCheckAtMillis)
         .put("validationCheckCount", entry.validationCheckCount)
+        .putOrNull("siteLink", siteLink)
         .putOrNull("thumbnailBase64", thumbnailBase64)
 
     /** L'entrée est rendue **sans vignette** : l'appelant la réécrit sur ce disque-ci s'il en veut. */
@@ -141,9 +143,38 @@ internal object AppBackupCodec {
 
     fun uploadThumbnailBase64(json: JSONObject): String? = json.stringOrNull("thumbnailBase64")
 
+    fun uploadSiteLink(json: JSONObject): String? = json.stringOrNull("siteLink")
+
+    // --- Photos favorites -------------------------------------------------------------------
+
+    fun favoriteEntryToJson(
+        siteId: String,
+        bucketId: String,
+        photoId: String,
+        photoUrl: String? = null,
+        siteLink: String? = null,
+        thumbnailBase64: String? = null
+    ): JSONObject = JSONObject()
+        .put("siteId", siteId)
+        .put("bucketId", bucketId)
+        .put("photoId", photoId)
+        .putOrNull("photoUrl", photoUrl)
+        .putOrNull("siteLink", siteLink)
+        .putOrNull("thumbnailBase64", thumbnailBase64)
+
+    fun favoriteThumbnailBase64(json: JSONObject): String? = json.stringOrNull("thumbnailBase64")
+
+    fun favoritePhotoUrl(json: JSONObject): String? = json.stringOrNull("photoUrl")
+
+    fun favoriteSiteLink(json: JSONObject): String? = json.stringOrNull("siteLink")
+
     // --- Signalements de photos ---------------------------------------------------------------
 
-    fun reportEntryToJson(entry: PhotoReportHistoryEntry): JSONObject = JSONObject()
+    fun reportEntryToJson(
+        entry: PhotoReportHistoryEntry,
+        thumbnailBase64: String? = null,
+        siteLink: String? = null
+    ): JSONObject = JSONObject()
         .put("id", entry.id)
         .put("photoId", entry.photoId)
         .put("siteId", entry.siteId)
@@ -156,6 +187,12 @@ internal object AppBackupCodec {
         .putOrNull("lastCheckAtMillis", entry.lastCheckAtMillis)
         .put("checkCount", entry.checkCount)
         .putOrNull("resolvedAtMillis", entry.resolvedAtMillis)
+        .putOrNull("siteLink", siteLink)
+        .putOrNull("thumbnailBase64", thumbnailBase64)
+
+    fun reportThumbnailBase64(json: JSONObject): String? = json.stringOrNull("thumbnailBase64")
+
+    fun reportSiteLink(json: JSONObject): String? = json.stringOrNull("siteLink")
 
     fun reportEntryFromJson(json: JSONObject): PhotoReportHistoryEntry? {
         val id = json.stringOrNull("id") ?: return null
