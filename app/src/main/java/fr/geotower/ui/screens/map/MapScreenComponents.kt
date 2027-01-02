@@ -69,6 +69,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -593,11 +594,16 @@ internal fun MapScreenOverlayDialogsAndSnackbar(
     statsAntennasForDetail: List<LocalisationEntity>,
     restrictToMainCity: Boolean,
     viewModel: MapViewModel,
-    splitRightFraction: Float
+    splitRightFraction: Float,
+    hasRightMapControls: Boolean = false,
+    bottomLeftOverlayClearance: Dp = 0.dp
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val sizing = LocalGeoTowerUiSizing.current
+    val uiStyle = LocalGeoTowerUiStyle.current
+    val sizing = uiStyle.sizing
+    val bottomBarPadding = fr.geotower.ui.components.LocalGeoTowerBottomBarPadding.current
+    val isBottomNavBarVisible = bottomBarPadding > 0.dp
     val cityStatsTechniques by viewModel.cityStatsTechniques.collectAsStateWithLifecycle()
     val isCityStatsTechniquesLoading by viewModel.isCityStatsTechniquesLoading.collectAsStateWithLifecycle()
     val cityStatsReference by viewModel.cityStatsReference.collectAsStateWithLifecycle()
@@ -690,6 +696,20 @@ internal fun MapScreenOverlayDialogsAndSnackbar(
         )
     }
 
+    val snackbarBaseBottomPadding = if (isBottomNavBarVisible) {
+        bottomBarPadding + sizing.spacing(12.dp)
+    } else {
+        sizing.spacing(24.dp)
+    }
+    val snackbarEndClearance = if (hasRightMapControls) {
+        mapControlButtonDiameter + sizing.spacing(12.dp)
+    } else {
+        0.dp
+    }
+    val snackbarShape = RoundedCornerShape(
+        sizing.component(if (uiStyle.useOneUi) 22.dp else 12.dp)
+    )
+
     Box(
         modifier = Modifier
             .fillMaxWidth((1f - splitRightFraction).coerceIn(0.1f, 1f))
@@ -698,21 +718,22 @@ internal fun MapScreenOverlayDialogsAndSnackbar(
         SnackbarHost(
             hostState = hiddenSitesSnackbarHostState,
             modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
+                .align(Alignment.BottomStart)
+                .then(if (!isBottomNavBarVisible) Modifier.navigationBarsPadding() else Modifier)
                 .padding(
                     start = sizing.spacing(16.dp),
-                    end = sizing.spacing(16.dp),
-                    bottom = sizing.spacing(88.dp)
-                ),
+                    end = sizing.spacing(16.dp) + snackbarEndClearance,
+                    bottom = snackbarBaseBottomPadding + bottomLeftOverlayClearance
+                )
+                .widthIn(max = sizing.component(420.dp)),
             snackbar = { data ->
                 fr.geotower.ui.components.LiquidGlassSurface(
                     useLiveBackdrop = true,
-                    modifier = Modifier.padding(horizontal = sizing.spacing(4.dp)),
-                    shape = RoundedCornerShape(18.dp),
-                    fallbackColor = MaterialTheme.colorScheme.primaryContainer,
-                    fallbackContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    fallbackShadowElevation = 6.dp,
+                    shape = snackbarShape,
+                    fallbackColor = MaterialTheme.colorScheme.surface.copy(alpha = AppConfig.floatingUiAlpha),
+                    fallbackContentColor = MaterialTheme.colorScheme.onSurface,
+                    fallbackShadowElevation = AppConfig.floatingUiShadowElevation(6.dp),
+                    fallbackBorder = BorderStroke(1.dp, AppConfig.floatingUiBorderColor()),
                     glassContentColor = MaterialTheme.colorScheme.onSurface,
                     glassShadowElevation = 8.dp
                 ) {
@@ -720,24 +741,37 @@ internal fun MapScreenOverlayDialogsAndSnackbar(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(
-                                horizontal = sizing.spacing(18.dp),
+                                horizontal = sizing.spacing(16.dp),
                                 vertical = sizing.spacing(12.dp)
                             )
                     ) {
                         Text(
                             text = data.visuals.message,
                             maxLines = 3,
-                            fontWeight = FontWeight.SemiBold
+                            overflow = TextOverflow.Ellipsis,
+                            fontSize = sizing.text(14.sp),
+                            lineHeight = sizing.text(19.sp),
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         data.visuals.actionLabel?.let { label ->
+                            Spacer(modifier = Modifier.height(sizing.spacing(4.dp)))
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.End
                             ) {
-                                TextButton(onClick = { data.performAction() }) {
+                                TextButton(
+                                    onClick = { data.performAction() },
+                                    shape = uiStyle.smallItemShape,
+                                    contentPadding = PaddingValues(
+                                        horizontal = sizing.spacing(10.dp),
+                                        vertical = sizing.spacing(4.dp)
+                                    )
+                                ) {
                                     Text(
                                         text = label,
-                                        fontWeight = FontWeight.Bold,
+                                        fontSize = sizing.text(13.sp),
+                                        fontWeight = FontWeight.SemiBold,
                                         color = MaterialTheme.colorScheme.primary
                                     )
                                 }
@@ -1891,6 +1925,90 @@ internal fun CoveragePointDetailDialog(point: SignalQuestCoveragePoint, onDismis
 
 internal fun mapLocationKey(latitude: Double, longitude: Double): String {
     return "${(latitude * 1_000_000.0).roundToInt()}_${(longitude * 1_000_000.0).roundToInt()}"
+}
+
+private fun siteCellKey(lat: Double, lon: Double): Long {
+    val cx = Math.round(lat * 10_000.0)
+    val cy = Math.round(lon * 10_000.0)
+    return (cx shl 32) or (cy and 0xFFFFFFFFL)
+}
+
+internal fun buildRadioCellIndex(
+    radioMarkers: List<fr.geotower.data.models.RadioMapMarker>
+): Map<Long, List<fr.geotower.data.models.RadioMapMarker>> {
+    if (radioMarkers.isEmpty()) return emptyMap()
+    val map = HashMap<Long, MutableList<fr.geotower.data.models.RadioMapMarker>>()
+    radioMarkers.forEach { rm ->
+        if (!rm.isCluster) {
+            map.getOrPut(siteCellKey(rm.latitude, rm.longitude)) { ArrayList(2) }.add(rm)
+        }
+    }
+    return map
+}
+
+internal fun radioRingColorsForSite(
+    siteAntennas: List<LocalisationEntity>,
+    radioByCell: Map<Long, List<fr.geotower.data.models.RadioMapMarker>>,
+    categoryMask: Int
+): List<Int> {
+    if (categoryMask == 0 || radioByCell.isEmpty()) return emptyList()
+    val colors = LinkedHashSet<Int>()
+    siteAntennas.forEach { ant ->
+        val cx0 = Math.round(ant.latitude * 10_000.0)
+        val cy0 = Math.round(ant.longitude * 10_000.0)
+        for (dx in -1L..1L) {
+            for (dy in -1L..1L) {
+                val bucket = radioByCell[((cx0 + dx) shl 32) or ((cy0 + dy) and 0xFFFFFFFFL)]
+                    ?: continue
+                bucket.forEach { rm ->
+                    if (kotlin.math.abs(rm.latitude - ant.latitude) <= 0.00015 &&
+                        kotlin.math.abs(rm.longitude - ant.longitude) <= 0.00022
+                    ) {
+                        colors.addAll(
+                            MapUtils.radioMarkerColors(rm.serviceMask, rm.systemMask, categoryMask)
+                        )
+                    }
+                }
+            }
+        }
+    }
+    return colors.toList()
+}
+
+internal fun buildMobileCellIndex(
+    antennas: List<LocalisationEntity>
+): Map<Long, List<LocalisationEntity>> {
+    if (antennas.isEmpty()) return emptyMap()
+    val map = HashMap<Long, MutableList<LocalisationEntity>>()
+    antennas.forEach { ant ->
+        if (!ant.idAnfr.startsWith("CLUSTER_") && OperatorColors.keysFor(ant.operateur).isNotEmpty()) {
+            map.getOrPut(siteCellKey(ant.latitude, ant.longitude)) { ArrayList(2) }.add(ant)
+        }
+    }
+    return map
+}
+
+internal fun hasMobileOnSameSupport(
+    item: fr.geotower.data.models.RadioMapMarker,
+    mobileByCell: Map<Long, List<LocalisationEntity>>
+): Boolean {
+    if (item.isCluster || mobileByCell.isEmpty()) return false
+    val cx0 = Math.round(item.latitude * 10_000.0)
+    val cy0 = Math.round(item.longitude * 10_000.0)
+    for (dx in -1L..1L) {
+        for (dy in -1L..1L) {
+            val bucket = mobileByCell[((cx0 + dx) shl 32) or ((cy0 + dy) and 0xFFFFFFFFL)]
+                ?: continue
+            for (ant in bucket) {
+                if (kotlin.math.abs(item.latitude - ant.latitude) <= 0.00015 &&
+                    kotlin.math.abs(item.longitude - ant.longitude) <= 0.00022
+                ) {
+                    return true
+                }
+            }
+        }
+    }
+    return false
 }
 
 internal fun isPointInPolygon(lat: Double, lon: Double, polygon: List<GeoPoint>): Boolean {

@@ -1855,7 +1855,11 @@ private fun EnbDatabaseVersionsCard(
                 Spacer(modifier = Modifier.width(sizing.spacing(12.dp)))
                 Column {
                     Text(
-                        "${stringResource(R.string.appstrings_version_enb_card_title)} (France)",
+                        stringResource(
+                            R.string.title_with_country,
+                            stringResource(R.string.appstrings_version_enb_card_title),
+                            stringResource(R.string.country_name_france)
+                        ),
                         style = sizing.textStyle(MaterialTheme.typography.titleMedium),
                         fontWeight = FontWeight.Bold
                     )
@@ -2014,7 +2018,11 @@ private fun OutagesVersionsCard(
     ) {
         Column(modifier = Modifier.padding(horizontal = sizing.spacing(16.dp), vertical = sizing.spacing(12.dp))) {
             Text(
-                text = "${stringResource(R.string.outage_download_title)} (France)",
+                text = stringResource(
+                    R.string.title_with_country,
+                    stringResource(R.string.outage_download_title),
+                    stringResource(R.string.country_name_france)
+                ),
                 style = sizing.textStyle(MaterialTheme.typography.titleSmall),
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary

@@ -327,9 +327,17 @@ private fun frequencyGroupingKey(
     if (!isFh && gen in 2..5) return systemName
 
     val preciseFrequencies = rawFrequencies.substringAfter(":", rawFrequencies).trim()
+    val canonicalFrequencies = preciseFrequencies
+        .uppercase()
+        .split(",")
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+        .distinct()
+        .sorted()
+        .joinToString(", ")
     return listOf(
         systemName,
-        preciseFrequencies.uppercase(),
+        canonicalFrequencies,
         status.trim().uppercase(),
         dateStr.trim()
     ).joinToString("|")

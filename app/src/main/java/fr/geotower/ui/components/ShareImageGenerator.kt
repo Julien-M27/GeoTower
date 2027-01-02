@@ -2787,7 +2787,11 @@ fun AntennaShareMenu(
     globalMapRef: org.osmdroid.views.MapView?,
     communityPhotos: List<CommunityPhoto>,
     speedtestData: fr.geotower.data.api.SqSpeedtestData?, // 🚨 NEW
-    globalMapLibreRef: org.maplibre.android.maps.MapLibreMap? = null
+    globalMapLibreRef: org.maplibre.android.maps.MapLibreMap? = null,
+    isNonMobileSite: Boolean = false,
+    nonMobileServiceMask: Int = 0,
+    nonMobileSystemMask: Int = 0,
+    hasFhLink: Boolean = false
 ) {
     val context = LocalContext.current
     val currentView = LocalView.current
@@ -2836,6 +2840,18 @@ fun AntennaShareMenu(
         mutableStateOf(
             SharePrefs.siteOrder(prefs)
         )
+    }
+    val effectiveIncElevationProfile = incElevationProfile && (!isNonMobileSite || hasFhLink)
+    val effectiveIncPhotos = incPhotos && !isNonMobileSite
+    val effectiveIncSpeedtest = incSpeedtest && !isNonMobileSite
+    val effectiveIncThroughput = incThroughput && !isNonMobileSite
+    val effectiveShareOrder = if (isNonMobileSite) {
+        shareOrder.filterNot {
+            it == "status" || it == "photos" || it == "speedtest" || it == "throughput" ||
+                (it == "elevation_profile" && !hasFhLink)
+        }
+    } else {
+        shareOrder
     }
 
     // ✅ FORCE LE RECHARGEMENT DES PARAMÈTRES PAR DÉFAUT À CHAQUE OUVERTURE
@@ -2980,17 +2996,17 @@ fun AntennaShareMenu(
                 ShareHistoryStore.CONTENT_ELEVATION_PROFILE
             } else {
                 ShareHistoryStore.contentsOf(
-                    (incMap && shareOrder.contains("map")) to ShareHistoryStore.CONTENT_MAP,
-                    (incElevationProfile && shareOrder.contains("elevation_profile")) to ShareHistoryStore.CONTENT_ELEVATION_PROFILE,
-                    (incSupport && shareOrder.contains("support")) to ShareHistoryStore.CONTENT_SUPPORT,
-                    (incPhotos && hasSharePhotos && shareOrder.contains("photos")) to ShareHistoryStore.CONTENT_PHOTOS,
-                    (incIds && shareOrder.contains("ids")) to ShareHistoryStore.CONTENT_IDS,
-                    (incDates && shareOrder.contains("dates")) to ShareHistoryStore.CONTENT_DATES,
-                    (incAddress && shareOrder.contains("address")) to ShareHistoryStore.CONTENT_ADDRESS,
-                    (incSpeedtest && shareOrder.contains("speedtest")) to ShareHistoryStore.CONTENT_SPEEDTEST,
-                    (incThroughput && shareOrder.contains("throughput")) to ShareHistoryStore.CONTENT_THROUGHPUT,
-                    (AppConfig.shareSiteStatus.value && shareOrder.contains("status")) to ShareHistoryStore.CONTENT_STATUS,
-                    (incFreqs && shareOrder.contains("freq")) to ShareHistoryStore.CONTENT_FREQ,
+                    (incMap && effectiveShareOrder.contains("map")) to ShareHistoryStore.CONTENT_MAP,
+                    (effectiveIncElevationProfile && effectiveShareOrder.contains("elevation_profile")) to ShareHistoryStore.CONTENT_ELEVATION_PROFILE,
+                    (incSupport && effectiveShareOrder.contains("support")) to ShareHistoryStore.CONTENT_SUPPORT,
+                    (effectiveIncPhotos && hasSharePhotos && effectiveShareOrder.contains("photos")) to ShareHistoryStore.CONTENT_PHOTOS,
+                    (incIds && effectiveShareOrder.contains("ids")) to ShareHistoryStore.CONTENT_IDS,
+                    (incDates && effectiveShareOrder.contains("dates")) to ShareHistoryStore.CONTENT_DATES,
+                    (incAddress && effectiveShareOrder.contains("address")) to ShareHistoryStore.CONTENT_ADDRESS,
+                    (effectiveIncSpeedtest && effectiveShareOrder.contains("speedtest")) to ShareHistoryStore.CONTENT_SPEEDTEST,
+                    (effectiveIncThroughput && effectiveShareOrder.contains("throughput")) to ShareHistoryStore.CONTENT_THROUGHPUT,
+                    (!isNonMobileSite && AppConfig.shareSiteStatus.value && effectiveShareOrder.contains("status")) to ShareHistoryStore.CONTENT_STATUS,
+                    (incFreqs && effectiveShareOrder.contains("freq")) to ShareHistoryStore.CONTENT_FREQ,
                     incHeights to ShareHistoryStore.CONTENT_HEIGHTS,
                     incQrCode to ShareHistoryStore.CONTENT_QR_CODE,
                     incConfidential to ShareHistoryStore.CONTENT_CONFIDENTIAL,
@@ -3066,7 +3082,7 @@ fun AntennaShareMenu(
                 return@launch
             }
 
-            val sharePhotoBitmaps = if (incPhotos && hasSharePhotos && shareOrder.contains("photos")) {
+            val sharePhotoBitmaps = if (effectiveIncPhotos && hasSharePhotos && effectiveShareOrder.contains("photos")) {
                 loadSharePhotoBitmaps(visibleSharePhotos)
             } else {
                 emptyList()
@@ -3102,10 +3118,10 @@ fun AntennaShareMenu(
                             distanceStr, bearingStr, selectedShareTheme,
                             txtSiteDetailsTitle, txtAddressLabel, txtNotSpecified, txtGpsLabel, txtSupportHeight, txtDistanceLabel, txtFromMyPosition, txtBearingLabel, txtGeneratedBy, txtShareSiteVia, txtimplementation, txtLastModification, txtIdentifiers, txtIdNumber, txtFrequenciesTitle, txtBandsNotSpecified, txtInService, txtTechnically, txtUnknownStatus, txtAnfrStationNumber, txtDates, txtError, txtProjectApproved, txtActivatedOn, txtDateNotSpecifiedAnfr, txtPanelHeightsTitle, txtAzimuths, txtIdSupportLabel, txtSupportDetailsTitle, txtSupportNature, txtOwner, txtExploitant, txtAntennaType,
                             mapBmp, txtInitError, sharePhotoBitmaps, txtCommunityPhotosTitle,
-                            incPhotos,
-                            incMap, incSupport, incHeights, incIds, incDates, incAddress, incFreqs, incSpeedtest, incThroughput, incConfidential, incQrCode,
+                            effectiveIncPhotos,
+                            incMap, incSupport, incHeights, incIds, incDates, incAddress, incFreqs, effectiveIncSpeedtest, effectiveIncThroughput, incConfidential, incQrCode,
                             incSplitImage,
-                            shareOrder,
+                            effectiveShareOrder,
                             elevationProfileBitmap = elevationProfileBitmap,
                             destination = destination,
                             txtCopiedToClipboard = txtPhotoCopiedToClipboard,

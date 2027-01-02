@@ -1,5 +1,7 @@
 package fr.geotower.ui.screens.map
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.nativeCanvas
 import android.graphics.Canvas
@@ -982,7 +984,7 @@ private fun createAzimuthRaysBitmap(
                 canvas = canvas,
                 cx = cx,
                 cy = cy,
-                startDist = rCircle - 1.5f * density,
+                startDist = 0f,
                 endDist = rCircle + beamLength,
                 visualAngleDeg = az,
                 colorInt = opColor,
@@ -1017,7 +1019,7 @@ private fun createAzimuthRaysBitmap(
                 canvas = canvas,
                 cx = cx,
                 cy = cy,
-                startDist = rCircle - 1.5f * density,
+                startDist = 0f,
                 endDist = rCircle + beamLength,
                 visualAngleDeg = az,
                 colorInt = opColor,
@@ -1185,6 +1187,7 @@ fun MapLibreMapView(
     onSiteClick: (LocalisationEntity) -> Unit,
     onSiteLongClick: ((LocalisationEntity) -> Unit)? = null,
     onRadioSiteClick: ((RadioMapMarker) -> Unit)? = null,
+    onRadioSiteLongClick: ((RadioMapMarker) -> Unit)? = null,
     onMapLibreReady: ((MapLibreMap) -> Unit)? = null,
     useTextureMode: Boolean = false,
     splitRightFraction: Float = 0f,
@@ -1638,8 +1641,10 @@ fun MapLibreMapView(
         style.addLayer(clustersLayer)
 
         // 3b. Couches des azimuts et marqueurs radio annexes (FM, DAB+, TV, PMR…)
+        // Les rayons/points radio sont placés SOUS la couche ANTENNAS_LAYER_ID pour que
+        // tout rayon partant du centre (0.0) s'arrête exactement au bord du disque mobile ou radio.
         style.addSource(GeoJsonSource(RADIO_AZIMUTHS_RAYS_SOURCE_ID))
-        style.addLayer(
+        style.addLayerBelow(
             LineLayer(RADIO_AZIMUTHS_RAYS_OUTLINE_LAYER_ID, RADIO_AZIMUTHS_RAYS_SOURCE_ID).apply {
                 setProperties(
                     PropertyFactory.lineColor(Expression.get("outlineColor")),
@@ -1647,9 +1652,10 @@ fun MapLibreMapView(
                     PropertyFactory.lineOpacity(Expression.get("outlineOpacity")),
                     PropertyFactory.lineCap(Property.LINE_CAP_ROUND)
                 )
-            }
+            },
+            ANTENNAS_LAYER_ID
         )
-        style.addLayer(
+        style.addLayerBelow(
             LineLayer(RADIO_AZIMUTHS_RAYS_LAYER_ID, RADIO_AZIMUTHS_RAYS_SOURCE_ID).apply {
                 setProperties(
                     PropertyFactory.lineColor(Expression.get("color")),
@@ -1657,10 +1663,11 @@ fun MapLibreMapView(
                     PropertyFactory.lineOpacity(0.82f),
                     PropertyFactory.lineCap(Property.LINE_CAP_ROUND)
                 )
-            }
+            },
+            ANTENNAS_LAYER_ID
         )
         style.addSource(GeoJsonSource(RADIO_AZIMUTHS_DOTS_SOURCE_ID))
-        style.addLayer(
+        style.addLayerBelow(
             CircleLayer(RADIO_AZIMUTHS_DOTS_LAYER_ID, RADIO_AZIMUTHS_DOTS_SOURCE_ID).apply {
                 setProperties(
                     PropertyFactory.circleColor(Expression.get("color")),
@@ -1669,7 +1676,8 @@ fun MapLibreMapView(
                     PropertyFactory.circleStrokeColor(Expression.get("outlineColor")),
                     PropertyFactory.circleStrokeWidth(Expression.get("outlineWidth"))
                 )
-            }
+            },
+            ANTENNAS_LAYER_ID
         )
 
         style.addSource(GeoJsonSource(RADIO_MARKERS_SOURCE_ID))
@@ -2654,8 +2662,13 @@ fun MapLibreMapView(
     val zoomClusterStep = if (isFlat2D) (zoom * 2.0).roundToInt() else 0
 
     // Mise à jour des antennes et clusters dans la couche GeoJSON MapLibre
+    val hiddenSites by fr.geotower.data.hidden.HiddenSitesStore.flow(context).collectAsStateWithLifecycle()
+
     LaunchedEffect(
         antennas,
+        radioMarkers,
+        hiddenSites,
+        AppConfig.radioMapCategoryMask(),
         sitesHs,
         clusterStrength,
         satelliteMarkerContrast,
@@ -2871,6 +2884,29 @@ fun MapLibreMapView(
             var computedCircleRadiusPx = 0f
             val density = context.resources.displayMetrics.density
 
+            // Index spatial des marqueurs radio non-cluster au même pas que LocalisationEntity.physicalSiteKey() (~11 m)
+            // Sur une mini-carte de fiche détail, on affiche toujours les usages réellement présents sur le site
+            // même si un filtre de catégorie radio est désactivé sur la carte principale.
+            val radioCatMaskForSites = if (miniMapZoomScaling) {
+                fr.geotower.data.models.RadioMapCategoryMasks.ALL
+            } else {
+                AppConfig.radioMapCategoryMask()
+            }
+            val radioByCell: Map<Long, List<RadioMapMarker>> = if (radioCatMaskForSites != 0 && radioMarkers.isNotEmpty()) {
+                val map = HashMap<Long, MutableList<RadioMapMarker>>()
+                radioMarkers.forEach { rm ->
+                    if (!rm.isCluster) {
+                        val cx = Math.round(rm.latitude * 10_000.0)
+                        val cy = Math.round(rm.longitude * 10_000.0)
+                        val key = (cx shl 32) or (cy and 0xFFFFFFFFL)
+                        map.getOrPut(key) { ArrayList(2) }.add(rm)
+                    }
+                }
+                map
+            } else {
+                emptyMap()
+            }
+
             // 1. Clusters (vue macro)
             clusterAntennas.forEach { fakeAntenna ->
                 if (fakeAntenna.latitude == 0.0 && fakeAntenna.longitude == 0.0) return@forEach
@@ -2879,7 +2915,22 @@ fun MapLibreMapView(
                     antenna = fakeAntenna,
                     selectedOperatorKeys = selectedOperators
                 )
-                val iconKey = "cluster_${activeOps.sorted().joinToString("_")}_${count}_${defaultOp}_${satelliteMarkerContrast}_$clusterStrength"
+                val radioCatMask = AppConfig.radioMapCategoryMask()
+                val radioRingColors = if (radioCatMask != 0 && radioMarkers.isNotEmpty()) {
+                    radioMarkers
+                        .asSequence()
+                        .filter {
+                            kotlin.math.abs(it.latitude - fakeAntenna.latitude) < 0.28 &&
+                                kotlin.math.abs(it.longitude - fakeAntenna.longitude) < 0.36
+                        }
+                        .flatMap { MapUtils.radioMarkerColors(it.serviceMask, it.systemMask, radioCatMask).asSequence() }
+                        .distinct()
+                        .toList()
+                } else {
+                    emptyList()
+                }
+                val radioSuffix = if (radioRingColors.isEmpty()) "" else "_r${radioRingColors.joinToString("-")}"
+                val iconKey = "cluster_${activeOps.sorted().joinToString("_")}_${count}_${defaultOp}_${satelliteMarkerContrast}_${clusterStrength}$radioSuffix"
                 if (!images.containsKey(iconKey)) {
                     val cached = pylonMarkerCache.get(iconKey)
                     if (cached != null) {
@@ -2891,7 +2942,8 @@ fun MapLibreMapView(
                             count,
                             defaultOp,
                             satelliteMarkerContrast,
-                            clusterStrength = clusterStrength
+                            clusterStrength = clusterStrength,
+                            radioRingColors = radioRingColors
                         )
                         pylonMarkerCache.put(iconKey, clusterDrawable.bitmap)
                         images[iconKey] = clusterDrawable.bitmap
@@ -2976,7 +3028,26 @@ fun MapLibreMapView(
                         }
                         val activeOps = clusterOps.toList()
                         val count = members.size
-                        val iconKey = "cluster_${activeOps.sorted().joinToString("_")}_${count}_${defaultOp}_${satelliteMarkerContrast}_$clusterStrength"
+                        val cLat = sumLat / count
+                        val cLon = sumLon / count
+                        val microCatMask = AppConfig.radioMapCategoryMask()
+                        val microRadioColors = if (microCatMask != 0 && radioMarkers.isNotEmpty()) {
+                            val cLatThresh = lonThresh * kotlin.math.cos(Math.toRadians(cLat)).coerceAtLeast(0.1)
+                            radioMarkers
+                                .asSequence()
+                                .filter { r ->
+                                    val dLat = (r.latitude - cLat) / cLatThresh
+                                    val dLon = (r.longitude - cLon) / lonThresh
+                                    dLat * dLat + dLon * dLon <= 1.0
+                                }
+                                .flatMap { MapUtils.radioMarkerColors(it.serviceMask, it.systemMask, microCatMask).asSequence() }
+                                .distinct()
+                                .toList()
+                        } else {
+                            emptyList()
+                        }
+                        val microRadioSuffix = if (microRadioColors.isEmpty()) "" else "_r${microRadioColors.joinToString("-")}"
+                        val iconKey = "cluster_${activeOps.sorted().joinToString("_")}_${count}_${defaultOp}_${satelliteMarkerContrast}_${clusterStrength}$microRadioSuffix"
                         if (!images.containsKey(iconKey)) {
                             val cached = pylonMarkerCache.get(iconKey)
                             if (cached != null) {
@@ -2988,13 +3059,14 @@ fun MapLibreMapView(
                                     count,
                                     defaultOp,
                                     satelliteMarkerContrast,
-                                    clusterStrength = clusterStrength
+                                    clusterStrength = clusterStrength,
+                                    radioRingColors = microRadioColors
                                 )
                                 pylonMarkerCache.put(iconKey, clusterDrawable.bitmap)
                                 images[iconKey] = clusterDrawable.bitmap
                             }
                         }
-                        val feat = Feature.fromGeometry(Point.fromLngLat(sumLon / count, sumLat / count))
+                        val feat = Feature.fromGeometry(Point.fromLngLat(cLon, cLat))
                         feat.addStringProperty("icon", iconKey)
                         feat.addNumberProperty("clusterCount", count)
                         feat.addBooleanProperty("isCluster", true)
@@ -3085,10 +3157,40 @@ fun MapLibreMapView(
                 val hasRays = (showAzimuthLines && mobileAzimuths.isNotEmpty()) ||
                     (showFh && fhAzimuths.isNotEmpty()) ||
                     (showAzimuthCones && mobileAzimuths.isNotEmpty())
-                val bodyIconKey = if (isFlat2D) {
-                    "flat2d_body_${isHs}_${satelliteMarkerContrast}_${clusterStrength}_${defaultOp}_${markerOpsOnSite.joinToString("_")}$inactSig"
+                val sharedRadioColors = if (radioByCell.isNotEmpty()) {
+                    val colors = LinkedHashSet<Int>()
+                    siteAntennas.forEach { ant ->
+                        val cx0 = Math.round(ant.latitude * 10_000.0)
+                        val cy0 = Math.round(ant.longitude * 10_000.0)
+                        for (dx in -1L..1L) {
+                            for (dy in -1L..1L) {
+                                val bucket = radioByCell[((cx0 + dx) shl 32) or ((cy0 + dy) and 0xFFFFFFFFL)]
+                                    ?: continue
+                                bucket.forEach { rm ->
+                                    if (kotlin.math.abs(rm.latitude - ant.latitude) <= 0.00015 &&
+                                        kotlin.math.abs(rm.longitude - ant.longitude) <= 0.00022
+                                    ) {
+                                        colors.addAll(
+                                            MapUtils.radioMarkerColors(
+                                                rm.serviceMask,
+                                                rm.systemMask,
+                                                radioCatMaskForSites
+                                            )
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    colors.toList()
                 } else {
-                    "pylon_body_${visualType.name}_${isHs}_${satelliteMarkerContrast}_${clusterStrength}_${defaultOp}_${markerOpsOnSite.joinToString("_")}_h${heightBucket}$inactSig"
+                    emptyList()
+                }
+                val radioSig = if (sharedRadioColors.isEmpty()) "" else "_rr[${sharedRadioColors.joinToString("-")}]"
+                val bodyIconKey = if (isFlat2D) {
+                    "flat2d_body_${isHs}_${satelliteMarkerContrast}_${clusterStrength}_${defaultOp}_${markerOpsOnSite.joinToString("_")}${inactSig}$radioSig"
+                } else {
+                    "pylon_body_${visualType.name}_${isHs}_${satelliteMarkerContrast}_${clusterStrength}_${defaultOp}_${markerOpsOnSite.joinToString("_")}_h${heightBucket}${inactSig}$radioSig"
                 }
                 val azIconKey = if (hasRays) {
                     "${if (isFlat2D) "flat2d" else "pylon"}_az_${satelliteMarkerContrast}_${clusterStrength}_${defaultOp}_az[$azSig]_fh[$fhSig]_c$coneSig$inactSig"
@@ -3106,7 +3208,8 @@ fun MapLibreMapView(
                         defaultOp,
                         inactiveOperatorKeys = inactiveOperatorKeys,
                         satelliteContrast = satelliteMarkerContrast,
-                        clusterStrength = clusterStrength
+                        clusterStrength = clusterStrength,
+                        radioRingColors = sharedRadioColors
                     )
                     val iconDrawable = if (isHs) {
                         createHsMarkerIcon(context, baseIcon, clusterStrength)
@@ -3214,77 +3317,37 @@ fun MapLibreMapView(
                 )
             }
         }
-        if (!safeAddStyleImages(map, style, imagesToAdd)) return@LaunchedEffect
-
-        sitesMap = newSitesMap
-        style.getSourceAs<GeoJsonSource>(ANTENNAS_SOURCE_ID)?.setGeoJson(collection)
-        val raysSource = style.getSourceAs<GeoJsonSource>(ZOOMED_OUT_AZIMUTH_RAYS_SOURCE_ID)
-        if (antennaUpdate.zoomedOutRaysJson != null) {
-            raysSource?.setGeoJson(antennaUpdate.zoomedOutRaysJson)
+        // Calcul des marqueurs et azimuts radio AVANT de pousser quoi que ce soit à la carte
+        // pour synchroniser l'affichage mobile + radio dans la même frame (plus de flash en deux temps).
+        val radioMarkersSource = style.getSourceAs<GeoJsonSource>(RADIO_MARKERS_SOURCE_ID)
+        val radioRaysSource = style.getSourceAs<GeoJsonSource>(RADIO_AZIMUTHS_RAYS_SOURCE_ID)
+        val radioDotsSource = style.getSourceAs<GeoJsonSource>(RADIO_AZIMUTHS_DOTS_SOURCE_ID)
+        val radioCategoryMask = if (miniMapZoomScaling) {
+            fr.geotower.data.models.RadioMapCategoryMasks.ALL
         } else {
-            raysSource?.setGeoJson(zoomedOutRaysCol)
+            AppConfig.radioMapCategoryMask()
         }
-        val dotsSource = style.getSourceAs<GeoJsonSource>(ZOOMED_OUT_AZIMUTH_DOTS_SOURCE_ID)
-        if (antennaUpdate.zoomedOutDotsJson != null) {
-            dotsSource?.setGeoJson(antennaUpdate.zoomedOutDotsJson)
-        } else {
-            dotsSource?.setGeoJson(zoomedOutDotsCol)
-        }
-    }
-
-    // Marqueurs et azimuts radio annexes (FM, DAB+, TV, PMR…)
-    LaunchedEffect(
-        radioMarkers,
-        antennas,
-        AppConfig.radioMapCategoryMask(),
-        AppConfig.showAzimuths.value,
-        AppConfig.keepAzimuthsWhenZoomedOut.value,
-        satelliteMarkerContrast,
-        zoomClusterStep,
-        miniMapZoomScaling,
-        isStyleLoaded,
-        styleGeneration,
-        mapLibreMapInstance
-    ) {
-        val map = mapLibreMapInstance ?: return@LaunchedEffect
-        val style = map.style ?: return@LaunchedEffect
-        if (!isStyleLoaded) return@LaunchedEffect
-
-        val markersSource = style.getSourceAs<GeoJsonSource>(RADIO_MARKERS_SOURCE_ID) ?: return@LaunchedEffect
-        val raysSource = style.getSourceAs<GeoJsonSource>(RADIO_AZIMUTHS_RAYS_SOURCE_ID)
-        val dotsSource = style.getSourceAs<GeoJsonSource>(RADIO_AZIMUTHS_DOTS_SOURCE_ID)
-        val categoryMask = AppConfig.radioMapCategoryMask()
-        val currentMapZoom = map.cameraPosition.zoom
-        val equivalentOsmZoom = fr.geotower.utils.MapEngineConfig.mapLibreZoomToOsm(currentMapZoom, context)
-        val showRadioAzimuths = (equivalentOsmZoom >= 14.0 || AppConfig.keepAzimuthsWhenZoomedOut.value) &&
+        val radioEquivalentOsmZoom = fr.geotower.utils.MapEngineConfig.mapLibreZoomToOsm(currentMapZoom, context)
+        val showRadioAzimuths = (miniMapZoomScaling || radioEquivalentOsmZoom >= 14.0 || AppConfig.keepAzimuthsWhenZoomedOut.value) &&
             AppConfig.showAzimuths.value
-
         val filteredRadio = if (miniMapZoomScaling) {
             radioMarkers
-        } else if (categoryMask == 0) {
+        } else if (radioCategoryMask == 0 || radioEquivalentOsmZoom < 13.0) {
             emptyList()
         } else {
-            radioMarkers.filter { (it.serviceMask and categoryMask) != 0 }
+            fr.geotower.data.hidden.HiddenSitesStore.filterRadio(
+                context,
+                radioMarkers.filter {
+                    !it.isCluster &&
+                        MapUtils.radioMarkerColors(it.serviceMask, it.systemMask, radioCategoryMask).isNotEmpty()
+                }
+            )
         }
-        if (filteredRadio.isEmpty()) {
-            radioMarkersMap = emptyMap()
-            val emptyCollection = FeatureCollection.fromFeatures(emptyArray())
-            markersSource.setGeoJson(emptyCollection)
-            raysSource?.setGeoJson(emptyCollection)
-            dotsSource?.setGeoJson(emptyCollection)
-            return@LaunchedEffect
-        }
-
-        val update = withContext(Dispatchers.Default) {
-            val mobileSupportLocationKeys = if (miniMapZoomScaling) {
-                emptySet()
-            } else {
-                antennas.asSequence()
-                    .filterNot { it.idAnfr.startsWith("CLUSTER_") }
-                    .filter { OperatorColors.keysFor(it.operateur).isNotEmpty() }
-                    .map { mapLocationKey(it.latitude, it.longitude) }
-                    .toSet()
-            }
+        val radioUpdate: RadioMapLibreUpdate? = if (radioMarkersSource == null || filteredRadio.isEmpty()) {
+            null
+        } else {
+            withContext(Dispatchers.Default) {
+            val mobileByCell: Map<Long, List<LocalisationEntity>> = buildMobileCellIndex(antennas)
 
             val limitedMarkers = filteredRadio.take(RADIO_MAPLIBRE_MARKER_LIMIT)
             val displayEntries: List<Pair<RadioMapMarker, List<RadioMapMarker>>> = buildList {
@@ -3307,63 +3370,93 @@ fun MapLibreMapView(
             val degPerDp = 360.0 / (512.0 * Math.pow(2.0, currentMapZoom))
             val circleOffsetDp = 17.0
             val beamLengthDp = when {
-                equivalentOsmZoom >= 18.0 -> 56.0
-                equivalentOsmZoom >= 17.0 -> 47.0
-                equivalentOsmZoom >= 16.0 -> 38.0
-                equivalentOsmZoom >= 15.0 -> 29.0
+                radioEquivalentOsmZoom >= 18.0 -> 56.0
+                radioEquivalentOsmZoom >= 17.0 -> 47.0
+                radioEquivalentOsmZoom >= 16.0 -> 38.0
+                radioEquivalentOsmZoom >= 15.0 -> 29.0
                 else -> 23.0
             }
-            val startDistDeg = (circleOffsetDp * degPerDp).coerceIn(0.0, 0.25)
-            val endDistDeg = ((circleOffsetDp + beamLengthDp) * degPerDp).coerceIn(startDistDeg, 0.6)
+            val startDistDeg = 0.0
+            val endDistDeg = ((circleOffsetDp + beamLengthDp) * degPerDp).coerceIn(0.0, 0.6)
 
             displayEntries.forEach { (item, members) ->
-                val hasMobileOnSameSupport = !item.isCluster &&
-                    mapLocationKey(item.latitude, item.longitude) in mobileSupportLocationKeys
+                val hasMobileOnSameSupport = !item.isCluster && mobileByCell.isNotEmpty() && run {
+                    val cx0 = Math.round(item.latitude * 10_000.0)
+                    val cy0 = Math.round(item.longitude * 10_000.0)
+                    var matched = false
+                    outer@ for (dx in -1L..1L) {
+                        for (dy in -1L..1L) {
+                            val bucket = mobileByCell[((cx0 + dx) shl 32) or ((cy0 + dy) and 0xFFFFFFFFL)]
+                                ?: continue
+                            for (ant in bucket) {
+                                if (kotlin.math.abs(item.latitude - ant.latitude) <= 0.00015 &&
+                                    kotlin.math.abs(item.longitude - ant.longitude) <= 0.00022
+                                ) {
+                                    matched = true
+                                    break@outer
+                                }
+                            }
+                        }
+                    }
+                    matched
+                }
                 val showRadioCircle = item.isCluster || !hasMobileOnSameSupport
-                val hasRadioAzimuths = showRadioAzimuths && members.any { !it.isCluster && it.azimuths.isNotEmpty() }
+                val showRadioFhRays = AppConfig.showTechnoFH.value &&
+                    (miniMapZoomScaling || radioEquivalentOsmZoom >= 14.0 || AppConfig.keepAzimuthsWhenZoomedOut.value)
+                val hasRadioAzimuths = (showRadioAzimuths && members.any { !it.isCluster && it.azimuths.isNotEmpty() }) ||
+                    (showRadioFhRays && members.any { !it.isCluster && it.fhAzimuths.isNotEmpty() })
                 if (!showRadioCircle && !hasRadioAzimuths) return@forEach
 
                 if (hasRadioAzimuths && item.latitude.isFinite() && item.longitude.isFinite()) {
                     val safeLat = item.latitude.coerceIn(-89.999, 89.999)
                     val safeLon = item.longitude.coerceIn(-180.0, 180.0)
                     val lonScale = 1.0 / kotlin.math.cos(Math.toRadians(safeLat)).coerceAtLeast(0.15)
-                    members.forEach { member ->
-                        if (member.isCluster || member.azimuths.isEmpty()) return@forEach
-                        val colorInt = MapUtils.radioMarkerColor(member.serviceMask, member.systemMask)
-                        val colorHex = colorIntToHex(colorInt)
-                        val outlineHex = colorIntToHex(MapUtils.contrastOutlineColor(colorInt))
-                        member.azimuths.forEach { azimuth ->
-                            val rad = Math.toRadians(azimuth - 90.0)
-                            val cosA = kotlin.math.cos(rad)
-                            val sinA = kotlin.math.sin(rad)
-                            val startLon = (safeLon + startDistDeg * cosA * lonScale).coerceIn(-180.0, 180.0)
-                            val startLat = (safeLat - startDistDeg * sinA).coerceIn(-89.999, 89.999)
-                            val endLon = (safeLon + endDistDeg * cosA * lonScale).coerceIn(-180.0, 180.0)
-                            val endLat = (safeLat - endDistDeg * sinA).coerceIn(-89.999, 89.999)
-                            if (!startLat.isFinite() || !startLon.isFinite() || !endLat.isFinite() || !endLon.isFinite()) {
-                                return@forEach
-                            }
-                            rayFeatures.add(
-                                Feature.fromGeometry(
-                                    LineString.fromLngLats(
-                                        listOf(
-                                            Point.fromLngLat(startLon, startLat),
-                                            Point.fromLngLat(endLon, endLat)
-                                        )
+                    val fhColorInt = android.graphics.Color.parseColor("#0D47A1")
+                    val fhColorHex = colorIntToHex(fhColorInt)
+                    val fhOutlineHex = colorIntToHex(MapUtils.contrastOutlineColor(fhColorInt))
+                    fun emitRay(azimuth: Float, colorHex: String, outlineHex: String) {
+                        val rad = Math.toRadians(azimuth - 90.0)
+                        val cosA = kotlin.math.cos(rad)
+                        val sinA = kotlin.math.sin(rad)
+                        val startLon = (safeLon + startDistDeg * cosA * lonScale).coerceIn(-180.0, 180.0)
+                        val startLat = (safeLat - startDistDeg * sinA).coerceIn(-89.999, 89.999)
+                        val endLon = (safeLon + endDistDeg * cosA * lonScale).coerceIn(-180.0, 180.0)
+                        val endLat = (safeLat - endDistDeg * sinA).coerceIn(-89.999, 89.999)
+                        if (!startLat.isFinite() || !startLon.isFinite() || !endLat.isFinite() || !endLon.isFinite()) {
+                            return
+                        }
+                        rayFeatures.add(
+                            Feature.fromGeometry(
+                                LineString.fromLngLats(
+                                    listOf(
+                                        Point.fromLngLat(startLon, startLat),
+                                        Point.fromLngLat(endLon, endLat)
                                     )
-                                ).apply {
-                                    addStringProperty("color", colorHex)
-                                    addStringProperty("outlineColor", outlineHex)
-                                    addNumberProperty("outlineOpacity", if (satelliteMarkerContrast) 0.9 else 0.0)
-                                }
-                            )
-                            dotFeatures.add(
-                                Feature.fromGeometry(Point.fromLngLat(endLon, endLat)).apply {
-                                    addStringProperty("color", colorHex)
-                                    addStringProperty("outlineColor", outlineHex)
-                                    addNumberProperty("outlineWidth", if (satelliteMarkerContrast) 1.2 else 0.0)
-                                }
-                            )
+                                )
+                            ).apply {
+                                addStringProperty("color", colorHex)
+                                addStringProperty("outlineColor", outlineHex)
+                                addNumberProperty("outlineOpacity", if (satelliteMarkerContrast) 0.9 else 0.0)
+                            }
+                        )
+                        dotFeatures.add(
+                            Feature.fromGeometry(Point.fromLngLat(endLon, endLat)).apply {
+                                addStringProperty("color", colorHex)
+                                addStringProperty("outlineColor", outlineHex)
+                                addNumberProperty("outlineWidth", if (satelliteMarkerContrast) 1.2 else 0.0)
+                            }
+                        )
+                    }
+                    members.forEach { member ->
+                        if (member.isCluster) return@forEach
+                        if (showRadioAzimuths && member.azimuths.isNotEmpty()) {
+                            val colorInt = MapUtils.radioMarkerColor(member.serviceMask, member.systemMask)
+                            val colorHex = colorIntToHex(colorInt)
+                            val outlineHex = colorIntToHex(MapUtils.contrastOutlineColor(colorInt))
+                            member.azimuths.forEach { azimuth -> emitRay(azimuth, colorHex, outlineHex) }
+                        }
+                        if (showRadioFhRays && member.fhAzimuths.isNotEmpty()) {
+                            member.fhAzimuths.forEach { azimuth -> emitRay(azimuth, fhColorHex, fhOutlineHex) }
                         }
                     }
                 }
@@ -3404,13 +3497,46 @@ fun MapLibreMapView(
                 imagesToAdd = images,
                 markersById = lookup
             )
+            }
         }
 
-        if (!safeAddStyleImages(map, style, update.imagesToAdd)) return@LaunchedEffect
-        radioMarkersMap = update.markersById
-        markersSource.setGeoJson(update.markersCollection)
-        raysSource?.setGeoJson(update.raysCollection)
-        dotsSource?.setGeoJson(update.dotsCollection)
+        val allImagesToAdd = if (radioUpdate != null && radioUpdate.imagesToAdd.isNotEmpty()) {
+            HashMap<String, Bitmap>(imagesToAdd.size + radioUpdate.imagesToAdd.size).apply {
+                putAll(imagesToAdd)
+                putAll(radioUpdate.imagesToAdd)
+            }
+        } else {
+            imagesToAdd
+        }
+        if (!safeAddStyleImages(map, style, allImagesToAdd)) return@LaunchedEffect
+
+        // Commit synchronisé : opérateurs mobiles + usages radio dans la même passe
+        sitesMap = newSitesMap
+        style.getSourceAs<GeoJsonSource>(ANTENNAS_SOURCE_ID)?.setGeoJson(collection)
+        val raysSource = style.getSourceAs<GeoJsonSource>(ZOOMED_OUT_AZIMUTH_RAYS_SOURCE_ID)
+        if (antennaUpdate.zoomedOutRaysJson != null) {
+            raysSource?.setGeoJson(antennaUpdate.zoomedOutRaysJson)
+        } else {
+            raysSource?.setGeoJson(zoomedOutRaysCol)
+        }
+        val dotsSource = style.getSourceAs<GeoJsonSource>(ZOOMED_OUT_AZIMUTH_DOTS_SOURCE_ID)
+        if (antennaUpdate.zoomedOutDotsJson != null) {
+            dotsSource?.setGeoJson(antennaUpdate.zoomedOutDotsJson)
+        } else {
+            dotsSource?.setGeoJson(zoomedOutDotsCol)
+        }
+        if (radioUpdate != null && radioMarkersSource != null) {
+            radioMarkersMap = radioUpdate.markersById
+            radioMarkersSource.setGeoJson(radioUpdate.markersCollection)
+            radioRaysSource?.setGeoJson(radioUpdate.raysCollection)
+            radioDotsSource?.setGeoJson(radioUpdate.dotsCollection)
+        } else if (radioMarkersSource != null) {
+            radioMarkersMap = emptyMap()
+            val emptyCollection = FeatureCollection.fromFeatures(emptyArray())
+            radioMarkersSource.setGeoJson(emptyCollection)
+            radioRaysSource?.setGeoJson(emptyCollection)
+            radioDotsSource?.setGeoJson(emptyCollection)
+        }
     }
 
     val currentSignalQuestPoints by rememberUpdatedState(signalQuestCoveragePoints)
@@ -3575,6 +3701,7 @@ fun MapLibreMapView(
     val currentOnSiteClick by rememberUpdatedState(onSiteClick)
     val currentOnSiteLongClick by rememberUpdatedState(onSiteLongClick)
     val currentOnRadioSiteClick by rememberUpdatedState(onRadioSiteClick)
+    val currentOnRadioSiteLongClick by rememberUpdatedState(onRadioSiteLongClick)
     val currentOnMapLibreReady by rememberUpdatedState(onMapLibreReady)
     val currentOnMeasurePointClick by rememberUpdatedState(onMeasurePointClick)
     val currentOnMeasureSegmentClick by rememberUpdatedState(onMeasureSegmentClick)
@@ -3917,9 +4044,13 @@ fun MapLibreMapView(
                             false
                         }
 
-                        // Appui long sur une antenne (ex: masquer un site)
+                        // Appui long sur une antenne ou un site radio annexe (ex: masquer un site)
                         map.addOnMapLongClickListener { latLng ->
-                            val longClickHandler = currentOnSiteLongClick ?: return@addOnMapLongClickListener false
+                            val longClickHandler = currentOnSiteLongClick
+                            val radioLongClickHandler = currentOnRadioSiteLongClick
+                            if (longClickHandler == null && radioLongClickHandler == null) {
+                                return@addOnMapLongClickListener false
+                            }
                             val screenPoint = map.projection.toScreenLocation(latLng)
                             val hitRadiusPx = 22f * context.resources.displayMetrics.density
                             val hitRect = RectF(
@@ -3928,20 +4059,47 @@ fun MapLibreMapView(
                                 screenPoint.x + hitRadiusPx,
                                 screenPoint.y + hitRadiusPx
                             )
-                            val rendered = map.queryRenderedFeatures(hitRect, ANTENNAS_LAYER_ID, ZOOMED_OUT_AZIMUTH_DOTS_LAYER_ID)
-                            if (rendered.isEmpty()) return@addOnMapLongClickListener false
-                            val feat = pickBestRenderedFeature(
-                                map = map,
-                                rendered = rendered,
-                                screenPoint = screenPoint,
-                                hitRadiusPx = hitRadiusPx,
-                                density = context.resources.displayMetrics.density,
-                                isFlat2D = currentIsFlat2D
-                            ) ?: return@addOnMapLongClickListener false
-                            val idAnfr = feat.getStringProperty("idAnfr")
-                            val match = sitesMap[idAnfr] ?: antennas.find { it.idAnfr == idAnfr } ?: return@addOnMapLongClickListener false
-                            longClickHandler(match)
-                            true
+                            if (longClickHandler != null) {
+                                val rendered = map.queryRenderedFeatures(hitRect, ANTENNAS_LAYER_ID, ZOOMED_OUT_AZIMUTH_DOTS_LAYER_ID)
+                                if (rendered.isNotEmpty()) {
+                                    val feat = pickBestRenderedFeature(
+                                        map = map,
+                                        rendered = rendered,
+                                        screenPoint = screenPoint,
+                                        hitRadiusPx = hitRadiusPx,
+                                        density = context.resources.displayMetrics.density,
+                                        isFlat2D = currentIsFlat2D
+                                    )
+                                    val idAnfr = feat?.getStringProperty("idAnfr")
+                                    val match = idAnfr?.let { sitesMap[it] ?: antennas.find { ant -> ant.idAnfr == it } }
+                                    if (match != null) {
+                                        longClickHandler(match)
+                                        return@addOnMapLongClickListener true
+                                    }
+                                }
+                            }
+                            if (radioLongClickHandler != null) {
+                                val renderedRadio = map.queryRenderedFeatures(hitRect, RADIO_MARKERS_LAYER_ID)
+                                if (renderedRadio.isNotEmpty()) {
+                                    val radioFeat = pickBestRenderedFeature(
+                                        map = map,
+                                        rendered = renderedRadio,
+                                        screenPoint = screenPoint,
+                                        hitRadiusPx = hitRadiusPx,
+                                        density = context.resources.displayMetrics.density,
+                                        isFlat2D = true
+                                    )
+                                    if (radioFeat != null && radioFeat.getBooleanProperty("isCluster") != true) {
+                                        val radioId = radioFeat.getStringProperty("radioId")
+                                        val match = radioId?.let { radioMarkersMap[it] }
+                                        if (match != null) {
+                                            radioLongClickHandler(match)
+                                            return@addOnMapLongClickListener true
+                                        }
+                                    }
+                                }
+                            }
+                            false
                         }
 
                         // Détection de l'interaction utilisateur pour libérer le suivi caméra

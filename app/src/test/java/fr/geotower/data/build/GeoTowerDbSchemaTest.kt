@@ -77,13 +77,13 @@ class GeoTowerDbSchemaTest {
 
     @Test
     fun roomStampsAreConsistent() {
-        assertEquals(10, GeoTowerDbSchema.SCHEMA_VERSION)
+        assertEquals(11, GeoTowerDbSchema.SCHEMA_VERSION)
         assertEquals("FR", GeoTowerDbSchema.COUNTRY_CODE)
         assertEquals("ANFR", GeoTowerDbSchema.SOURCE)
         assertEquals(32, GeoTowerDbSchema.ROOM_IDENTITY_HASH.length)
-        assertEquals("cea3578a22f152830d9a4394acca3eff", GeoTowerDbSchema.ROOM_IDENTITY_HASH)
+        assertEquals("2bec00b398155955b222437f086726ef", GeoTowerDbSchema.ROOM_IDENTITY_HASH)
         assertTrue(GeoTowerDbSchema.INSERT_ROOM_IDENTITY.contains(GeoTowerDbSchema.ROOM_IDENTITY_HASH))
-        assertEquals("PRAGMA user_version = 10", GeoTowerDbSchema.SET_USER_VERSION)
+        assertEquals("PRAGMA user_version = 11", GeoTowerDbSchema.SET_USER_VERSION)
     }
 
     @Test

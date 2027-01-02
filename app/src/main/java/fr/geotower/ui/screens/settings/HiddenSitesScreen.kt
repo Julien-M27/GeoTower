@@ -35,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -105,27 +106,39 @@ fun HiddenSitesScreen(
     // L'adresse et la photo sont des enrichissements facultatifs : la carte reste utilisable
     // immédiatement avec les données conservées au moment du masquage.
     LaunchedEffect(records) {
-        addressesBySite = emptyMap()
-        photosBySite = emptyMap()
-        azimuthsByRecordKey = emptyMap()
-        if (records.isEmpty()) return@LaunchedEffect
+        if (records.isEmpty()) {
+            addressesBySite = emptyMap()
+            photosBySite = emptyMap()
+            azimuthsByRecordKey = emptyMap()
+            return@LaunchedEffect
+        }
+        val activeSiteKeys = siteGroups.mapTo(HashSet()) { it.first }
+        val activeRecordKeys = records.mapTo(HashSet()) { hiddenRecordKey(it) }
+        addressesBySite = addressesBySite.filterKeys { it in activeSiteKeys }
+        photosBySite = photosBySite.filterKeys { it in activeSiteKeys }
+        azimuthsByRecordKey = azimuthsByRecordKey.filterKeys { it in activeRecordKeys }
 
-        val anfrIds = records.map { it.idAnfr }.filter { it.isNotBlank() }.distinct()
-        val techniques = try {
+        val mobileRecords = records.filterNot { HiddenSitesStore.isRadioOperatorKey(it.operatorKey) }
+        val anfrIds = mobileRecords.map { it.idAnfr }.filter { it.isNotBlank() }.distinct()
+        val techniques = if (anfrIds.isEmpty()) {
+            emptyMap()
+        } else try {
             repository.getTechniqueSummariesByIds(anfrIds)
         } catch (error: CancellationException) {
             throw error
         } catch (_: Exception) {
             emptyMap()
         }
-        val physiques = try {
+        val physiques = if (anfrIds.isEmpty()) {
+            emptyMap()
+        } else try {
             repository.getPhysiqueSummariesByIds(anfrIds)
         } catch (error: CancellationException) {
             throw error
         } catch (_: Exception) {
             emptyMap()
         }
-        val idsNeedingAzimuths = records
+        val idsNeedingAzimuths = mobileRecords
             .filter { it.azimuts.isNullOrBlank() || it.azimutsFh.isNullOrBlank() }
             .map { it.idAnfr }
             .filter { it.isNotBlank() }
@@ -165,6 +178,7 @@ fun HiddenSitesScreen(
                     var candidate: String? = null
                     for (record in group.sortedBy { it.operatorLabel }) {
                         if (candidate != null) break
+                        if (HiddenSitesStore.isRadioOperatorKey(record.operatorKey)) continue
                         val supportId = physiques[record.idAnfr]
                             ?.firstOrNull { it.idSupport.isNotBlank() }
                             ?.idSupport
@@ -247,17 +261,20 @@ fun HiddenSitesScreen(
                 } else {
                     siteGroups.forEach { (siteKey, group) ->
                         group.sortedBy { it.operatorLabel }.forEach { record ->
-                            val azimuths = azimuthsByRecordKey[hiddenRecordKey(record)]
-                            val displayRecord = record.copy(
-                                azimuts = azimuths?.azimuts ?: record.azimuts,
-                                azimutsFh = azimuths?.azimutsFh ?: record.azimutsFh
-                            )
-                            HiddenSiteCard(
-                                record = displayRecord,
-                                address = addressesBySite[siteKey],
-                                photoUrl = photosBySite[siteKey],
-                                onRestore = { HiddenSitesStore.restore(context, record) }
-                            )
+                            val recordKey = hiddenRecordKey(record)
+                            key(recordKey) {
+                                val azimuths = azimuthsByRecordKey[recordKey]
+                                val displayRecord = record.copy(
+                                    azimuts = azimuths?.azimuts ?: record.azimuts,
+                                    azimutsFh = azimuths?.azimutsFh ?: record.azimutsFh
+                                )
+                                HiddenSiteCard(
+                                    record = displayRecord,
+                                    address = addressesBySite[siteKey],
+                                    photoUrl = photosBySite[siteKey],
+                                    onRestore = { HiddenSitesStore.restore(context, record) }
+                                )
+                            }
                         }
                     }
                 }

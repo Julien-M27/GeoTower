@@ -1681,7 +1681,7 @@ fun SectionDatabase(
                     null
                 }
                 val mobileMissing = localMobileVersion == null
-                val radioMissing = isFr && localRadioVersion == null
+                val radioMissing = false
                 var mobileOutdated = false
                 var radioOutdated = false
                 if (!AppConfig.blockServerDatabase()) {
@@ -1691,14 +1691,6 @@ fun SectionDatabase(
                         if (remoteMobile != null) {
                             mobileOutdated = fr.geotower.data.api.DatabaseDownloader
                                 .isRemoteDatabaseUpdateAvailable(context, remoteMobile, localMobileVersion, activeCountry)
-                        }
-                    }
-                    if (isFr && !radioMissing) {
-                        val remoteRadio = fr.geotower.data.api.RadioDatabaseDownloader
-                            .getLatestDatabaseVersion()
-                        if (!remoteRadio.isNullOrBlank()) {
-                            radioOutdated = fr.geotower.data.db.DatabaseVersionPolicy
-                                .isRemoteNewer(remoteRadio, localRadioVersion)
                         }
                     }
                 }
@@ -2280,20 +2272,8 @@ fun SectionDatabase(
             }
         }
 
-        if (showRadioCard) {
-            Box(modifier = cardAnchor(ANCHOR_DB_RADIO).fillMaxWidth()) {
-                fr.geotower.ui.components.RadioDatabaseDownloadCard(
-                    useOneUi = useOneUi,
-                    shape = shape,
-                    border = border,
-                    bubbleColor = bubbleColor,
-                    refreshState = refreshState,
-                    disableDownloadAction = disableIndividualDownloads
-                )
-            }
-
-            Spacer(modifier = Modifier.height(sizing.spacing(12.dp)))
-        }
+        // Base v11 unifiée : les données Radio/TV/FH/Privé sont incluses dans geotower_fr.db.
+        // La carte RadioDatabaseDownloadCard séparée n'est plus affichée.
 
         // Génération locale : affichée uniquement quand le cran choisi génère la base localement
         // (et que l'appareil est éligible). Placée AU-DESSUS des cartes eNB et sites en panne pour

@@ -2507,14 +2507,12 @@ class MainActivity : ComponentActivity() {
                                 deepLinks = listOf(navDeepLink { uriPattern = "geotower://radio/{stationId}/{supportId}" })
                             ) { backStackEntry ->
                                 val stationId = backStackEntry.arguments?.getString("stationId") ?: ""
-                                val supportId = backStackEntry.arguments?.getString("supportId") ?: ""
                                 Box(modifier = Modifier.padding(screenPadding)) {
                                     if (featureFlags.isScreenEnabled(RemoteFeatureFlags.Screens.SITE_DETAIL)) {
-                                        RadioSiteDetailScreen(
+                                        fr.geotower.ui.screens.emitters.SiteDetailScreen(
                                             navController = navController,
-                                            radioRepository = radioRepository,
-                                            stationId = stationId,
-                                            supportId = supportId
+                                            repository = repository,
+                                            antennaId = stationId
                                         )
                                     } else {
                                         DisabledFeatureRoute(navController, txtUnavailable)
@@ -2582,18 +2580,33 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                             composable(
-                                route = "elevation_profile/{id}",
-                                arguments = listOf(navArgument("id") { type = NavType.StringType }),
+                                route = "elevation_profile/{id}?peerId={peerId}&peerLat={peerLat}&peerLon={peerLon}",
+                                arguments = listOf(
+                                    navArgument("id") { type = NavType.StringType },
+                                    navArgument("peerId") { type = NavType.StringType; nullable = true; defaultValue = null },
+                                    navArgument("peerLat") { type = NavType.StringType; nullable = true; defaultValue = null },
+                                    navArgument("peerLon") { type = NavType.StringType; nullable = true; defaultValue = null }
+                                ),
                                 deepLinks = listOf(navDeepLink { uriPattern = "geotower://elevation_profile/{id}" })
                             ) { backStackEntry ->
                                 val id = backStackEntry.arguments?.getString("id") ?: ""
+                                val peerId = backStackEntry.arguments?.getString("peerId")
+                                val peerLat = backStackEntry.arguments?.getString("peerLat")?.toDoubleOrNull()
+                                val peerLon = backStackEntry.arguments?.getString("peerLon")?.toDoubleOrNull()
                                 Box(modifier = Modifier.padding(screenPadding)) {
                                     if (
                                         featureFlags.isScreenEnabled(RemoteFeatureFlags.Screens.ELEVATION_PROFILE) &&
                                         featureFlags.isFeatureEnabled(RemoteFeatureFlags.Features.SITE_ELEVATION_PROFILE) &&
                                         featureFlags.isProviderEnabled(RemoteFeatureFlags.Providers.ELEVATION_IGN)
                                     ) {
-                                        ElevationProfileScreen(navController, repository, id)
+                                        ElevationProfileScreen(
+                                            navController = navController,
+                                            repository = repository,
+                                            antennaId = id,
+                                            peerLat = peerLat,
+                                            peerLon = peerLon,
+                                            peerId = peerId
+                                        )
                                     } else {
                                         DisabledFeatureRoute(navController, txtUnavailable)
                                     }

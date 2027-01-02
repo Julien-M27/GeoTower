@@ -130,8 +130,12 @@ fun ElevationProfileScreen(
     antennaId: String,
     isSplitScreen: Boolean = false,
     showBreadcrumb: Boolean = true,
-    onCloseSplitScreen: () -> Unit = {}
+    onCloseSplitScreen: () -> Unit = {},
+    peerLat: Double? = null,
+    peerLon: Double? = null,
+    peerId: String? = null
 ) {
+    val isFhPeerMode = peerLat != null && peerLon != null
     SecureScreenEffect(RemoteFeatureFlags.SecureScreens.ELEVATION_PROFILE)
     val sizing = LocalGeoTowerUiStyle.current.sizing
     val context = LocalContext.current
@@ -271,8 +275,8 @@ fun ElevationProfileScreen(
         isUsingSavedProfile = false
 
         val pendingPoint = pendingProfilePoint?.takeIf { it.antennaId == antennaId }
-        val fromLatitude = pendingPoint?.fromLatitude ?: userLocation?.latitude ?: return@LaunchedEffect
-        val fromLongitude = pendingPoint?.fromLongitude ?: userLocation?.longitude ?: return@LaunchedEffect
+        val fromLatitude = if (isFhPeerMode) peerLat!! else (pendingPoint?.fromLatitude ?: userLocation?.latitude ?: return@LaunchedEffect)
+        val fromLongitude = if (isFhPeerMode) peerLon!! else (pendingPoint?.fromLongitude ?: userLocation?.longitude ?: return@LaunchedEffect)
         val toLatitude = pendingPoint?.toLatitude ?: currentSite.latitude
         val toLongitude = pendingPoint?.toLongitude ?: currentSite.longitude
 
@@ -452,7 +456,7 @@ fun ElevationProfileScreen(
                     } else null
                 )
             }
-            !hasLocationPermission || userLocation == null -> {
+            !isFhPeerMode && (!hasLocationPermission || userLocation == null) -> {
                 ProfileMessageCard(
                     message = stringResource(R.string.appstrings_elevation_profile_no_location),
                     bgColor = cardBgColor,
@@ -1161,7 +1165,7 @@ private suspend fun loadProfileSite(
     val prefs = context.getSharedPreferences(fr.geotower.utils.PreferenceStores.APP, Context.MODE_PRIVATE)
     val savedLat = prefs.getFloat("clicked_lat", 0f).toDouble()
     val savedLon = prefs.getFloat("clicked_lon", 0f).toDouble()
-    val antennas = repository.getAntennasByExactId(antennaId)
+    val antennas = repository.getAnyAntennasByExactId(antennaId)
     val selected = when {
         antennas.isEmpty() -> null
         savedLat != 0.0 && savedLon != 0.0 -> antennas.minByOrNull {

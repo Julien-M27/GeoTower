@@ -742,7 +742,7 @@ object GeoTowerDbBuilder {
         // 11/ Emission des tables finales depuis le staging (pur SQL, sans RAM).
         db.execSql(
             "INSERT INTO localisation SELECT sf.rowid, sf.id_anfr, sf.operateur_id, sf.latitude, sf.longitude, sf.azimuts, " +
-                "sf.code_insee, sf.azimuts_fh, sf.tech_mask, sf.band_mask, ar.nidt, COALESCE(ar.is_zb, 0) " +
+                "sf.code_insee, sf.azimuts_fh, sf.tech_mask, sf.band_mask, ar.nidt, COALESCE(ar.is_zb, 0), 1, 0 " +
                 "FROM stg_station_final sf " +
                 "LEFT JOIN stg_arcep ar ON sf.id_anfr = ar.id_anfr AND ar.operator_upper = UPPER(TRIM(sf.operator_label))",
         )

@@ -187,7 +187,7 @@ interface GeoTowerDao {
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
         LEFT JOIN technique t ON l.station_id = t.station_id
         LEFT JOIN ref_statut st ON t.statut_id = st.id
-        WHERE l.latitude BETWEEN :minLat AND :maxLat
+        WHERE (l.service_mask & 1) != 0 AND l.latitude BETWEEN :minLat AND :maxLat
         AND l.longitude BETWEEN :minLon AND :maxLon
     """)
     suspend fun getLocalisationsInBox(
@@ -218,7 +218,7 @@ interface GeoTowerDao {
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
         LEFT JOIN technique t ON l.station_id = t.station_id
         LEFT JOIN ref_statut st ON t.statut_id = st.id
-        WHERE l.latitude BETWEEN :minLat AND :maxLat
+        WHERE (l.service_mask & 1) != 0 AND l.latitude BETWEEN :minLat AND :maxLat
         AND l.longitude BETWEEN :minLon AND :maxLon
     """)
     suspend fun getLocalisationsInBoxFast(
@@ -249,7 +249,7 @@ interface GeoTowerDao {
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
         LEFT JOIN technique t ON l.station_id = t.station_id
         LEFT JOIN ref_statut st ON t.statut_id = st.id
-        WHERE l.latitude BETWEEN :minLat AND :maxLat
+        WHERE (l.service_mask & 1) != 0 AND l.latitude BETWEEN :minLat AND :maxLat
         AND l.longitude BETWEEN :minLon AND :maxLon
         AND (:stride <= 1 OR (l.rowid % :stride) = 0)
         LIMIT :limit
@@ -293,7 +293,7 @@ interface GeoTowerDao {
         INNER JOIN ref_operateur o ON l.operateur_id = o.id
         LEFT JOIN technique t ON l.station_id = t.station_id
         LEFT JOIN ref_statut st ON t.statut_id = st.id
-        WHERE l.latitude BETWEEN :minLat AND :maxLat
+        WHERE (l.service_mask & 1) != 0 AND l.latitude BETWEEN :minLat AND :maxLat
         AND l.longitude BETWEEN :minLon AND :maxLon
         AND l.operateur_id IN (:operatorIds)
     """)
@@ -326,7 +326,7 @@ interface GeoTowerDao {
         INNER JOIN ref_operateur o ON l.operateur_id = o.id
         LEFT JOIN technique t ON l.station_id = t.station_id
         LEFT JOIN ref_statut st ON t.statut_id = st.id
-        WHERE l.latitude BETWEEN :minLat AND :maxLat
+        WHERE (l.service_mask & 1) != 0 AND l.latitude BETWEEN :minLat AND :maxLat
         AND l.longitude BETWEEN :minLon AND :maxLon
         AND l.operateur_id IN (:operatorIds)
     """)
@@ -445,7 +445,7 @@ interface GeoTowerDao {
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
         LEFT JOIN technique t ON l.station_id = t.station_id
         LEFT JOIN ref_statut st ON t.statut_id = st.id
-        WHERE l.code_insee >= :inseeStart AND l.code_insee < :inseeEnd
+        WHERE (l.service_mask & 1) != 0 AND l.code_insee >= :inseeStart AND l.code_insee < :inseeEnd
     """)
     suspend fun getLocalisationsInInseeRange(inseeStart: String, inseeEnd: String): List<LocalisationEntity>
 
@@ -482,7 +482,7 @@ interface GeoTowerDao {
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
         LEFT JOIN technique t ON l.station_id = t.station_id
         LEFT JOIN ref_statut st ON t.statut_id = st.id
-        WHERE l.latitude BETWEEN :minLat AND :maxLat
+        WHERE (l.service_mask & 1) != 0 AND l.latitude BETWEEN :minLat AND :maxLat
         AND l.longitude BETWEEN :minLon AND :maxLon
         AND COALESCE(t.has_active, 0) = 0
         AND COALESCE(st.libelle, '') NOT LIKE '%en service%'
@@ -498,7 +498,7 @@ interface GeoTowerDao {
         SELECT l.id_anfr, l.latitude, l.longitude, o.libelle AS operateur
         FROM localisation l
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
-        WHERE l.code_insee = :codeInsee
+        WHERE (l.service_mask & 1) != 0 AND l.code_insee = :codeInsee
     """)
     suspend fun getGeocodeSitesByInsee(codeInsee: String): List<OutageGeocodeSiteRow>
 
@@ -506,7 +506,7 @@ interface GeoTowerDao {
         SELECT l.id_anfr, l.latitude, l.longitude, o.libelle AS operateur
         FROM localisation l
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
-        WHERE l.latitude BETWEEN :minLat AND :maxLat
+        WHERE (l.service_mask & 1) != 0 AND l.latitude BETWEEN :minLat AND :maxLat
         AND l.longitude BETWEEN :minLon AND :maxLon
     """)
     suspend fun getGeocodeSitesInBox(minLat: Double, maxLat: Double, minLon: Double, maxLon: Double): List<OutageGeocodeSiteRow>
@@ -562,7 +562,7 @@ interface GeoTowerDao {
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
         LEFT JOIN technique t ON l.station_id = t.station_id
         LEFT JOIN ref_statut st ON t.statut_id = st.id
-        WHERE l.latitude BETWEEN :minLat AND :maxLat
+        WHERE (l.service_mask & 1) != 0 AND l.latitude BETWEEN :minLat AND :maxLat
         AND l.longitude BETWEEN :minLon AND :maxLon
         AND (
             (:selectedBandMask != 0 AND (l.band_mask & :selectedBandMask) != 0)
@@ -601,7 +601,7 @@ interface GeoTowerDao {
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
         LEFT JOIN technique t ON l.station_id = t.station_id
         LEFT JOIN ref_statut st ON t.statut_id = st.id
-        WHERE l.latitude BETWEEN :minLat AND :maxLat
+        WHERE (l.service_mask & 1) != 0 AND l.latitude BETWEEN :minLat AND :maxLat
         AND l.longitude BETWEEN :minLon AND :maxLon
         AND (
             (:selectedBandMask != 0 AND (l.band_mask & :selectedBandMask) != 0)
@@ -646,7 +646,7 @@ interface GeoTowerDao {
         INNER JOIN ref_operateur o ON l.operateur_id = o.id
         LEFT JOIN technique t ON l.station_id = t.station_id
         LEFT JOIN ref_statut st ON t.statut_id = st.id
-        WHERE l.latitude BETWEEN :minLat AND :maxLat
+        WHERE (l.service_mask & 1) != 0 AND l.latitude BETWEEN :minLat AND :maxLat
         AND l.longitude BETWEEN :minLon AND :maxLon
         AND (
             (:selectedBandMask != 0 AND (l.band_mask & :selectedBandMask) != 0)
@@ -687,7 +687,7 @@ interface GeoTowerDao {
         INNER JOIN ref_operateur o ON l.operateur_id = o.id
         LEFT JOIN technique t ON l.station_id = t.station_id
         LEFT JOIN ref_statut st ON t.statut_id = st.id
-        WHERE l.latitude BETWEEN :minLat AND :maxLat
+        WHERE (l.service_mask & 1) != 0 AND l.latitude BETWEEN :minLat AND :maxLat
         AND l.longitude BETWEEN :minLon AND :maxLon
         AND (
             (:selectedBandMask != 0 AND (l.band_mask & :selectedBandMask) != 0)
@@ -734,7 +734,7 @@ interface GeoTowerDao {
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
         LEFT JOIN technique t ON l.station_id = t.station_id
         LEFT JOIN ref_statut st ON t.statut_id = st.id
-        WHERE l.id_anfr IN (:idAnfrs)
+        WHERE (l.service_mask & 1) != 0 AND l.id_anfr IN (:idAnfrs)
         AND l.latitude BETWEEN :minLat AND :maxLat
         AND l.longitude BETWEEN :minLon AND :maxLon
     """)
@@ -773,7 +773,7 @@ interface GeoTowerDao {
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
         LEFT JOIN technique t ON l.station_id = t.station_id
         LEFT JOIN ref_statut st ON t.statut_id = st.id
-        WHERE l.latitude BETWEEN :minLat AND :maxLat
+        WHERE (l.service_mask & 1) != 0 AND l.latitude BETWEEN :minLat AND :maxLat
         AND l.longitude BETWEEN :minLon AND :maxLon
         AND UPPER(COALESCE(o.libelle, '')) LIKE '%' || UPPER(:operatorName) || '%'
         AND (
@@ -816,7 +816,7 @@ interface GeoTowerDao {
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
         LEFT JOIN technique t ON l.station_id = t.station_id
         LEFT JOIN ref_statut st ON t.statut_id = st.id
-        WHERE UPPER(COALESCE(o.libelle, '')) LIKE '%' || UPPER(:operatorName) || '%'
+        WHERE (l.service_mask & 1) != 0 AND UPPER(COALESCE(o.libelle, '')) LIKE '%' || UPPER(:operatorName) || '%'
         AND (
             COALESCE(st.libelle, '') IN ('En service', 'Techniquement opérationnel', 'Techniquement operationnel')
             OR COALESCE(t.has_active, 0) = 1
@@ -868,7 +868,7 @@ interface GeoTowerDao {
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
         LEFT JOIN technique t ON l.station_id = t.station_id
         LEFT JOIN ref_statut st ON t.statut_id = st.id
-        WHERE l.latitude BETWEEN :minLat AND :maxLat
+        WHERE (l.service_mask & 1) != 0 AND l.latitude BETWEEN :minLat AND :maxLat
         AND l.longitude BETWEEN :minLon AND :maxLon
         AND (
             COALESCE(st.libelle, '') IN ('En service', 'Techniquement opérationnel', 'Techniquement operationnel')
@@ -904,7 +904,7 @@ interface GeoTowerDao {
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
         LEFT JOIN ref_commune c ON l.code_insee = c.code_insee
         LEFT JOIN ref_statut st ON t.statut_id = st.id
-        WHERE l.latitude BETWEEN :minLat AND :maxLat
+        WHERE (l.service_mask & 1) != 0 AND l.latitude BETWEEN :minLat AND :maxLat
           AND l.longitude BETWEEN :minLon AND :maxLon
           AND (
               COALESCE(st.libelle, '') IN ('En service', 'Techniquement opérationnel', 'Techniquement operationnel')
@@ -945,7 +945,7 @@ interface GeoTowerDao {
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
         LEFT JOIN technique t ON l.station_id = t.station_id
         LEFT JOIN ref_statut st ON t.statut_id = st.id
-        WHERE (
+        WHERE (l.service_mask & 1) != 0 AND (
             COALESCE(st.libelle, '') IN ('En service', 'Techniquement opérationnel', 'Techniquement operationnel')
             OR COALESCE(t.has_active, 0) = 1
         )
@@ -992,6 +992,7 @@ interface GeoTowerDao {
             ) THEN 1 ELSE 0 END AS has_underground_support
         FROM localisation l
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
+        WHERE (l.service_mask & 1) != 0
         ORDER BY (
             (l.latitude - :lat) * (l.latitude - :lat) +
             (CASE
@@ -1031,6 +1032,7 @@ interface GeoTowerDao {
             ) THEN 1 ELSE 0 END AS has_underground_support
         FROM localisation l
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
+        WHERE (l.service_mask & 1) != 0
         ORDER BY (
             (l.latitude - :lat) * (l.latitude - :lat) +
             (CASE
@@ -1074,7 +1076,7 @@ interface GeoTowerDao {
             ) THEN 1 ELSE 0 END AS has_underground_support
         FROM localisation l
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
-        WHERE l.operateur_id IN (:operatorIds)
+        WHERE (l.service_mask & 1) != 0 AND l.operateur_id IN (:operatorIds)
         ORDER BY (
             (l.latitude - :lat) * (l.latitude - :lat) +
             (CASE
@@ -1119,7 +1121,7 @@ interface GeoTowerDao {
             ) THEN 1 ELSE 0 END AS has_underground_support
         FROM localisation l
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
-        WHERE l.is_zb = 1
+        WHERE (l.service_mask & 1) != 0 AND l.is_zb = 1
         ORDER BY (
             (l.latitude - :lat) * (l.latitude - :lat) +
             (CASE
@@ -1163,7 +1165,7 @@ interface GeoTowerDao {
             ) THEN 1 ELSE 0 END AS has_underground_support
         FROM localisation l
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
-        WHERE l.latitude BETWEEN :minLat AND :maxLat
+        WHERE (l.service_mask & 1) != 0 AND l.latitude BETWEEN :minLat AND :maxLat
         AND l.longitude BETWEEN :minLon AND :maxLon
         AND ((l.latitude - :lat) * (l.latitude - :lat) + (l.longitude - :lon) * (l.longitude - :lon)) <= :maxDistanceSquared
         ORDER BY ((l.latitude - :lat) * (l.latitude - :lat) + (l.longitude - :lon) * (l.longitude - :lon)) ASC
@@ -1204,7 +1206,7 @@ interface GeoTowerDao {
             ) THEN 1 ELSE 0 END AS has_underground_support
         FROM localisation l
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
-        WHERE l.operateur_id IN (:operatorIds)
+        WHERE (l.service_mask & 1) != 0 AND l.operateur_id IN (:operatorIds)
         AND l.latitude BETWEEN :minLat AND :maxLat
         AND l.longitude BETWEEN :minLon AND :maxLon
         AND ((l.latitude - :lat) * (l.latitude - :lat) + (l.longitude - :lon) * (l.longitude - :lon)) <= :maxDistanceSquared
@@ -1247,7 +1249,7 @@ interface GeoTowerDao {
             ) THEN 1 ELSE 0 END AS has_underground_support
         FROM localisation l
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
-        WHERE l.is_zb = 1
+        WHERE (l.service_mask & 1) != 0 AND l.is_zb = 1
         AND l.latitude BETWEEN :minLat AND :maxLat
         AND l.longitude BETWEEN :minLon AND :maxLon
         AND ((l.latitude - :lat) * (l.latitude - :lat) + (l.longitude - :lon) * (l.longitude - :lon)) <= :maxDistanceSquared
@@ -1292,7 +1294,7 @@ interface GeoTowerDao {
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
         LEFT JOIN technique t ON l.station_id = t.station_id
         LEFT JOIN ref_statut st ON t.statut_id = st.id
-        WHERE l.latitude BETWEEN :minLat AND :maxLat
+        WHERE (l.service_mask & 1) != 0 AND l.latitude BETWEEN :minLat AND :maxLat
         AND l.longitude BETWEEN :minLon AND :maxLon
         AND ((l.latitude - :lat) * (l.latitude - :lat) + (l.longitude - :lon) * (l.longitude - :lon)) <= :maxDistanceSquared
         AND (
@@ -1340,7 +1342,7 @@ interface GeoTowerDao {
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
         LEFT JOIN technique t ON l.station_id = t.station_id
         LEFT JOIN ref_statut st ON t.statut_id = st.id
-        WHERE UPPER(COALESCE(o.libelle, '')) LIKE '%' || UPPER(:operatorName) || '%'
+        WHERE (l.service_mask & 1) != 0 AND UPPER(COALESCE(o.libelle, '')) LIKE '%' || UPPER(:operatorName) || '%'
         AND l.latitude BETWEEN :minLat AND :maxLat
         AND l.longitude BETWEEN :minLon AND :maxLon
         AND ((l.latitude - :lat) * (l.latitude - :lat) + (l.longitude - :lon) * (l.longitude - :lon)) <= :maxDistanceSquared
@@ -1568,6 +1570,49 @@ interface GeoTowerDao {
     @Query("SELECT a.* FROM antenne a INNER JOIN localisation l ON a.station_id = l.station_id WHERE l.id_anfr = :idAnfr")
     suspend fun getAntennesByIdAnfr(idAnfr: String): List<AntenneDbEntity>
 
+    /** Masques service/système d'une station (mobile OU non-mobile). */
+    @Query("""
+        SELECT l.service_mask AS service_mask, l.system_mask AS system_mask
+        FROM localisation l
+        WHERE l.id_anfr = :idAnfr
+           OR (:idAnfr != '' AND :idAnfr NOT GLOB '*[^0-9]*' AND l.id_anfr = printf('%010d', CAST(:idAnfr AS INTEGER)))
+        LIMIT 1
+    """)
+    suspend fun getStationMasksByIdAnfr(idAnfr: String): StationMasksRow?
+
+    /** Recherche stricte d'une station (mobile OU non-mobile) par id_anfr. */
+    @Query("""
+        SELECT
+            l.id_anfr,
+            COALESCE(o.libelle, '') AS operateur,
+            l.latitude,
+            l.longitude,
+            l.azimuts,
+            l.code_insee,
+            l.azimuts_fh,
+            l.tech_mask,
+            l.band_mask,
+            l.arcep_nidt,
+            l.is_zb,
+            COALESCE(st.libelle, '') AS statut,
+            COALESCE(t.has_active, 0) AS has_active,
+            COALESCE(NULLIF(t.date_service, ''), NULLIF(t.date_implantation, '')) AS date_service,
+            CASE WHEN EXISTS (
+                SELECT 1
+                FROM support underground_support
+                LEFT JOIN ref_nature underground_nature ON underground_support.nat_id = underground_nature.nat_id
+                WHERE underground_support.station_id = l.station_id
+                AND underground_nature.libelle = 'Intérieur sous-terrain'
+            ) THEN 1 ELSE 0 END AS has_underground_support
+        FROM localisation l
+        LEFT JOIN ref_operateur o ON l.operateur_id = o.id
+        LEFT JOIN technique t ON l.station_id = t.station_id
+        LEFT JOIN ref_statut st ON t.statut_id = st.id
+        WHERE l.id_anfr = :exactId
+           OR (:exactId != '' AND :exactId NOT GLOB '*[^0-9]*' AND l.id_anfr = printf('%010d', CAST(:exactId AS INTEGER)))
+    """)
+    suspend fun getAnyAntennasByExactId(exactId: String): List<LocalisationEntity>
+
     /** Libellés de type d'antenne (tae_id → libelle), pour classer omni / sectorielle. */
     @Query("SELECT * FROM ref_type_antenne")
     suspend fun getAntennaTypes(): List<RefTypeAntenneDbEntity>
@@ -1582,7 +1627,7 @@ interface GeoTowerDao {
             (SELECT MAX(sup.hauteur) FROM support sup WHERE sup.station_id = l.station_id) AS support_height
         FROM localisation l
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
-        WHERE l.id_anfr = :idAnfr
+        WHERE (l.service_mask & 1) != 0 AND l.id_anfr = :idAnfr
         LIMIT 1
     """)
     suspend fun getCoverageSiteLocation(idAnfr: String): CoverageSiteLocationEntity?
@@ -1609,7 +1654,7 @@ interface GeoTowerDao {
             MIN(l.id_anfr) AS singleIdAnfr
         FROM localisation l
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
-        WHERE l.latitude BETWEEN :minLat AND :maxLat
+        WHERE (l.service_mask & 1) != 0 AND l.latitude BETWEEN :minLat AND :maxLat
         AND l.longitude BETWEEN :minLon AND :maxLon
         AND (:showOnlyZbSites = 0 OR l.is_zb = 1)
         AND (:hideUndergroundSites = 0 OR l.station_id NOT IN (
@@ -1631,7 +1676,7 @@ interface GeoTowerDao {
             MIN(l.id_anfr) AS singleIdAnfr
         FROM localisation l
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
-        WHERE l.latitude BETWEEN :minLat AND :maxLat
+        WHERE (l.service_mask & 1) != 0 AND l.latitude BETWEEN :minLat AND :maxLat
         AND l.longitude BETWEEN :minLon AND :maxLon
         AND (:showOnlyZbSites = 0 OR l.is_zb = 1)
         AND (:hideUndergroundSites = 0 OR l.station_id NOT IN (
@@ -1653,7 +1698,7 @@ interface GeoTowerDao {
             MIN(l.id_anfr) AS singleIdAnfr
         FROM localisation l
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
-        WHERE l.latitude BETWEEN :minLat AND :maxLat
+        WHERE (l.service_mask & 1) != 0 AND l.latitude BETWEEN :minLat AND :maxLat
         AND l.longitude BETWEEN :minLon AND :maxLon
         AND (:showOnlyZbSites = 0 OR l.is_zb = 1)
         AND (:hideUndergroundSites = 0 OR l.station_id NOT IN (
@@ -1675,7 +1720,7 @@ interface GeoTowerDao {
             MIN(l.id_anfr) AS singleIdAnfr
         FROM localisation l
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
-        WHERE l.latitude BETWEEN :minLat AND :maxLat
+        WHERE (l.service_mask & 1) != 0 AND l.latitude BETWEEN :minLat AND :maxLat
         AND l.longitude BETWEEN :minLon AND :maxLon
         AND (:showOnlyZbSites = 0 OR l.is_zb = 1)
         AND (:hideUndergroundSites = 0 OR l.station_id NOT IN (
@@ -1697,7 +1742,7 @@ interface GeoTowerDao {
             MIN(l.id_anfr) AS singleIdAnfr
         FROM localisation l
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
-        WHERE l.latitude BETWEEN :minLat AND :maxLat
+        WHERE (l.service_mask & 1) != 0 AND l.latitude BETWEEN :minLat AND :maxLat
         AND l.longitude BETWEEN :minLon AND :maxLon
         AND (:showOnlyZbSites = 0 OR l.is_zb = 1)
         AND (:hideUndergroundSites = 0 OR l.station_id NOT IN (
@@ -1719,7 +1764,7 @@ interface GeoTowerDao {
             MIN(l.id_anfr) AS singleIdAnfr
         FROM localisation l
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
-        WHERE l.latitude BETWEEN :minLat AND :maxLat
+        WHERE (l.service_mask & 1) != 0 AND l.latitude BETWEEN :minLat AND :maxLat
         AND l.longitude BETWEEN :minLon AND :maxLon
         AND (:showOnlyZbSites = 0 OR l.is_zb = 1)
         AND (:hideUndergroundSites = 0 OR l.station_id NOT IN (
@@ -1741,7 +1786,7 @@ interface GeoTowerDao {
             MIN(l.id_anfr) AS singleIdAnfr
         FROM localisation l
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
-        WHERE l.latitude BETWEEN :minLat AND :maxLat
+        WHERE (l.service_mask & 1) != 0 AND l.latitude BETWEEN :minLat AND :maxLat
         AND l.longitude BETWEEN :minLon AND :maxLon
         AND (:showOnlyZbSites = 0 OR l.is_zb = 1)
         AND (:hideUndergroundSites = 0 OR l.station_id NOT IN (
@@ -1763,7 +1808,7 @@ interface GeoTowerDao {
             MIN(l.id_anfr) AS singleIdAnfr
         FROM localisation l
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
-        WHERE l.latitude BETWEEN :minLat AND :maxLat
+        WHERE (l.service_mask & 1) != 0 AND l.latitude BETWEEN :minLat AND :maxLat
         AND l.longitude BETWEEN :minLon AND :maxLon
         GROUP BY ROUND(l.latitude / 2.5), ROUND(l.longitude / 3.0)
     """)
@@ -1778,7 +1823,7 @@ interface GeoTowerDao {
             MIN(l.id_anfr) AS singleIdAnfr
         FROM localisation l
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
-        WHERE l.latitude BETWEEN :minLat AND :maxLat
+        WHERE (l.service_mask & 1) != 0 AND l.latitude BETWEEN :minLat AND :maxLat
         AND l.longitude BETWEEN :minLon AND :maxLon
         GROUP BY ROUND(l.latitude / 1.0), ROUND(l.longitude / 1.2)
     """)
@@ -1793,7 +1838,7 @@ interface GeoTowerDao {
             MIN(l.id_anfr) AS singleIdAnfr
         FROM localisation l
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
-        WHERE l.latitude BETWEEN :minLat AND :maxLat
+        WHERE (l.service_mask & 1) != 0 AND l.latitude BETWEEN :minLat AND :maxLat
         AND l.longitude BETWEEN :minLon AND :maxLon
         GROUP BY ROUND(l.latitude / 0.4), ROUND(l.longitude / 0.5)
     """)
@@ -1808,7 +1853,7 @@ interface GeoTowerDao {
             MIN(l.id_anfr) AS singleIdAnfr
         FROM localisation l
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
-        WHERE l.latitude BETWEEN :minLat AND :maxLat
+        WHERE (l.service_mask & 1) != 0 AND l.latitude BETWEEN :minLat AND :maxLat
         AND l.longitude BETWEEN :minLon AND :maxLon
         GROUP BY ROUND(l.latitude / 0.15), ROUND(l.longitude / 0.2)
     """)
@@ -1823,7 +1868,7 @@ interface GeoTowerDao {
             MIN(l.id_anfr) AS singleIdAnfr
         FROM localisation l
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
-        WHERE l.latitude BETWEEN :minLat AND :maxLat
+        WHERE (l.service_mask & 1) != 0 AND l.latitude BETWEEN :minLat AND :maxLat
         AND l.longitude BETWEEN :minLon AND :maxLon
         GROUP BY ROUND(l.latitude, 1), ROUND(l.longitude, 1)
     """)
@@ -1838,7 +1883,7 @@ interface GeoTowerDao {
             MIN(l.id_anfr) AS singleIdAnfr
         FROM localisation l
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
-        WHERE l.latitude BETWEEN :minLat AND :maxLat
+        WHERE (l.service_mask & 1) != 0 AND l.latitude BETWEEN :minLat AND :maxLat
         AND l.longitude BETWEEN :minLon AND :maxLon
         GROUP BY ROUND(l.latitude / 0.05), ROUND(l.longitude / 0.06)
     """)
@@ -1853,7 +1898,7 @@ interface GeoTowerDao {
             MIN(l.id_anfr) AS singleIdAnfr
         FROM localisation l
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
-        WHERE l.latitude BETWEEN :minLat AND :maxLat
+        WHERE (l.service_mask & 1) != 0 AND l.latitude BETWEEN :minLat AND :maxLat
         AND l.longitude BETWEEN :minLon AND :maxLon
         GROUP BY ROUND(l.latitude / 0.02), ROUND(l.longitude / 0.025)
     """)
@@ -1886,7 +1931,7 @@ interface GeoTowerDao {
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
         LEFT JOIN technique t ON l.station_id = t.station_id
         LEFT JOIN ref_statut st ON t.statut_id = st.id
-        WHERE l.id_anfr = :query
+        WHERE (l.service_mask & 1) != 0 AND l.id_anfr = :query
         OR l.id_anfr LIKE :query || '%'
         OR UPPER(COALESCE(l.arcep_nidt, '')) LIKE UPPER(:query) || '%'
         OR (LENGTH(:query) >= 4 AND l.id_anfr LIKE '%' || :query || '%')
@@ -1927,7 +1972,7 @@ interface GeoTowerDao {
         LEFT JOIN ref_nature n ON s.nat_id = n.nat_id
         LEFT JOIN ref_proprietaire p ON s.tpo_id = p.tpo_id
         LEFT JOIN ref_commune c ON l.code_insee = c.code_insee
-        WHERE l.id_anfr LIKE '%' || :query || '%'
+        WHERE (l.service_mask & 1) != 0 AND l.id_anfr LIKE '%' || :query || '%'
            OR UPPER(COALESCE(o.libelle, '')) LIKE '%' || UPPER(:query) || '%'
            OR UPPER(COALESCE(l.arcep_nidt, '')) LIKE '%' || UPPER(:query) || '%'
            OR UPPER(COALESCE(l.code_insee, '')) LIKE '%' || UPPER(:query) || '%'
@@ -1997,7 +2042,7 @@ interface GeoTowerDao {
         INNER JOIN technique t ON l.station_id = t.station_id
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
         LEFT JOIN ref_statut st ON t.statut_id = st.id
-        WHERE UPPER(COALESCE(t.adresse, '')) LIKE '%' || UPPER(:query) || '%'
+        WHERE (l.service_mask & 1) != 0 AND UPPER(COALESCE(t.adresse, '')) LIKE '%' || UPPER(:query) || '%'
         LIMIT :limit
     """)
     suspend fun searchAntennasByAddress(query: String, limit: Int): List<LocalisationEntity>
@@ -2036,7 +2081,7 @@ interface GeoTowerDao {
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
         LEFT JOIN technique t ON l.station_id = t.station_id
         LEFT JOIN ref_statut st ON t.statut_id = st.id
-        WHERE l.id_anfr = :exactId
+        WHERE (l.service_mask & 1) != 0 AND l.id_anfr = :exactId
         OR (
             :exactId != ''
             AND
@@ -2145,7 +2190,7 @@ interface GeoTowerDao {
         FROM localisation l
         LEFT JOIN technique t ON l.station_id = t.station_id
         LEFT JOIN ref_statut st ON t.statut_id = st.id
-        WHERE l.operateur_id IN (:operatorIds)
+        WHERE (l.service_mask & 1) != 0 AND l.operateur_id IN (:operatorIds)
         AND (:techMask = 0 OR (l.tech_mask & :techMask) != 0)
         AND (:bandMask = 0 OR (l.band_mask & :bandMask) != 0)
         AND (
@@ -2366,4 +2411,9 @@ data class FhLinkDbRow(
     val operator_label: String?,
     val azimut_ab: Double,
     val distance_m: Int,
+)
+
+data class StationMasksRow(
+    @ColumnInfo(name = "service_mask") val serviceMask: Int,
+    @ColumnInfo(name = "system_mask") val systemMask: Int,
 )

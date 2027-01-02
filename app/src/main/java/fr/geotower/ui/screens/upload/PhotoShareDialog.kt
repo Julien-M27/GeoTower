@@ -474,7 +474,7 @@ private fun HostShareSection(
                 }
                 snap.activeClients.forEach { client ->
                     Text(
-                        text = "• ${client.clientName} : ${client.uploadedCount} OK" +
+                        text = stringResource(R.string.photo_share_client_uploaded_summary, client.clientName, client.uploadedCount) +
                             if (client.activeFileName != null) " (${stringResource(R.string.photo_share_uploading_now)})" else "",
                         style = sizing.textStyle(MaterialTheme.typography.labelSmall),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

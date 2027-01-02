@@ -518,7 +518,7 @@ fun DatabaseDownloadCard(
                 }
             } else {
                 val isUpToDate = fr.geotower.data.api.DatabaseDownloader
-                    .isInstalledDatabaseCurrent(context, remoteDbUpdateInfo, localDbVersionRaw)
+                    .isInstalledDatabaseCurrent(context, remoteDbUpdateInfo, localDbVersionRaw, country = effectiveCountry)
                 val isSearchingDatabaseInfo = localDbVersion == txtSearching || remoteDbVersion == txtSearching
                 // La version distante est désormais connue même quand la génération locale est
                 // imposée (elle sert à annoncer « du neuf à régénérer ») : le bouton doit donc

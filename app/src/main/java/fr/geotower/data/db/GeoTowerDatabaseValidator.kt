@@ -8,16 +8,17 @@ import java.util.Locale
 object GeoTowerDatabaseValidator {
     const val DB_NAME = "geotower_fr.db"
     const val EXPECTED_COUNTRY_CODE = "FR"
-    const val EXPECTED_SCHEMA_VERSION = 10
+    const val EXPECTED_SCHEMA_VERSION = 11
 
     fun activeCountry(context: Context): DatabaseCountry = DatabaseCountryStore.getActive(context)
 
     fun activeDbName(context: Context): String = activeCountry(context).dbFileName
 
     private const val LEGACY_DB_NAME = "geotower.db"
+    private const val LEGACY_RADIO_DB_NAME = "geotower_fr_radio.db"
     private const val PREFS_NAME = "GeoTowerPrefs"
     private const val PREF_INVALID_REASON = "geotower_db_invalid_reason"
-    private val obsoleteDatabaseNames = listOf(LEGACY_DB_NAME)
+    private val obsoleteDatabaseNames = listOf(LEGACY_DB_NAME, LEGACY_RADIO_DB_NAME)
 
     enum class LocalDatabaseState {
         VALID,
@@ -99,7 +100,9 @@ object GeoTowerDatabaseValidator {
             "tech_mask",
             "band_mask",
             "arcep_nidt",
-            "is_zb"
+            "is_zb",
+            "service_mask",
+            "system_mask"
         ),
         "technique" to setOf(
             "station_id",

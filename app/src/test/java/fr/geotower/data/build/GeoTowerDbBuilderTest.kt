@@ -97,7 +97,7 @@ class GeoTowerDbBuilderTest {
 
         DriverManager.getConnection("jdbc:sqlite:${file.absolutePath}").use { conn ->
             // Estampilles Room.
-            assertEquals(10, conn.int("PRAGMA user_version"))
+            assertEquals(11, conn.int("PRAGMA user_version"))
             assertEquals(
                 GeoTowerDbSchema.ROOM_IDENTITY_HASH,
                 conn.one("SELECT identity_hash FROM room_master_table WHERE id = 42")!!["identity_hash"],
@@ -105,7 +105,7 @@ class GeoTowerDbBuilderTest {
 
             // Metadata (attendue par le validateur).
             val meta = conn.one("SELECT * FROM metadata")!!
-            assertEquals(10, (meta["schema_version"] as Number).toInt())
+            assertEquals(11, (meta["schema_version"] as Number).toInt())
             assertEquals("FR", meta["country_code"])
             assertEquals("20260601_1200", meta["version"])
             assertEquals("2026-06-01", meta["date_maj_anfr"])

@@ -43,7 +43,12 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
 import fr.geotower.R
 import fr.geotower.data.models.RadioMapMarker
+import fr.geotower.data.models.TechniqueEntity
 import fr.geotower.utils.AppConfig
+import fr.geotower.utils.formatDateToFrench
+import fr.geotower.utils.emitterHeightsMeters
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.pluralStringResource
 
 @Composable
 fun SupportRadioPresenceCard(
@@ -51,9 +56,11 @@ fun SupportRadioPresenceCard(
     cardBgColor: Color,
     blockShape: Shape,
     modifier: Modifier = Modifier,
+    techniquesMap: Map<String, TechniqueEntity> = emptyMap(),
     // Mode simplifié : chaque station se déplie ici même, comme les opérateurs mobiles, au lieu
     // d'ouvrir un écran. Tout est replié à l'arrivée.
     expandable: Boolean = false,
+    isNonMobileOnly: Boolean = false,
     expandedContent: @Composable (RadioMapMarker) -> Unit = {},
     onRadioClick: (RadioMapMarker) -> Unit = {}
 ) {
@@ -67,64 +74,63 @@ fun SupportRadioPresenceCard(
         mutableStateOf(emptyList<String>())
     }
 
-    Surface(
-        color = Color.Transparent,
-        modifier = modifier.fillMaxWidth()
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(sizing.spacing(12.dp))
     ) {
-        Column(
-            modifier = Modifier
-                .clip(blockShape)
-                .background(cardBgColor)
-                .padding(sizing.spacing(16.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = sizing.spacing(4.dp))
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.Default.WifiTethering,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(sizing.component(22.dp))
-                )
-                Spacer(modifier = Modifier.width(sizing.spacing(8.dp)))
-                Text(
-                    text = stringResource(R.string.appstrings_radio_other_usages),
-                    modifier = Modifier.weight(1f),
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
+            Icon(
+                imageVector = Icons.Default.WifiTethering,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(sizing.component(20.dp))
+            )
+            Spacer(modifier = Modifier.width(sizing.spacing(8.dp)))
+            Text(
+                text = stringResource(R.string.appstrings_radio_other_usages),
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                fontSize = sizing.text(15.sp),
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        val categoryMask = AppConfig.radioMapCategoryMask()
+        val isCategoryFiltered = categoryMask != fr.geotower.data.models.RadioMapCategoryMasks.ALL
+        radioMarkers.forEach { marker ->
+            val key = markerKey(marker)
+            val isExpanded = expandable && key in expandedKeys
+            val kinds = radioUsageKindsFor(marker.serviceMask, marker.systemMask)
+            val isMuted = isCategoryFiltered && kinds.none { (categoryMask and radioCategoryMaskForKind(it)) != 0 }
+            Surface(
+                color = cardBgColor,
+                shape = blockShape,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(blockShape)
+            ) {
+                SupportRadioItem(
+                    marker = marker,
+                    technique = techniquesMap[marker.stationId],
+                    expandable = expandable,
+                    isExpanded = isExpanded,
+                    isMuted = isMuted,
+                    onClick = {
+                        if (expandable) {
+                            expandedKeys = if (isExpanded) expandedKeys - key else expandedKeys + key
+                        } else {
+                            onRadioClick(marker)
+                        }
+                    }
                 )
             }
-
-            HorizontalDivider(
-                modifier = Modifier.padding(vertical = sizing.spacing(12.dp)),
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-            )
-
-            Column(verticalArrangement = Arrangement.spacedBy(sizing.spacing(10.dp))) {
-                val categoryMask = AppConfig.radioMapCategoryMask()
-                val isCategoryFiltered = categoryMask != fr.geotower.data.models.RadioMapCategoryMasks.ALL
-                radioMarkers.forEach { marker ->
-                    val key = markerKey(marker)
-                    val isExpanded = expandable && key in expandedKeys
-                    val kinds = radioUsageKindsFor(marker.serviceMask, marker.systemMask)
-                    val isMuted = isCategoryFiltered && kinds.none { (categoryMask and radioCategoryMaskForKind(it)) != 0 }
-                    SupportRadioItem(
-                        marker = marker,
-                        expandable = expandable,
-                        isExpanded = isExpanded,
-                        isMuted = isMuted,
-                        onClick = {
-                            if (expandable) {
-                                expandedKeys = if (isExpanded) expandedKeys - key else expandedKeys + key
-                            } else {
-                                onRadioClick(marker)
-                            }
-                        }
-                    )
-                    // Pas d'AnimatedVisibility : animer la hauteur d'une fiche entière remesure
-                    // tout le sous-arbre à chaque image (même raison que pour les opérateurs).
-                    if (isExpanded) {
-                        expandedContent(marker)
-                    }
-                }
+            // Pas d'AnimatedVisibility : animer la hauteur d'une fiche entière remesure
+            // tout le sous-arbre à chaque image (même raison que pour les opérateurs).
+            if (isExpanded) {
+                expandedContent(marker)
             }
         }
     }
@@ -133,6 +139,7 @@ fun SupportRadioPresenceCard(
 @Composable
 private fun SupportRadioItem(
     marker: RadioMapMarker,
+    technique: TechniqueEntity? = null,
     expandable: Boolean = false,
     isExpanded: Boolean = false,
     isMuted: Boolean = false,
@@ -140,72 +147,197 @@ private fun SupportRadioItem(
 ) {
     val sizing = LocalGeoTowerUiStyle.current.sizing
     val context = androidx.compose.ui.platform.LocalContext.current
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
-            .padding(vertical = sizing.spacing(6.dp))
-            .alpha(if (isMuted) 0.42f else 1f),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(sizing.spacing(16.dp))
+            .alpha(if (isMuted) 0.42f else 1f)
     ) {
-        val logoRes = fr.geotower.utils.OperatorLogos.drawableRes(marker.actorLabel)
-        Box(
-            modifier = Modifier
-                .size(sizing.component(54.dp))
-                .clip(RoundedCornerShape(8.dp))
-                .background(
-                    if (logoRes != null) Color.Transparent
-                    else MaterialTheme.colorScheme.surface.copy(alpha = 0.62f)
-                ),
-            contentAlignment = Alignment.Center
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            if (logoRes != null) {
-                androidx.compose.foundation.Image(
-                    painter = androidx.compose.ui.res.painterResource(id = logoRes),
-                    contentDescription = marker.actorLabel,
-                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clip(RoundedCornerShape(8.dp))
+            val logoRes = fr.geotower.utils.OperatorLogos.drawableRes(marker.actorLabel)
+            Box(
+                modifier = Modifier
+                    .size(sizing.component(54.dp))
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(
+                        if (logoRes != null) Color.Transparent
+                        else MaterialTheme.colorScheme.surface.copy(alpha = 0.62f)
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                if (logoRes != null) {
+                    androidx.compose.foundation.Image(
+                        painter = androidx.compose.ui.res.painterResource(id = logoRes),
+                        contentDescription = marker.actorLabel,
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(RoundedCornerShape(8.dp))
+                    )
+                } else {
+                    RadioUsageIcon(
+                        serviceMask = marker.serviceMask,
+                        systemMask = marker.systemMask,
+                        size = 34.dp
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(sizing.spacing(14.dp)))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = marker.networkName(context),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    fontWeight = FontWeight.Bold,
+                    color = if (isMuted) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.onSurface,
+                    fontSize = sizing.text(16.sp)
                 )
-            } else {
-                RadioUsageIcon(
-                    serviceMask = marker.serviceMask,
-                    systemMask = marker.systemMask,
-                    size = 34.dp
+                val usageLabels = radioUsageBadgeLabels(context, marker.serviceMask, marker.systemMask)
+                val subtitleText = marker.systemSummary?.takeIf { it.isNotBlank() }
+                    ?: if (usageLabels.isNotEmpty()) {
+                        usageLabels.joinToString(" / ")
+                    } else {
+                        marker.broadcastProgramSummary ?: marker.subtitle(context)
+                    }
+                Text(
+                    text = subtitleText,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    color = if (isMuted) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = sizing.text(13.sp),
+                    fontWeight = FontWeight.SemiBold
                 )
             }
-        }
-        Spacer(modifier = Modifier.width(sizing.spacing(14.dp)))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = marker.networkName(context),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                fontWeight = FontWeight.Bold,
-                color = if (isMuted) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.onSurface,
-                fontSize = sizing.text(16.sp)
-            )
-            Text(
-                text = marker.broadcastProgramSummary ?: marker.systemSummary ?: marker.subtitle(context),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                color = if (isMuted) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = sizing.text(13.sp),
-                fontWeight = FontWeight.SemiBold
+            Icon(
+                imageVector = when {
+                    !expandable -> Icons.AutoMirrored.Filled.KeyboardArrowRight
+                    isExpanded -> Icons.Default.ExpandLess
+                    else -> Icons.Default.ExpandMore
+                },
+                contentDescription = null,
+                tint = if (isMuted) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(sizing.component(26.dp))
             )
         }
-        Icon(
-            // Dépliable : chevron haut/bas, la fiche s'insère juste en dessous au lieu de s'ouvrir.
-            imageVector = when {
-                !expandable -> Icons.AutoMirrored.Filled.KeyboardArrowRight
-                isExpanded -> Icons.Default.ExpandLess
-                else -> Icons.Default.ExpandMore
-            },
-            contentDescription = null,
-            tint = if (isMuted) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(sizing.component(26.dp))
-        )
+
+        if (technique != null) {
+            val dateImp = formatDateToFrench(technique.dateImplantation)
+            val dateSer = formatDateToFrench(technique.dateService)
+            val dateMod = formatDateToFrench(technique.dateModif)
+            val heights = emitterHeightsMeters(technique.detailsFrequences)
+            if (dateImp != "-" || dateSer != "-" || dateMod != "-" || heights.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(sizing.spacing(10.dp)))
+                if (dateImp != "-") {
+                    Text(
+                        text = androidx.compose.ui.text.buildAnnotatedString {
+                            pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold))
+                            append(stringResource(R.string.appstrings_implementation))
+                            pop()
+                            append(" ")
+                            append(dateImp)
+                        },
+                        fontSize = sizing.text(12.sp),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+                if (dateSer != "-") {
+                    Text(
+                        text = androidx.compose.ui.text.buildAnnotatedString {
+                            pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold))
+                            append(stringResource(R.string.appstrings_activated_on))
+                            pop()
+                            append(" ")
+                            append(dateSer)
+                        },
+                        fontSize = sizing.text(12.sp),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+                if (dateMod != "-") {
+                    Text(
+                        text = androidx.compose.ui.text.buildAnnotatedString {
+                            pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold))
+                            append(stringResource(R.string.appstrings_last_modification))
+                            pop()
+                            append(" ")
+                            append(dateMod)
+                        },
+                        fontSize = sizing.text(12.sp),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+                if (heights.isNotEmpty()) {
+                    val distanceUnit = AppConfig.distanceUnit.intValue
+                    val locale = LocalConfiguration.current.locales[0]
+                    val formatted = heights.map { formatPanelHeightForUnit(it, distanceUnit, locale) }
+                    val heightsLabel = if (formatted.size == 1) {
+                        formatted.first()
+                    } else {
+                        stringResource(
+                            R.string.appstrings_list_and,
+                            formatted.dropLast(1).joinToString(", "),
+                            formatted.last()
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(sizing.spacing(4.dp)))
+                    val fullHeightsText = pluralStringResource(R.plurals.emitter_heights, formatted.size, heightsLabel)
+                    Text(
+                        text = androidx.compose.ui.text.buildAnnotatedString {
+                            append(fullHeightsText)
+                            formatted.forEach { h ->
+                                val idx = fullHeightsText.indexOf(h)
+                                if (idx >= 0) {
+                                    addStyle(
+                                        androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold),
+                                        idx,
+                                        idx + h.length
+                                    )
+                                }
+                            }
+                        },
+                        fontSize = sizing.text(12.sp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
     }
+}
+
+internal fun radioUsageBadgeLabels(context: android.content.Context, serviceMask: Int, systemMask: Int): List<String> {
+    val labels = mutableListOf<String>()
+    val s = fr.geotower.data.models.RadioSystemMasks
+    if ((systemMask and s.FM) != 0) labels += "FM"
+    if ((systemMask and s.DAB) != 0) labels += "DAB+"
+    if ((systemMask and s.DVB_T) != 0) labels += "DVB-T"
+    if ((systemMask and s.AM) != 0) labels += "AM"
+    if ((systemMask and s.BROADCAST_5G) != 0) labels += "5G Broadcast"
+    if ((systemMask and s.FH) != 0) labels += "FH"
+    if ((systemMask and s.GSM_R) != 0) labels += "GSM-R"
+    if ((systemMask and s.PMR) != 0) labels += "PMR"
+    if ((systemMask and s.TETRA) != 0) labels += "TETRA"
+    if ((systemMask and s.POCSAG) != 0) labels += "POCSAG"
+    if ((systemMask and s.COM_TER) != 0) labels += "COM TER"
+    if ((systemMask and s.COM_MAR) != 0) labels += "COM MAR"
+    if ((systemMask and s.AIS) != 0) labels += "AIS"
+    if ((systemMask and s.SAT) != 0) labels += "Satellite"
+    if ((systemMask and s.RADAR) != 0) labels += "Radar"
+    if ((systemMask and s.BLR) != 0) labels += "BLR"
+    if ((systemMask and s.LTE_PRIVATE) != 0) labels += context.getString(R.string.radio_presence_lte_private)
+    if ((systemMask and s.METEO_RS) != 0) labels += context.getString(R.string.radio_presence_meteo)
+    if ((systemMask and s.TELEMETRY) != 0) labels += context.getString(R.string.radio_presence_telemetry)
+    if (labels.isEmpty()) {
+        if ((serviceMask and fr.geotower.data.models.RadioServiceMasks.FH) != 0) labels += "FH"
+        if ((serviceMask and fr.geotower.data.models.RadioServiceMasks.RAIL) != 0) labels += "Rail"
+        if ((serviceMask and fr.geotower.data.models.RadioServiceMasks.TRANSPORT) != 0) labels += "Transport"
+        if ((serviceMask and fr.geotower.data.models.RadioServiceMasks.SATELLITE) != 0) labels += "Satellite"
+        if ((serviceMask and fr.geotower.data.models.RadioServiceMasks.RADAR) != 0) labels += "Radar"
+        if ((serviceMask and fr.geotower.data.models.RadioServiceMasks.PRIVATE) != 0) labels += context.getString(R.string.radio_presence_private)
+        if ((serviceMask and fr.geotower.data.models.RadioServiceMasks.BROADCAST) != 0) labels += "Radio / TV"
+    }
+    return labels
 }

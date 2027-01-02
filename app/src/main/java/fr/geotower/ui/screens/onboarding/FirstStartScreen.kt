@@ -2590,23 +2590,15 @@ fun StepDatabaseDesign(
                     shape = cardShape,
                     border = cardBorder,
                     bubbleColor = bubbleColor,
-                    title = "${stringResource(R.string.settings_database_online_title)} (France — ANFR)",
+                    title = stringResource(
+                        R.string.title_with_country,
+                        stringResource(R.string.settings_database_online_title),
+                        stringResource(R.string.country_db_chip_fr)
+                    ),
                     onSafeClick = onSafeClick,
                     refreshState = databaseRefreshState,
                     disableDownloadAction = disableIndividualDownloads,
                     country = fr.geotower.data.db.DatabaseCountry.FR
-                )
-
-                Spacer(modifier = Modifier.height(sizing.spacing(12.dp)))
-
-                fr.geotower.ui.components.RadioDatabaseDownloadCard(
-                    useOneUi = useOneUi,
-                    shape = cardShape,
-                    border = cardBorder,
-                    bubbleColor = bubbleColor,
-                    onSafeClick = onSafeClick,
-                    refreshState = databaseRefreshState,
-                    disableDownloadAction = disableIndividualDownloads
                 )
             } else {
                 fr.geotower.ui.components.DatabaseDownloadCard(
@@ -2614,7 +2606,11 @@ fun StepDatabaseDesign(
                     shape = cardShape,
                     border = cardBorder,
                     bubbleColor = bubbleColor,
-                    title = "${stringResource(R.string.settings_database_online_title)} (Canada — ISDE)",
+                    title = stringResource(
+                        R.string.title_with_country,
+                        stringResource(R.string.settings_database_online_title),
+                        stringResource(R.string.country_db_chip_ca)
+                    ),
                     onSafeClick = onSafeClick,
                     refreshState = databaseRefreshState,
                     disableDownloadAction = disableIndividualDownloads,

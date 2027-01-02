@@ -151,11 +151,15 @@ fun elevationFresnelClearanceMeters(
 fun extractElevationProfileFrequencies(raw: String?): List<Int> {
     if (raw.isNullOrBlank()) return listOf(DEFAULT_ELEVATION_PROFILE_FREQUENCY_MHZ)
 
-    val frequencyText = raw
+    val frequencies = raw
         .lineSequence()
-        .joinToString(" ") { line -> line.substringBefore("|") }
-
-    val frequencies = extractNormalizedElevationProfileFrequencies(frequencyText)
+        .flatMap { line ->
+            val freqCol = line.substringBefore("|")
+            extractNormalizedElevationProfileFrequencies(
+                freqCol,
+                allowFhMhzFallback = line.contains("FH", ignoreCase = true)
+            ).asSequence()
+        }
         .distinct()
         .sortedWith(
             compareBy<Int> { frequency ->
@@ -200,12 +204,32 @@ fun formatElevationProfileDistance(distanceMeters: Float): String {
     }
 }
 
-private fun extractNormalizedElevationProfileFrequencies(text: String): List<Int> {
-    return Regex("""\d{3,5}""")
+private fun extractNormalizedElevationProfileFrequencies(
+    text: String,
+    allowFhMhzFallback: Boolean = false
+): List<Int> {
+    val results = mutableListOf<Int>()
+    // 1. Fréquences explicitement exprimées en GHz (typique FH : 6 GHz, 11.2 GHz, 18 GHz, 23 GHz, 38 GHz, 80 GHz…)
+    Regex("""(?i)(\d{1,3}(?:[.,]\d{1,3})?)\s*GHz\b""")
         .findAll(text)
-        .mapNotNull { match -> match.value.toIntOrNull()?.let(::normalizeElevationProfileFrequency) }
-        .distinct()
-        .toList()
+        .forEach { match ->
+            val ghz = match.groupValues[1].replace(',', '.').toDoubleOrNull() ?: return@forEach
+            val mhz = (ghz * 1000.0).roundToInt()
+            if (mhz in 1000..100000) {
+                results += mhz
+            }
+        }
+    // 2. Bandes mobiles classiques (ou valeurs FH exprimées en MHz)
+    val fhMode = allowFhMhzFallback || text.contains("FH", ignoreCase = true)
+    Regex("""\d{3,5}""")
+        .findAll(text)
+        .mapNotNull { match ->
+            val raw = match.value.toIntOrNull() ?: return@mapNotNull null
+            normalizeElevationProfileFrequency(raw)
+                ?: raw.takeIf { it in 4201..95000 && fhMode }
+        }
+        .forEach { results += it }
+    return results.distinct()
 }
 
 private fun extractElevationProfileAntennaHeightMeters(physicalDetails: String): Double? {

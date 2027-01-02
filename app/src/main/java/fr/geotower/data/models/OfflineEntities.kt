@@ -713,8 +713,27 @@ data class LocalisationDbEntity(
     @ColumnInfo(name = "tech_mask") val techMask: Int,
     @ColumnInfo(name = "band_mask") val bandMask: Int,
     @ColumnInfo(name = "arcep_nidt") val arcepNidt: String?,
-    @ColumnInfo(name = "is_zb") val isZb: Int
+    @ColumnInfo(name = "is_zb") val isZb: Int,
+    @ColumnInfo(name = "service_mask") val serviceMask: Int = 1,
+    @ColumnInfo(name = "system_mask") val systemMask: Int = 0
 )
+
+/**
+ * Masque de service unifié v11 sur `localisation.service_mask`.
+ * Permet d'isoler strictement les réseaux mobiles (`SERVICE_MOBILE`) des usages
+ * non-mobiles (FM, DAB+, TV, FH, PMR, TETRA, GSM-R, satellite, radar, autre).
+ */
+object UnifiedServiceMasks {
+    const val SERVICE_MOBILE = 1 shl 0
+    const val SERVICE_BROADCAST = 1 shl 1
+    const val SERVICE_PRIVATE = 1 shl 2
+    const val SERVICE_RAIL = 1 shl 3
+    const val SERVICE_TRANSPORT = 1 shl 4
+    const val SERVICE_FH = 1 shl 5
+    const val SERVICE_SATELLITE = 1 shl 6
+    const val SERVICE_RADAR = 1 shl 7
+    const val SERVICE_OTHER = 1 shl 8
+}
 
 @Entity(tableName = "technique")
 data class TechniqueDbEntity(

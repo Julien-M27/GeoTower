@@ -71,6 +71,10 @@ object ApiEndpoints {
     @Volatile
     private var currentMode = ApiServerMode.AUTO
 
+    /** Directive distante issue de `serverPolicy.mode` (null = laisser le réglage local). */
+    @Volatile
+    private var remoteOverrideMode: ApiServerMode? = null
+
     @Volatile
     private var autoServer = ApiServer.PRIMARY
 
@@ -81,6 +85,11 @@ object ApiEndpoints {
 
     /** Réglage utilisateur courant. */
     val mode: State<ApiServerMode> get() = modeState
+
+    private val remoteOverrideModeState = mutableStateOf<ApiServerMode?>(null)
+
+    /** Serveur imposé à distance par l'interface admin, ou `null` si mode auto / non imposé. */
+    val remoteOverride: State<ApiServerMode?> get() = remoteOverrideModeState
 
     private val activeServerState = mutableStateOf(ApiServer.PRIMARY)
 
@@ -119,15 +128,33 @@ object ApiEndpoints {
         publishState()
     }
 
+    /**
+     * Applique (ou retire avec `null`) une directive serveur distante reçue dans `features.json`.
+     * Ne modifie jamais la préférence locale de l'utilisateur afin de la retrouver dès que
+     * l'admin repasse en mode automatique.
+     */
+    fun setRemoteOverride(newMode: ApiServerMode?) {
+        val normalized = newMode?.takeIf { it != ApiServerMode.AUTO }
+        if (remoteOverrideMode == normalized) return
+        runCatching {
+            AppLogger.i(TAG, "Remote API server override: ${remoteOverrideMode?.name ?: "none"} -> ${normalized?.name ?: "none"}")
+        }
+        remoteOverrideMode = normalized
+        publishState()
+    }
+
+    /** Mode effectivement appliqué : la directive distante prime sur le réglage local. */
+    fun effectiveMode(): ApiServerMode = remoteOverrideMode ?: currentMode
+
     /** Serveur à utiliser pour la prochaine requête. */
-    fun active(): ApiServer = when (currentMode) {
+    fun active(): ApiServer = when (effectiveMode()) {
         ApiServerMode.FORCE_PRIMARY -> ApiServer.PRIMARY
         ApiServerMode.FORCE_MIRROR -> ApiServer.MIRROR
         ApiServerMode.AUTO -> autoServer
     }
 
     /** Vrai uniquement quand l'application est autorisée à arbitrer entre les deux serveurs. */
-    fun isAutomaticMode(): Boolean = currentMode == ApiServerMode.AUTO
+    fun isAutomaticMode(): Boolean = effectiveMode() == ApiServerMode.AUTO
 
     /** Hôte connu de l'API GeoTower (principal ou miroir) : sert aussi aux contrôles de sécurité. */
     fun isOfficialApiHost(host: String?): Boolean = serverForHost(host) != null
@@ -191,13 +218,13 @@ object ApiEndpoints {
 
     /** L'autre serveur, ou `null` si la bascule est interdite (mode forcé). */
     fun failoverTarget(server: ApiServer): ApiServer? {
-        if (currentMode != ApiServerMode.AUTO) return null
+        if (effectiveMode() != ApiServerMode.AUTO) return null
         return if (server == ApiServer.PRIMARY) ApiServer.MIRROR else ApiServer.PRIMARY
     }
 
     /** true si, après un moment passé sur le miroir, il est temps de retenter le principal. */
     fun shouldRetryPrimary(): Boolean {
-        if (currentMode != ApiServerMode.AUTO) return false
+        if (effectiveMode() != ApiServerMode.AUTO) return false
         if (autoServer != ApiServer.MIRROR) return false
         return System.currentTimeMillis() - mirrorSince >= PRIMARY_RETRY_INTERVAL_MS
     }
@@ -208,7 +235,7 @@ object ApiEndpoints {
      * l'autre serveur répond, sinon l'app tournerait entre deux serveurs morts.
      */
     fun switchTo(server: ApiServer) {
-        if (currentMode != ApiServerMode.AUTO || autoServer == server) return
+        if (effectiveMode() != ApiServerMode.AUTO || autoServer == server) return
         AppLogger.i(TAG, "API server switch: ${autoServer.host} -> ${server.host}")
         autoServer = server
         mirrorSince = if (server == ApiServer.MIRROR) System.currentTimeMillis() else 0L
@@ -217,16 +244,19 @@ object ApiEndpoints {
 
     private fun publishState(switchedAt: Long? = null) {
         val resolvedMode = currentMode
+        val resolvedRemote = remoteOverrideMode
         val resolvedServer = active()
         val publish = Runnable {
             modeState.value = resolvedMode
+            remoteOverrideModeState.value = resolvedRemote
             activeServerState.value = resolvedServer
             switchedAt?.let { lastSwitchAtState.value = it }
         }
-        if (Looper.myLooper() == Looper.getMainLooper()) {
+        val mainLooper = runCatching { Looper.getMainLooper() }.getOrNull()
+        if (mainLooper == null || Looper.myLooper() == mainLooper) {
             publish.run()
         } else {
-            Handler(Looper.getMainLooper()).post(publish)
+            Handler(mainLooper).post(publish)
         }
     }
 }

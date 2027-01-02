@@ -462,7 +462,11 @@ fun TheoreticalCoverageScreen(
                     verticalArrangement = Arrangement.spacedBy(sizing.spacing(12.dp))
                 ) {
                     Text(
-                        "${stringResource(R.string.appstrings_coverage_quality)} · ≈ $estimatedRequests req",
+                        stringResource(
+                            R.string.coverage_quality_requests_format,
+                            stringResource(R.string.appstrings_coverage_quality),
+                            estimatedRequests
+                        ),
                         fontWeight = FontWeight.Bold
                     )
                     CoverageSlider(

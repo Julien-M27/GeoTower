@@ -678,7 +678,7 @@ pub fn run_build_canada(req: &BuildRequest, sink: &mut dyn ProgressSink) -> BRes
         tx.execute("INSERT INTO ref_statut (id, libelle) VALUES (1, 'En service')", [])?;
 
         {
-            let mut loc_s = tx.prepare_cached("INSERT INTO localisation VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, NULL, ?8, ?9, NULL, 0)")?;
+            let mut loc_s = tx.prepare_cached("INSERT INTO localisation VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, NULL, ?8, ?9, NULL, 0, 1, 0)")?;
             let mut tech_s = tx.prepare_cached("INSERT INTO technique VALUES (?1, NULL, 1, NULL, NULL, ?2, ?3, ?4, 1, ?5)")?;
             let mut sup_s = tx.prepare_cached("INSERT INTO support VALUES (?1, ?2, ?3, NULL, ?4)")?;
             let mut ant_s = tx.prepare_cached("INSERT INTO antenne VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0)")?;

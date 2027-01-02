@@ -73,4 +73,29 @@ class ApiEndpointsTest {
         assertEquals("https://geotower.cajejuma.fr/", ApiServer.MIRROR.baseUrl)
         assertNull(ApiEndpoints.serverForHost("example.com"))
     }
+
+    @Test
+    fun remoteOverrideForcesServerAndDisablesFailoverUntilCleared() {
+        try {
+            ApiEndpoints.setRemoteOverride(ApiServerMode.FORCE_MIRROR)
+            assertEquals(ApiServer.MIRROR, ApiEndpoints.active())
+            assertEquals(ApiServerMode.FORCE_MIRROR, ApiEndpoints.effectiveMode())
+            assertFalse(ApiEndpoints.isAutomaticMode())
+            assertNull(ApiEndpoints.failoverTarget(ApiServer.MIRROR))
+            assertFalse(ApiEndpoints.shouldRetryPrimary())
+
+            ApiEndpoints.setRemoteOverride(ApiServerMode.FORCE_PRIMARY)
+            assertEquals(ApiServer.PRIMARY, ApiEndpoints.active())
+            assertEquals(ApiServerMode.FORCE_PRIMARY, ApiEndpoints.effectiveMode())
+            assertNull(ApiEndpoints.failoverTarget(ApiServer.PRIMARY))
+
+            // AUTO ne force rien : on retombe sur le réglage local.
+            ApiEndpoints.setRemoteOverride(ApiServerMode.AUTO)
+            assertNull(ApiEndpoints.remoteOverride.value)
+            assertTrue(ApiEndpoints.isAutomaticMode())
+            assertEquals(ApiServer.MIRROR, ApiEndpoints.failoverTarget(ApiServer.PRIMARY))
+        } finally {
+            ApiEndpoints.setRemoteOverride(null)
+        }
+    }
 }

@@ -320,8 +320,8 @@ fun SiteDetailScreen(
                 val savedLat = prefs.getFloat("clicked_lat", 0f).toDouble()
                 val savedLon = prefs.getFloat("clicked_lon", 0f).toDouble()
 
-                // On utilise la recherche stricte
-                val antennas = repository.getAntennasByExactId(antennaId)
+                // On utilise la recherche stricte (mobiles ET non-mobiles v11)
+                val antennas = repository.getAnyAntennasByExactId(antennaId)
                 if (antennas.isNotEmpty()) {
                     var site = antennas.find {
                         Math.abs(it.latitude - savedLat) < 0.005 && Math.abs(it.longitude - savedLon) < 0.005
@@ -409,6 +409,12 @@ fun SiteDetailScreen(
     val safeClick = rememberSafeClick()
 
     var antenna by remember { mutableStateOf<LocalisationEntity?>(null) }
+    var stationMasks by remember { mutableStateOf<fr.geotower.data.db.StationMasksRow?>(null) }
+    var siteFhLinks by remember { mutableStateOf<List<fr.geotower.data.models.FhLinkItem>>(emptyList()) }
+    var supportRadioMarkers by remember { mutableStateOf<List<fr.geotower.data.models.RadioMapMarker>>(emptyList()) }
+    val isNonMobileSite = stationMasks?.let { (it.serviceMask and 1) == 0 && (it.serviceMask and 1.inv()) != 0 } == true
+    val nonMobileServiceMask = if (isNonMobileSite) ((stationMasks?.serviceMask ?: 0) ushr 1) else 0
+    val primaryFhLink = siteFhLinks.firstOrNull()
     // Zoom eNB-Analytics adapté à la densité locale (calculé au chargement du site). 15 = densité inconnue.
     var enbAnalyticsZoom by remember { mutableStateOf(15) }
     var physique by remember { mutableStateOf<PhysiqueEntity?>(null) }
@@ -840,7 +846,7 @@ fun SiteDetailScreen(
             localData = box.firstOrNull { it.latitude.toFloat() == lat.toFloat() && it.longitude.toFloat() == lon.toFloat() && it.idAnfr.matchesRequestedAnfrId(antennaId) }
         }
         if (localData == null && antennaId.isNotBlank()) {
-            localData = repository.getAntennasByExactId(antennaId).firstOrNull()
+            localData = repository.getAnyAntennasByExactId(antennaId).firstOrNull()
         }
         if (localData == null && siteSiblings.isNotEmpty()) {
             localData = siteSiblings.firstOrNull { it.latitude.toFloat() == lat.toFloat() && it.longitude.toFloat() == lon.toFloat() }
@@ -852,6 +858,51 @@ fun SiteDetailScreen(
         if (localData != null) {
             physique = repository.getPhysiqueByAnfr(localData.idAnfr).firstOrNull()
             technique = repository.getTechniqueByAnfr(localData.idAnfr).firstOrNull()
+            val loadedMasks = repository.getStationMasks(localData.idAnfr)
+            stationMasks = loadedMasks
+            val loadedIsNonMobile = loadedMasks?.let { (it.serviceMask and 1) == 0 && (it.serviceMask and 1.inv()) != 0 } == true
+            siteFhLinks = if (loadedIsNonMobile) {
+                repository.getFhLinksForStation(localData.idAnfr)
+            } else {
+                emptyList()
+            }
+            supportRadioMarkers = if (loadedIsNonMobile && loadedMasks != null) {
+                runCatching {
+                    val repo = fr.geotower.data.RadioRepository(context)
+                    val supportId = physique?.idSupport.orEmpty()
+                    val exact = repo.getMarkerForSite(localData.idAnfr, supportId)
+                    if (exact != null) {
+                        listOf(exact)
+                    } else {
+                        val azLine = localData.azimuts?.takeIf { it.isNotBlank() }?.split(",")?.mapNotNull { it.trim().toFloatOrNull() }?.joinToString("; ") { "${it.toInt()}°" }?.let { "Antennes: $it" }
+                        val fhLine = localData.azimutsFh?.takeIf { it.isNotBlank() }?.split(",")?.mapNotNull { it.trim().toFloatOrNull() }?.joinToString("; ") { "${it.toInt()}°" }?.let { "AzimutsFH: $it" }
+                        listOf(
+                            fr.geotower.data.models.RadioMapMarker(
+                                id = "RADIO_${localData.idAnfr}_$supportId",
+                                latitude = localData.latitude,
+                                longitude = localData.longitude,
+                                serviceMask = loadedMasks.serviceMask ushr 1,
+                                systemMask = loadedMasks.systemMask,
+                                actorLabel = localData.operateur,
+                                emitterCount = 1,
+                                antennaCount = 1,
+                                minFreqKhz = null,
+                                maxFreqKhz = null,
+                                clusterCount = 1,
+                                detailText = listOfNotNull(azLine, fhLine).joinToString("\n").ifBlank { null },
+                                stationId = localData.idAnfr,
+                                supportId = supportId
+                            )
+                        )
+                    }
+                }.getOrDefault(emptyList())
+            } else {
+                runCatching {
+                    val repo = fr.geotower.data.RadioRepository(context)
+                    val supportId = physique?.idSupport?.takeIf { it.isNotBlank() }
+                    if (supportId != null) repo.getMarkersForSupport(supportId) else emptyList()
+                }.getOrDefault(emptyList())
+            }
 
             // 🚨 TÉLÉCHARGEMENT DES PANNES
             try {
@@ -909,7 +960,7 @@ fun SiteDetailScreen(
             } catch (e: Exception) { AppLogger.w(TAG_SITE_DETAIL, "eNB zoom density query failed", e) }
         }
 
-        if (localData != null && localData.idAnfr.isNotBlank() && canUseSitePhotos) {
+        if (localData != null && localData.idAnfr.isNotBlank() && canUseSitePhotos && !isNonMobileSite) {
             val opName = localData.operateur ?: ""
             // ✅ CORRECTION MAJEURE : On utilise le numéro de support physique universel (ou le code site opérateur ISDE au Canada)
             val supportSiteId = physique?.idSupport ?: localData.idAnfr
@@ -1693,7 +1744,7 @@ fun SiteDetailScreen(
                     val blockCustomize = if (block == "bearing" && bearingHeightPaired) null else onCustomizeBlock
                     fr.geotower.ui.components.CustomizableBlock(block, blockCustomize) {
                     when (block) {
-                        "status" -> if (showStatus && !isCanadaSite) {
+                        "status" -> if (showStatus && !isCanadaSite && !isNonMobileSite) {
                             val hsEntity = hsDataMap.values.firstOrNull()
                             val isOutage = hsEntity != null
                             val outageText = hsEntity?.let { fr.geotower.ui.components.formatOutageDetails(it) }
@@ -1777,18 +1828,71 @@ fun SiteDetailScreen(
                                 ) {
                                     Row(modifier = Modifier.fillMaxWidth().padding(sizing.spacing(16.dp)), verticalAlignment = Alignment.CenterVertically) {
                                         val opNameDisplay = info.operateur ?: stringResource(R.string.appstrings_unknown)
-                                        val logoRes = getDetailLogoRes(opNameDisplay)
+                                        val logoRes = getDetailLogoRes(opNameDisplay) ?: fr.geotower.utils.OperatorLogos.drawableRes(opNameDisplay)
 
-                                        if (logoRes != null) { Image(painter = painterResource(id = logoRes), contentDescription = null, modifier = Modifier.size(sizing.component(72.dp)).clip(RoundedCornerShape(8.dp))) }
-                                        else { Box(modifier = Modifier.size(sizing.component(72.dp)).background(getOperatorColor(opNameDisplay), RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) { Text(text = opNameDisplay.take(1).uppercase(), color = Color.White, fontWeight = FontWeight.Bold, fontSize = sizing.text(24.sp)) } }
+                                        if (logoRes != null) {
+                                            Image(
+                                                painter = painterResource(id = logoRes),
+                                                contentDescription = null,
+                                                modifier = Modifier.size(sizing.component(72.dp)).clip(RoundedCornerShape(8.dp))
+                                            )
+                                        } else if (isNonMobileSite) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(sizing.component(72.dp))
+                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.62f)),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                fr.geotower.ui.components.RadioUsageIcon(
+                                                    serviceMask = nonMobileServiceMask,
+                                                    systemMask = stationMasks?.systemMask ?: 0,
+                                                    size = 44.dp
+                                                )
+                                            }
+                                        } else {
+                                            Box(
+                                                modifier = Modifier.size(sizing.component(72.dp)).background(getOperatorColor(opNameDisplay), RoundedCornerShape(8.dp)),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(text = opNameDisplay.take(1).uppercase(), color = Color.White, fontWeight = FontWeight.Bold, fontSize = sizing.text(24.sp))
+                                            }
+                                        }
                                         Spacer(modifier = Modifier.width(sizing.spacing(16.dp)))
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(text = opNameDisplay, style = sizing.textStyle(MaterialTheme.typography.titleLarge), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                                             Spacer(modifier = Modifier.height(sizing.spacing(4.dp)))
                                             val rawTechs = technique?.technologies?.takeIf { it.isNotBlank() } ?: info.frequences
                                             val siteDetailOrder = AppConfig.resolveOrderForScreen(fr.geotower.utils.ScreenPageTarget.SITE_DETAIL)
-                                            val realTechs = formatTechnologies(rawTechs, stringResource(R.string.appstrings_unknown), siteDetailOrder)
-                                            Text(text = realTechs, style = sizing.textStyle(MaterialTheme.typography.bodyLarge), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            val unknownLabel = stringResource(R.string.appstrings_unknown)
+                                            val realTechs = formatTechnologies(rawTechs, unknownLabel, siteDetailOrder)
+                                            if (isNonMobileSite && nonMobileServiceMask != 0) {
+                                                val systemLabels = fr.geotower.ui.components.radioUsageBadgeLabels(
+                                                    context,
+                                                    nonMobileServiceMask,
+                                                    stationMasks?.systemMask ?: 0
+                                                )
+                                                if (systemLabels.isNotEmpty()) {
+                                                    Text(
+                                                        text = systemLabels.joinToString(" / "),
+                                                        style = sizing.textStyle(MaterialTheme.typography.titleSmall),
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                    Spacer(modifier = Modifier.height(sizing.spacing(2.dp)))
+                                                }
+                                                val categoryLabel = fr.geotower.data.models.RadioServiceMasks.labelFor(context, nonMobileServiceMask)
+                                                Text(
+                                                    text = categoryLabel,
+                                                    style = sizing.textStyle(MaterialTheme.typography.labelLarge),
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = MaterialTheme.colorScheme.primary
+                                                )
+                                                Spacer(modifier = Modifier.height(sizing.spacing(2.dp)))
+                                            }
+                                            if (!rawTechs.isNullOrBlank() && !realTechs.equals(unknownLabel, ignoreCase = true)) {
+                                                Text(text = realTechs, style = sizing.textStyle(MaterialTheme.typography.bodyLarge), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
                                         }
                                         if (info.isZb == 1) {
                                             Spacer(modifier = Modifier.width(sizing.spacing(12.dp)))
@@ -1866,12 +1970,14 @@ fun SiteDetailScreen(
                                     centerLat = info.latitude,
                                     centerLon = info.longitude,
                                     mappedAntennas = allSupportAntennas,
+                                    radioMarkers = supportRadioMarkers,
                                     sitesHs = fullSupportHsData.values.toList().ifEmpty { hsDataMap.values.toList() },
                                     blockShape = blockShape,
                                     cardBorder = cardBorder,
                                     onMapReady = { globalMapRef = it },
                                     onMapLibreReady = { globalMapLibreRef = it },
-                                    focusOperator = info.operateur,
+                                    focusOperator = if (isNonMobileSite) null else info.operateur,
+                                    focusRadioStationId = if (isNonMobileSite) info.idAnfr else null,
                                     userLocation = userLocation,
                                     defaultViewMode = miniMapDefaultMode,
                                     showViewModeToggle = true,
@@ -1894,7 +2000,7 @@ fun SiteDetailScreen(
                         "photos" -> {
                             val opName = info.operateur ?: ""
                             // 🚨 CORRECTION : On affiche toujours le composant (plus de condition de liste vide)
-                            if (showPhotos && canUseSitePhotos && info.idAnfr.isNotBlank()) {
+                            if (!isNonMobileSite && showPhotos && canUseSitePhotos && info.idAnfr.isNotBlank()) {
                                 val sqSiteId = if (isCanadaSite) {
                                     caIsedDetails?.recordId?.takeIf { it.isNotBlank() }
                                         ?: (physique?.idSupport ?: info.idAnfr)
@@ -1924,7 +2030,7 @@ fun SiteDetailScreen(
                         "speedtest" -> {
                             // SpeedtestCard lit lui-même l'état global : le gardien local est ici,
                             // sinon le bloc resterait visible dans la section opérateur.
-                            if (canUseSiteSpeedtests && showSpeedtest) {
+                            if (!isNonMobileSite && canUseSiteSpeedtests && showSpeedtest) {
                                 SpeedtestCard(
                                     operatorName = info.operateur,
                                     speedtestData = speedtestData,
@@ -1978,9 +2084,25 @@ fun SiteDetailScreen(
                             }
                         }
                         "elevation_profile" -> {
-                            if (showElevationProfile && canUseElevationProfile) {
+                            val showForThisSite = if (isNonMobileSite) primaryFhLink != null else true
+                            if (showForThisSite && showElevationProfile && canUseElevationProfile) {
+                                val fhPeer = primaryFhLink?.let { link ->
+                                    val isA = link.idAnfrA.equals(info.idAnfr, ignoreCase = true)
+                                    if (isA) Triple(link.idAnfrB, link.latB, link.lonB)
+                                    else Triple(link.idAnfrA, link.latA, link.lonA)
+                                }
                                 Button(
-                                    onClick = { safeClick { openElevationProfile(info.idAnfr) } },
+                                    onClick = {
+                                        safeClick {
+                                            if (fhPeer != null) {
+                                                navController.navigate(
+                                                    "elevation_profile/${Uri.encode(info.idAnfr)}?peerId=${Uri.encode(fhPeer.first)}&peerLat=${fhPeer.second}&peerLon=${fhPeer.third}"
+                                                )
+                                            } else {
+                                                openElevationProfile(info.idAnfr)
+                                            }
+                                        }
+                                    },
                                     modifier = Modifier.fillMaxWidth().height(sizing.component(56.dp)),
                                     shape = buttonShape,
                                     colors = ButtonDefaults.buttonColors(
@@ -1997,7 +2119,7 @@ fun SiteDetailScreen(
                             }
                         }
                         "theoretical_coverage" -> {
-                            if (showTheoreticalCoverage && canUseTheoreticalCoverage) {
+                            if (!isNonMobileSite && showTheoreticalCoverage && canUseTheoreticalCoverage) {
                                 Button(
                                     onClick = { safeClick { openTheoreticalCoverage(info.idAnfr) } },
                                     modifier = Modifier.fillMaxWidth().height(sizing.component(56.dp)),
@@ -2016,7 +2138,7 @@ fun SiteDetailScreen(
                             }
                         }
                         "throughput_calculator" -> {
-                            if (showThroughputCalculator && canUseThroughputCalculator) {
+                            if (!isNonMobileSite && showThroughputCalculator && canUseThroughputCalculator) {
                                 Button(
                                     onClick = { safeClick { openThroughputCalculator(info.idAnfr) } },
                                     modifier = Modifier.fillMaxWidth().height(sizing.component(56.dp)),
@@ -2070,7 +2192,11 @@ fun SiteDetailScreen(
                                     globalMapRef = globalMapRef,
                                     communityPhotos = communityPhotos,
                                     speedtestData = speedtestData, // 🚨 NEW
-                                    globalMapLibreRef = globalMapLibreRef
+                                    globalMapLibreRef = globalMapLibreRef,
+                                    isNonMobileSite = isNonMobileSite,
+                                    nonMobileServiceMask = nonMobileServiceMask,
+                                    nonMobileSystemMask = stationMasks?.systemMask ?: 0,
+                                    hasFhLink = primaryFhLink != null
                                 )
                             }
                         }

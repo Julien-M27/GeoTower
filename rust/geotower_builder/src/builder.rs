@@ -11,11 +11,13 @@ use crate::parsing::{
 };
 use crate::radio::{
     build_from_staging, ingest_radio_antenne, ingest_radio_bande, ingest_radio_emetteur,
-    ingest_radio_station, ingest_radio_support, RadioRefs, RadioStagingWriter,
+    ingest_radio_station, ingest_radio_support, is_mobile_like_system, is_public_mobile_operator,
+    service_for, system_bit, system_key, RadioRefs, RadioStagingWriter,
 };
 use crate::schema::{
     mobile_staging_statements, CREATE_FH_LINK_INDEX, INSERT_ROOM_IDENTITY, MOBILE_COUNTRY_CODE,
     MOBILE_COUNTRY_NAME, MOBILE_CREATE_TABLES, MOBILE_SCHEMA_VERSION, MOBILE_SOURCE,
+    SERVICE_MOBILE,
 };
 use crate::{BResult, BuildRequest, DepartmentRef, ProgressSink};
 use base64::engine::general_purpose::STANDARD;
@@ -96,6 +98,8 @@ struct StationRecord {
     has_active: i32,
     azimuts: Option<String>,
     azimuts_fh: Option<String>,
+    service_mask: i32,
+    system_mask: i32,
 }
 
 struct StationAccumulator {
@@ -150,6 +154,8 @@ impl StationAccumulator {
             has_active: 0,
             azimuts: None,
             azimuts_fh: None,
+            service_mask: SERVICE_MOBILE,
+            system_mask: 0,
         });
         idx
     }
@@ -398,6 +404,34 @@ pub fn run_build(req: &BuildRequest, sink: &mut dyn ProgressSink) -> BResult<()>
                 if let Some(a) = adm_id {
                     used_adm.insert(a);
                 }
+            } else if !id_anfr.is_empty() {
+                let actor_lbl = adm_id
+                    .and_then(|a| ref_exploitant.get(&a.to_string()).cloned())
+                    .or_else(|| adm_id.map(|a| format!("Code Exploitant {a}")))
+                    .unwrap_or_else(|| "Inconnu".to_string());
+                let op_id = operateur_ids.get_id(Some(&actor_lbl));
+                let st_id = statut_ids.get_id(Some("En service"));
+                let idx = stations.get_or_insert(
+                    id_anfr.clone(),
+                    op_id,
+                    actor_lbl,
+                    0.0,
+                    0.0,
+                    st_id,
+                    "En service".to_string(),
+                );
+                stations.rows[idx].service_mask = 0;
+                stations.rows[idx].has_active = 1;
+                stations.rows[idx].adm_id = adm_id;
+                let d_imp = clean_text(table.idx("dte_implantation").and_then(|i| rec.get(i)));
+                let d_ser = clean_text(table.idx("dte_en_service").and_then(|i| rec.get(i)));
+                let d_mod = clean_text(table.idx("dte_modif").and_then(|i| rec.get(i)));
+                stations.rows[idx].date_imp = if d_imp.is_empty() { None } else { Some(d_imp.to_string()) };
+                stations.rows[idx].date_ser = if d_ser.is_empty() { None } else { Some(d_ser.to_string()) };
+                stations.rows[idx].date_mod = if d_mod.is_empty() { None } else { Some(d_mod.to_string()) };
+                if let Some(a) = adm_id {
+                    used_adm.insert(a);
+                }
             }
             if cnt % EMIT_EVERY == 0 {
                 sink.check_paused_or_cancelled()?;
@@ -500,11 +534,20 @@ pub fn run_build(req: &BuildRequest, sink: &mut dyn ProgressSink) -> BResult<()>
                     fh_aer_ids.insert(aer.to_string());
                 }
             }
-            if stations.index_of(&id_anfr).is_some() {
+            if let Some(idx) = stations.index_of(&id_anfr) {
                 let emr_id = clean_text(table.idx("emr_id").and_then(|i| rec.get(i)));
                 if !emr_id.is_empty() {
                     systeme_ids.get_id(Some(systeme));
                     let _ = e_stmt.execute(params![&id_anfr, emr_id, aer_id, systeme]);
+                }
+                let is_mob_row = (stations.rows[idx].service_mask & SERVICE_MOBILE) != 0;
+                if !is_mobile_like_system(systeme)
+                    && !(is_mob_row && is_public_mobile_operator(&stations.rows[idx].operator_label))
+                {
+                    let svc_bit = service_for(systeme, &stations.rows[idx].operator_label) << 1;
+                    let sys_bit = system_bit(system_key(systeme));
+                    stations.rows[idx].service_mask |= svc_bit;
+                    stations.rows[idx].system_mask |= sys_bit;
                 }
             }
             if cnt % EMIT_EVERY == 0 {
@@ -699,9 +742,31 @@ pub fn run_build(req: &BuildRequest, sink: &mut dyn ProgressSink) -> BResult<()>
             }
             let norm_id = normalize_id_anfr(table.idx("sta_nm_anfr").and_then(|i| rec.get(i)));
             let st_idx = stations.index_of(&norm_id);
+            if let Some(idx) = st_idx {
+                if stations.rows[idx].lat == 0.0 && stations.rows[idx].lon == 0.0 {
+                    let lat_e6 = crate::parsing::dms_to_e6(
+                        table.idx("cor_nb_dg_lat").and_then(|i| rec.get(i)),
+                        table.idx("cor_nb_mn_lat").and_then(|i| rec.get(i)),
+                        table.idx("cor_nb_sc_lat").and_then(|i| rec.get(i)),
+                        table.idx("cor_cd_ns_lat").and_then(|i| rec.get(i)),
+                    );
+                    let lon_e6 = crate::parsing::dms_to_e6(
+                        table.idx("cor_nb_dg_lon").and_then(|i| rec.get(i)),
+                        table.idx("cor_nb_mn_lon").and_then(|i| rec.get(i)),
+                        table.idx("cor_nb_sc_lon").and_then(|i| rec.get(i)),
+                        table.idx("cor_cd_ew_lon").and_then(|i| rec.get(i)),
+                    );
+                    if let (Some(la), Some(lo)) = (lat_e6, lon_e6) {
+                        stations.rows[idx].lat = la as f64 / 1_000_000.0;
+                        stations.rows[idx].lon = lo as f64 / 1_000_000.0;
+                    }
+                }
+            }
             if fh_azimuths_all.contains_key(&norm_id) && !fh_coords_all.contains_key(&norm_id) {
                 if let Some(idx) = st_idx {
-                    fh_coords_all.insert(norm_id.clone(), (stations.rows[idx].lat, stations.rows[idx].lon));
+                    if stations.rows[idx].lat != 0.0 || stations.rows[idx].lon != 0.0 {
+                        fh_coords_all.insert(norm_id.clone(), (stations.rows[idx].lat, stations.rows[idx].lon));
+                    }
                 } else {
                     let lat_e6 = crate::parsing::dms_to_e6(
                         table.idx("cor_nb_dg_lat").and_then(|i| rec.get(i)),
@@ -764,13 +829,24 @@ pub fn run_build(req: &BuildRequest, sink: &mut dyn ProgressSink) -> BResult<()>
     }
 
     // 9/ Flush stations + FH links + ARCEP
+    let mut mobile_row_count = 0i64;
+    let mut non_mobile_row_count = 0i64;
     {
         let tx = conn.unchecked_transaction().map_err(|e| format!("{e}"))?;
         {
             let mut s = tx
-                .prepare_cached("INSERT OR REPLACE INTO stg_station_final VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)")
+                .prepare_cached("INSERT OR REPLACE INTO stg_station_final VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20)")
                 .map_err(|e| format!("{e}"))?;
             for st in &stations.rows {
+                let is_mobile = (st.service_mask & SERVICE_MOBILE) != 0;
+                if !is_mobile && (st.service_mask == 0 || (st.lat == 0.0 && st.lon == 0.0)) {
+                    continue;
+                }
+                if is_mobile {
+                    mobile_row_count += 1;
+                } else {
+                    non_mobile_row_count += 1;
+                }
                 let _ = s.execute(params![
                     &st.id_anfr,
                     st.operateur_id,
@@ -790,6 +866,8 @@ pub fn run_build(req: &BuildRequest, sink: &mut dyn ProgressSink) -> BResult<()>
                     st.has_active,
                     &st.azimuts,
                     &st.azimuts_fh,
+                    st.service_mask,
+                    st.system_mask,
                 ]);
             }
         }
@@ -827,7 +905,7 @@ pub fn run_build(req: &BuildRequest, sink: &mut dyn ProgressSink) -> BResult<()>
     // 11/ Final tables (v10: station_id INTEGER everywhere except localisation.id_anfr UNIQUE)
     sink.emit(PHASE_INSERTING, 88, Some("stg_station_final -> tables finales"), 0);
     conn.execute_batch(
-        "INSERT INTO localisation SELECT sf.rowid, sf.id_anfr, sf.operateur_id, sf.latitude, sf.longitude, sf.azimuts, sf.code_insee, sf.azimuts_fh, sf.tech_mask, sf.band_mask, ar.nidt, COALESCE(ar.is_zb, 0) FROM stg_station_final sf LEFT JOIN stg_arcep ar ON sf.id_anfr = ar.id_anfr AND ar.operator_upper = UPPER(TRIM(sf.operator_label));
+        "INSERT INTO localisation SELECT sf.rowid, sf.id_anfr, sf.operateur_id, sf.latitude, sf.longitude, sf.azimuts, sf.code_insee, sf.azimuts_fh, sf.tech_mask, sf.band_mask, ar.nidt, COALESCE(ar.is_zb, 0), COALESCE(sf.service_mask, 1), COALESCE(sf.system_mask, 0) FROM stg_station_final sf LEFT JOIN stg_arcep ar ON sf.id_anfr = ar.id_anfr AND ar.operator_upper = UPPER(TRIM(sf.operator_label));
          INSERT INTO technique SELECT sf.rowid, sf.adm_id, sf.statut_id, sf.date_imp, sf.date_ser, sf.date_mod, d.details, sf.adresse, sf.has_active, za.details FROM stg_station_final sf LEFT JOIN stg_details d ON sf.id_anfr = d.id_anfr LEFT JOIN stg_azimut_json za ON sf.id_anfr = za.id_anfr;
          DROP TABLE IF EXISTS stg.stg_azimut_json;
          INSERT INTO support SELECT l.station_id, sup.sup_id, sup.nat_id, sup.tpo_id, sup.hauteur FROM stg_support sup INNER JOIN localisation l ON l.id_anfr = sup.id_anfr;
@@ -941,6 +1019,16 @@ pub fn run_build(req: &BuildRequest, sink: &mut dyn ProgressSink) -> BResult<()>
             )
             .map_err(|e| format!("{e}"))?;
         }
+        tx.execute(
+            "INSERT OR REPLACE INTO source_versions (source_key, source_value) VALUES ('mobile_row_count', ?1)",
+            params![mobile_row_count.to_string()],
+        )
+        .map_err(|e| format!("{e}"))?;
+        tx.execute(
+            "INSERT OR REPLACE INTO source_versions (source_key, source_value) VALUES ('non_mobile_row_count', ?1)",
+            params![non_mobile_row_count.to_string()],
+        )
+        .map_err(|e| format!("{e}"))?;
         tx.execute(
             "INSERT OR REPLACE INTO source_versions (source_key, source_value) VALUES ('provenance', 'local_build')",
             [],
@@ -1108,12 +1196,13 @@ fn build_emr_freqs(conn: &Connection) -> BResult<()> {
         .map_err(|e| format!("{e}"))?;
     let mut rows = q.query([]).map_err(|e| format!("{e}"))?;
     let mut current_emr: Option<String> = None;
-    let mut parts: Vec<String> = Vec::new();
+    let mut parts: BTreeSet<String> = BTreeSet::new();
     while let Some(row) = rows.next().map_err(|e| format!("{e}"))? {
         let emr_id: String = row.get::<_, Option<String>>(0)?.unwrap_or_default();
         if current_emr.as_deref() != Some(&emr_id) {
             if let Some(prev) = current_emr.take() {
-                let _ = ins.execute(params![prev, parts.join(", ")]);
+                let joined = parts.iter().cloned().collect::<Vec<_>>().join(", ");
+                let _ = ins.execute(params![prev, joined]);
                 parts.clear();
             }
             current_emr = Some(emr_id);
@@ -1121,10 +1210,11 @@ fn build_emr_freqs(conn: &Connection) -> BResult<()> {
         let fd: String = row.get::<_, Option<String>>(1)?.unwrap_or_default();
         let ff: String = row.get::<_, Option<String>>(2)?.unwrap_or_default();
         let u: String = row.get::<_, Option<String>>(3)?.unwrap_or_else(|| "M".to_string());
-        parts.push(format_band_range(&fd, &ff, &u));
+        parts.insert(format_band_range(&fd, &ff, &u));
     }
     if let Some(prev) = current_emr {
-        let _ = ins.execute(params![prev, parts.join(", ")]);
+        let joined = parts.iter().cloned().collect::<Vec<_>>().join(", ");
+        let _ = ins.execute(params![prev, joined]);
     }
     drop(rows);
     drop(q);
@@ -1611,7 +1701,7 @@ fn populate_fh_links(
     let mut cands: Vec<Cand> = Vec::new();
     let max_dist = 120.0;
     let min_dist = 0.05;
-    let tol = 2.5;
+    let tol = 5.0;
 
     for (idx_a, sa) in sites.iter().enumerate() {
         let lat_d = max_dist / 111.0;
@@ -1879,7 +1969,8 @@ fn populate_current_stats(conn: &Connection) -> BResult<()> {
                  INNER JOIN localisation l ON s.station_id = l.station_id
                  INNER JOIN ref_operateur o ON l.operateur_id = o.id
                  LEFT JOIN technique t ON l.station_id = t.station_id
-                 LEFT JOIN ref_statut st ON t.statut_id = st.id",
+                 LEFT JOIN ref_statut st ON t.statut_id = st.id
+             WHERE (l.service_mask & 1) != 0",
             )
             .map_err(|e| format!("{e}"))?;
         let mut rows = q.query([]).map_err(|e| format!("{e}"))?;
@@ -2224,7 +2315,8 @@ fn populate_department_stats(
              FROM localisation l
              LEFT JOIN ref_operateur o ON l.operateur_id = o.id
              LEFT JOIN technique t ON t.station_id = l.station_id
-             LEFT JOIN ref_statut st ON t.statut_id = st.id",
+             LEFT JOIN ref_statut st ON t.statut_id = st.id
+             WHERE (l.service_mask & 1) != 0",
         )?;
         let mut rows = q.query([])?;
         while let Some(row) = rows.next()? {

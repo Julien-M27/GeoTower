@@ -1,11 +1,21 @@
-pub const MOBILE_SCHEMA_VERSION: i32 = 10;
+pub const MOBILE_SCHEMA_VERSION: i32 = 11;
 pub const MOBILE_COUNTRY_CODE: &str = "FR";
 pub const MOBILE_COUNTRY_NAME: &str = "France";
 pub const MOBILE_SOURCE: &str = "ANFR";
-pub const ROOM_IDENTITY_HASH: &str = "cea3578a22f152830d9a4394acca3eff";
+pub const ROOM_IDENTITY_HASH: &str = "2bec00b398155955b222437f086726ef";
+
+pub const SERVICE_MOBILE: i32 = 1 << 0;
+pub const SERVICE_BROADCAST: i32 = 1 << 1;
+pub const SERVICE_PRIVATE: i32 = 1 << 2;
+pub const SERVICE_RAIL: i32 = 1 << 3;
+pub const SERVICE_TRANSPORT: i32 = 1 << 4;
+pub const SERVICE_FH: i32 = 1 << 5;
+pub const SERVICE_SATELLITE: i32 = 1 << 6;
+pub const SERVICE_RADAR: i32 = 1 << 7;
+pub const SERVICE_OTHER: i32 = 1 << 8;
 
 pub const MOBILE_CREATE_TABLES: &[&str] = &[
-    "CREATE TABLE IF NOT EXISTS `localisation` (`station_id` INTEGER NOT NULL, `id_anfr` TEXT NOT NULL, `operateur_id` INTEGER, `latitude` REAL NOT NULL, `longitude` REAL NOT NULL, `azimuts` TEXT, `code_insee` TEXT, `azimuts_fh` TEXT, `tech_mask` INTEGER NOT NULL, `band_mask` INTEGER NOT NULL, `arcep_nidt` TEXT, `is_zb` INTEGER NOT NULL, PRIMARY KEY(`station_id`))",
+    "CREATE TABLE IF NOT EXISTS `localisation` (`station_id` INTEGER NOT NULL, `id_anfr` TEXT NOT NULL, `operateur_id` INTEGER, `latitude` REAL NOT NULL, `longitude` REAL NOT NULL, `azimuts` TEXT, `code_insee` TEXT, `azimuts_fh` TEXT, `tech_mask` INTEGER NOT NULL, `band_mask` INTEGER NOT NULL, `arcep_nidt` TEXT, `is_zb` INTEGER NOT NULL, `service_mask` INTEGER NOT NULL, `system_mask` INTEGER NOT NULL, PRIMARY KEY(`station_id`))",
     "CREATE UNIQUE INDEX IF NOT EXISTS `index_localisation_id_anfr` ON `localisation` (`id_anfr`)",
     "CREATE TABLE IF NOT EXISTS `technique` (`station_id` INTEGER NOT NULL, `adm_id` INTEGER, `statut_id` INTEGER, `date_implantation` TEXT, `date_service` TEXT, `date_modif` TEXT, `details_frequences` BLOB, `adresse` TEXT, `has_active` INTEGER NOT NULL, `details_azimuts_frequences` BLOB, PRIMARY KEY(`station_id`))",
     "CREATE TABLE IF NOT EXISTS `support` (`station_id` INTEGER NOT NULL, `id_support` TEXT NOT NULL, `nat_id` INTEGER, `tpo_id` INTEGER, `hauteur` REAL, PRIMARY KEY(`station_id`, `id_support`)) WITHOUT ROWID",
@@ -33,7 +43,7 @@ pub const CREATE_FH_LINK_INDEX: &str =
     "CREATE INDEX IF NOT EXISTS ix_fh_link_bbox ON fh_link (min_lat, max_lat, min_lon, max_lon)";
 
 pub const INSERT_ROOM_IDENTITY: &str =
-    "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'cea3578a22f152830d9a4394acca3eff')";
+    "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '2bec00b398155955b222437f086726ef')";
 
 pub fn mobile_staging_statements(prefix: &str) -> Vec<String> {
     vec![
@@ -48,7 +58,7 @@ pub fn mobile_staging_statements(prefix: &str) -> Vec<String> {
         format!("CREATE TABLE {prefix}stg_sysazimut (id_anfr TEXT, systeme_upper TEXT, azimut INTEGER, PRIMARY KEY(id_anfr, systeme_upper, azimut))"),
         format!("CREATE TABLE {prefix}stg_azimut_json (id_anfr TEXT PRIMARY KEY, details BLOB)"),
         format!("CREATE TABLE {prefix}stg_details_extra (id_anfr TEXT PRIMARY KEY, details TEXT)"),
-        format!("CREATE TABLE {prefix}stg_station_final (id_anfr TEXT PRIMARY KEY, operateur_id INTEGER, operator_label TEXT, latitude REAL, longitude REAL, statut_id INTEGER, statut_label TEXT, adm_id INTEGER, date_imp TEXT, date_ser TEXT, date_mod TEXT, adresse TEXT, code_insee TEXT, tech_mask INTEGER, band_mask INTEGER, has_active INTEGER, azimuts TEXT, azimuts_fh TEXT)"),
+        format!("CREATE TABLE {prefix}stg_station_final (id_anfr TEXT PRIMARY KEY, operateur_id INTEGER, operator_label TEXT, latitude REAL, longitude REAL, statut_id INTEGER, statut_label TEXT, adm_id INTEGER, date_imp TEXT, date_ser TEXT, date_mod TEXT, adresse TEXT, code_insee TEXT, tech_mask INTEGER, band_mask INTEGER, has_active INTEGER, azimuts TEXT, azimuts_fh TEXT, service_mask INTEGER NOT NULL DEFAULT 1, system_mask INTEGER NOT NULL DEFAULT 0)"),
         format!("CREATE TABLE {prefix}stg_arcep (id_anfr TEXT, operator_upper TEXT, nidt TEXT, is_zb INTEGER, PRIMARY KEY(id_anfr, operator_upper))"),
         format!("CREATE TABLE {prefix}stg_details (id_anfr TEXT PRIMARY KEY, details BLOB)"),
     ]

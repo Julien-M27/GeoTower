@@ -14,6 +14,16 @@ object OperatorLogos {
         if (normalized.contains("TOWERCAST") || normalized.contains("TOWER CAST")) {
             return R.drawable.logo_towercast
         }
+        if (normalized.contains("SNCF") || normalized.contains("RESEAU FERRE") || normalized.contains("RÉSEAU FERRÉ")) {
+            return R.drawable.logo_sncf_reseau
+        }
+        if (normalized == "EDF" ||
+            normalized.startsWith("EDF ") ||
+            normalized.contains("ELECTRICITE DE FRANCE") ||
+            normalized.contains("ÉLECTRICITÉ DE FRANCE")
+        ) {
+            return R.drawable.logo_edf
+        }
         return when (OperatorColors.keyFor(raw)) {
             OperatorColors.ORANGE_KEY -> R.drawable.logo_orange
             OperatorColors.BOUYGUES_KEY -> R.drawable.logo_bouygues

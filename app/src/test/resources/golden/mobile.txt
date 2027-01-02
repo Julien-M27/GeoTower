@@ -1,4 +1,4 @@
-user_version=10
+user_version=11
 
 # schema
 index index_localisation_id_anfr :: CREATE UNIQUE INDEX `index_localisation_id_anfr` ON `localisation` (`id_anfr`)
@@ -7,7 +7,7 @@ table antenne :: CREATE TABLE `antenne` (`aer_id` TEXT NOT NULL, `station_id` IN
 table dept_stat_current :: CREATE TABLE dept_stat_current (dept_code TEXT NOT NULL, dept_name TEXT, region_code TEXT, area_km2 REAL, population INTEGER, population_year TEXT, supports INTEGER NOT NULL, supports_active INTEGER NOT NULL, stations INTEGER NOT NULL, stations_active INTEGER NOT NULL, antennas INTEGER NOT NULL, antennas_active INTEGER NOT NULL, antennas_fh INTEGER NOT NULL, stations_per_support REAL, antennas_per_station REAL, supports_per_km2 REAL, stations_per_km2 REAL, antennas_per_km2 REAL, supports_per_1k_hab REAL, stations_per_1k_hab REAL, antennas_per_1k_hab REAL, hab_per_support REAL, hab_per_station REAL, hab_per_antenna REAL, PRIMARY KEY (dept_code))
 table dept_stat_operator_tech :: CREATE TABLE dept_stat_operator_tech (dept_code TEXT NOT NULL, operator_name TEXT NOT NULL, tech TEXT NOT NULL, supports INTEGER NOT NULL, supports_active INTEGER NOT NULL, stations INTEGER NOT NULL, stations_active INTEGER NOT NULL, antennas INTEGER NOT NULL, antennas_active INTEGER NOT NULL, PRIMARY KEY (dept_code, operator_name, tech))
 table fh_link :: CREATE TABLE fh_link (station_id_a INTEGER NOT NULL, station_id_b INTEGER NOT NULL, operateur_id INTEGER NOT NULL DEFAULT 0, adm_id INTEGER, azimut_ab REAL NOT NULL, distance_m INTEGER NOT NULL, min_lat REAL NOT NULL, max_lat REAL NOT NULL, min_lon REAL NOT NULL, max_lon REAL NOT NULL, PRIMARY KEY (station_id_a, station_id_b, operateur_id)) WITHOUT ROWID
-table localisation :: CREATE TABLE `localisation` (`station_id` INTEGER NOT NULL, `id_anfr` TEXT NOT NULL, `operateur_id` INTEGER, `latitude` REAL NOT NULL, `longitude` REAL NOT NULL, `azimuts` TEXT, `code_insee` TEXT, `azimuts_fh` TEXT, `tech_mask` INTEGER NOT NULL, `band_mask` INTEGER NOT NULL, `arcep_nidt` TEXT, `is_zb` INTEGER NOT NULL, PRIMARY KEY(`station_id`))
+table localisation :: CREATE TABLE `localisation` (`station_id` INTEGER NOT NULL, `id_anfr` TEXT NOT NULL, `operateur_id` INTEGER, `latitude` REAL NOT NULL, `longitude` REAL NOT NULL, `azimuts` TEXT, `code_insee` TEXT, `azimuts_fh` TEXT, `tech_mask` INTEGER NOT NULL, `band_mask` INTEGER NOT NULL, `arcep_nidt` TEXT, `is_zb` INTEGER NOT NULL, `service_mask` INTEGER NOT NULL, `system_mask` INTEGER NOT NULL, PRIMARY KEY(`station_id`))
 table metadata :: CREATE TABLE `metadata` (`version` TEXT NOT NULL, `schema_version` INTEGER NOT NULL, `country_code` TEXT NOT NULL, `country_name` TEXT, `source` TEXT NOT NULL, `date_maj_anfr` TEXT, `zip_version` TEXT, PRIMARY KEY(`version`))
 table radio_stat_current :: CREATE TABLE radio_stat_current (operator_name TEXT NOT NULL, category TEXT NOT NULL, item_key TEXT NOT NULL, label TEXT, total_count INTEGER NOT NULL, active_count INTEGER NOT NULL, PRIMARY KEY (operator_name, category, item_key))
 table radio_stat_weekly :: CREATE TABLE radio_stat_weekly (week_key TEXT NOT NULL, week_start TEXT, source_date TEXT, operator_name TEXT NOT NULL, category TEXT NOT NULL, item_key TEXT NOT NULL, label TEXT, total_count INTEGER NOT NULL, active_count INTEGER NOT NULL, PRIMARY KEY (week_key, operator_name, category, item_key))
@@ -76,21 +76,21 @@ dept_code=971|operator_name=ORANGE|tech=ALL|supports=1|supports_active=1|station
 # table fh_link (0 lignes)
 
 # table localisation (12 lignes)
-station_id=10|id_anfr=0292700369|operateur_id=3|latitude=48.245|longitude=-4.48|azimuts=90,330|code_insee=29042|azimuts_fh=<null>|tech_mask=4|band_mask=256|arcep_nidt=<null>|is_zb=0
-station_id=11|id_anfr=0292750303|operateur_id=4|latitude=48.245|longitude=-4.48|azimuts=90,235,330|code_insee=29042|azimuts_fh=<null>|tech_mask=4|band_mask=256|arcep_nidt=<null>|is_zb=0
-station_id=12|id_anfr=ABC123|operateur_id=2|latitude=46.0|longitude=4.0|azimuts=60|code_insee=31555|azimuts_fh=<null>|tech_mask=4|band_mask=128|arcep_nidt=<null>|is_zb=0
-station_id=1|id_anfr=0000000001|operateur_id=2|latitude=48.85|longitude=2.35|azimuts=120|code_insee=75056|azimuts_fh=<null>|tech_mask=4|band_mask=32|arcep_nidt=NIDT1|is_zb=0
-station_id=2|id_anfr=0000000002|operateur_id=3|latitude=43.6|longitude=1.44|azimuts=240|code_insee=31555|azimuts_fh=<null>|tech_mask=8|band_mask=4096|arcep_nidt=<null>|is_zb=0
-station_id=3|id_anfr=0000000003|operateur_id=4|latitude=48.0|longitude=2.0|azimuts=90,270|code_insee=75056|azimuts_fh=<null>|tech_mask=4|band_mask=544|arcep_nidt=<null>|is_zb=0
-station_id=4|id_anfr=0000000004|operateur_id=5|latitude=47.0|longitude=1.0|azimuts=90|code_insee=29042|azimuts_fh=<null>|tech_mask=4|band_mask=32|arcep_nidt=<null>|is_zb=0
-station_id=5|id_anfr=0000000005|operateur_id=2|latitude=45.0|longitude=3.0|azimuts=<null>|code_insee=75056|azimuts_fh=45|tech_mask=16|band_mask=16384|arcep_nidt=<null>|is_zb=0
-station_id=6|id_anfr=0000000006|operateur_id=2|latitude=16.24|longitude=-61.53|azimuts=180|code_insee=97105|azimuts_fh=<null>|tech_mask=4|band_mask=32|arcep_nidt=<null>|is_zb=1
-station_id=7|id_anfr=0000000007|operateur_id=3|latitude=44.0|longitude=5.0|azimuts=<null>|code_insee=<null>|azimuts_fh=<null>|tech_mask=8|band_mask=1024|arcep_nidt=<null>|is_zb=0
-station_id=8|id_anfr=0000000008|operateur_id=2|latitude=44.31|longitude=3.1|azimuts=185|code_insee=75056|azimuts_fh=<null>|tech_mask=12|band_mask=32|arcep_nidt=<null>|is_zb=0
-station_id=9|id_anfr=0000000009|operateur_id=5|latitude=45.1|longitude=3.2|azimuts=<null>|code_insee=<null>|azimuts_fh=<null>|tech_mask=8|band_mask=0|arcep_nidt=<null>|is_zb=0
+station_id=10|id_anfr=0292700369|operateur_id=3|latitude=48.245|longitude=-4.48|azimuts=90,330|code_insee=29042|azimuts_fh=<null>|tech_mask=4|band_mask=256|arcep_nidt=<null>|is_zb=0|service_mask=1|system_mask=0
+station_id=11|id_anfr=0292750303|operateur_id=4|latitude=48.245|longitude=-4.48|azimuts=90,235,330|code_insee=29042|azimuts_fh=<null>|tech_mask=4|band_mask=256|arcep_nidt=<null>|is_zb=0|service_mask=1|system_mask=0
+station_id=12|id_anfr=ABC123|operateur_id=2|latitude=46.0|longitude=4.0|azimuts=60|code_insee=31555|azimuts_fh=<null>|tech_mask=4|band_mask=128|arcep_nidt=<null>|is_zb=0|service_mask=1|system_mask=0
+station_id=1|id_anfr=0000000001|operateur_id=2|latitude=48.85|longitude=2.35|azimuts=120|code_insee=75056|azimuts_fh=<null>|tech_mask=4|band_mask=32|arcep_nidt=NIDT1|is_zb=0|service_mask=1|system_mask=0
+station_id=2|id_anfr=0000000002|operateur_id=3|latitude=43.6|longitude=1.44|azimuts=240|code_insee=31555|azimuts_fh=<null>|tech_mask=8|band_mask=4096|arcep_nidt=<null>|is_zb=0|service_mask=1|system_mask=0
+station_id=3|id_anfr=0000000003|operateur_id=4|latitude=48.0|longitude=2.0|azimuts=90,270|code_insee=75056|azimuts_fh=<null>|tech_mask=4|band_mask=544|arcep_nidt=<null>|is_zb=0|service_mask=1|system_mask=0
+station_id=4|id_anfr=0000000004|operateur_id=5|latitude=47.0|longitude=1.0|azimuts=90|code_insee=29042|azimuts_fh=<null>|tech_mask=4|band_mask=32|arcep_nidt=<null>|is_zb=0|service_mask=1|system_mask=0
+station_id=5|id_anfr=0000000005|operateur_id=2|latitude=45.0|longitude=3.0|azimuts=<null>|code_insee=75056|azimuts_fh=45|tech_mask=16|band_mask=16384|arcep_nidt=<null>|is_zb=0|service_mask=1|system_mask=0
+station_id=6|id_anfr=0000000006|operateur_id=2|latitude=16.24|longitude=-61.53|azimuts=180|code_insee=97105|azimuts_fh=<null>|tech_mask=4|band_mask=32|arcep_nidt=<null>|is_zb=1|service_mask=1|system_mask=0
+station_id=7|id_anfr=0000000007|operateur_id=3|latitude=44.0|longitude=5.0|azimuts=<null>|code_insee=<null>|azimuts_fh=<null>|tech_mask=8|band_mask=1024|arcep_nidt=<null>|is_zb=0|service_mask=1|system_mask=0
+station_id=8|id_anfr=0000000008|operateur_id=2|latitude=44.31|longitude=3.1|azimuts=185|code_insee=75056|azimuts_fh=<null>|tech_mask=12|band_mask=32|arcep_nidt=<null>|is_zb=0|service_mask=1|system_mask=0
+station_id=9|id_anfr=0000000009|operateur_id=5|latitude=45.1|longitude=3.2|azimuts=<null>|code_insee=<null>|azimuts_fh=<null>|tech_mask=8|band_mask=0|arcep_nidt=<null>|is_zb=0|service_mask=1|system_mask=0
 
 # table metadata (1 lignes)
-version=20260601_1200|schema_version=10|country_code=FR|country_name=France|source=ANFR|date_maj_anfr=2026-06-01|zip_version=20260601-export-etalab-data.zip
+version=20260601_1200|schema_version=11|country_code=FR|country_name=France|source=ANFR|date_maj_anfr=2026-06-01|zip_version=20260601-export-etalab-data.zip
 
 # table radio_stat_current (21 lignes)
 operator_name=BOUYGUES TELECOM|category=band|item_key=4G\|2100|label=4G 2100 MHz|total_count=1|active_count=1
@@ -167,7 +167,7 @@ tae_id=17|libelle=Parabole
 tae_id=32|libelle=Panneau 5G
 
 # table room_master_table (1 lignes)
-id=42|identity_hash=cea3578a22f152830d9a4394acca3eff
+id=42|identity_hash=2bec00b398155955b222437f086726ef
 
 # table source_versions (2 lignes)
 source_key=provenance|source_value=local_build

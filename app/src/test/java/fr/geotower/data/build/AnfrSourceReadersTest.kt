@@ -175,7 +175,7 @@ class AnfrSourceReadersTest {
         )
 
         DriverManager.getConnection("jdbc:sqlite:${dbFile.absolutePath}").use { conn ->
-            assertEquals(10, conn.int("PRAGMA user_version"))
+            assertEquals(11, conn.int("PRAGMA user_version"))
             assertEquals(2L, conn.count("localisation"))
             assertEquals(2L, conn.count("support"))
             assertEquals(2L, conn.count("antenne"))

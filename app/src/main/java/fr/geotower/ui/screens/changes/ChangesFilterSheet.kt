@@ -82,7 +82,7 @@ fun ChangesFilterSheet(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = "Filtres",
+                        text = stringResource(R.string.changes_filter_sheet_title),
                         style = sizing.textStyle(MaterialTheme.typography.titleLarge),
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface

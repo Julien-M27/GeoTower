@@ -3,13 +3,13 @@ package fr.geotower.ui.components
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Surface
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import fr.geotower.ui.theme.LocalGeoTowerUiStyle
@@ -33,19 +33,15 @@ fun MapSpeedometer(speedKmH: Int, modifier: Modifier = Modifier) {
     // 3. On choisit le bon label
     val unitLabel = if (isMph) "mph" else "km/h"
 
-    val uiStyle = LocalGeoTowerUiStyle.current
-    val textColor = if (uiStyle.isDark) Color.White else Color.Black
-    val fallbackBgColor = if (uiStyle.isDark) {
-        Color(0xFF1E1D25).copy(alpha = 0.82f)
-    } else {
-        Color.White.copy(alpha = 0.85f)
-    }
+    val textColor = MaterialTheme.colorScheme.onSurface
     LiquidGlassSurface(
         modifier = modifier,
         shape = RoundedCornerShape(percent = 50),
-        fallbackColor = fallbackBgColor,
-        useLiveBackdrop = true,
+        fallbackColor = MaterialTheme.colorScheme.surface.copy(alpha = AppConfig.floatingUiAlpha),
         fallbackContentColor = textColor,
+        fallbackShadowElevation = AppConfig.floatingUiShadowElevation(6.dp),
+        fallbackBorder = BorderStroke(1.dp, AppConfig.floatingUiBorderColor()),
+        useLiveBackdrop = true,
         glassContentColor = textColor,
         glassShadowElevation = 6.dp
     ) {

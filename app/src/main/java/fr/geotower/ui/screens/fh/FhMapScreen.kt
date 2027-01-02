@@ -808,7 +808,7 @@ fun FhMapScreen(
                             },
                             label = {
                                 Text(
-                                    text = "Tous (${numberFormat.format(preparedLinks.size)})",
+                                    text = stringResource(R.string.fh_filter_all_count, numberFormat.format(preparedLinks.size)),
                                     fontWeight = if (allSelected) FontWeight.SemiBold else FontWeight.Normal
                                 )
                             },

@@ -7,6 +7,7 @@ import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
 import android.graphics.drawable.BitmapDrawable
 import fr.geotower.data.models.LocalisationEntity
+import fr.geotower.data.models.RadioMapCategoryMasks
 import fr.geotower.data.models.RadioServiceMasks
 import fr.geotower.data.models.RadioSystemMasks
 import org.osmdroid.tileprovider.tilesource.OnlineTileSourceBase
@@ -156,7 +157,8 @@ object MapUtils {
         defaultOp: String,
         inactiveOperatorKeys: Set<String> = emptySet(),
         satelliteContrast: Boolean = false,
-        clusterStrength: Int = 100
+        clusterStrength: Int = 100,
+        radioRingColors: List<Int> = emptyList()
     ): BitmapDrawable {
         val normalizedStrength = MapClusterStrengthProfile.normalize(clusterStrength)
         val drawTowerPictogram = MapClusterStrengthProfile.showTowerPictogram(normalizedStrength)
@@ -214,8 +216,10 @@ object MapUtils {
             .coerceAtLeast(1)
         val coreRadiusUnits = MapClusterStrengthProfile.antennaCoreRadiusUnits(normalizedStrength)
         val coreRadiusSignature = java.lang.Float.floatToIntBits(coreRadiusUnits)
+        val distinctRadioColors = radioRingColors.distinct()
+        val radioSig = if (distinctRadioColors.isEmpty()) "" else "|r=${distinctRadioColors.joinToString("-")}"
         val cacheKey =
-            "m5|$drawIconAzimuths|$drawTowerPictogram|$targetSize|$coreRadiusSignature|$def|${operatorsOnSite.joinToString(",")}|$inactiveSignature|$azimuthSignature|$satelliteContrast"
+            "m6|$drawIconAzimuths|$drawTowerPictogram|$targetSize|$coreRadiusSignature|$def|${operatorsOnSite.joinToString(",")}|$inactiveSignature|$azimuthSignature|$satelliteContrast$radioSig"
 
         markerIconCache.get(cacheKey)?.let { return it }
 
@@ -356,10 +360,29 @@ object MapUtils {
         paint.color = android.graphics.Color.WHITE
         canvas.drawCircle(center, center, pieRadius * 0.40f, paint)
 
-        paint.color = android.graphics.Color.parseColor("#EBEBEB")
-        canvas.drawCircle(center, center, pieRadius * 0.80f, paint)
+        val innerDiskRadius: Float
+        val iconScaleFactor: Float
+        if (distinctRadioColors.isNotEmpty()) {
+            // Anneau mobile à l'extérieur (0.82R..1.00R), anneau radio à l'intérieur collé (0.64R..0.82R), même épaisseur
+            val radioOuter = pieRadius * 0.82f
+            val radioRect = android.graphics.RectF(
+                center - radioOuter,
+                center - radioOuter,
+                center + radioOuter,
+                center + radioOuter
+            )
+            drawRadioMarkerSlices(canvas, radioRect, distinctRadioColors, paint)
+            innerDiskRadius = pieRadius * 0.64f
+            iconScaleFactor = 0.80f
+        } else {
+            innerDiskRadius = pieRadius * 0.80f
+            iconScaleFactor = 1.0f
+        }
 
-        val iconScale = 100f * artworkScale
+        paint.color = android.graphics.Color.parseColor("#EBEBEB")
+        canvas.drawCircle(center, center, innerDiskRadius, paint)
+
+        val iconScale = 100f * artworkScale * iconScaleFactor
         val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
             isAntiAlias = true
             style = Paint.Style.STROKE; strokeWidth = iconScale * 0.035f; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND; color = android.graphics.Color.parseColor("#34404A")
@@ -438,7 +461,7 @@ object MapUtils {
 
         if (isCluster) {
             val centerPoint = size / 2f
-            drawRadioClusterRing(canvas, size.toFloat(), radioMarkerColors(serviceMask, systemMask), paint)
+            drawRadioClusterRing(canvas, size.toFloat(), radioMarkerColors(serviceMask, systemMask, allowFallback = true), paint)
 
             paint.style = Paint.Style.FILL
             paint.color = android.graphics.Color.WHITE
@@ -462,7 +485,7 @@ object MapUtils {
 
             val center = 115f
             val pieRadius = 45f
-            val radioColors = radioMarkerColors(serviceMask, systemMask)
+            val radioColors = radioMarkerColors(serviceMask, systemMask, allowFallback = true)
             val rect = android.graphics.RectF(center - pieRadius, center - pieRadius, center + pieRadius, center + pieRadius)
             if (radioColors.size <= 1) {
                 paint.color = radioColors.firstOrNull() ?: radioMarkerColor(serviceMask, systemMask)
@@ -553,23 +576,39 @@ object MapUtils {
         }
     }
 
-    private fun radioMarkerColors(serviceMask: Int, systemMask: Int): List<Int> {
+    internal fun radioMarkerColors(
+        serviceMask: Int,
+        systemMask: Int,
+        categoryMask: Int = RadioMapCategoryMasks.ALL,
+        allowFallback: Boolean = false
+    ): List<Int> {
         val colors = mutableListOf<Int>()
-        if ((systemMask and RadioSystemMasks.TV) != 0) {
+        if ((categoryMask and RadioMapCategoryMasks.TV) != 0 &&
+            (systemMask and RadioSystemMasks.TV) != 0
+        ) {
             colors += android.graphics.Color.parseColor("#8BC34A")
         }
-        if ((systemMask and RadioSystemMasks.RADIO) != 0) {
+        if ((categoryMask and RadioMapCategoryMasks.RADIO) != 0 &&
+            (systemMask and RadioSystemMasks.RADIO) != 0
+        ) {
             colors += android.graphics.Color.parseColor("#FDD835")
         }
-        if ((serviceMask and (RadioServiceMasks.PRIVATE or RadioServiceMasks.RAIL or RadioServiceMasks.TRANSPORT)) != 0) {
+        if ((categoryMask and RadioMapCategoryMasks.PRIVATE_MOBILE) != 0 &&
+            (serviceMask and (RadioServiceMasks.PRIVATE or RadioServiceMasks.RAIL or RadioServiceMasks.TRANSPORT)) != 0
+        ) {
             colors += android.graphics.Color.parseColor("#006D77")
         }
-        if ((serviceMask and RadioServiceMasks.FH) != 0) {
+        if ((categoryMask and RadioMapCategoryMasks.FH) != 0 &&
+            (serviceMask and RadioServiceMasks.FH) != 0
+        ) {
             colors += android.graphics.Color.parseColor("#0D47A1")
         }
-        if ((serviceMask and (RadioServiceMasks.SATELLITE or RadioServiceMasks.RADAR or RadioServiceMasks.OTHER)) != 0 ||
-            colors.isEmpty()
+        if ((categoryMask and RadioMapCategoryMasks.OTHER) != 0 &&
+            (serviceMask and (RadioServiceMasks.SATELLITE or RadioServiceMasks.RADAR or RadioServiceMasks.OTHER)) != 0
         ) {
+            colors += android.graphics.Color.parseColor("#111111")
+        }
+        if (allowFallback && colors.isEmpty()) {
             colors += android.graphics.Color.parseColor("#111111")
         }
         return colors.distinct()
@@ -581,7 +620,8 @@ object MapUtils {
         count: Int,
         defaultOp: String,
         satelliteContrast: Boolean = false,
-        clusterStrength: Int = 100
+        clusterStrength: Int = 100,
+        radioRingColors: List<Int> = emptyList()
     ): BitmapDrawable {
         // ✅ CORRECTION : On intègre l'opérateur par défaut dans le cache pour forcer le redessin si on change d'avis !
         val normalizedStrength = MapClusterStrengthProfile.normalize(clusterStrength)
@@ -591,7 +631,9 @@ object MapUtils {
         val size = (45 * density * MapClusterStrengthProfile.iconScale(normalizedStrength))
             .toInt()
             .coerceAtLeast(1)
-        val cacheKey = "${operators.sorted().joinToString("_")}_${count}_${defaultOp}_${satelliteContrast}_$size"
+        val distinctRadio = radioRingColors.distinct()
+        val radioKey = if (distinctRadio.isEmpty()) "" else "_r${distinctRadio.joinToString("-")}"
+        val cacheKey = "${operators.sorted().joinToString("_")}_${count}_${defaultOp}_${satelliteContrast}_${size}$radioKey"
 
         clusterIconCache.get(cacheKey)?.let { return it }
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
@@ -617,16 +659,30 @@ object MapUtils {
             .distinct()
             .sortedBy { op -> priorityList.indexOf(op) }
 
-        if (sortedOps.isEmpty()) {
+        val centerPoint = size / 2f
+        // Opérateurs mobiles à l'extérieur (plein diamètre `size`), autres usages radio à l'intérieur collés (0.14R chacun)
+        if (sortedOps.isEmpty() && distinctRadio.isNotEmpty()) {
+            drawRadioClusterRing(canvas, size.toFloat(), distinctRadio, paint)
+        } else if (sortedOps.isEmpty()) {
             paint.color = android.graphics.Color.GRAY
-            canvas.drawCircle(size / 2f, size / 2f, size / 2f, paint)
+            canvas.drawCircle(centerPoint, centerPoint, centerPoint, paint)
         } else {
             drawOperatorRing(canvas, size.toFloat(), sortedOps, colorMap, paint, satelliteContrast)
         }
 
-        val centerPoint = size / 2f
+        val innerWhiteRadius = if (distinctRadio.isNotEmpty() && sortedOps.isNotEmpty()) {
+            val innerDiameter = size * 0.86f
+            val offset = (size - innerDiameter) / 2f
+            canvas.save()
+            canvas.translate(offset, offset)
+            drawRadioClusterRing(canvas, innerDiameter, distinctRadio, paint)
+            canvas.restore()
+            centerPoint * 0.72f
+        } else {
+            centerPoint * 0.78f
+        }
         paint.color = android.graphics.Color.WHITE
-        canvas.drawCircle(centerPoint, centerPoint, centerPoint * 0.80f, paint)
+        canvas.drawCircle(centerPoint, centerPoint, innerWhiteRadius, paint)
 
         paint.color = android.graphics.Color.parseColor("#37474F")
         paint.isFakeBoldText = true

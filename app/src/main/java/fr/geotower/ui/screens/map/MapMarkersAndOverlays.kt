@@ -781,11 +781,11 @@ class AntennaMarker(
                         canvas.drawArc(coneBounds, data.azimuth - 125f, 70f, true, paint)
                     }
                 }
-                drawConeEdgePathBatches(canvas, circleOffsetPx, totalRadiusPx)
+                drawConeEdgePathBatches(canvas, 0f, totalRadiusPx)
             }
 
             if (showLines) {
-                drawAzimuthLinePathBatches(canvas, mobileLinePathBatches, circleOffsetPx, totalRadiusPx)
+                drawAzimuthLinePathBatches(canvas, mobileLinePathBatches, 0f, totalRadiusPx)
                 drawAzimuthDotPathBatches(
                     canvas,
                     mobileDotPathBatches,
@@ -797,7 +797,7 @@ class AntennaMarker(
             }
 
             if (showFh) {
-                drawAzimuthLinePathBatches(canvas, fhLinePathBatches, circleOffsetPx, totalRadiusPx)
+                drawAzimuthLinePathBatches(canvas, fhLinePathBatches, 0f, totalRadiusPx)
                 drawAzimuthDotPathBatches(
                     canvas,
                     fhDotPathBatches,
@@ -893,8 +893,70 @@ class RadioMarker(
     private val mapView: org.osmdroid.views.MapView,
     private val radioMarker: RadioMapMarker,
     private val showCircle: Boolean,
-    private val satelliteContrast: Boolean = false
+    private val satelliteContrast: Boolean = false,
+    private val onLongClick: (() -> Unit)? = null
 ) : org.osmdroid.views.overlay.Marker(mapView) {
+
+    private val longPressHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val touchSlop = android.view.ViewConfiguration.get(mapView.context).scaledTouchSlop
+    private var downX = 0f
+    private var downY = 0f
+    private var longPressTriggered = false
+    private var touchStartedOnMarker = false
+    private val longPressRunnable = Runnable {
+        longPressTriggered = true
+        onLongClick?.invoke()
+        mapView.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+    }
+
+    override fun onTouchEvent(event: android.view.MotionEvent, mapView: org.osmdroid.views.MapView): Boolean {
+        if (onLongClick == null || !showCircle) {
+            return super.onTouchEvent(event, mapView)
+        }
+        when (event.actionMasked) {
+            android.view.MotionEvent.ACTION_DOWN -> {
+                if (!hitTest(event, mapView)) {
+                    touchStartedOnMarker = false
+                    return false
+                }
+                touchStartedOnMarker = true
+                downX = event.x
+                downY = event.y
+                longPressTriggered = false
+                longPressHandler.removeCallbacks(longPressRunnable)
+                longPressHandler.postDelayed(
+                    longPressRunnable,
+                    siteHideLongPressTimeoutMillis()
+                )
+            }
+            android.view.MotionEvent.ACTION_MOVE -> {
+                if (!touchStartedOnMarker) return false
+                val dx = event.x - downX
+                val dy = event.y - downY
+                if (dx * dx + dy * dy > touchSlop * touchSlop) {
+                    longPressHandler.removeCallbacks(longPressRunnable)
+                    touchStartedOnMarker = false
+                }
+            }
+            android.view.MotionEvent.ACTION_UP,
+            android.view.MotionEvent.ACTION_CANCEL -> {
+                if (!touchStartedOnMarker) return false
+                longPressHandler.removeCallbacks(longPressRunnable)
+                touchStartedOnMarker = false
+                if (longPressTriggered) {
+                    longPressTriggered = false
+                    return true
+                }
+            }
+        }
+        return super.onTouchEvent(event, mapView)
+    }
+
+    override fun onDetach(mapView: org.osmdroid.views.MapView) {
+        longPressHandler.removeCallbacks(longPressRunnable)
+        touchStartedOnMarker = false
+        super.onDetach(mapView)
+    }
 
     private data class RadioAzimuthLine(
         val cos: Float,
@@ -904,12 +966,48 @@ class RadioMarker(
     private val density = mapView.context.resources.displayMetrics.density
     private val ptCenter = android.graphics.Point()
     private val color = MapUtils.radioMarkerColor(radioMarker.serviceMask, radioMarker.systemMask)
+    private val fhColor = android.graphics.Color.parseColor("#0D47A1")
     private val azimuthLines = radioMarker.azimuths.map { azimuth ->
         val rad = Math.toRadians(azimuth - 90.0)
         RadioAzimuthLine(
             cos = Math.cos(rad).toFloat(),
             sin = Math.sin(rad).toFloat()
         )
+    }
+    private val fhAzimuthLines = radioMarker.fhAzimuths.map { azimuth ->
+        val rad = Math.toRadians(azimuth - 90.0)
+        RadioAzimuthLine(
+            cos = Math.cos(rad).toFloat(),
+            sin = Math.sin(rad).toFloat()
+        )
+    }
+    private val fhLinePaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        style = android.graphics.Paint.Style.STROKE
+        color = androidx.core.graphics.ColorUtils.setAlphaComponent(fhColor, 210)
+        strokeWidth = 2.35f * density
+        strokeCap = android.graphics.Paint.Cap.ROUND
+    }
+    private val fhDotPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        style = android.graphics.Paint.Style.FILL
+        color = androidx.core.graphics.ColorUtils.setAlphaComponent(fhColor, 230)
+    }
+    private val fhLineOutlinePaint = if (satelliteContrast) {
+        android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            style = android.graphics.Paint.Style.STROKE
+            color = MapUtils.contrastOutlineColor(fhColor)
+            strokeWidth = 2.35f * density + 2f * 1.2f * density
+            strokeCap = android.graphics.Paint.Cap.ROUND
+        }
+    } else {
+        null
+    }
+    private val fhDotOutlinePaint = if (satelliteContrast) {
+        android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            style = android.graphics.Paint.Style.STROKE
+            color = MapUtils.contrastOutlineColor(fhColor)
+        }
+    } else {
+        null
     }
     private val linePaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
         style = android.graphics.Paint.Style.STROKE
@@ -962,12 +1060,10 @@ class RadioMarker(
 
     override fun draw(canvas: android.graphics.Canvas, projection: org.osmdroid.views.Projection) {
         val zoom = mapView.zoomLevelDouble
-        if (
-            !radioMarker.isCluster &&
-            (zoom >= 14.0 || AppConfig.keepAzimuthsWhenZoomedOut.value) &&
-            AppConfig.showAzimuths.value &&
-            azimuthLines.isNotEmpty()
-        ) {
+        val zoomOk = !radioMarker.isCluster && (zoom >= 14.0 || AppConfig.keepAzimuthsWhenZoomedOut.value)
+        val drawStandard = zoomOk && AppConfig.showAzimuths.value && azimuthLines.isNotEmpty()
+        val drawFh = zoomOk && AppConfig.showTechnoFH.value && fhAzimuthLines.isNotEmpty()
+        if (drawStandard || drawFh) {
             projection.toPixels(mPosition, ptCenter)
 
             val beamLengthPx = when {
@@ -988,26 +1084,41 @@ class RadioMarker(
                 ptCenter.y + cullRadiusPx
             )
             if (!canvas.isOutsideClip(azimuthBounds, canvasClipBounds)) {
-                azimuthLinePath.reset()
-                azimuthDotPath.reset()
-                azimuthLines.forEach { data ->
-                    val startX = ptCenter.x + circleOffsetPx * data.cos
-                    val startY = ptCenter.y + circleOffsetPx * data.sin
-                    val endX = ptCenter.x + totalRadiusPx * data.cos
-                    val endY = ptCenter.y + totalRadiusPx * data.sin
+                fun drawRaySet(
+                    lines: List<RadioAzimuthLine>,
+                    lp: android.graphics.Paint,
+                    dp: android.graphics.Paint,
+                    lOutline: android.graphics.Paint?,
+                    dOutline: android.graphics.Paint?
+                ) {
+                    azimuthLinePath.reset()
+                    azimuthDotPath.reset()
+                    lines.forEach { data ->
+                        val startX = ptCenter.x.toFloat()
+                        val startY = ptCenter.y.toFloat()
+                        val endX = ptCenter.x + totalRadiusPx * data.cos
+                        val endY = ptCenter.y + totalRadiusPx * data.sin
 
-                    azimuthLinePath.moveTo(startX, startY)
-                    azimuthLinePath.lineTo(endX, endY)
-                    azimuthDotPath.addCircle(endX, endY, dotRadius, android.graphics.Path.Direction.CW)
+                        azimuthLinePath.moveTo(startX, startY)
+                        azimuthLinePath.lineTo(endX, endY)
+                        azimuthDotPath.addCircle(endX, endY, dotRadius, android.graphics.Path.Direction.CW)
+                    }
+
+                    lOutline?.let { canvas.drawPath(azimuthLinePath, it) }
+                    canvas.drawPath(azimuthLinePath, lp)
+                    dOutline?.let {
+                        it.strokeWidth = 2f * outlineWidthPx
+                        canvas.drawPath(azimuthDotPath, it)
+                    }
+                    canvas.drawPath(azimuthDotPath, dp)
                 }
 
-                lineOutlinePaint?.let { canvas.drawPath(azimuthLinePath, it) }
-                canvas.drawPath(azimuthLinePath, linePaint)
-                dotOutlinePaint?.let {
-                    it.strokeWidth = 2f * outlineWidthPx
-                    canvas.drawPath(azimuthDotPath, it)
+                if (drawStandard) {
+                    drawRaySet(azimuthLines, linePaint, dotPaint, lineOutlinePaint, dotOutlinePaint)
                 }
-                canvas.drawPath(azimuthDotPath, dotPaint)
+                if (drawFh) {
+                    drawRaySet(fhAzimuthLines, fhLinePaint, fhDotPaint, fhLineOutlinePaint, fhDotOutlinePaint)
+                }
             }
         }
         super.draw(canvas, projection)

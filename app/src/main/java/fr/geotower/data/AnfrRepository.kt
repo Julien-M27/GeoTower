@@ -2433,6 +2433,63 @@ class AnfrRepository(
         }
     }
 
+    suspend fun getStationMasks(idAnfr: String): fr.geotower.data.db.StationMasksRow? {
+        return queryLocalDatabase(null) { getStationMasksByIdAnfr(idAnfr) }
+    }
+
+    suspend fun getAnyAntennasByExactId(exactId: String): List<LocalisationEntity> {
+        val local = queryLocalDatabase(emptyList()) { getAnyAntennasByExactId(exactId) }
+        return if (local.isNotEmpty()) local else getAntennasByExactId(exactId)
+    }
+
+    suspend fun getFhLinksForStation(idAnfr: String): List<FhLinkItem> {
+        val normalized = idAnfr.trim()
+        if (normalized.isEmpty()) return emptyList()
+        return queryLocalDatabase(emptyList()) {
+            val hasTable = countRaw(
+                SimpleSQLiteQuery(
+                    "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'fh_link'"
+                )
+            ) > 0
+            if (!hasTable) {
+                emptyList()
+            } else {
+                getFhLinksRaw(
+                    SimpleSQLiteQuery(
+                        """
+                        SELECT la.id_anfr AS id_anfr_a, la.latitude AS lat_a, la.longitude AS lon_a,
+                               lb.id_anfr AS id_anfr_b, lb.latitude AS lat_b, lb.longitude AS lon_b,
+                               fh.operateur_id, fh.adm_id, COALESCE(o.libelle, '') AS operator_label,
+                               fh.azimut_ab, fh.distance_m
+                        FROM fh_link fh
+                        INNER JOIN localisation la ON fh.station_id_a = la.station_id
+                        INNER JOIN localisation lb ON fh.station_id_b = lb.station_id
+                        LEFT JOIN ref_operateur o ON fh.operateur_id = o.id
+                        WHERE la.id_anfr = ? OR lb.id_anfr = ?
+                        ORDER BY fh.distance_m ASC
+                        LIMIT 20
+                        """.trimIndent(),
+                        arrayOf<Any>(normalized, normalized)
+                    )
+                ).map { row ->
+                    FhLinkItem(
+                        idAnfrA = row.id_anfr_a,
+                        latA = row.lat_a,
+                        lonA = row.lon_a,
+                        idAnfrB = row.id_anfr_b,
+                        latB = row.lat_b,
+                        lonB = row.lon_b,
+                        operateurId = row.operateur_id,
+                        admId = row.adm_id,
+                        operatorLabel = row.operator_label,
+                        azimutAb = row.azimut_ab,
+                        distanceM = row.distance_m
+                    )
+                }
+            }
+        }
+    }
+
     /**
      * Retourne les liaisons FH precalculees intersectant l'emprise carte donnee,
      * depuis l'API Live ou la table locale `fh_link` (selon la source active).

@@ -1273,9 +1273,9 @@
     <string name="appstrings_map_technology_only_5g">Apenas 5G</string>
     <string name="appstrings_theme_dark">Escuro</string>
     <string name="appstrings_theme_light">Claro</string>
-    <string name="appstrings_throughput4g_download_label">4G download</string>
+    <string name="appstrings_throughput4g_download_label">Download 4G</string>
     <string name="appstrings_throughput4g_upload_label">4G upload</string>
-    <string name="appstrings_throughput5g_download_label">5G download</string>
+    <string name="appstrings_throughput5g_download_label">Download 5G</string>
     <string name="appstrings_throughput5g_upload_label">5G upload</string>
     <string name="appstrings_throughput_attention_title">Pontos de atenção</string>
     <string name="appstrings_throughput_calculation_settings_title">Definições de cálculo</string>
@@ -2232,7 +2232,7 @@
     <string name="appstrings_radio_antennas_count">%1$d antenas</string>
     <string name="appstrings_radio_cluster_sites">%1$d locais %2$s</string>
     <string name="appstrings_radio_data_title">Outros dados de rádio da ANFR online</string>
-    <string name="appstrings_radio_other_usages">Outros usos de rádio ANFR</string>
+    <string name="appstrings_radio_other_usages">Redes não móveis</string>
     <string name="appstrings_position">Posição</string>
     <string name="appstrings_operator_unknown">Operadora desconhecida</string>
     <string name="appstrings_radio_filters_title">Filtros de rádio ANFR</string>
@@ -2365,7 +2365,7 @@
     <string name="appstrings_local_build_lines">%1$s linhas</string>
     <string name="appstrings_local_build_packs_title">O que gerar?</string>
     <string name="appstrings_local_build_pack_mobile">Móvel</string>
-    <string name="appstrings_local_build_pack_mobile_desc">2G · 3G · 4G · 5G — operadoras</string>
+    <string name="appstrings_local_build_pack_mobile_desc">2G · 3G · 4G · 5G · Rádio · TV · feixes hertzianos · redes privadas</string>
     <string name="appstrings_local_build_pack_radio">Rádio, TV e não móvel técnico</string>
     <string name="appstrings_local_build_pack_radio_desc">FM, DAB+, televisão, feixes hertzianos, redes privadas…</string>
     <string name="appstrings_local_build_packs_hint">O ficheiro ANFR (obrigatório) é partilhado. Desmarcar \"Móvel\" também evita a transferência do observatório (~500 MB).</string>
@@ -2897,7 +2897,7 @@
     <string name="backup_export_title">Exportar</string>
     <string name="backup_export_desc">Escolha o que leva consigo.</string>
     <string name="backup_export_thumbnails">Incluir as miniaturas das fotos</string>
-    <string name="backup_export_thumbnails_desc">Ficheiro mais pesado, mas as fotos enviadas mantêm a sua pré-visualização</string>
+    <string name="backup_export_thumbnails_desc">Ficheiro mais pesado, mas as fotos enviadas, favoritas e denunciadas (e os speedtests) mantêm a sua pré-visualização</string>
     <string name="backup_export_save">Guardar</string>
     <string name="backup_export_share">Partilhar</string>
     <string name="backup_export_saved">Cópia de segurança guardada</string>
@@ -2987,7 +2987,7 @@
     <string name="hidden_sites_hide_title">Ocultar uma operadora</string>
     <string name="hidden_sites_hide_message">Qual operadora já não está presente neste site?</string>
     <string name="hidden_sites_hide_action">Ocultar</string>
-    <string name="backup_section_hidden_sites">Hidden sites</string>
+    <string name="backup_section_hidden_sites">Locais ocultos</string>
     <string name="appstrings_release_v2037_hidden_sites">Oculte um site ou operador ausente diretamente no mapa e faça a gestão ou reposição nas definições</string>
     <string name="appstrings_release_v2037_hidden_sites_scope">As preferências de sites ocultos aplicam-se ao mapa, sites próximos, bússola, notificações em direto e widgets</string>
     <string name="appstrings_release_v2037_hidden_sites_backup">Os sites ocultos estão agora incluídos nas cópias de segurança e podem ser restaurados noutra instalação</string>
@@ -3927,4 +3927,17 @@
     <string name="appstrings_release_v2213_manifest_per_server">Maior fiabilidade nas transferências: a verificação de atualidade do manifesto passa a ser feita por servidor para evitar recusas indevidas ao alternar para um servidor secundário</string>
     <string name="appstrings_release_v2214_maplibre_radio_and_backups">O MapLibre apresenta agora marcadores e azimutes de rádio (FM, DAB+, TV, PMR) com ícones otimizados; as cópias de segurança preservam miniaturas e ligações das fotos favoritas, reportadas e de speedtest</string>
     <string name="appstrings_release_v2214_db_server_and_stability">Os cartões das bases de dados mostram agora o servidor de origem para as versões local e remota; correções de estabilidade nos históricos, notificações, widgets e ligações diretas após atualizações</string>
+    <string name="appstrings_release_v2215_unified_db_and_non_mobile">Base unificada v11 com redes móveis e não móveis (rádio, TV, feixes hertzianos, redes privadas e ferroviárias), fichas de local melhoradas, mapa otimizado e ocultação de locais não móveis</string>
+    <string name="appstrings_release_v2215_logos_fh_and_server_policy">Adicionados os logótipos SNCF Réseau e EDF, perfil de elevação para feixes hertzianos e política remota de servidor sem substituir a definição local</string>
+    <string name="changes_filter_sheet_title">Filtros</string>
+    <string name="fh_filter_all_count">Todos (%1$s)</string>
+    <string name="fh_operator_other_unknown">Outros / Desconhecido</string>
+    <string name="radio_presence_lte_private">LTE privado</string>
+    <string name="radio_presence_meteo">Meteorologia</string>
+    <string name="radio_presence_telemetry">Telemetria</string>
+    <string name="radio_presence_private">Privado</string>
+    <string name="country_name_france">França</string>
+    <string name="title_with_country">%1$s (%2$s)</string>
+    <string name="coverage_quality_requests_format">%1$s · ≈ %2$d ped.</string>
+    <string name="photo_share_client_uploaded_summary">• %1$s: %2$d OK</string>
 </resources>

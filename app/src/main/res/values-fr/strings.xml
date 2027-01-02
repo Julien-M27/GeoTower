@@ -2268,7 +2268,7 @@
     <string name="appstrings_radio_antennas_count">%1$d antennes</string>
     <string name="appstrings_radio_cluster_sites">%1$d sites %2$s</string>
     <string name="appstrings_radio_data_title">Autres données radio de l\'ANFR en ligne</string>
-    <string name="appstrings_radio_other_usages">Autres usages radio ANFR</string>
+    <string name="appstrings_radio_other_usages">Réseaux non mobiles</string>
     <string name="appstrings_position">Position</string>
     <string name="appstrings_operator_unknown">Opérateur inconnu</string>
     <string name="appstrings_radio_filters_title">Filtres radio ANFR</string>
@@ -2379,7 +2379,7 @@
     <string name="appstrings_db_time_downloaded">Téléchargé en %1$s</string>
     <string name="appstrings_local_build_packs_title">Que générer ?</string>
     <string name="appstrings_local_build_pack_mobile">Mobile</string>
-    <string name="appstrings_local_build_pack_mobile_desc">2G · 3G · 4G · 5G — opérateurs</string>
+    <string name="appstrings_local_build_pack_mobile_desc">2G · 3G · 4G · 5G · Radio · TV · FH · réseaux privés</string>
     <string name="appstrings_local_build_pack_radio">Radios, TV &amp; non-mobile technique</string>
     <string name="appstrings_local_build_pack_radio_desc">Diffusion FM, DAB+, télévision, faisceaux, réseaux privés…</string>
     <string name="appstrings_local_build_packs_hint">Le fichier ANFR (obligatoire) est partagé. Décocher « Mobile » évite en plus le téléchargement de l\'observatoire (~500 Mo).</string>
@@ -3929,4 +3929,17 @@
     <string name="appstrings_release_v2213_manifest_per_server">Amélioration de la fiabilité des téléchargements : le contrôle d\'ancienneté du manifeste est désormais suivi indépendamment par serveur afin d\'éviter les faux refus lors d\'une bascule vers un serveur secondaire</string>
     <string name="appstrings_release_v2214_maplibre_radio_and_backups">MapLibre affiche désormais les marqueurs et azimuts radio (FM, DAB+, TV, PMR) avec icônes optimisées ; les sauvegardes conservent les vignettes et liens des photos favorites, signalées et de speedtest</string>
     <string name="appstrings_release_v2214_db_server_and_stability">Les cartes de téléchargement affichent le serveur d\'origine pour les bases locale et distante ; correctifs de stabilité sur les historiques, notifications, widgets et liens profonds après mise à jour</string>
+    <string name="appstrings_release_v2215_unified_db_and_non_mobile">Base unifiée v11 regroupant réseaux mobiles et non mobiles (radio, TV, FH, réseaux privés et ferroviaires), avec fiches sites enrichies, rendu carte amélioré et masquage des sites non mobiles</string>
+    <string name="appstrings_release_v2215_logos_fh_and_server_policy">Ajout des logos SNCF Réseau et EDF, profil d\'élévation pour les liaisons FH et prise en charge d\'une directive serveur distante sans écraser votre réglage local</string>
+    <string name="changes_filter_sheet_title">Filtres</string>
+    <string name="fh_filter_all_count">Tous (%1$s)</string>
+    <string name="fh_operator_other_unknown">Autres / Inconnu</string>
+    <string name="radio_presence_lte_private">LTE privé</string>
+    <string name="radio_presence_meteo">Météo</string>
+    <string name="radio_presence_telemetry">Télémétrie</string>
+    <string name="radio_presence_private">Privé</string>
+    <string name="country_name_france">France</string>
+    <string name="title_with_country">%1$s (%2$s)</string>
+    <string name="coverage_quality_requests_format">%1$s · ≈ %2$d req</string>
+    <string name="photo_share_client_uploaded_summary">• %1$s : %2$d OK</string>
 </resources>

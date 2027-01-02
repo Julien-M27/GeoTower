@@ -176,29 +176,8 @@ class UpdateCheckWorker(private val context: Context, params: WorkerParameters) 
         version?.takeIf { it.isNotBlank() } ?: sha256
 
     private suspend fun checkRadioUpdate(prefs: android.content.SharedPreferences) {
-        // Une base radio construite localement est mise a jour avec le build ANFR global : la
-        // notification mobile l'oriente deja vers cette action, il ne faut pas lui proposer en plus
-        // un telechargement qui ecraserait sa provenance.
-        if (fr.geotower.utils.AppConfig.dbForcedLocal()) return
-
-        val remoteVersion = RadioDatabaseDownloader.getLatestDatabaseVersion() ?: return
-        if (remoteVersion.isBlank()) return
-
-        val localVersion = RadioDatabaseValidator.getInstalledDatabaseVersion(context)
-        if (!DatabaseVersionPolicy.isRemoteNewer(remoteVersion, localVersion)) {
-            prefs.edit().putString(PREF_LAST_NOTIFIED_RADIO_VERSION, remoteVersion).apply()
-            return
-        }
-
-        val lastNotified = prefs.getString(PREF_LAST_NOTIFIED_RADIO_VERSION, "")
-        if (DatabaseVersionPolicy.shouldNotify(remoteVersion, localVersion, lastNotified)) {
-            showNotification(
-                type = NotificationHistoryStore.TYPE_DB_RADIO,
-                section = "db_radio",
-                notificationId = DownloadNotificationCenter.RADIO_DB_UPDATE_AVAILABLE_NOTIFICATION_ID
-            )
-            prefs.edit().putString(PREF_LAST_NOTIFIED_RADIO_VERSION, remoteVersion).apply()
-        }
+        // Base v11 unifiée : les données Radio/TV/FH/Privé sont intégrées dans geotower_fr.db.
+        return
     }
 
     private suspend fun checkEnbUpdate(prefs: android.content.SharedPreferences) {

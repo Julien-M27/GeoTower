@@ -107,6 +107,7 @@ fun SharedMiniMapCard(
     onMapReady: (MapView) -> Unit,
     onMapLibreReady: ((org.maplibre.android.maps.MapLibreMap) -> Unit)? = null,
     focusOperator: String? = null,
+    focusRadioStationId: String? = null,
     userLocation: Location? = null,
     defaultViewMode: MiniMapViewMode = MiniMapViewMode.AntennaCentered,
     showViewModeToggle: Boolean = false,
@@ -270,12 +271,14 @@ fun SharedMiniMapCard(
                 mappedAntennas.any { OperatorColors.keysFor(it.operateur).isNotEmpty() }
             }
             val focusOperatorKey = remember(focusOperator) { OperatorColors.keyFor(focusOperator) }
-            val mapLibreInactiveOperatorKeys = remember(mappedAntennas, inactiveOperatorKeys, focusOperatorKey) {
-                if (focusOperatorKey != null) {
-                    val allKeys = mappedAntennas.flatMap { OperatorColors.keysFor(it.operateur) }.toSet()
-                    inactiveOperatorKeys + (allKeys - focusOperatorKey)
-                } else {
-                    inactiveOperatorKeys
+            val allMobileKeysOnSite = remember(mappedAntennas) {
+                mappedAntennas.flatMap { OperatorColors.keysFor(it.operateur) }.toSet()
+            }
+            val mapLibreInactiveOperatorKeys = remember(allMobileKeysOnSite, inactiveOperatorKeys, focusOperatorKey, focusRadioStationId) {
+                when {
+                    focusRadioStationId != null -> inactiveOperatorKeys + allMobileKeysOnSite
+                    focusOperatorKey != null -> inactiveOperatorKeys + (allMobileKeysOnSite - focusOperatorKey)
+                    else -> inactiveOperatorKeys
                 }
             }
             fr.geotower.ui.screens.map.MapLibreMapView(
@@ -291,7 +294,7 @@ fun SharedMiniMapCard(
                 sitesHs = sitesHs,
                 clusterStrength = AppConfig.mapClusterStrength.intValue,
                 satelliteMarkerContrast = MapUtils.isSatelliteBasemap(effectiveProvider, ignStyle) || miniStyleUri.contains("dark"),
-                radioMarkers = if (hasOperatorMarkerColors) emptyList() else radioMarkers,
+                radioMarkers = radioMarkers,
                 recenterTrigger = miniMapRecenterTrigger,
                 styleUri = miniStyleUri,
                 gesturesEnabled = allowGestures,
@@ -530,11 +533,17 @@ fun SharedMiniMapCard(
                 if (marker != null) {
                     val scale = ((currentZoom - 11.0) / 6.5).coerceIn(0.5, 1.0).toFloat()
                     val quantizedScale = (scale * 20f).toInt()
+                    val effectiveInactiveKeys = if (focusRadioStationId != null) {
+                        inactiveOperatorKeys + mappedAntennas.flatMap { OperatorColors.keysFor(it.operateur) }.toSet()
+                    } else {
+                        inactiveOperatorKeys
+                    }
                     val markerIconSignature = buildString {
                         append(mappedAntennas.size).append('|')
                         append(mappedAntennas.hashCode()).append('|')
                         append(focusOperator).append('|')
-                        append(inactiveOperatorKeys.hashCode()).append('|')
+                        append(focusRadioStationId).append('|')
+                        append(effectiveInactiveKeys.hashCode()).append('|')
                         append(radioMarkers.size).append('|')
                         append(radioMarkers.hashCode()).append('|')
                         append(satelliteMarkerContrast).append('|')
@@ -546,7 +555,7 @@ fun SharedMiniMapCard(
 
                     marker.siteAntennas = mappedAntennas
                     marker.focusOperator = focusOperator
-                    marker.inactiveOperatorKeys = inactiveOperatorKeys
+                    marker.inactiveOperatorKeys = effectiveInactiveKeys
                     marker.radioMarkers = radioMarkers
                     marker.showAzimuthLines = effectiveShowAzimuthLines
                     marker.showAzimuthCones = effectiveShowAzimuthCones
@@ -595,13 +604,31 @@ fun SharedMiniMapCard(
                                 count = 1
                             )
                         } else {
+                            // Sur une mini-carte dédiée à un site/support, on affiche toujours les usages réellement présents
+                            // (et si une station non mobile est focusée, on ne garde que ses couleurs à elle).
+                            val focusedRadio = focusRadioStationId?.let { id ->
+                                radioMarkers.filter { !it.isCluster && it.stationId.equals(id, ignoreCase = true) }
+                            }?.takeIf { it.isNotEmpty() } ?: radioMarkers
+                            val miniRadioColors = focusedRadio
+                                .asSequence()
+                                .filterNot { it.isCluster }
+                                .flatMap {
+                                    MapUtils.radioMarkerColors(
+                                        it.serviceMask,
+                                        it.systemMask,
+                                        fr.geotower.data.models.RadioMapCategoryMasks.ALL
+                                    ).asSequence()
+                                }
+                                .distinct()
+                                .toList()
                             MapUtils.createAdaptiveMarker(
                                 context,
                                 markerAntennas,
                                 false,
                                 focusOperator ?: AppConfig.defaultOperator.value,
-                                inactiveOperatorKeys,
-                                satelliteMarkerContrast
+                                effectiveInactiveKeys,
+                                satelliteMarkerContrast,
+                                radioRingColors = miniRadioColors
                             )
                         }
 
@@ -1414,6 +1441,7 @@ class MiniMapAntennaMarker(
             }
         }
 
+        val radioFhColorInt = android.graphics.Color.parseColor("#0D47A1")
         radioMarkers
             .asSequence()
             .filterNot { it.isCluster }
@@ -1422,6 +1450,27 @@ class MiniMapAntennaMarker(
                 radioMarker.azimuths.forEach { rawAzimuth ->
                     val azimuth = if (rawAzimuth == 360f) 0f else rawAzimuth
                     angleToRadioKinds.getOrPut(azimuth) { mutableSetOf() }.addAll(radioKinds)
+                }
+                if (AppConfig.showTechnoFH.value && radioMarker.fhAzimuths.isNotEmpty()) {
+                    radioMarker.fhAzimuths.forEach { rawAzimuth ->
+                        val az = if (rawAzimuth == 360f) 0f else rawAzimuth
+                        val rad = Math.toRadians(az - 90.0)
+                        val cos = Math.cos(rad).toFloat()
+                        val sin = Math.sin(rad).toFloat()
+                        val fhPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                            style = android.graphics.Paint.Style.STROKE
+                            color = ColorUtils.setAlphaComponent(radioFhColorInt, 210)
+                            strokeWidth = 2.2f * density
+                            strokeCap = android.graphics.Paint.Cap.ROUND
+                        }
+                        val fhOutline = if (satelliteContrast) outlinePaintFor(fhPaint, radioFhColorInt) else null
+                        precalculatedFhAzimuths.add(
+                            GroupedAzimuthData(
+                                az, cos, sin, fhPaint, null, null, listOf(radioFhColorInt),
+                                fhOutline, null, hasLine = true
+                            )
+                        )
+                    }
                 }
             }
 
@@ -1709,16 +1758,16 @@ class MiniMapAntennaMarker(
                     val startAngle = data.azimuth - 90f - 35f
                     canvas.drawArc(rectF, startAngle, 70f, true, data.conePaint)
                     data.coneEdgeOutlinePaint?.let { outlinePaint ->
-                        drawConeEdgeLines(canvas, data.azimuth, circleOffsetPx, totalRadiusPx, outlinePaint, thicknessScale)
+                        drawConeEdgeLines(canvas, data.azimuth, 0f, totalRadiusPx, outlinePaint, thicknessScale)
                     }
                     data.coneEdgePaint?.let { edgePaint ->
-                        drawConeEdgeLines(canvas, data.azimuth, circleOffsetPx, totalRadiusPx, edgePaint, thicknessScale)
+                        drawConeEdgeLines(canvas, data.azimuth, 0f, totalRadiusPx, edgePaint, thicknessScale)
                     }
                 }
 
                 if (showLines) {
-                    val startX = ptCenter.x + circleOffsetPx * data.cos
-                    val startY = ptCenter.y + circleOffsetPx * data.sin
+                    val startX = ptCenter.x.toFloat()
+                    val startY = ptCenter.y.toFloat()
                     val endX = ptCenter.x + totalRadiusPx * data.cos
                     val endY = ptCenter.y + totalRadiusPx * data.sin
 
@@ -1755,8 +1804,8 @@ class MiniMapAntennaMarker(
             // --- DESSIN DES FAISCEAUX HERTZIENS ---
             if (AppConfig.showTechnoFH.value && showLines) {
                 precalculatedFhAzimuths.forEach { data ->
-                    val startX = ptCenter.x + circleOffsetPx * data.cos
-                    val startY = ptCenter.y + circleOffsetPx * data.sin
+                    val startX = ptCenter.x.toFloat()
+                    val startY = ptCenter.y.toFloat()
                     val endX = ptCenter.x + totalRadiusPx * data.cos
                     val endY = ptCenter.y + totalRadiusPx * data.sin
 
@@ -1791,8 +1840,8 @@ class MiniMapAntennaMarker(
                 val radioRadius = pointRadius * 0.85f
                 val radioGap = radioRadius * 2.0f
                 precalculatedRadioAzimuths.forEach { data ->
-                    val startX = ptCenter.x + circleOffsetPx * data.cos
-                    val startY = ptCenter.y + circleOffsetPx * data.sin
+                    val startX = ptCenter.x.toFloat()
+                    val startY = ptCenter.y.toFloat()
                     val endX = ptCenter.x + totalRadiusPx * data.cos
                     val endY = ptCenter.y + totalRadiusPx * data.sin
 
@@ -1824,6 +1873,38 @@ class MiniMapAntennaMarker(
             }
         }
         super.draw(canvas, projection)
+        // Sur les supports mutualisés (anneau mobile externe + anneau radio interne),
+        // on prolonge le trait radio par-dessus l'anneau externe pour qu'il se raccorde
+        // exactement à l'anneau interne sans laisser de vide gris entre les deux.
+        if (radioMarkers.isNotEmpty() && siteAntennas.any { OperatorColors.keysFor(it.operateur).isNotEmpty() }) {
+            val zoom = mapView.zoomLevelDouble
+            if (showAzimuthLines && zoom >= 11.0 && (precalculatedRadioAzimuths.isNotEmpty() || (AppConfig.showTechnoFH.value && precalculatedFhAzimuths.isNotEmpty()))) {
+                projection.toPixels(mPosition, ptCenter)
+                val markerScale = ((zoom - 11.0) / 6.5).coerceIn(0.5, 1.0).toFloat()
+                val thicknessScale = miniMapAzimuthThicknessScale(zoom)
+                val pieRadiusPx = 45f * ((105f * density * markerScale) / 230f)
+                val innerEdgePx = pieRadiusPx * 0.78f
+                val outerEdgePx = pieRadiusPx * 1.04f
+                precalculatedRadioAzimuths.forEach { data ->
+                    if (!data.hasLine) return@forEach
+                    val sx = ptCenter.x + innerEdgePx * data.cos
+                    val sy = ptCenter.y + innerEdgePx * data.sin
+                    val ex = ptCenter.x + outerEdgePx * data.cos
+                    val ey = ptCenter.y + outerEdgePx * data.sin
+                    drawMiniMapAzimuthLine(canvas, sx, sy, ex, ey, data.linePaint, thicknessScale)
+                }
+                if (AppConfig.showTechnoFH.value && precalculatedFhAzimuths.isNotEmpty()) {
+                    precalculatedFhAzimuths.forEach { data ->
+                        if (!data.hasLine) return@forEach
+                        val sx = ptCenter.x + innerEdgePx * data.cos
+                        val sy = ptCenter.y + innerEdgePx * data.sin
+                        val ex = ptCenter.x + outerEdgePx * data.cos
+                        val ey = ptCenter.y + outerEdgePx * data.sin
+                        drawMiniMapAzimuthLine(canvas, sx, sy, ex, ey, data.linePaint, thicknessScale)
+                    }
+                }
+            }
+        }
     }
 
     private fun drawConeEdgeLines(

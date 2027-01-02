@@ -1245,11 +1245,12 @@ fun SupportDetailScreen(
                                 radioMarkers = radioSupportMarkers,
                                 cardBgColor = cardBgColor,
                                 blockShape = blockShape,
+                                isNonMobileOnly = true,
                                 onRadioClick = { marker ->
                                     safeClick {
-                                        if (marker.stationId.isNotBlank() && marker.supportId.isNotBlank()) {
+                                        if (marker.stationId.isNotBlank()) {
                                             navController.navigate(
-                                                "radio_site_detail/${Uri.encode(marker.stationId)}/${Uri.encode(marker.supportId)}"
+                                                "site_detail/${Uri.encode(marker.stationId)}"
                                             )
                                         }
                                     }
@@ -1471,45 +1472,49 @@ fun SupportDetailScreen(
                             }
                             "operators" -> {
                                 if (showOperators) {
-                                    // Mode simplifié : les opérateurs se déplient ici même au lieu
-                                    // d'ouvrir la fiche site — c'est tout l'objet du mode.
+                                    // Uniquement les opérateurs mobiles publics dans la section du haut ;
+                                    // les stations non mobiles (TDF, TOWERCAST, réseaux privés…) vivent
+                                    // toutes dans la section « Réseaux non mobiles » ci-dessous.
+                                    val mobileOnlyAntennas = antennas.filter { OperatorColors.keysFor(it.operateur).isNotEmpty() }
                                     val expandOperators = AppConfig.simpleModeActive()
-                                    fr.geotower.ui.components.OperatorsListSection(
-                                        antennas = antennas,
-                                        techniques = techniquesMap,
-                                        hsDataMap = hsDataMap, // 🚨 NOUVEAU
-                                        cardBgColor = cardBgColor,
-                                        blockShape = blockShape,
-                                        useOneUi = useOneUi,
-                                        priorityOperatorKey = priorityOperatorKey,
-                                        activeOperatorKeys = activeOperatorKeys,
-                                        expandable = expandOperators,
-                                        initialExpandedAntennaId = expandAntennaId,
-                                        // Nul si le bloc « Partager » est masqué : l'export vit
-                                        // dans SupportShareMenu, qui ne serait alors pas composé.
-                                        onShareAllOperators = if (showShare && canUseSupportShare) {
-                                            { safeClick { supportPdfExportRequest++ } }
-                                        } else {
-                                            null
-                                        },
-                                        expandedContent = { antenna ->
-                                            SiteDetailScreen(
-                                                navController = navController,
-                                                repository = repository,
-                                                antennaId = antenna.idAnfr,
-                                                applyMapFilters = applyMapFilters,
-                                                embedded = true,
-                                                // Le pylône entier est déjà annoncé en tête de page :
-                                                // inutile de répéter le bandeau sous chaque opérateur.
-                                                showWeeklyOnlyBanner = !isWeeklyOnlySupport
-                                            )
-                                        },
-                                        onAntennaClick = { idAnfr ->
-                                            safeClick {
-                                                onAntennaClick(idAnfr)
+                                    if (mobileOnlyAntennas.isNotEmpty()) {
+                                        fr.geotower.ui.components.OperatorsListSection(
+                                            antennas = mobileOnlyAntennas,
+                                            techniques = techniquesMap,
+                                            hsDataMap = hsDataMap, // 🚨 NOUVEAU
+                                            cardBgColor = cardBgColor,
+                                            blockShape = blockShape,
+                                            useOneUi = useOneUi,
+                                            priorityOperatorKey = priorityOperatorKey,
+                                            activeOperatorKeys = activeOperatorKeys,
+                                            expandable = expandOperators,
+                                            initialExpandedAntennaId = expandAntennaId,
+                                            // Nul si le bloc « Partager » est masqué : l'export vit
+                                            // dans SupportShareMenu, qui ne serait alors pas composé.
+                                            onShareAllOperators = if (showShare && canUseSupportShare) {
+                                                { safeClick { supportPdfExportRequest++ } }
+                                            } else {
+                                                null
+                                            },
+                                            expandedContent = { antenna ->
+                                                SiteDetailScreen(
+                                                    navController = navController,
+                                                    repository = repository,
+                                                    antennaId = antenna.idAnfr,
+                                                    applyMapFilters = applyMapFilters,
+                                                    embedded = true,
+                                                    // Le pylône entier est déjà annoncé en tête de page :
+                                                    // inutile de répéter le bandeau sous chaque opérateur.
+                                                    showWeeklyOnlyBanner = !isWeeklyOnlySupport
+                                                )
+                                            },
+                                            onAntennaClick = { idAnfr ->
+                                                safeClick {
+                                                    onAntennaClick(idAnfr)
+                                                }
                                             }
-                                        }
-                                    )
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1532,25 +1537,26 @@ fun SupportDetailScreen(
                                 val expandRadioStations = AppConfig.simpleModeActive()
                                 fr.geotower.ui.components.SupportRadioPresenceCard(
                                     radioMarkers = radioSupportMarkers,
+                                    techniquesMap = techniquesMap,
                                     cardBgColor = cardBgColor,
                                     blockShape = blockShape,
                                     expandable = expandRadioStations,
                                     expandedContent = { marker ->
-                                        if (marker.stationId.isNotBlank() && marker.supportId.isNotBlank()) {
-                                            RadioSiteDetailScreen(
+                                        if (marker.stationId.isNotBlank()) {
+                                            SiteDetailScreen(
                                                 navController = navController,
-                                                radioRepository = radioRepository,
-                                                stationId = marker.stationId,
-                                                supportId = marker.supportId,
-                                                embedded = true
+                                                repository = repository,
+                                                antennaId = marker.stationId,
+                                                embedded = true,
+                                                showWeeklyOnlyBanner = false
                                             )
                                         }
                                     },
                                     onRadioClick = { marker ->
                                         safeClick {
-                                            if (marker.stationId.isNotBlank() && marker.supportId.isNotBlank()) {
+                                            if (marker.stationId.isNotBlank()) {
                                                 navController.navigate(
-                                                    "radio_site_detail/${Uri.encode(marker.stationId)}/${Uri.encode(marker.supportId)}"
+                                                    "site_detail/${Uri.encode(marker.stationId)}"
                                                 )
                                             }
                                         }

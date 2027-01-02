@@ -104,6 +104,9 @@ object DatabaseDownloader {
     ): Boolean {
         remote ?: return false
         val databaseFile = context.getDatabasePath(country.dbFileName)
+        if (!databaseFile.isFile || databaseFile.length() <= 0L) {
+            return false
+        }
         if (InstalledDatabaseArtifactIdentity.matchesInstalledMobile(context, databaseFile, remote.identity, country)) {
             return true
         }

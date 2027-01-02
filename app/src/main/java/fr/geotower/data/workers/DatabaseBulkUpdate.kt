@@ -230,37 +230,9 @@ object DatabaseBulkUpdate {
     }
 
     private suspend fun checkRadio(context: Context, workManager: WorkManager): TargetCheckResult {
-        if (
-            LocalDbProvenance.readRadio(context).locallyBuilt ||
-            hasUnfinishedWork(workManager, LocalDbBuildWorker.UNIQUE_WORK_NAME) ||
-            hasUnfinishedWork(workManager, RadioDatabaseDownloadWorker.UNIQUE_WORK_NAME)
-        ) {
-            return TargetCheckResult()
-        }
-
-        val remote = RadioDatabaseDownloader.getLatestDatabaseVersion()
-        val local = RadioDatabaseValidator.getInstalledDatabaseVersion(context)
-        val isMissing = local == null
-        if (remote == null) {
-            return TargetCheckResult(isComplete = false, hasMissingDatabase = isMissing)
-        }
-        if (!RemoteFeatureFlags.isDatabaseDownloadAllowed(RemoteFeatureFlags.DatabaseTarget.RADIO, remote)) {
-            return TargetCheckResult(hasMissingDatabase = isMissing)
-        }
-        if (!DatabaseVersionPolicy.isRemoteNewer(remote, local)) {
-            return TargetCheckResult(hasMissingDatabase = isMissing)
-        }
-
-        return TargetCheckResult(
-            targetActions = listOf(
-                TargetAction(
-                    Target.RADIO,
-                    if (isMissing) Action.DOWNLOAD else Action.UPDATE
-                )
-            ),
-            hasMissingDatabase = isMissing,
-            hasDatabaseUpdate = !isMissing
-        )
+        // Base v11 unifiée : les données Radio/TV/FH/Privé sont intégrées dans geotower_fr.db.
+        // On ne propose plus jamais de télécharger l'ancienne base radio séparée.
+        return TargetCheckResult()
     }
 
     private suspend fun checkEnb(context: Context, workManager: WorkManager): TargetCheckResult {

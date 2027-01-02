@@ -2,6 +2,7 @@ package fr.geotower.data.hidden
 
 import android.content.Context
 import fr.geotower.data.models.LocalisationEntity
+import fr.geotower.data.models.RadioMapMarker
 import fr.geotower.data.models.SiteHsEntity
 import fr.geotower.data.models.physicalSiteKey
 import fr.geotower.utils.OperatorColors
@@ -35,6 +36,7 @@ data class HiddenSiteRecord(
 
 object HiddenSitesStore {
     private const val PREF_KEY = "hidden_sites_v1"
+    const val RADIO_OPERATOR_KEY_PREFIX = "radio:"
     private val lock = Any()
     private val _records = MutableStateFlow<List<HiddenSiteRecord>>(emptyList())
     private val recordsState: StateFlow<List<HiddenSiteRecord>> = _records.asStateFlow()
@@ -61,10 +63,60 @@ object HiddenSitesStore {
         return normalized.takeIf { it.isNotBlank() }?.let { listOf(fallbackOperatorKey(it)) }.orEmpty()
     }
 
+    fun isRadioOperatorKey(key: String): Boolean =
+        key.trim().startsWith(RADIO_OPERATOR_KEY_PREFIX, ignoreCase = true)
+
     fun operatorLabelFor(key: String, fallback: String? = null): String {
         return OperatorColors.specForKey(key)?.label
             ?: fallback?.trim()?.takeIf { it.isNotBlank() }
-            ?: key.removePrefix("raw:").replace('_', ' ')
+            ?: key.removePrefix(RADIO_OPERATOR_KEY_PREFIX)
+                .removePrefix("raw:")
+                .replace('_', ' ')
+    }
+
+    fun radioOperatorKeyFor(context: Context, marker: RadioMapMarker): String {
+        val base = marker.actorLabel?.trim()?.takeIf { it.isNotBlank() }
+            ?: marker.stationId.trim().takeIf { it.isNotBlank() }?.let { "station:$it" }
+            ?: marker.supportId.trim().takeIf { it.isNotBlank() }?.let { "support:$it" }
+            ?: marker.networkName(context).trim().takeIf { it.isNotBlank() }
+            ?: marker.id.trim().ifBlank { "unknown" }
+        return RADIO_OPERATOR_KEY_PREFIX + base.lowercase(Locale.ROOT).replace(Regex("\\s+"), "_")
+    }
+
+    fun isHidden(context: Context, marker: RadioMapMarker): Boolean {
+        if (marker.isCluster) return false
+        ensureLoaded(context)
+        val siteKey = marker.physicalSiteKey()
+        val opKey = radioOperatorKeyFor(context, marker)
+        return _records.value.any { it.physicalSiteKey == siteKey && it.operatorKey == opKey }
+    }
+
+    fun filterRadio(context: Context, markers: List<RadioMapMarker>): List<RadioMapMarker> {
+        if (markers.isEmpty() || !hasAny(context)) return markers
+        return markers.filterNot { isHidden(context, it) }
+    }
+
+    fun recordFor(context: Context, marker: RadioMapMarker): HiddenSiteRecord {
+        val opKey = radioOperatorKeyFor(context, marker)
+        val label = marker.networkName(context).ifBlank { operatorLabelFor(opKey) }
+        val id = marker.stationId.ifBlank { marker.supportId.ifBlank { marker.id } }
+        return HiddenSiteRecord(
+            physicalSiteKey = marker.physicalSiteKey(),
+            operatorKey = opKey,
+            operatorLabel = label,
+            idAnfr = id,
+            latitude = marker.latitude,
+            longitude = marker.longitude,
+            azimuts = marker.azimuths.takeIf { it.isNotEmpty() }?.joinToString(";"),
+            azimutsFh = marker.fhAzimuths.takeIf { it.isNotEmpty() }?.joinToString(";")
+        )
+    }
+
+    fun recordsForRadio(context: Context, markers: List<RadioMapMarker>): List<HiddenSiteRecord> {
+        return markers
+            .filterNot { it.isCluster }
+            .map { recordFor(context, it) }
+            .distinctBy { it.identity() }
     }
 
     fun isHidden(context: Context, antenna: LocalisationEntity): Boolean {
@@ -222,6 +274,13 @@ object HiddenSitesStore {
 
     private fun normalizeOperatorKey(raw: String): String {
         val clean = raw.trim()
+        if (clean.startsWith(RADIO_OPERATOR_KEY_PREFIX, ignoreCase = true)) {
+            return RADIO_OPERATOR_KEY_PREFIX + clean
+                .substring(RADIO_OPERATOR_KEY_PREFIX.length)
+                .trim()
+                .lowercase(Locale.ROOT)
+                .replace(Regex("\\s+"), "_")
+        }
         return OperatorColors.keyFor(clean) ?: fallbackOperatorKey(clean)
     }
 
@@ -233,3 +292,6 @@ object HiddenSitesStore {
     private fun SiteHsEntity.physicalSiteKey(): String =
         "${Math.round(latitude * 10000.0)}_${Math.round(longitude * 10000.0)}"
 }
+
+fun RadioMapMarker.physicalSiteKey(): String =
+    "${Math.round(latitude * 10000.0)}_${Math.round(longitude * 10000.0)}"

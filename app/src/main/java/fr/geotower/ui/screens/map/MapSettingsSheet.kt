@@ -185,8 +185,7 @@ fun MapFiltersControls(
 
     LaunchedEffect(context) {
         hasRadioDatabase = withContext(Dispatchers.IO) {
-            val dbPath = context.getDatabasePath(RadioDatabaseValidator.DB_NAME)
-            RadioDatabaseValidator.validateDatabaseFile(dbPath).isValid
+            fr.geotower.data.RadioRepository(context).isInstalled()
         }
     }
 

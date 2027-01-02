@@ -1,5 +1,6 @@
 package fr.geotower.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -14,7 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Surface
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -27,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import fr.geotower.ui.theme.LocalGeoTowerUiStyle
+import fr.geotower.utils.AppConfig
 import fr.geotower.utils.MapUtils
 import kotlin.math.cos
 import kotlin.math.pow
@@ -81,18 +83,15 @@ fun GeoTowerMapAttributionBadge(
     val sizing = uiStyle.sizing
     val uriHandler = LocalUriHandler.current
     val linkColor = if (uiStyle.isDark) Color(0xFF69C0EE) else Color(0xFF005F88)
-    val fallbackBgColor = if (uiStyle.isDark) {
-        Color(0xFF1E1D25).copy(alpha = 0.82f)
-    } else {
-        Color.White.copy(alpha = 0.85f)
-    }
 
     LiquidGlassSurface(
         modifier = modifier,
         shape = RoundedCornerShape(percent = 50),
-        fallbackColor = fallbackBgColor,
-        useLiveBackdrop = true,
+        fallbackColor = MaterialTheme.colorScheme.surface.copy(alpha = AppConfig.floatingUiAlpha),
         fallbackContentColor = linkColor,
+        fallbackShadowElevation = AppConfig.floatingUiShadowElevation(6.dp),
+        fallbackBorder = BorderStroke(1.dp, AppConfig.floatingUiBorderColor()),
+        useLiveBackdrop = true,
         glassContentColor = linkColor,
         glassShadowElevation = 4.dp
     ) {
@@ -150,19 +149,15 @@ fun GeoTowerMapScaleBar(
     val actualBarWidthDp = with(density) { (chosenDistance / metersPerPx).toFloat().toDp() }
     val label = if (chosenDistance >= 1000) "${chosenDistance / 1000} km" else "$chosenDistance m"
 
-    val uiStyle = LocalGeoTowerUiStyle.current
-    val inkColor = if (uiStyle.isDark) Color.White else Color.Black
-    val fallbackBgColor = if (uiStyle.isDark) {
-        Color(0xFF1E1D25).copy(alpha = 0.82f)
-    } else {
-        Color.White.copy(alpha = 0.85f)
-    }
+    val inkColor = MaterialTheme.colorScheme.onSurface
 
     LiquidGlassSurface(
         shape = RoundedCornerShape(sizing.component(10.dp)),
-        fallbackColor = fallbackBgColor,
-        useLiveBackdrop = true,
+        fallbackColor = MaterialTheme.colorScheme.surface.copy(alpha = AppConfig.floatingUiAlpha),
         fallbackContentColor = inkColor,
+        fallbackShadowElevation = AppConfig.floatingUiShadowElevation(6.dp),
+        fallbackBorder = BorderStroke(1.dp, AppConfig.floatingUiBorderColor()),
+        useLiveBackdrop = true,
         glassContentColor = inkColor,
         glassShadowElevation = 4.dp
     ) {

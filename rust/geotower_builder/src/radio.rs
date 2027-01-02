@@ -43,7 +43,7 @@ const PUBLIC_MOBILE_MARKERS: &[&str] = &[
     "OPT",
 ];
 
-fn is_mobile_like_system(system: &str) -> bool {
+pub(crate) fn is_mobile_like_system(system: &str) -> bool {
     let u = system.to_ascii_uppercase();
     if u.starts_with("GSM 900")
         || u.starts_with("GSM 1800")
@@ -55,12 +55,12 @@ fn is_mobile_like_system(system: &str) -> bool {
     u.starts_with("LTE") && !u.contains(" P")
 }
 
-fn is_public_mobile_operator(label: &str) -> bool {
+pub(crate) fn is_public_mobile_operator(label: &str) -> bool {
     let u = label.to_ascii_uppercase();
     PUBLIC_MOBILE_MARKERS.iter().any(|m| u.contains(m))
 }
 
-fn system_key(system: &str) -> &'static str {
+pub(crate) fn system_key(system: &str) -> &'static str {
     let u = system.to_ascii_uppercase();
     if u.starts_with("FM") {
         "FM"
@@ -105,7 +105,7 @@ fn system_key(system: &str) -> &'static str {
     }
 }
 
-fn system_bit(key: &str) -> i32 {
+pub(crate) fn system_bit(key: &str) -> i32 {
     match key {
         "FM" => 1 << 0,
         "DVB_T" => 1 << 1,
@@ -130,7 +130,7 @@ fn system_bit(key: &str) -> i32 {
     }
 }
 
-fn service_for(system: &str, actor_label: &str) -> i32 {
+pub(crate) fn service_for(system: &str, actor_label: &str) -> i32 {
     let u = system.to_ascii_uppercase();
     let au = actor_label.to_ascii_uppercase();
     if u.starts_with("FH") {

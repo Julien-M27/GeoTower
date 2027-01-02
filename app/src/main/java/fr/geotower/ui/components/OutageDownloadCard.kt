@@ -146,7 +146,11 @@ fun OutageDownloadCard(
                 }
                 Spacer(modifier = Modifier.width(textStartPadding))
                 Text(
-                    text = "${stringResource(R.string.outage_download_title)} (France)",
+                    text = stringResource(
+                        R.string.title_with_country,
+                        stringResource(R.string.outage_download_title),
+                        stringResource(R.string.country_name_france)
+                    ),
                     fontWeight = FontWeight.Bold,
                     style = sizing.textStyle(MaterialTheme.typography.titleMedium),
                     textAlign = TextAlign.Start

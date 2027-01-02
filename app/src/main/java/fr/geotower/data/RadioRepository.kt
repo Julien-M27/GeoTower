@@ -7,7 +7,10 @@ import android.util.Base64
 import fr.geotower.data.api.LiveDatabaseStatus
 import fr.geotower.data.api.LiveSitesClient
 import fr.geotower.data.config.RemoteFeatureFlags
+import fr.geotower.data.db.DatabaseCountry
+import fr.geotower.data.db.DatabaseCountryStore
 import fr.geotower.data.db.RadioDatabaseValidator
+import fr.geotower.data.hidden.HiddenSitesStore
 import fr.geotower.data.models.RadioMapCategoryMasks
 import fr.geotower.data.models.RadioMapMarker
 import fr.geotower.data.models.RadioServiceMasks
@@ -47,9 +50,12 @@ class RadioRepository(private val context: Context) {
         categoryMask: Int = RadioMapCategoryMasks.ALL
     ): List<RadioMapMarker> = withContext(Dispatchers.IO) {
         if (serviceMask == 0 || categoryMask == 0) return@withContext emptyList()
-        if (!databaseFile().isFile) {
+        if (!isInstalled()) {
             return@withContext if (shouldUseLiveApiFallback(RemoteFeatureFlags.Features.LIVE_API_FR_BBOX)) {
-                fetchLiveVisibleMarkers(zoom, latNorth, lonEast, latSouth, lonWest, serviceMask, categoryMask)
+                HiddenSitesStore.filterRadio(
+                    context,
+                    fetchLiveVisibleMarkers(zoom, latNorth, lonEast, latSouth, lonWest, serviceMask, categoryMask)
+                )
             } else {
                 emptyList()
             }
@@ -57,8 +63,10 @@ class RadioRepository(private val context: Context) {
 
         try {
             val bounds = queryBounds(latNorth, lonEast, latSouth, lonWest)
-            withReadableDatabase { db ->
-                if (zoom < RAW_MARKER_MIN_ZOOM) {
+            val markers = withReadableDatabase { db ->
+                if (hasUnifiedServiceMask(db)) {
+                    queryUnifiedVisibleMarkers(db, zoom, latNorth, lonEast, latSouth, lonWest, serviceMask, categoryMask)
+                } else if (zoom < RAW_MARKER_MIN_ZOOM) {
                     bounds.longitudeRanges
                         .flatMap { range -> queryClusters(db, zoom, bounds, range, serviceMask, categoryMask) }
                         .sortedByDescending { it.clusterCount }
@@ -70,6 +78,7 @@ class RadioRepository(private val context: Context) {
                         .take(MAX_RAW_MARKERS)
                 }
             }
+            HiddenSitesStore.filterRadio(context, markers)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -89,16 +98,19 @@ class RadioRepository(private val context: Context) {
     suspend fun getMarkersForSupport(supportId: String, limit: Int = MAX_SUPPORT_MARKERS): List<RadioMapMarker> = withContext(Dispatchers.IO) {
         val candidates = supportIdCandidates(supportId)
         if (candidates.isEmpty()) return@withContext emptyList()
-        if (!databaseFile().isFile) {
+        if (!isInstalled()) {
             return@withContext if (shouldUseLiveApiFallback(RemoteFeatureFlags.Features.LIVE_API_FR_SITE_DETAIL)) {
-                fetchLiveMarkersForSupport(supportId, limit)
+                HiddenSitesStore.filterRadio(context, fetchLiveMarkersForSupport(supportId, limit))
             } else {
                 emptyList()
             }
         }
 
         try {
-            withReadableDatabase { db ->
+            val markers = withReadableDatabase { db ->
+                if (hasUnifiedServiceMask(db)) {
+                    return@withReadableDatabase queryUnifiedMarkersForSupport(db, candidates, limit)
+                }
                 val placeholders = candidates.joinToString(",") { "?" }
                 val cursor = db.rawQuery(
                     """
@@ -133,6 +145,7 @@ class RadioRepository(private val context: Context) {
 
                 cursor.use { it.toRadioMarkers(typeLabels = loadAntennaTypeLabels(db)) }
             }
+            HiddenSitesStore.filterRadio(context, markers)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -147,16 +160,19 @@ class RadioRepository(private val context: Context) {
         if (stationCandidates.isEmpty() || supportCandidates.isEmpty()) {
             return@withContext null
         }
-        if (!databaseFile().isFile) {
+        if (!isInstalled()) {
             return@withContext if (shouldUseLiveApiFallback(RemoteFeatureFlags.Features.LIVE_API_FR_SITE_DETAIL)) {
-                fetchLiveMarkerForSite(stationId, supportId)
+                fetchLiveMarkerForSite(stationId, supportId)?.takeUnless { HiddenSitesStore.isHidden(context, it) }
             } else {
                 null
             }
         }
 
         try {
-            withReadableDatabase { db ->
+            val marker = withReadableDatabase { db ->
+                if (hasUnifiedServiceMask(db)) {
+                    return@withReadableDatabase queryUnifiedMarkerForSite(db, stationCandidates)
+                }
                 val stationPlaceholders = stationCandidates.joinToString(",") { "?" }
                 val supportPlaceholders = supportCandidates.joinToString(",") { "?" }
                 val cursor = db.rawQuery(
@@ -192,6 +208,7 @@ class RadioRepository(private val context: Context) {
 
                 cursor.use { it.toRadioMarkers(typeLabels = loadAntennaTypeLabels(db)).firstOrNull() }
             }
+            marker?.takeUnless { HiddenSitesStore.isHidden(context, it) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -203,16 +220,21 @@ class RadioRepository(private val context: Context) {
     suspend fun searchSites(query: String, limit: Int = 20): List<RadioMapMarker> = withContext(Dispatchers.IO) {
         val trimmed = query.trim().removePrefix("#").trim()
         if (trimmed.length < 2) return@withContext emptyList()
-        if (!databaseFile().isFile) {
+        if (!isInstalled()) {
             return@withContext if (shouldUseLiveApiFallback(RemoteFeatureFlags.Features.LIVE_API_FR)) {
-                fetchLiveSearchSites(trimmed, limit, exactId = false)
+                HiddenSitesStore.filterRadio(context, fetchLiveSearchSites(trimmed, limit, exactId = false))
             } else {
                 emptyList()
             }
         }
 
         try {
-            withReadableDatabase { db ->
+            val markers = withReadableDatabase { db ->
+                if (hasUnifiedServiceMask(db)) {
+                    val hasDigits = trimmed.any { it.isDigit() }
+                    val cands = if (hasDigits) supportIdCandidates(trimmed) else emptyList()
+                    return@withReadableDatabase queryUnifiedSearchSites(db, trimmed, cands, limit, exactId = false)
+                }
                 val hasDigits = trimmed.any { it.isDigit() }
                 val candidates = if (hasDigits) supportIdCandidates(trimmed) else emptyList()
                 val likeQuery = "%$trimmed%"
@@ -273,6 +295,7 @@ class RadioRepository(private val context: Context) {
 
                 cursor.use { it.toRadioMarkers(typeLabels = loadAntennaTypeLabels(db)) }
             }
+            HiddenSitesStore.filterRadio(context, markers)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -284,16 +307,22 @@ class RadioRepository(private val context: Context) {
     suspend fun searchSiteById(query: String): RadioMapMarker? = withContext(Dispatchers.IO) {
         val trimmed = query.trim().removePrefix("#").trim()
         if (trimmed.isBlank()) return@withContext null
-        if (!databaseFile().isFile) {
+        if (!isInstalled()) {
             return@withContext if (shouldUseLiveApiFallback(RemoteFeatureFlags.Features.LIVE_API_FR)) {
-                fetchLiveSearchSites(trimmed, limit = 1, exactId = true).firstOrNull()
+                fetchLiveSearchSites(trimmed, limit = 1, exactId = true)
+                    .firstOrNull()
+                    ?.takeUnless { HiddenSitesStore.isHidden(context, it) }
             } else {
                 null
             }
         }
 
         try {
-            withReadableDatabase { db ->
+            val marker = withReadableDatabase { db ->
+                if (hasUnifiedServiceMask(db)) {
+                    val cands = supportIdCandidates(trimmed)
+                    return@withReadableDatabase queryUnifiedSearchSites(db, trimmed, cands, limit = 1, exactId = true).firstOrNull()
+                }
                 val candidates = supportIdCandidates(trimmed)
                 val placeholders = candidates.joinToString(",") { "?" }
                 val likeArg = "%$trimmed%"
@@ -327,6 +356,7 @@ class RadioRepository(private val context: Context) {
 
                 cursor.use { it.toRadioMarkers(typeLabels = loadAntennaTypeLabels(db)).firstOrNull() }
             }
+            marker?.takeUnless { HiddenSitesStore.isHidden(context, it) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -829,7 +859,309 @@ class RadioRepository(private val context: Context) {
     }
 
     private fun databaseFile(): File {
-        return context.getDatabasePath(RadioDatabaseValidator.DB_NAME)
+        val legacy = context.getDatabasePath(RadioDatabaseValidator.DB_NAME)
+        if (legacy.isFile) return legacy
+        if (DatabaseCountryStore.getActive(context) == DatabaseCountry.FR) {
+            val unified = context.getDatabasePath(DatabaseCountry.FR.dbFileName)
+            if (unified.isFile) return unified
+        }
+        return legacy
+    }
+
+    private fun hasUnifiedServiceMask(db: SQLiteDatabase): Boolean {
+        return runCatching {
+            db.rawQuery("PRAGMA table_info(localisation)", null).use { cursor ->
+                val nameIdx = cursor.getColumnIndex("name")
+                while (cursor.moveToNext()) {
+                    if (nameIdx >= 0 && cursor.getString(nameIdx) == "service_mask") {
+                        return@use true
+                    }
+                }
+                false
+            }
+        }.getOrDefault(false)
+    }
+
+    private fun queryUnifiedVisibleMarkers(
+        db: SQLiteDatabase,
+        zoom: Double,
+        latNorth: Double,
+        lonEast: Double,
+        latSouth: Double,
+        lonWest: Double,
+        serviceMask: Int,
+        categoryMask: Int
+    ): List<RadioMapMarker> {
+        if (categoryMask == 0 || serviceMask == 0) return emptyList()
+        val minLat = minOf(latNorth, latSouth)
+        val maxLat = maxOf(latNorth, latSouth)
+        val minLon = minOf(lonEast, lonWest)
+        val maxLon = maxOf(lonEast, lonWest)
+        val shiftedMask = serviceMask shl 1
+        if (zoom < RAW_MARKER_MIN_ZOOM) {
+            val bucketDeg = clusterBucketE6(zoom) / 1_000_000.0
+            val svcOr = bitwiseOrSql("(l.service_mask >> 1)", RADIO_SERVICE_MASK_BITS)
+            val sysOr = bitwiseOrSql("l.system_mask", RADIO_SYSTEM_MASK_BITS)
+            val sql = """
+                SELECT
+                    CAST(l.latitude / ? AS INTEGER) AS lb,
+                    CAST(l.longitude / ? AS INTEGER) AS ob,
+                    AVG(l.latitude) AS clat,
+                    AVG(l.longitude) AS clon,
+                    COUNT(*) AS cnt,
+                    $svcOr AS svc,
+                    $sysOr AS sys,
+                    CASE WHEN COUNT(DISTINCT l.operateur_id) = 1 THEN MIN(o.libelle) ELSE NULL END AS actor
+                FROM localisation l
+                LEFT JOIN ref_operateur o ON o.id = l.operateur_id
+                WHERE l.latitude BETWEEN ? AND ?
+                  AND l.longitude BETWEEN ? AND ?
+                  AND (l.service_mask & ?) != 0
+                  AND (l.service_mask & 1) = 0
+                  AND (l.service_mask & ~1) != 0
+                GROUP BY lb, ob
+                ORDER BY cnt DESC
+                LIMIT ?
+            """.trimIndent()
+            return db.rawQuery(
+                sql,
+                arrayOf(
+                    bucketDeg.toString(),
+                    bucketDeg.toString(),
+                    minLat.toString(),
+                    maxLat.toString(),
+                    minLon.toString(),
+                    maxLon.toString(),
+                    shiftedMask.toString(),
+                    MAX_CLUSTER_MARKERS.toString()
+                )
+            ).use { c ->
+                buildList {
+                    while (c.moveToNext()) {
+                        val cnt = c.getInt(4)
+                        add(
+                            RadioMapMarker(
+                                id = "RADIO_CLUSTER_${c.getLong(0)}_${c.getLong(1)}",
+                                latitude = c.getDouble(2),
+                                longitude = c.getDouble(3),
+                                clusterCount = cnt,
+                                serviceMask = c.getInt(5),
+                                systemMask = c.getInt(6),
+                                actorLabel = if (c.isNull(7)) null else c.getString(7),
+                                emitterCount = cnt,
+                                antennaCount = cnt,
+                                minFreqKhz = null,
+                                maxFreqKhz = null,
+                                detailText = null
+                            )
+                        )
+                    }
+                }
+            }
+        }
+        val sql = """
+            SELECT
+                l.id_anfr,
+                COALESCE((SELECT s.id_support FROM support s WHERE s.station_id = l.station_id LIMIT 1), '') AS sup_id,
+                l.latitude,
+                l.longitude,
+                (l.service_mask >> 1) AS svc,
+                l.system_mask AS sys,
+                COALESCE(a.libelle, o.libelle) AS actor,
+                t.adresse,
+                (SELECT COUNT(*) FROM antenne an WHERE an.station_id = l.station_id) AS ant_cnt,
+                l.azimuts,
+                l.azimuts_fh
+            FROM localisation l
+            LEFT JOIN technique t ON t.station_id = l.station_id
+            LEFT JOIN ref_operateur o ON o.id = l.operateur_id
+            LEFT JOIN ref_exploitant a ON a.adm_id = t.adm_id
+            WHERE l.latitude BETWEEN ? AND ?
+              AND l.longitude BETWEEN ? AND ?
+              AND (l.service_mask & ?) != 0
+              AND (l.service_mask & 1) = 0
+              AND (l.service_mask & ~1) != 0
+            ORDER BY ant_cnt DESC, l.id_anfr
+            LIMIT ?
+        """.trimIndent()
+        return db.rawQuery(
+            sql,
+            arrayOf(
+                minLat.toString(),
+                maxLat.toString(),
+                minLon.toString(),
+                maxLon.toString(),
+                shiftedMask.toString(),
+                MAX_RAW_MARKERS.toString()
+            )
+        ).use { it.toUnifiedRadioMarkers() }
+    }
+
+    private fun queryUnifiedMarkersForSupport(
+        db: SQLiteDatabase,
+        supportCandidates: List<String>,
+        limit: Int
+    ): List<RadioMapMarker> {
+        val ph = supportCandidates.joinToString(",") { "?" }
+        val sql = """
+            SELECT
+                l.id_anfr,
+                s.id_support,
+                l.latitude,
+                l.longitude,
+                (l.service_mask >> 1) AS svc,
+                l.system_mask AS sys,
+                COALESCE(a.libelle, o.libelle) AS actor,
+                t.adresse,
+                (SELECT COUNT(*) FROM antenne an WHERE an.station_id = l.station_id) AS ant_cnt,
+                l.azimuts,
+                l.azimuts_fh
+            FROM support s
+            INNER JOIN localisation l ON l.station_id = s.station_id
+            LEFT JOIN technique t ON t.station_id = l.station_id
+            LEFT JOIN ref_operateur o ON o.id = l.operateur_id
+            LEFT JOIN ref_exploitant a ON a.adm_id = t.adm_id
+            WHERE s.id_support IN ($ph)
+              AND (l.service_mask & 1) = 0
+              AND (l.service_mask & ~1) != 0
+            ORDER BY l.service_mask, actor
+            LIMIT ?
+        """.trimIndent()
+        return db.rawQuery(
+            sql,
+            (supportCandidates + limit.coerceAtLeast(1).toString()).toTypedArray()
+        ).use { it.toUnifiedRadioMarkers() }
+    }
+
+    private fun queryUnifiedMarkerForSite(
+        db: SQLiteDatabase,
+        stationCandidates: List<String>
+    ): RadioMapMarker? {
+        val ph = stationCandidates.joinToString(",") { "?" }
+        val sql = """
+            SELECT
+                l.id_anfr,
+                COALESCE((SELECT s.id_support FROM support s WHERE s.station_id = l.station_id LIMIT 1), '') AS sup_id,
+                l.latitude,
+                l.longitude,
+                (l.service_mask >> 1) AS svc,
+                l.system_mask AS sys,
+                COALESCE(a.libelle, o.libelle) AS actor,
+                t.adresse,
+                (SELECT COUNT(*) FROM antenne an WHERE an.station_id = l.station_id) AS ant_cnt,
+                l.azimuts,
+                l.azimuts_fh
+            FROM localisation l
+            LEFT JOIN technique t ON t.station_id = l.station_id
+            LEFT JOIN ref_operateur o ON o.id = l.operateur_id
+            LEFT JOIN ref_exploitant a ON a.adm_id = t.adm_id
+            WHERE l.id_anfr IN ($ph)
+              AND (l.service_mask & 1) = 0
+              AND (l.service_mask & ~1) != 0
+            LIMIT 1
+        """.trimIndent()
+        return db.rawQuery(sql, stationCandidates.toTypedArray()).use {
+            it.toUnifiedRadioMarkers().firstOrNull()
+        }
+    }
+
+    private fun queryUnifiedSearchSites(
+        db: SQLiteDatabase,
+        trimmed: String,
+        candidates: List<String>,
+        limit: Int,
+        exactId: Boolean
+    ): List<RadioMapMarker> {
+        val likeArg = "%$trimmed%"
+        val parts = mutableListOf<String>()
+        val args = mutableListOf<String>()
+        if (candidates.isNotEmpty()) {
+            val ph = candidates.joinToString(",") { "?" }
+            parts += "l.id_anfr IN ($ph)"
+            args.addAll(candidates)
+        }
+        parts += "l.id_anfr LIKE ?"
+        args.add(likeArg)
+        parts += "COALESCE(a.libelle, o.libelle, '') LIKE ?"
+        args.add(likeArg)
+        if (!exactId) {
+            parts += "COALESCE(t.adresse, '') LIKE ?"
+            args.add(likeArg)
+        }
+        args.add(limit.coerceAtLeast(1).toString())
+        val sql = """
+            SELECT
+                l.id_anfr,
+                COALESCE((SELECT s.id_support FROM support s WHERE s.station_id = l.station_id LIMIT 1), '') AS sup_id,
+                l.latitude,
+                l.longitude,
+                (l.service_mask >> 1) AS svc,
+                l.system_mask AS sys,
+                COALESCE(a.libelle, o.libelle) AS actor,
+                t.adresse,
+                (SELECT COUNT(*) FROM antenne an WHERE an.station_id = l.station_id) AS ant_cnt,
+                l.azimuts,
+                l.azimuts_fh
+            FROM localisation l
+            LEFT JOIN technique t ON t.station_id = l.station_id
+            LEFT JOIN ref_operateur o ON o.id = l.operateur_id
+            LEFT JOIN ref_exploitant a ON a.adm_id = t.adm_id
+            WHERE (l.service_mask & 1) = 0
+              AND (l.service_mask & ~1) != 0
+              AND (${parts.joinToString(" OR ")})
+            ORDER BY ant_cnt DESC, l.id_anfr
+            LIMIT ?
+        """.trimIndent()
+        return db.rawQuery(sql, args.toTypedArray()).use { it.toUnifiedRadioMarkers() }
+    }
+
+    private fun Cursor.toUnifiedRadioMarkers(): List<RadioMapMarker> {
+        return buildList {
+            while (moveToNext()) {
+                val sta = getString(0) ?: continue
+                val sup = if (isNull(1)) "" else (getString(1) ?: "")
+                val actor = if (isNull(6)) null else getString(6)
+                val addr = if (isNull(7)) null else getString(7)
+                val antCnt = if (isNull(8)) 1 else getInt(8).coerceAtLeast(1)
+                val azRaw = if (columnCount > 9 && !isNull(9)) getString(9) else null
+                val azFhRaw = if (columnCount > 10 && !isNull(10)) getString(10) else null
+                fun formatAzimuthLine(label: String, raw: String?): String? = raw
+                    ?.split(",")
+                    ?.mapNotNull { it.trim().toFloatOrNull() }
+                    ?.filter { it in 0f..360f }
+                    ?.distinct()
+                    ?.takeIf { it.isNotEmpty() }
+                    ?.joinToString("; ") { az ->
+                        val formatted = if (az % 1f == 0f) az.toInt().toString() else az.toString()
+                        "$formatted°"
+                    }
+                    ?.let { "$label: $it" }
+                val detail = listOfNotNull(
+                    actor,
+                    addr?.takeIf { it.isNotBlank() },
+                    formatAzimuthLine("Antennes", azRaw),
+                    formatAzimuthLine("AzimutsFH", azFhRaw)
+                ).joinToString("\n").ifBlank { null }
+                add(
+                    RadioMapMarker(
+                        id = "RADIO_${sta}_$sup",
+                        latitude = getDouble(2),
+                        longitude = getDouble(3),
+                        clusterCount = 1,
+                        serviceMask = getInt(4),
+                        systemMask = getInt(5),
+                        actorLabel = actor,
+                        emitterCount = 1,
+                        antennaCount = antCnt,
+                        minFreqKhz = null,
+                        maxFreqKhz = null,
+                        detailText = detail,
+                        stationId = sta,
+                        supportId = sup
+                    )
+                )
+            }
+        }
     }
 
     private companion object {
@@ -847,7 +1179,9 @@ class RadioRepository(private val context: Context) {
                     return existing
                 }
                 runCatching { existing?.close() }
-                ensureSupIdIndex(path)
+                if (file.name == RadioDatabaseValidator.DB_NAME) {
+                    ensureSupIdIndex(path)
+                }
                 val finalSignature = file.lastModified() xor (file.length() shl 1)
                 val opened = SQLiteDatabase.openDatabase(path, null, SQLiteDatabase.OPEN_READONLY)
                 cachedDb = opened

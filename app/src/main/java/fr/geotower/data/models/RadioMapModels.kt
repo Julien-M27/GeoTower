@@ -140,6 +140,22 @@ data class RadioMapMarker(
             }
             .distinct()
 
+    val fhAzimuths: List<Float>
+        get() = detailValue("AzimutsFH")
+            ?.split(";")
+            ?.mapNotNull { line ->
+                val normalized = line.replace("\u00C2\u00B0", "\u00B0")
+                ANTENNA_AZIMUTH_REGEX.find(normalized)
+                    ?.groupValues
+                    ?.getOrNull(1)
+                    ?.replace(',', '.')
+                    ?.toFloatOrNull()
+                    ?.takeIf { it in 0f..360f }
+                    ?.let { if (it == 360f) 0f else it }
+            }
+            ?.distinct()
+            .orEmpty()
+
     val supportSummary: String?
         get() = detailValue("Support")
 

@@ -6,6 +6,8 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import fr.geotower.data.api.ApiEndpoints
+import fr.geotower.data.api.ApiServerMode
 import fr.geotower.data.api.RetrofitClient
 import fr.geotower.utils.AppLogger
 import kotlinx.coroutines.Dispatchers
@@ -264,6 +266,16 @@ data class RemoteMapLinksConfig(
     val fhMapWebUrl: String = ""
 )
 
+data class RemoteServerPolicyConfig(
+    val mode: String = "auto"
+) {
+    fun overrideModeOrNull(): ApiServerMode? = when (mode.trim().lowercase(Locale.ROOT)) {
+        "primary", "force_primary" -> ApiServerMode.FORCE_PRIMARY
+        "mirror", "force_mirror" -> ApiServerMode.FORCE_MIRROR
+        else -> null
+    }
+}
+
 data class RemoteFeatureFlagConfig(
     val cacheTtlSeconds: Long,
     val screens: Map<String, Boolean>,
@@ -278,7 +290,8 @@ data class RemoteFeatureFlagConfig(
     val secureScreens: Map<String, Boolean>,
     val homeAnnouncement: RemoteHomeAnnouncement,
     val appUpdate: RemoteAppUpdateConfig = RemoteAppUpdateConfig(),
-    val mapLinks: RemoteMapLinksConfig = RemoteMapLinksConfig()
+    val mapLinks: RemoteMapLinksConfig = RemoteMapLinksConfig(),
+    val serverPolicy: RemoteServerPolicyConfig = RemoteServerPolicyConfig()
 ) {
     fun isScreenEnabled(screenId: String): Boolean = screens[screenId] ?: true
 
@@ -844,7 +857,8 @@ object RemoteFeatureFlags {
         ),
         homeAnnouncement = RemoteHomeAnnouncement(),
         appUpdate = RemoteAppUpdateConfig(),
-        mapLinks = RemoteMapLinksConfig()
+        mapLinks = RemoteMapLinksConfig(),
+        serverPolicy = RemoteServerPolicyConfig()
     )
 
     private val currentConfig = mutableStateOf(defaultConfig)
@@ -898,6 +912,7 @@ object RemoteFeatureFlags {
         val cachedJson = prefs.getString(PREF_CONFIG_JSON, null) ?: return
         val cachedConfig = parseConfig(cachedJson) ?: return
         currentConfig.value = cachedConfig
+        ApiEndpoints.setRemoteOverride(cachedConfig.serverPolicy.overrideModeOrNull())
     }
 
     suspend fun refreshIfNeeded(context: Context, force: Boolean = false) {
@@ -933,6 +948,7 @@ object RemoteFeatureFlags {
 
         withContext(Dispatchers.Main) {
             currentConfig.value = nextConfig
+            ApiEndpoints.setRemoteOverride(nextConfig.serverPolicy.overrideModeOrNull())
         }
     }
 
@@ -957,7 +973,8 @@ object RemoteFeatureFlags {
                 secureScreens = mergeBooleanMap(defaultConfig.secureScreens, root.booleanMap("secureScreens")),
                 homeAnnouncement = root.homeAnnouncementOrDefault(),
                 appUpdate = root.appUpdateOrDefault(),
-                mapLinks = root.mapLinksOrDefault()
+                mapLinks = root.mapLinksOrDefault(),
+                serverPolicy = root.serverPolicyOrDefault()
             )
         }.getOrNull()
     }
@@ -1060,6 +1077,17 @@ object RemoteFeatureFlags {
             changesMapWebUrl = changesMapWebUrl,
             fhMapWebUrl = fhMapWebUrl
         )
+    }
+
+    private fun JsonObject.serverPolicyOrDefault(): RemoteServerPolicyConfig {
+        val obj = get("serverPolicy")?.asJsonObjectOrNull() ?: return defaultConfig.serverPolicy
+        val rawMode = obj.stringOrBlank("mode", 32).lowercase(Locale.ROOT)
+        val normalizedMode = when (rawMode) {
+            "primary", "force_primary" -> "primary"
+            "mirror", "force_mirror" -> "mirror"
+            else -> "auto"
+        }
+        return RemoteServerPolicyConfig(mode = normalizedMode)
     }
 
     private fun JsonObject.announcementTranslations(memberName: String): Map<String, RemoteHomeAnnouncementText> {

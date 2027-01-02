@@ -171,11 +171,9 @@ fun LocalDbBuildCard(
     }
     val isFrance = selectedCountry == DatabaseCountry.FR
 
-    // Packs a generer : Mobile et Radio coches par defaut pour la France.
-    var packMobile by remember { mutableStateOf(true) }
-    var packRadio by remember { mutableStateOf(true) }
-    val effectivePackMobile = if (isFrance) packMobile else true
-    val effectivePackRadio = if (isFrance) packRadio else false
+    // Base unifiee v11 : plus de cases a cocher, tout est genere en un seul passage.
+    val effectivePackMobile = true
+    val effectivePackRadio = false
 
     // L'eligibilite depend des packs COCHES : le stockage necessaire va du simple au double entre
     // « mobile seul » et « tout », alors que la memoire, elle, ne bouge presque pas. Un appareil
@@ -633,32 +631,14 @@ fun LocalDbBuildCard(
                     }
 
                     Text(
-                        text = stringResource(R.string.appstrings_local_build_packs_title),
-                        fontWeight = FontWeight.Bold,
-                        style = sizing.textStyle(MaterialTheme.typography.titleSmall),
-                        color = MaterialTheme.colorScheme.onSurface,
+                        text = stringResource(
+                            if (isFrance) R.string.appstrings_local_build_pack_mobile_desc
+                            else R.string.appstrings_local_build_desc_ca
+                        ),
+                        style = sizing.textStyle(MaterialTheme.typography.bodySmall),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(bottom = sizing.spacing(8.dp)),
                     )
-                    PackOption(
-                        checked = packMobile,
-                        icon = Icons.Default.CellTower,
-                        label = stringResource(R.string.appstrings_local_build_pack_mobile),
-                        subtitle = stringResource(R.string.appstrings_local_build_pack_mobile_desc),
-                    ) { packMobile = !packMobile }
-                    if (isFrance) {
-                        PackOption(
-                            checked = packRadio,
-                            icon = Icons.Default.Radio,
-                            label = stringResource(R.string.appstrings_local_build_pack_radio),
-                            subtitle = stringResource(R.string.appstrings_local_build_pack_radio_desc),
-                        ) { packRadio = !packRadio }
-                        Text(
-                            text = stringResource(R.string.appstrings_local_build_packs_hint),
-                            style = sizing.textStyle(MaterialTheme.typography.bodySmall),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = sizing.spacing(8.dp)),
-                        )
-                    }
 
                     var sourceConfig by remember { mutableStateOf(LocalBuildSourceStore.load(context)) }
                     var sourcesExpanded by remember { mutableStateOf(false) }

@@ -2278,7 +2278,7 @@
     <string name="appstrings_radio_antennas_count">%1$d antennas</string>
     <string name="appstrings_radio_cluster_sites">%1$d %2$s sites</string>
     <string name="appstrings_radio_data_title">Other ANFR radio data online</string>
-    <string name="appstrings_radio_other_usages">Other ANFR radio uses</string>
+    <string name="appstrings_radio_other_usages">Non-mobile networks</string>
     <string name="appstrings_position">Position</string>
     <string name="appstrings_operator_unknown">Unknown operator</string>
     <string name="appstrings_radio_filters_title">ANFR radio filters</string>
@@ -2389,7 +2389,7 @@
     <string name="appstrings_db_time_downloaded">Downloaded in %1$s</string>
     <string name="appstrings_local_build_packs_title">What to generate?</string>
     <string name="appstrings_local_build_pack_mobile">Mobile</string>
-    <string name="appstrings_local_build_pack_mobile_desc">2G · 3G · 4G · 5G — operators</string>
+    <string name="appstrings_local_build_pack_mobile_desc">2G · 3G · 4G · 5G · Radio · TV · FH · private networks</string>
     <string name="appstrings_local_build_pack_radio">Radio, TV &amp; non-mobile technical</string>
     <string name="appstrings_local_build_pack_radio_desc">FM, DAB+, television, microwave links, private networks…</string>
     <string name="appstrings_local_build_packs_hint">The ANFR file (required) is shared. Unchecking \"Mobile\" also skips the ~500 MB observatory download.</string>
@@ -3940,4 +3940,17 @@
     <string name="appstrings_release_v2213_manifest_per_server">Improved download reliability: manifest freshness checks are now tracked independently per server to prevent valid fallback servers from being rejected</string>
     <string name="appstrings_release_v2214_maplibre_radio_and_backups">MapLibre now displays radio markers and azimuths (FM, DAB+, TV, PMR) with optimized icons; backups now preserve thumbnails and links for favorite, reported, and speedtest photos</string>
     <string name="appstrings_release_v2214_db_server_and_stability">Database download cards now show the source server for local and remote versions; fixed history, notification, widget, and deep-link stability across updates</string>
+    <string name="appstrings_release_v2215_unified_db_and_non_mobile">Unified v11 database combining mobile and non-mobile networks (radio, TV, microwave links, private/rail networks) with enhanced site details, map display, and hiding support</string>
+    <string name="appstrings_release_v2215_logos_fh_and_server_policy">Added SNCF Réseau and EDF logos, elevation profile support for microwave link peers, and remote server selection policy without overwriting your local setting</string>
+    <string name="changes_filter_sheet_title">Filters</string>
+    <string name="fh_filter_all_count">All (%1$s)</string>
+    <string name="fh_operator_other_unknown">Other / Unknown</string>
+    <string name="radio_presence_lte_private">Private LTE</string>
+    <string name="radio_presence_meteo">Weather</string>
+    <string name="radio_presence_telemetry">Telemetry</string>
+    <string name="radio_presence_private">Private</string>
+    <string name="country_name_france">France</string>
+    <string name="title_with_country">%1$s (%2$s)</string>
+    <string name="coverage_quality_requests_format">%1$s · ≈ %2$d req</string>
+    <string name="photo_share_client_uploaded_summary">• %1$s: %2$d OK</string>
 </resources>
