@@ -86,7 +86,7 @@ fun SupportDetailScreen(
                 )
                 if (tower.hasOutage) {
                     Text(
-                        text = "HS",
+                        text = stringResource(R.string.wear_status_outage_short),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFFFF5252),
@@ -224,7 +224,7 @@ fun SupportDetailScreen(
                 onClick = onOpenCompass,
                 label = {
                     Text(
-                        text = "Boussole / Radar",
+                        text = stringResource(R.string.wear_action_compass_radar),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center,
@@ -241,7 +241,7 @@ fun SupportDetailScreen(
                 onClick = onBack,
                 label = {
                     Text(
-                        text = "Retour",
+                        text = stringResource(R.string.wear_action_back),
                         fontSize = 10.sp,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth()

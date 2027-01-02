@@ -28,10 +28,19 @@ object AppChangelogRepository {
     val milestones: List<ChangelogMilestone> by lazy {
         listOf(
         ChangelogMilestone(
-            versionName = "2.2.15",
+            versionName = "2.2.16",
             releaseDate = "2027-01-02",
             isCurrent = true,
             badge = MilestoneBadge.CURRENT,
+            summary = "Rendu 3D des supports radio et faisceaux hertziens (FH) améliorés dans MapLibre, chargement atomique des fiches sites sans flash et suivi simultané des téléchargements multi-pays",
+            itemResIds = listOf(
+                R.string.appstrings_release_v2216_maplibre_3d_radio_and_fh,
+                R.string.appstrings_release_v2216_detail_and_multicountry_sync
+            )
+        ),
+        ChangelogMilestone(
+            versionName = "2.2.15",
+            releaseDate = "2027-01-02",
             summary = "Base unifiée v11 (mobile + réseaux non mobiles), logos SNCF Réseau et EDF, masquage des sites non mobiles, profil d'élévation FH et politique serveur distante",
             itemResIds = listOf(
                 R.string.appstrings_release_v2215_unified_db_and_non_mobile,

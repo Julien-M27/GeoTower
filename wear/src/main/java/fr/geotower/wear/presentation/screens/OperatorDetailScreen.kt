@@ -175,7 +175,7 @@ fun OperatorDetailScreen(
                 onClick = onOpenCompass,
                 label = {
                     Text(
-                        text = "Boussole / Radar",
+                        text = stringResource(R.string.wear_action_compass_radar),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center,
@@ -192,7 +192,7 @@ fun OperatorDetailScreen(
                 onClick = onBack,
                 label = {
                     Text(
-                        text = "Retour",
+                        text = stringResource(R.string.wear_action_back),
                         fontSize = 10.sp,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth()

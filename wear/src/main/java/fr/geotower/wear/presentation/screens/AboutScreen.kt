@@ -127,6 +127,7 @@ fun AboutScreen(
         }
 
         val featureResIds = listOf(
+            R.string.wear_about_v2016_localized_ui,
             R.string.wear_about_v2015_i18n,
             R.string.wear_about_v2015_icons_and_sync,
             R.string.wear_about_feat_1,

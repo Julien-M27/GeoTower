@@ -18,11 +18,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.wear.compose.material.MaterialTheme
 import androidx.wear.compose.material.Text
+import fr.geotower.wear.R
 import fr.geotower.wear.data.model.GpsFixStatus
 import java.util.Locale
 
@@ -53,7 +55,7 @@ fun GpsStatusHeader(
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        text = "Fix GPS montre en cours...",
+                        text = stringResource(R.string.wear_gps_searching),
                         fontSize = 11.sp,
                         color = MaterialTheme.colors.onSurfaceVariant
                     )
@@ -73,7 +75,7 @@ fun GpsStatusHeader(
                         )
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            text = "GPS Montre (Fix ±${gpsStatus.accuracyMeters.toInt()}m)",
+                            text = stringResource(R.string.wear_gps_fixed, gpsStatus.accuracyMeters.toInt()),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFF30D158)

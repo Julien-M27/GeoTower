@@ -83,4 +83,13 @@
     <string name="wear_radar_tap_list">Touchez la liste</string>
     <string name="wear_about_v2015_i18n">Traduction complète en 7 langues (FR, EN, DE, ES, IT, PT)</string>
     <string name="wear_about_v2015_icons_and_sync">Icônes vectorielles intégrées et meilleure synchro des noms de communes avec le téléphone</string>
+    <string name="wear_gps_fixed">GPS Montre (Fix ±%1$dm)</string>
+    <string name="wear_gps_fix_short">Fix ±%1$dm</string>
+    <string name="wear_gps_searching_short">Fix...</string>
+    <string name="wear_gps_unavailable">Pas de GPS</string>
+    <string name="wear_map_mini_title">Mini-carte</string>
+    <string name="wear_compass_title">Boussole</string>
+    <string name="wear_action_compass_radar">Boussole / Radar</string>
+    <string name="wear_status_outage_short">HS</string>
+    <string name="wear_about_v2016_localized_ui">Traduction complète des derniers libellés GPS, boussole, mini-carte et actions</string>
 </resources>

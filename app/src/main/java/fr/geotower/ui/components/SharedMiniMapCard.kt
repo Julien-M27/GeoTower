@@ -1837,7 +1837,7 @@ class MiniMapAntennaMarker(
             }
 
             if (showLines) {
-                val radioRadius = pointRadius * 0.85f
+                val radioRadius = pointRadius
                 val radioGap = radioRadius * 2.0f
                 precalculatedRadioAzimuths.forEach { data ->
                     val startX = ptCenter.x.toFloat()

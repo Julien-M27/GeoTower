@@ -3940,4 +3940,6 @@
     <string name="title_with_country">%1$s (%2$s)</string>
     <string name="coverage_quality_requests_format">%1$s · ≈ %2$d Anfr.</string>
     <string name="photo_share_client_uploaded_summary">• %1$s: %2$d OK</string>
+    <string name="appstrings_release_v2216_maplibre_3d_radio_and_fh">Verbesserte MapLibre-Darstellung mit 3D-Funktürmen nach Höhe und Typ sowie besser lesbaren gestrichelten Richtfunklinien (FH)</string>
+    <string name="appstrings_release_v2216_detail_and_multicountry_sync">Standortdetailkarten laden jetzt ohne Flackern in einem Schritt, und die Datenbankeinstellungen verfolgen gleichzeitige Downloads mehrerer Länder präzise</string>
 </resources>

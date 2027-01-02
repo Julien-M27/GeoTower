@@ -22,7 +22,7 @@
     <string name="wear_settings_source_web_label">Direkte Web-API</string>
     <string name="wear_settings_source_web_short">Web-API</string>
     <string name="wear_source_chip_label">Quelle: %1$s</string>
-    <string name="wear_source_chip_phone_offline">Offline Room SQLite</string>
+    <string name="wear_source_chip_phone_offline">Offline-Room-SQLite</string>
     <string name="wear_source_chip_web_direct">Direkte HTTPS-Web-API</string>
     <string name="wear_settings_section_api_server">WEB-API-SERVER</string>
     <string name="wear_api_server_auto">Auto (Failover)</string>
@@ -83,4 +83,13 @@
     <string name="wear_radar_tap_list">Liste tippen</string>
     <string name="wear_about_v2015_i18n">Vollständige Übersetzung in 7 Sprachen (FR, EN, DE, ES, IT, PT)</string>
     <string name="wear_about_v2015_icons_and_sync">Integrierte Vektorsymbole und verbesserte Ortsnamen-Synchronisierung mit dem Telefon</string>
+    <string name="wear_gps_fixed">Uhr-GPS (Fix ±%1$dm)</string>
+    <string name="wear_gps_fix_short">Fix ±%1$dm</string>
+    <string name="wear_gps_searching_short">Fix...</string>
+    <string name="wear_gps_unavailable">Kein GPS</string>
+    <string name="wear_map_mini_title">Minikarte</string>
+    <string name="wear_compass_title">Kompass</string>
+    <string name="wear_action_compass_radar">Kompass / Radar</string>
+    <string name="wear_status_outage_short">AUS</string>
+    <string name="wear_about_v2016_localized_ui">Vollständige Übersetzung der verbleibenden GPS-, Kompass-, Minikarten- und Aktionsbeschriftungen</string>
 </resources>

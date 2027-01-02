@@ -983,20 +983,22 @@ class RadioMarker(
     }
     private val fhLinePaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
         style = android.graphics.Paint.Style.STROKE
-        color = androidx.core.graphics.ColorUtils.setAlphaComponent(fhColor, 210)
-        strokeWidth = 2.35f * density
+        color = fhColor
+        strokeWidth = 3.0f * density
         strokeCap = android.graphics.Paint.Cap.ROUND
+        pathEffect = android.graphics.DashPathEffect(floatArrayOf(5f * density, 5f * density), 0f)
     }
     private val fhDotPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
         style = android.graphics.Paint.Style.FILL
-        color = androidx.core.graphics.ColorUtils.setAlphaComponent(fhColor, 230)
+        color = fhColor
     }
     private val fhLineOutlinePaint = if (satelliteContrast) {
         android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
             style = android.graphics.Paint.Style.STROKE
             color = MapUtils.contrastOutlineColor(fhColor)
-            strokeWidth = 2.35f * density + 2f * 1.2f * density
+            strokeWidth = 3.0f * density + 2f * 1.2f * density
             strokeCap = android.graphics.Paint.Cap.ROUND
+            pathEffect = android.graphics.DashPathEffect(floatArrayOf(5f * density, 5f * density), 0f)
         }
     } else {
         null
@@ -1011,13 +1013,13 @@ class RadioMarker(
     }
     private val linePaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
         style = android.graphics.Paint.Style.STROKE
-        color = androidx.core.graphics.ColorUtils.setAlphaComponent(this@RadioMarker.color, 210)
-        strokeWidth = 2.35f * density
+        color = this@RadioMarker.color
+        strokeWidth = 3.5f * density
         strokeCap = android.graphics.Paint.Cap.ROUND
     }
     private val dotPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
         style = android.graphics.Paint.Style.FILL
-        color = androidx.core.graphics.ColorUtils.setAlphaComponent(this@RadioMarker.color, 230)
+        color = this@RadioMarker.color
     }
 
     // Liseré de contraste sur fond satellite : les couleurs radio les plus sombres (FH bleu nuit,
@@ -1027,7 +1029,7 @@ class RadioMarker(
         android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
             style = android.graphics.Paint.Style.STROKE
             color = MapUtils.contrastOutlineColor(this@RadioMarker.color)
-            strokeWidth = 2.35f * density + 2f * outlineWidthPx
+            strokeWidth = 3.5f * density + 2f * outlineWidthPx
             strokeCap = android.graphics.Paint.Cap.ROUND
         }
     } else {
@@ -1075,7 +1077,7 @@ class RadioMarker(
             }
             val circleOffsetPx = 17f * density
             val totalRadiusPx = circleOffsetPx + beamLengthPx
-            val dotRadius = 2.8f * density
+            val dotRadius = 3.5f * density
             val cullRadiusPx = totalRadiusPx + dotRadius + if (satelliteContrast) outlineWidthPx else 0f
             azimuthBounds.set(
                 ptCenter.x - cullRadiusPx,

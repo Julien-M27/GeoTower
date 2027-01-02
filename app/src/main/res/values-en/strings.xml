@@ -3940,4 +3940,6 @@
     <string name="title_with_country">%1$s (%2$s)</string>
     <string name="coverage_quality_requests_format">%1$s · ≈ %2$d req</string>
     <string name="photo_share_client_uploaded_summary">• %1$s: %2$d OK</string>
+    <string name="appstrings_release_v2216_maplibre_3d_radio_and_fh">Improved MapLibre rendering with 3D radio support shapes based on height and type, plus clearer dashed microwave link (FH) lines</string>
+    <string name="appstrings_release_v2216_detail_and_multicountry_sync">Site detail cards now load atomically without visual flicker, and database settings track simultaneous multi-country downloads accurately</string>
 </resources>

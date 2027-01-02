@@ -851,25 +851,20 @@ fun SiteDetailScreen(
         if (localData == null && siteSiblings.isNotEmpty()) {
             localData = siteSiblings.firstOrNull { it.latitude.toFloat() == lat.toFloat() && it.longitude.toFloat() == lon.toFloat() }
         }
-        if (localData != null || antenna == null) {
-            antenna = localData
-        }
-
         if (localData != null) {
-            physique = repository.getPhysiqueByAnfr(localData.idAnfr).firstOrNull()
-            technique = repository.getTechniqueByAnfr(localData.idAnfr).firstOrNull()
+            val loadedPhysique = repository.getPhysiqueByAnfr(localData.idAnfr).firstOrNull()
+            val loadedTechnique = repository.getTechniqueByAnfr(localData.idAnfr).firstOrNull()
             val loadedMasks = repository.getStationMasks(localData.idAnfr)
-            stationMasks = loadedMasks
             val loadedIsNonMobile = loadedMasks?.let { (it.serviceMask and 1) == 0 && (it.serviceMask and 1.inv()) != 0 } == true
-            siteFhLinks = if (loadedIsNonMobile) {
+            val loadedFhLinks = if (loadedIsNonMobile) {
                 repository.getFhLinksForStation(localData.idAnfr)
             } else {
                 emptyList()
             }
-            supportRadioMarkers = if (loadedIsNonMobile && loadedMasks != null) {
+            val loadedRadioMarkers = if (loadedIsNonMobile && loadedMasks != null) {
                 runCatching {
                     val repo = fr.geotower.data.RadioRepository(context)
-                    val supportId = physique?.idSupport.orEmpty()
+                    val supportId = loadedPhysique?.idSupport.orEmpty()
                     val exact = repo.getMarkerForSite(localData.idAnfr, supportId)
                     if (exact != null) {
                         listOf(exact)
@@ -899,10 +894,18 @@ fun SiteDetailScreen(
             } else {
                 runCatching {
                     val repo = fr.geotower.data.RadioRepository(context)
-                    val supportId = physique?.idSupport?.takeIf { it.isNotBlank() }
+                    val supportId = loadedPhysique?.idSupport?.takeIf { it.isNotBlank() }
                     if (supportId != null) repo.getMarkersForSupport(supportId) else emptyList()
                 }.getOrDefault(emptyList())
             }
+            // Commit atomique : la mini-carte reçoit antenne + masques + marqueurs radio en une seule passe
+            // (supprime le double chargement / flash sans anneau radio ni grisage).
+            antenna = localData
+            physique = loadedPhysique
+            technique = loadedTechnique
+            stationMasks = loadedMasks
+            siteFhLinks = loadedFhLinks
+            supportRadioMarkers = loadedRadioMarkers
 
             // 🚨 TÉLÉCHARGEMENT DES PANNES
             try {

@@ -220,16 +220,16 @@ fun RadarCompassScreen(
                     .padding(top = 34.dp)
             ) {
                 Text(
-                    text = "Boussole",
+                    text = stringResource(R.string.wear_compass_title),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colors.primary
                 )
                 Text(
                     text = when (gpsStatus) {
-                        is GpsFixStatus.Fixed -> "Fix ±${gpsStatus.accuracyMeters.toInt()}m"
-                        is GpsFixStatus.Searching -> "Fix..."
-                        is GpsFixStatus.Error -> "Pas de GPS"
+                        is GpsFixStatus.Fixed -> stringResource(R.string.wear_gps_fix_short, gpsStatus.accuracyMeters.toInt())
+                        is GpsFixStatus.Searching -> stringResource(R.string.wear_gps_searching_short)
+                        is GpsFixStatus.Error -> stringResource(R.string.wear_gps_unavailable)
                     },
                     fontSize = 8.5.sp,
                     color = when (gpsStatus) {

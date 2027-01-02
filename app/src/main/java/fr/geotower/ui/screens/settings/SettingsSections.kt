@@ -1724,9 +1724,31 @@ fun SectionDatabase(
         DatabaseBulkUpdate.Target.ENB -> EnbDatabaseDownloadWorker.WORK_TAG
     }
 
+    val activeCountry = fr.geotower.data.db.DatabaseCountryStore.getActive(context)
+
+    fun countryFromTags(tags: Set<String>): fr.geotower.data.db.DatabaseCountry? =
+        fr.geotower.data.db.DatabaseCountry.entries.firstOrNull { country ->
+            DatabaseDownloadWorker.countryTag(country) in tags
+        }
+
+    fun matchesTargetAction(
+        workInfo: androidx.work.WorkInfo,
+        targetAction: DatabaseBulkUpdate.TargetAction
+    ): Boolean {
+        if (workTagFor(targetAction.target) !in workInfo.tags) return false
+        if (targetAction.target != DatabaseBulkUpdate.Target.MOBILE) return true
+        val expectedCountry = targetAction.country ?: return true
+        val workCountry = countryFromTags(workInfo.tags)
+        return (workCountry ?: activeCountry) == expectedCountry
+    }
+
     @Composable
-    fun labelFor(target: DatabaseBulkUpdate.Target): String = when (target) {
-        DatabaseBulkUpdate.Target.MOBILE -> stringResource(R.string.notification_history_type_db_mobile)
+    fun labelFor(targetAction: DatabaseBulkUpdate.TargetAction): String = when (targetAction.target) {
+        DatabaseBulkUpdate.Target.MOBILE -> when (targetAction.country) {
+            fr.geotower.data.db.DatabaseCountry.FR -> stringResource(R.string.db_version_mobile_france)
+            fr.geotower.data.db.DatabaseCountry.CA -> stringResource(R.string.db_version_mobile_canada)
+            null -> stringResource(R.string.notification_history_type_db_mobile)
+        }
         DatabaseBulkUpdate.Target.RADIO -> stringResource(R.string.notification_history_type_db_radio)
         DatabaseBulkUpdate.Target.ENB -> stringResource(R.string.notification_history_type_db_enb)
     }
@@ -1734,8 +1756,15 @@ fun SectionDatabase(
     // Une réouverture de la page doit aussi retrouver les bases d'une file créée avant la
     // navigation : les WorkInfo restent la source de vérité tant que le travail n'est pas terminé.
     // Cela inclut aussi les téléchargements démarrés depuis une carte individuelle.
-    val activeBulkUpdateTargets = listOf(
-        DatabaseBulkUpdate.Target.MOBILE,
+    val activeMobileWorks = allDbDownloadWorkInfos.filter { workInfo ->
+        workTagFor(DatabaseBulkUpdate.Target.MOBILE) in workInfo.tags && !workInfo.state.isFinished
+    }.groupBy { workInfo ->
+        countryFromTags(workInfo.tags) ?: activeCountry
+    }.values.mapNotNull { countryWorks ->
+        countryWorks.firstOrNull { it.state == androidx.work.WorkInfo.State.RUNNING }
+            ?: countryWorks.firstOrNull()
+    }
+    val activeOtherWorks = listOf(
         DatabaseBulkUpdate.Target.RADIO,
         DatabaseBulkUpdate.Target.ENB
     ).mapNotNull { target ->
@@ -1744,11 +1773,17 @@ fun SectionDatabase(
         } ?: allDbDownloadWorkInfos.firstOrNull { workInfo ->
             workTagFor(target) in workInfo.tags && !workInfo.state.isFinished
         }
-    }.map { workInfo ->
+    }
+    val activeBulkUpdateTargets = (activeMobileWorks + activeOtherWorks).map { workInfo ->
         val target = when {
             workTagFor(DatabaseBulkUpdate.Target.MOBILE) in workInfo.tags -> DatabaseBulkUpdate.Target.MOBILE
             workTagFor(DatabaseBulkUpdate.Target.RADIO) in workInfo.tags -> DatabaseBulkUpdate.Target.RADIO
             else -> DatabaseBulkUpdate.Target.ENB
+        }
+        val country = if (target == DatabaseBulkUpdate.Target.MOBILE) {
+            countryFromTags(workInfo.tags) ?: activeCountry
+        } else {
+            null
         }
         val action = if (DatabaseBulkUpdate.actionTag(DatabaseBulkUpdate.Action.DOWNLOAD) in workInfo.tags) {
             DatabaseBulkUpdate.Action.DOWNLOAD
@@ -1757,7 +1792,10 @@ fun SectionDatabase(
         } else {
             val isInstalled = when (target) {
                 DatabaseBulkUpdate.Target.MOBILE ->
-                    fr.geotower.data.db.GeoTowerDatabaseValidator.getInstalledDatabaseVersion(context) != null
+                    fr.geotower.data.db.GeoTowerDatabaseValidator.getInstalledDatabaseVersion(
+                        context,
+                        country ?: activeCountry
+                    ) != null
                 DatabaseBulkUpdate.Target.RADIO ->
                     fr.geotower.data.db.RadioDatabaseValidator.getInstalledDatabaseVersion(context) != null
                 DatabaseBulkUpdate.Target.ENB ->
@@ -1765,10 +1803,16 @@ fun SectionDatabase(
             }
             if (isInstalled) DatabaseBulkUpdate.Action.UPDATE else DatabaseBulkUpdate.Action.DOWNLOAD
         }
-        DatabaseBulkUpdate.TargetAction(target, action)
+        DatabaseBulkUpdate.TargetAction(target, action, country)
     }
     val displayedBulkUpdateTargets = (queuedBulkUpdateTargets + activeBulkUpdateTargets)
-        .distinctBy { targetAction -> targetAction.target }
+        .distinctBy { targetAction ->
+            targetAction.target to if (targetAction.target == DatabaseBulkUpdate.Target.MOBILE) {
+                targetAction.country ?: activeCountry
+            } else {
+                null
+            }
+        }
 
     val updateAllButtonBusy = isCheckingBulkUpdates || isAnyBulkActionRunning
     // Les cartes individuelles vérifient chacune leur propre version distante. Elles doivent
@@ -2165,9 +2209,9 @@ fun SectionDatabase(
                             // Ils ne doivent pas être associés à une nouvelle base détectée comme
                             // manquante ou obsolète, sinon elle apparaît à tort comme terminée.
                             val workInfo = allDbDownloadWorkInfos.firstOrNull { info ->
-                                workTagFor(target) in info.tags && info.state == androidx.work.WorkInfo.State.RUNNING
+                                matchesTargetAction(info, targetAction) && info.state == androidx.work.WorkInfo.State.RUNNING
                             } ?: allDbDownloadWorkInfos.firstOrNull { info ->
-                                workTagFor(target) in info.tags && !info.state.isFinished
+                                matchesTargetAction(info, targetAction) && !info.state.isFinished
                             }
                             val progress = (workInfo?.progress?.getInt(
                                 when (target) {
@@ -2202,7 +2246,7 @@ fun SectionDatabase(
                                     .padding(top = sizing.spacing(8.dp))
                             ) {
                                 Text(
-                                    text = labelFor(target),
+                                    text = labelFor(targetAction),
                                     style = sizing.textStyle(MaterialTheme.typography.bodyMedium),
                                     fontWeight = FontWeight.SemiBold
                                 )
