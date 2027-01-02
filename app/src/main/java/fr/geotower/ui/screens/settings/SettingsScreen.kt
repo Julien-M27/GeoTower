@@ -820,6 +820,7 @@ fun SettingsScreen(
     var showSupportOperatorsSettingsSheet by remember { mutableStateOf(false) }
     var showSiteMiniMapSettingsSheet by remember { mutableStateOf(false) }
     var showSiteStatusSettingsSheet by remember { mutableStateOf(false) }
+    var showSiteElevationProfileSettingsSheet by remember { mutableStateOf(false) }
     var showPhotosSettingsSheet by remember { mutableStateOf(false) }
 
     var pageSupportOrder by remember { mutableStateOf(SupportPagePrefs.order(prefs)) }
@@ -856,6 +857,8 @@ fun SettingsScreen(
     var pageSiteAddress by remember { mutableStateOf(SitePagePrefs.address.read(prefs)) }
     var pageSiteStatusVoice by remember { mutableStateOf(SitePagePrefs.statusVoice.read(prefs)) }
     var pageSiteStatusData by remember { mutableStateOf(SitePagePrefs.statusData.read(prefs)) }
+    var pageSiteElevationProfileStandard by remember { mutableStateOf(SitePagePrefs.elevationProfileStandard.read(prefs)) }
+    var pageSiteElevationProfileFh by remember { mutableStateOf(SitePagePrefs.elevationProfileFh.read(prefs)) }
     var pageSiteFreqs by remember { mutableStateOf(SitePagePrefs.freqs.read(prefs)) }
     var pageSiteLinks by remember { mutableStateOf(SitePagePrefs.links.read(prefs)) }
     var pageSiteMiniMapMode by remember { mutableStateOf(MiniMapViewMode.fromStorageKey(prefs.getString(SitePagePrefs.MINI_MAP_MODE, null))) }
@@ -2826,6 +2829,10 @@ fun SettingsScreen(
                     showSiteSettingsSheet = false
                     showSiteStatusSettingsSheet = true
                 },
+                onOpenElevationProfileSettings = {
+                    showSiteSettingsSheet = false
+                    showSiteElevationProfileSettingsSheet = true
+                },
                 onDismiss = { showSiteSettingsSheet = false },
                 onBack = { safeClick { showSiteSettingsSheet = false } },
                 sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -2862,6 +2869,29 @@ fun SettingsScreen(
                 },
                 onDismiss = { showFrequencyReferenceSettingsSheet = false },
                 onBack = { safeClick { showFrequencyReferenceSettingsSheet = false } },
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                useOneUi = useOneUi,
+                bubbleColor = bubbleBaseColor
+            )
+        }
+
+        if (showSiteElevationProfileSettingsSheet) {
+            SiteElevationProfileButtonsSettingsSheet(
+                showStandard = pageSiteElevationProfileStandard,
+                onStandardChange = {
+                    pageSiteElevationProfileStandard = it
+                    prefs.edit().putBoolean(SitePagePrefs.elevationProfileStandard.key, it).apply()
+                },
+                showFh = pageSiteElevationProfileFh,
+                onFhChange = {
+                    pageSiteElevationProfileFh = it
+                    prefs.edit().putBoolean(SitePagePrefs.elevationProfileFh.key, it).apply()
+                },
+                onDismiss = { showSiteElevationProfileSettingsSheet = false },
+                onBack = {
+                    showSiteElevationProfileSettingsSheet = false
+                    showSiteSettingsSheet = true
+                },
                 sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 useOneUi = useOneUi,
                 bubbleColor = bubbleBaseColor

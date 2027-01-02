@@ -9041,7 +9041,10 @@ private fun updateRadioMarkersOverlay(
                 serviceMask = item.serviceMask,
                 systemMask = item.systemMask,
                 count = item.clusterCount,
-                actorLabel = item.actorLabel
+                clusterStrength = AppConfig.mapClusterStrength.intValue,
+                actorLabel = item.actorLabel,
+                satelliteContrast = satelliteMarkerContrast,
+                categoryMask = AppConfig.radioMapCategoryMask()
             )
             title = item.title(context)
             snippet = item.subtitle(context)

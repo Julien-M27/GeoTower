@@ -727,6 +727,24 @@
     <string name="appstrings_elevation_profile_support_height_detail">Panel height for the selected frequency.</string>
     <string name="appstrings_elevation_profile_title">Elevation Profile</string>
     <string name="appstrings_elevation_profile_used_gps">GPS coordinates used</string>
+    <string name="appstrings_elevation_profile_fh_select_link">Microwave link (FH) to study</string>
+    <string name="appstrings_elevation_profile_fh_button">FH elevation profile</string>
+    <string name="appstrings_elevation_profile_fh_tap_azimuth_hint">Tap a direction on the compass to select the FH link.</string>
+    <string name="appstrings_elevation_profile_fh_calculation_in_progress">Analyzing terrain between the two FH supports.</string>
+    <string name="appstrings_elevation_profile_fh_peer_label">Remote FH site</string>
+    <string name="appstrings_elevation_profile_fh_azimuth_label">Link azimuth</string>
+    <string name="appstrings_elevation_profile_fh_start_support_height">Remote support height</string>
+    <string name="appstrings_elevation_profile_fh_start_support_height_detail">ANFR support height of the remote FH site (no matching FH antenna height).</string>
+    <string name="appstrings_elevation_profile_fh_start_antenna_height">Remote FH antenna height</string>
+    <string name="appstrings_elevation_profile_fh_start_antenna_height_detail">Height of the FH dish aligned with this link (ANFR database).</string>
+    <string name="appstrings_elevation_profile_fh_end_support_height">Local support height</string>
+    <string name="appstrings_elevation_profile_fh_end_support_height_detail">ANFR support height of this site (no matching FH antenna height).</string>
+    <string name="appstrings_elevation_profile_fh_end_antenna_height">Local FH antenna height</string>
+    <string name="appstrings_elevation_profile_fh_end_antenna_height_detail">Height of the FH dish aligned with this link (ANFR database).</string>
+    <string name="appstrings_elevation_profile_fh_start_altitude_detail">Remote site altitude + support height.</string>
+    <string name="appstrings_elevation_profile_fh_site_altitude_detail">This site altitude + support height.</string>
+    <string name="appstrings_elevation_profile_fh_peer_coords">Remote site coordinates</string>
+    <string name="appstrings_elevation_profile_fh_line_clear">Terrain does not block the direct line between the two supports</string>
     <string name="appstrings_emitters_table_title">Emitters</string>
     <string name="appstrings_aer_id_title">Panel identifier (AER ID)</string>
     <string name="appstrings_error">Error</string>
@@ -1124,6 +1142,10 @@
     <string name="appstrings_show_only_zb_sites_label">ZB only</string>
     <string name="appstrings_sites_project_label">Planned</string>
     <string name="appstrings_site_elevation_profile_option">Elevation profile button</string>
+    <string name="appstrings_site_elevation_profile_buttons_title">Elevation profile buttons</string>
+    <string name="appstrings_site_elevation_profile_buttons_description">Choose which button(s) to display on mobile site pages with FH links.</string>
+    <string name="appstrings_site_elevation_profile_standard_option">Elevation profile (my location → site)</string>
+    <string name="appstrings_site_elevation_profile_fh_option">FH elevation profile (FH links)</string>
     <string name="appstrings_site_freq_filters_title">Antenna frequency filters</string>
     <string name="appstrings_site_freqs_option">Frequencies, Spectrum &amp; Azimuths</string>
     <string name="appstrings_site_ids_option">Identifiers</string>
@@ -3950,4 +3972,6 @@
     <string name="appstrings_release_v2217_eco_gps_garmin_and_map">Adaptive GPS interval in eco power profiles, reliable Garmin service reload after backup restore, and MapLibre, mini map, and Android Auto refinements</string>
     <string name="appstrings_release_v2218_fh_filters_and_perf">Unified microwave link (FH) filtering under the main FH toggle, simplified radio filter layout, and faster radio marker queries</string>
     <string name="appstrings_release_v2218_minimap_and_maplibre">Cleaner mini maps and MapLibre rendering for non-mobile sites with no duplicate FH azimuths or same-color rings</string>
+    <string name="appstrings_release_v2219_fh_elevation_profile">Dedicated microwave link (FH) elevation profile with azimuth rose selection, local/remote dish heights, and separate button toggles in site page settings</string>
+    <string name="appstrings_release_v2219_radio_cluster_contrast">Improved radio cluster readability on satellite maps with high-contrast outer rings and sizing matching mobile clusters</string>
 </resources>

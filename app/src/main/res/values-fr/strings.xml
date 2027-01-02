@@ -761,6 +761,24 @@
     <string name="appstrings_elevation_profile_support_height_detail">Hauteur du panneau de la fréquence sélectionnée.</string>
     <string name="appstrings_elevation_profile_title">Profil Altimétrique</string>
     <string name="appstrings_elevation_profile_used_gps">Coordonnées GPS utilisées</string>
+    <string name="appstrings_elevation_profile_fh_select_link">Liaison FH à étudier</string>
+    <string name="appstrings_elevation_profile_fh_button">Profil altimétrique FH</string>
+    <string name="appstrings_elevation_profile_fh_tap_azimuth_hint">Touchez une direction sur la rose pour sélectionner la liaison FH.</string>
+    <string name="appstrings_elevation_profile_fh_calculation_in_progress">Analyse du relief entre les deux supports FH en cours.</string>
+    <string name="appstrings_elevation_profile_fh_peer_label">Site FH distant</string>
+    <string name="appstrings_elevation_profile_fh_azimuth_label">Azimut de la liaison</string>
+    <string name="appstrings_elevation_profile_fh_start_support_height">Hauteur du support distant</string>
+    <string name="appstrings_elevation_profile_fh_start_support_height_detail">Hauteur du support ANFR du site FH distant (aucune hauteur d\'antenne FH correspondante).</string>
+    <string name="appstrings_elevation_profile_fh_start_antenna_height">Hauteur de l\'antenne FH distante</string>
+    <string name="appstrings_elevation_profile_fh_start_antenna_height_detail">Hauteur de la parabole FH alignée sur cette liaison (base ANFR).</string>
+    <string name="appstrings_elevation_profile_fh_end_support_height">Hauteur du support local</string>
+    <string name="appstrings_elevation_profile_fh_end_support_height_detail">Hauteur du support ANFR de ce site (aucune hauteur d\'antenne FH correspondante).</string>
+    <string name="appstrings_elevation_profile_fh_end_antenna_height">Hauteur de l\'antenne FH locale</string>
+    <string name="appstrings_elevation_profile_fh_end_antenna_height_detail">Hauteur de la parabole FH alignée sur cette liaison (base ANFR).</string>
+    <string name="appstrings_elevation_profile_fh_start_altitude_detail">Altitude du site distant + hauteur de son support.</string>
+    <string name="appstrings_elevation_profile_fh_site_altitude_detail">Altitude de ce site + hauteur de son support.</string>
+    <string name="appstrings_elevation_profile_fh_peer_coords">Coordonnées du site distant</string>
+    <string name="appstrings_elevation_profile_fh_line_clear">Le relief ne coupe pas le trajet direct entre les deux supports</string>
     <string name="appstrings_emitters_table_title">Émetteurs</string>
     <string name="appstrings_aer_id_title">Identifiant du panneau (AER ID)</string>
     <string name="appstrings_error">Erreur</string>
@@ -1158,6 +1176,10 @@
     <string name="appstrings_show_only_zb_sites_label">ZB uniquement</string>
     <string name="appstrings_sites_project_label">En projet</string>
     <string name="appstrings_site_elevation_profile_option">Bouton Profil altimétrique</string>
+    <string name="appstrings_site_elevation_profile_buttons_title">Boutons du profil altimétrique</string>
+    <string name="appstrings_site_elevation_profile_buttons_description">Choisissez quel(s) bouton(s) afficher sur les fiches de sites mobiles ayant des liaisons FH.</string>
+    <string name="appstrings_site_elevation_profile_standard_option">Profil altimétrique (ma position → site)</string>
+    <string name="appstrings_site_elevation_profile_fh_option">Profil altimétrique FH (liaisons FH)</string>
     <string name="appstrings_site_freq_filters_title">Filtres des fréquences de l\'antenne</string>
     <string name="appstrings_site_freqs_option">Fréquences, Spectres et Azimuts</string>
     <string name="appstrings_site_ids_option">Identifiants</string>
@@ -3952,4 +3974,6 @@
     <string name="appstrings_release_v2217_eco_gps_garmin_and_map">Cadence GPS adaptée aux profils d\'économie d\'énergie, rechargement fiable du service Garmin après restauration et améliorations MapLibre, mini-carte et Android Auto</string>
     <string name="appstrings_release_v2218_fh_filters_and_perf">Filtre des faisceaux hertziens (FH) unifié sur l\'option FH principale, panneau de filtres radio simplifié et requête radio plus rapide</string>
     <string name="appstrings_release_v2218_minimap_and_maplibre">Rendu plus propre des mini-cartes et de MapLibre pour les sites non mobiles, sans doublons d\'azimuts FH ni anneaux de même couleur</string>
+    <string name="appstrings_release_v2219_fh_elevation_profile">Profil altimétrique dédié aux liaisons FH avec sélection sur la rose d\'azimuts, hauteurs des paraboles locale/distante et boutons séparés dans les réglages de fiche</string>
+    <string name="appstrings_release_v2219_radio_cluster_contrast">Meilleure lisibilité des clusters radio sur fond satellite grâce au contour contrasté et à une taille harmonisée avec les clusters mobiles</string>
 </resources>

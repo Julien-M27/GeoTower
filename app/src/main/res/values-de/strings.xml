@@ -727,6 +727,24 @@
     <string name="appstrings_elevation_profile_support_height_detail">Panelhöhe für die ausgewählte Frequenz.</string>
     <string name="appstrings_elevation_profile_title">Höhenprofil</string>
     <string name="appstrings_elevation_profile_used_gps">Verwendete GPS-Koordinaten</string>
+    <string name="appstrings_elevation_profile_fh_select_link">Zu untersuchende Richtfunkstrecke (FH)</string>
+    <string name="appstrings_elevation_profile_fh_button">FH-Höhenprofil</string>
+    <string name="appstrings_elevation_profile_fh_tap_azimuth_hint">Tippen Sie auf eine Richtung im Kompass, um die FH-Strecke auszuwählen.</string>
+    <string name="appstrings_elevation_profile_fh_calculation_in_progress">Geländeanalyse zwischen den beiden FH-Standorten läuft.</string>
+    <string name="appstrings_elevation_profile_fh_peer_label">Entfernter FH-Standort</string>
+    <string name="appstrings_elevation_profile_fh_azimuth_label">Azimut der Strecke</string>
+    <string name="appstrings_elevation_profile_fh_start_support_height">Höhe des entfernten Trägers</string>
+    <string name="appstrings_elevation_profile_fh_start_support_height_detail">ANFR-Trägerhöhe des entfernten FH-Standorts (keine passende FH-Antennenhöhe).</string>
+    <string name="appstrings_elevation_profile_fh_start_antenna_height">Höhe der entfernten FH-Antenne</string>
+    <string name="appstrings_elevation_profile_fh_start_antenna_height_detail">Höhe der auf diese Strecke ausgerichteten FH-Parabolantenne (ANFR-Datenbank).</string>
+    <string name="appstrings_elevation_profile_fh_end_support_height">Höhe des lokalen Trägers</string>
+    <string name="appstrings_elevation_profile_fh_end_support_height_detail">ANFR-Trägerhöhe dieses Standorts (keine passende FH-Antennenhöhe).</string>
+    <string name="appstrings_elevation_profile_fh_end_antenna_height">Höhe der lokalen FH-Antenne</string>
+    <string name="appstrings_elevation_profile_fh_end_antenna_height_detail">Höhe der auf diese Strecke ausgerichteten FH-Parabolantenne (ANFR-Datenbank).</string>
+    <string name="appstrings_elevation_profile_fh_start_altitude_detail">Höhe des entfernten Standorts + Trägerhöhe.</string>
+    <string name="appstrings_elevation_profile_fh_site_altitude_detail">Höhe dieses Standorts + Trägerhöhe.</string>
+    <string name="appstrings_elevation_profile_fh_peer_coords">Koordinaten des entfernten Standorts</string>
+    <string name="appstrings_elevation_profile_fh_line_clear">Das Gelände blockiert die direkte Sichtlinie zwischen den beiden Trägern nicht</string>
     <string name="appstrings_emitters_table_title">Sender</string>
     <string name="appstrings_aer_id_title">Panel-ID (AER ID)</string>
     <string name="appstrings_error">Fehler</string>
@@ -1124,6 +1142,10 @@
     <string name="appstrings_show_only_zb_sites_label">Nur ZB</string>
     <string name="appstrings_sites_project_label">Geplant</string>
     <string name="appstrings_site_elevation_profile_option">Schaltfläche Höhenprofil</string>
+    <string name="appstrings_site_elevation_profile_buttons_title">Höhenprofil-Schaltflächen</string>
+    <string name="appstrings_site_elevation_profile_buttons_description">Wählen Sie aus, welche Schaltfläche(n) auf Mobilfunkstandorten mit FH-Strecken angezeigt werden sollen.</string>
+    <string name="appstrings_site_elevation_profile_standard_option">Höhenprofil (mein Standort → Standort)</string>
+    <string name="appstrings_site_elevation_profile_fh_option">FH-Höhenprofil (FH-Strecken)</string>
     <string name="appstrings_site_freq_filters_title">Antennenfrequenzfilter</string>
     <string name="appstrings_site_freqs_option">Frequenzen, Spektrum und Azimute</string>
     <string name="appstrings_site_ids_option">Kennungen</string>
@@ -3950,4 +3972,6 @@
     <string name="appstrings_release_v2217_eco_gps_garmin_and_map">Adaptives GPS-Intervall in Energiesparprofilen, zuverlässiges Neuladen des Garmin-Dienstes nach Wiederherstellung sowie Verbesserungen an MapLibre, Minikarte und Android Auto</string>
     <string name="appstrings_release_v2218_fh_filters_and_perf">Richtfunk-Filter (FH) über den Hauptschalter vereinheitlicht, Radiofilter-Ansicht vereinfacht und Radio-Abfrage beschleunigt</string>
     <string name="appstrings_release_v2218_minimap_and_maplibre">Sauberere Minikarten und MapLibre-Darstellung für Nicht-Mobilfunkstandorte ohne doppelte FH-Azimute oder gleichfarbige Ringe</string>
+    <string name="appstrings_release_v2219_fh_elevation_profile">Eigenes Höhenprofil für Richtfunkstrecken (FH) mit Auswahl über die Azimut-Rose, lokalen/entfernten Antennenhöhen und getrennten Schaltern in den Seiteneinstellungen</string>
+    <string name="appstrings_release_v2219_radio_cluster_contrast">Bessere Lesbarkeit von Radio-Clustern auf Satellitenkarten durch kontrastreiche Außenringe und an Mobilfunk-Cluster angepasste Größen</string>
 </resources>

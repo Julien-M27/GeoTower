@@ -163,6 +163,7 @@ import fr.geotower.ui.screens.settings.SitePhotosSettingsSheet
 import fr.geotower.ui.screens.settings.SiteSpeedtestsPagePreferences
 import fr.geotower.ui.screens.settings.SiteSpeedtestsSettingsSheet
 import fr.geotower.ui.screens.settings.SiteSettingsSheet
+import fr.geotower.ui.screens.settings.SiteElevationProfileButtonsSettingsSheet
 import fr.geotower.ui.screens.settings.SiteStatusRowsSettingsSheet
 import fr.geotower.ui.theme.LocalGeoTowerUiStyle
 import fr.geotower.utils.AppConfig
@@ -788,6 +789,8 @@ fun SiteDetailScreen(
     var showNetworkIds by remember(blocksRevision, isNonMobileSite) { mutableStateOf(readBlockVisibility("network_ids", SitePagePrefs.networkIds.key, SitePagePrefs.networkIds.read(prefs))) }
     var showOpenMap by remember(blocksRevision, isNonMobileSite) { mutableStateOf(readBlockVisibility("open_map", SitePagePrefs.openMap.key, SitePagePrefs.openMap.read(prefs))) }
     var showElevationProfile by remember(blocksRevision, isNonMobileSite) { mutableStateOf(readBlockVisibility("elevation_profile", SitePagePrefs.elevationProfile.key, SitePagePrefs.elevationProfile.read(prefs))) }
+    var showElevationProfileStandard by remember(blocksRevision, isNonMobileSite) { mutableStateOf(readBlockVisibility("elevation_profile_standard", SitePagePrefs.elevationProfileStandard.key, SitePagePrefs.elevationProfileStandard.read(prefs))) }
+    var showElevationProfileFh by remember(blocksRevision, isNonMobileSite) { mutableStateOf(readBlockVisibility("elevation_profile_fh", SitePagePrefs.elevationProfileFh.key, SitePagePrefs.elevationProfileFh.read(prefs))) }
     var showTheoreticalCoverage by remember(blocksRevision, isNonMobileSite) { mutableStateOf(readBlockVisibility("theoretical_coverage", SitePagePrefs.theoreticalCoverage.key, SitePagePrefs.theoreticalCoverage.read(prefs))) }
     var showThroughputCalculator by remember(blocksRevision, isNonMobileSite) { mutableStateOf(readBlockVisibility("throughput_calculator", SitePagePrefs.throughputCalculator.key, SitePagePrefs.throughputCalculator.read(prefs))) }
     var showNav by remember(blocksRevision, isNonMobileSite) { mutableStateOf(readBlockVisibility("nav", SitePagePrefs.nav.key, SitePagePrefs.nav.read(prefs))) }
@@ -828,6 +831,7 @@ fun SiteDetailScreen(
     var showSiteFreqSettingsSheet by remember { mutableStateOf(false) }
     var showSitePhotosSettingsSheet by remember { mutableStateOf(false) }
     var showSiteStatusSettingsSheet by remember { mutableStateOf(false) }
+    var showSiteElevationProfileSettingsSheet by remember { mutableStateOf(false) }
     var showCommunityDataSettingsSheet by remember { mutableStateOf(false) }
     var communityDataSettingsFeatureId by remember { mutableStateOf<String?>(null) }
 
@@ -864,11 +868,7 @@ fun SiteDetailScreen(
             val loadedTechnique = repository.getTechniqueByAnfr(localData.idAnfr).firstOrNull()
             val loadedMasks = repository.getStationMasks(localData.idAnfr)
             val loadedIsNonMobile = loadedMasks?.let { (it.serviceMask and 1) == 0 && (it.serviceMask and 1.inv()) != 0 } == true
-            val loadedFhLinks = if (loadedIsNonMobile) {
-                repository.getFhLinksForStation(localData.idAnfr)
-            } else {
-                emptyList()
-            }
+            val loadedFhLinks = repository.getFhLinksForStation(localData.idAnfr)
             val loadedRadioMarkers = if (loadedIsNonMobile && loadedMasks != null) {
                 runCatching {
                     val repo = fr.geotower.data.RadioRepository(context)
@@ -2120,29 +2120,78 @@ fun SiteDetailScreen(
                                     if (isA) Triple(link.idAnfrB, link.latB, link.lonB)
                                     else Triple(link.idAnfrA, link.latA, link.lonA)
                                 }
-                                Button(
-                                    onClick = {
-                                        safeClick {
-                                            if (fhPeer != null) {
-                                                navController.navigate(
-                                                    "elevation_profile/${Uri.encode(info.idAnfr)}?peerId=${Uri.encode(fhPeer.first)}&peerLat=${fhPeer.second}&peerLon=${fhPeer.third}"
-                                                )
-                                            } else {
-                                                openElevationProfile(info.idAnfr)
+                                if (isNonMobileSite) {
+                                    Button(
+                                        onClick = {
+                                            safeClick {
+                                                if (fhPeer != null) {
+                                                    navController.navigate(
+                                                        "elevation_profile/${Uri.encode(info.idAnfr)}?peerId=${Uri.encode(fhPeer.first)}&peerLat=${fhPeer.second}&peerLon=${fhPeer.third}"
+                                                    )
+                                                } else {
+                                                    openElevationProfile(info.idAnfr)
+                                                }
+                                            }
+                                        },
+                                        modifier = Modifier.fillMaxWidth().height(sizing.component(56.dp)),
+                                        shape = buttonShape,
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = MaterialTheme.colorScheme.primary,
+                                            contentColor = MaterialTheme.colorScheme.onPrimary
+                                        )
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(Icons.Default.Terrain, contentDescription = null, modifier = Modifier.size(sizing.component(24.dp)))
+                                            Spacer(modifier = Modifier.width(sizing.spacing(12.dp)))
+                                            Text(stringResource(R.string.appstrings_elevation_profile_button), fontWeight = FontWeight.Bold, fontSize = sizing.text(16.sp))
+                                        }
+                                    }
+                                } else {
+                                    val displayStandard = showElevationProfileStandard
+                                    val displayFh = fhPeer != null && showElevationProfileFh
+                                    if (displayStandard || displayFh) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(sizing.spacing(8.dp))) {
+                                            if (displayStandard) {
+                                                Button(
+                                                    onClick = { safeClick { openElevationProfile(info.idAnfr) } },
+                                                    modifier = Modifier.fillMaxWidth().height(sizing.component(56.dp)),
+                                                    shape = buttonShape,
+                                                    colors = ButtonDefaults.buttonColors(
+                                                        containerColor = MaterialTheme.colorScheme.primary,
+                                                        contentColor = MaterialTheme.colorScheme.onPrimary
+                                                    )
+                                                ) {
+                                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                                        Icon(Icons.Default.Terrain, contentDescription = null, modifier = Modifier.size(sizing.component(24.dp)))
+                                                        Spacer(modifier = Modifier.width(sizing.spacing(12.dp)))
+                                                        Text(stringResource(R.string.appstrings_elevation_profile_button), fontWeight = FontWeight.Bold, fontSize = sizing.text(16.sp))
+                                                    }
+                                                }
+                                            }
+                                            if (displayFh) {
+                                                Button(
+                                                    onClick = {
+                                                        safeClick {
+                                                            navController.navigate(
+                                                                "elevation_profile/${Uri.encode(info.idAnfr)}?peerId=${Uri.encode(fhPeer!!.first)}&peerLat=${fhPeer.second}&peerLon=${fhPeer.third}"
+                                                            )
+                                                        }
+                                                    },
+                                                    modifier = Modifier.fillMaxWidth().height(sizing.component(56.dp)),
+                                                    shape = buttonShape,
+                                                    colors = ButtonDefaults.buttonColors(
+                                                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                                                    )
+                                                ) {
+                                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                                        Icon(Icons.Default.Terrain, contentDescription = null, modifier = Modifier.size(sizing.component(24.dp)))
+                                                        Spacer(modifier = Modifier.width(sizing.spacing(12.dp)))
+                                                        Text(stringResource(R.string.appstrings_elevation_profile_fh_button), fontWeight = FontWeight.Bold, fontSize = sizing.text(16.sp))
+                                                    }
+                                                }
                                             }
                                         }
-                                    },
-                                    modifier = Modifier.fillMaxWidth().height(sizing.component(56.dp)),
-                                    shape = buttonShape,
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = MaterialTheme.colorScheme.primary,
-                                        contentColor = MaterialTheme.colorScheme.onPrimary
-                                    )
-                                ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(Icons.Default.Terrain, contentDescription = null, modifier = Modifier.size(sizing.component(24.dp)))
-                                        Spacer(modifier = Modifier.width(sizing.spacing(12.dp)))
-                                        Text(stringResource(R.string.appstrings_elevation_profile_button), fontWeight = FontWeight.Bold, fontSize = sizing.text(16.sp))
                                     }
                                 }
                             }
@@ -2225,7 +2274,7 @@ fun SiteDetailScreen(
                                     isNonMobileSite = isNonMobileSite,
                                     nonMobileServiceMask = nonMobileServiceMask,
                                     nonMobileSystemMask = stationMasks?.systemMask ?: 0,
-                                    hasFhLink = primaryFhLink != null
+                                    hasFhLink = isNonMobileSite && primaryFhLink != null
                                 )
                             }
                         }
@@ -2499,6 +2548,10 @@ fun SiteDetailScreen(
                         showSiteSettingsSheet = false
                         showSiteStatusSettingsSheet = true
                     },
+                    onOpenElevationProfileSettings = {
+                        showSiteSettingsSheet = false
+                        showSiteElevationProfileSettingsSheet = true
+                    },
                     onDismiss = { showSiteSettingsSheet = false; settingsHighlightBlock = null },
                     onBack = { showSiteSettingsSheet = false; settingsHighlightBlock = null },
                     sheetState = pageSettingsSheetState,
@@ -2513,6 +2566,29 @@ fun SiteDetailScreen(
                         embedded -> stringResource(R.string.appstrings_page_site_embedded_settings)
                         else -> null
                     }
+                )
+            }
+
+            if (showSiteElevationProfileSettingsSheet) {
+                SiteElevationProfileButtonsSettingsSheet(
+                    showStandard = showElevationProfileStandard,
+                    onStandardChange = {
+                        showElevationProfileStandard = it
+                        writeBlockVisibility(SitePagePrefs.elevationProfileStandard.key, it)
+                    },
+                    showFh = showElevationProfileFh,
+                    onFhChange = {
+                        showElevationProfileFh = it
+                        writeBlockVisibility(SitePagePrefs.elevationProfileFh.key, it)
+                    },
+                    onDismiss = { showSiteElevationProfileSettingsSheet = false },
+                    onBack = {
+                        showSiteElevationProfileSettingsSheet = false
+                        showSiteSettingsSheet = true
+                    },
+                    sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                    useOneUi = useOneUi,
+                    bubbleColor = cardBgColor
                 )
             }
 

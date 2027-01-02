@@ -186,6 +186,8 @@ object SitePagePrefs {
     val networkIds = BooleanPreference("page_site_network_ids", true)
     val openMap = BooleanPreference("page_site_open_map", true)
     val elevationProfile = BooleanPreference("page_site_elevation_profile", true)
+    val elevationProfileStandard = BooleanPreference("page_site_elevation_profile_standard", true)
+    val elevationProfileFh = BooleanPreference("page_site_elevation_profile_fh", true)
     val theoreticalCoverage = BooleanPreference("page_site_theoretical_coverage", true)
     val throughputCalculator = BooleanPreference("page_site_throughput_calculator", true)
     val nav = BooleanPreference("page_site_nav", true)

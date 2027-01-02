@@ -89,6 +89,8 @@ fun EmbeddedSiteBlocksSettingsSheet(
     var showNetworkIds by remember { mutableStateOf(read("network_ids", SitePagePrefs.networkIds.key, SitePagePrefs.networkIds.read(prefs))) }
     var showOpenMap by remember { mutableStateOf(read("open_map", SitePagePrefs.openMap.key, SitePagePrefs.openMap.read(prefs))) }
     var showElevationProfile by remember { mutableStateOf(read("elevation_profile", SitePagePrefs.elevationProfile.key, SitePagePrefs.elevationProfile.read(prefs))) }
+    var showElevationProfileStandard by remember { mutableStateOf(read("elevation_profile_standard", SitePagePrefs.elevationProfileStandard.key, SitePagePrefs.elevationProfileStandard.read(prefs))) }
+    var showElevationProfileFh by remember { mutableStateOf(read("elevation_profile_fh", SitePagePrefs.elevationProfileFh.key, SitePagePrefs.elevationProfileFh.read(prefs))) }
     var showTheoreticalCoverage by remember { mutableStateOf(read("theoretical_coverage", SitePagePrefs.theoreticalCoverage.key, SitePagePrefs.theoreticalCoverage.read(prefs))) }
     var showThroughputCalculator by remember { mutableStateOf(read("throughput_calculator", SitePagePrefs.throughputCalculator.key, SitePagePrefs.throughputCalculator.read(prefs))) }
     var showNav by remember { mutableStateOf(read("nav", SitePagePrefs.nav.key, SitePagePrefs.nav.read(prefs))) }
@@ -165,6 +167,7 @@ fun EmbeddedSiteBlocksSettingsSheet(
             onOpenPhotosSettings = { mainVisible = false; subSheet = SUB_SHEET_PHOTOS },
             onOpenSpeedtestSettings = { mainVisible = false; subSheet = SUB_SHEET_SPEEDTEST },
             onOpenStatusSettings = { mainVisible = false; subSheet = SUB_SHEET_STATUS },
+            onOpenElevationProfileSettings = { mainVisible = false; subSheet = SUB_SHEET_ELEVATION_PROFILE },
             onDismiss = { mainVisible = false },
             onBack = onBack,
             sheetState = sheetState,
@@ -202,6 +205,18 @@ fun EmbeddedSiteBlocksSettingsSheet(
             onOpenCommunityDataSettings = { subSheet = SUB_SHEET_COMMUNITY_PHOTOS }
         )
 
+        SUB_SHEET_ELEVATION_PROFILE -> SiteElevationProfileButtonsSettingsSheet(
+            showStandard = showElevationProfileStandard,
+            onStandardChange = { showElevationProfileStandard = it; write(SitePagePrefs.elevationProfileStandard.key, it) },
+            showFh = showElevationProfileFh,
+            onFhChange = { showElevationProfileFh = it; write(SitePagePrefs.elevationProfileFh.key, it) },
+            onDismiss = { subSheet = null },
+            onBack = { subSheet = null; mainVisible = true },
+            sheetState = sheetState,
+            useOneUi = useOneUi,
+            bubbleColor = bubbleColor
+        )
+
         SUB_SHEET_STATUS -> SiteStatusRowsSettingsSheet(
             showVoice = showStatusVoice,
             onVoiceChange = { showStatusVoice = it; write(SitePagePrefs.statusVoice.key, it) },
@@ -232,4 +247,5 @@ private const val SUB_SHEET_FREQUENCIES = "frequencies"
 private const val SUB_SHEET_PHOTOS = "photos"
 private const val SUB_SHEET_SPEEDTEST = "speedtest"
 private const val SUB_SHEET_STATUS = "status"
+private const val SUB_SHEET_ELEVATION_PROFILE = "elevation_profile"
 private const val SUB_SHEET_COMMUNITY_PHOTOS = "community_photos"

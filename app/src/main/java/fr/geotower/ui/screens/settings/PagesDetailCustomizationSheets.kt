@@ -896,6 +896,7 @@ fun SiteSettingsSheet(
     onOpenPhotosSettings: () -> Unit,
     onOpenSpeedtestSettings: () -> Unit,
     onOpenStatusSettings: () -> Unit,
+    onOpenElevationProfileSettings: () -> Unit = {},
     onDismiss: () -> Unit,
     onBack: () -> Unit,
     sheetState: SheetState,
@@ -924,7 +925,21 @@ fun SiteSettingsSheet(
             ConfigurableBlock("ids", { stringResource(R.string.appstrings_site_ids_option) }, showIds, onIdsChange),
             ConfigurableBlock("network_ids", { stringResource(R.string.appstrings_site_network_ids_option) }, showNetworkIds, onNetworkIdsChange, isAvailable = !isCanadaSite && !isNonMobileSite),
             ConfigurableBlock("open_map", { stringResource(R.string.appstrings_site_open_map_option) }, showOpenMap, onOpenMapChange),
-            ConfigurableBlock("elevation_profile", { stringResource(R.string.appstrings_site_elevation_profile_option) }, showElevationProfile, onElevationProfileChange, isAvailable = !isCanadaSite),
+            ConfigurableBlock(
+                "elevation_profile",
+                { stringResource(R.string.appstrings_site_elevation_profile_option) },
+                showElevationProfile,
+                onElevationProfileChange,
+                isAvailable = !isCanadaSite,
+                onSettingsClick = if (isNonMobileSite) {
+                    null
+                } else {
+                    {
+                        onDismiss()
+                        onOpenElevationProfileSettings()
+                    }
+                }
+            ),
             ConfigurableBlock("throughput_calculator", { stringResource(R.string.appstrings_site_throughput_calculator_option) }, showThroughputCalculator, onThroughputCalculatorChange, isAvailable = !isNonMobileSite),
             ConfigurableBlock("theoretical_coverage", { stringResource(R.string.appstrings_coverage_button) }, showTheoreticalCoverage, onTheoreticalCoverageChange, isAvailable = !isCanadaSite && !isNonMobileSite),
             ConfigurableBlock("nav", { stringResource(R.string.appstrings_site_nav_option) }, showNav, onNavChange),
@@ -991,6 +1006,90 @@ fun SiteSettingsSheet(
         },
         highlightBlockId = highlightBlockId
     )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SiteElevationProfileButtonsSettingsSheet(
+    showStandard: Boolean,
+    onStandardChange: (Boolean) -> Unit,
+    showFh: Boolean,
+    onFhChange: (Boolean) -> Unit,
+    onDismiss: () -> Unit,
+    onBack: () -> Unit,
+    sheetState: SheetState,
+    useOneUi: Boolean,
+    bubbleColor: Color
+) {
+    val themeMode by AppConfig.themeMode
+    val isDark = (themeMode == 2) || (themeMode == 0 && isSystemInDarkTheme())
+    val sheetBgColor = if (isDark) Color.Black else MaterialTheme.colorScheme.surfaceContainerLow
+    val sizing = LocalGeoTowerUiStyle.current.sizing
+    val shape = oneUiActionButtonShape(useOneUi)
+    val border = if (!useOneUi) BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)) else null
+
+    SettingsDragLockSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = sheetBgColor,
+        dragHandle = {
+            Column(
+                modifier = Modifier.fillMaxWidth().statusBarsPadding(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                BottomSheetDefaults.DragHandle(modifier = Modifier.padding(top = sizing.spacing(8.dp), bottom = sizing.spacing(4.dp)))
+            }
+        }
+    ) {
+        BackHandler(onBack = onBack)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(bottom = sizing.spacing(48.dp), start = sizing.spacing(24.dp), end = sizing.spacing(24.dp)),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Row(modifier = Modifier.fillMaxWidth().padding(bottom = sizing.spacing(20.dp)), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null) }
+                Text(
+                    stringResource(R.string.appstrings_site_elevation_profile_buttons_title),
+                    style = sizing.textStyle(MaterialTheme.typography.titleLarge),
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.width(sizing.spacing(48.dp)))
+            }
+            Text(
+                stringResource(R.string.appstrings_site_elevation_profile_buttons_description),
+                style = sizing.textStyle(MaterialTheme.typography.bodyMedium),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth().padding(bottom = sizing.spacing(16.dp)),
+                textAlign = TextAlign.Center
+            )
+            SimpleSwitchCard(
+                title = stringResource(R.string.appstrings_site_elevation_profile_standard_option),
+                showMapLocation = showStandard,
+                onLocationChange = onStandardChange,
+                shape = shape,
+                border = border,
+                bubbleColor = bubbleColor,
+                useOneUi = useOneUi
+            )
+            Spacer(Modifier.height(sizing.spacing(12.dp)))
+            SimpleSwitchCard(
+                title = stringResource(R.string.appstrings_site_elevation_profile_fh_option),
+                showMapLocation = showFh,
+                onLocationChange = onFhChange,
+                shape = shape,
+                border = border,
+                bubbleColor = bubbleColor,
+                useOneUi = useOneUi
+            )
+            Spacer(Modifier.height(sizing.spacing(32.dp)))
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

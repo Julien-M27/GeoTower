@@ -3448,14 +3448,14 @@ fun MapLibreMapView(
             AppConfig.showAzimuths.value
         val filteredRadio = if (miniMapZoomScaling) {
             radioMarkers
-        } else if (radioCategoryMask == 0 || radioEquivalentOsmZoom < 13.0) {
+        } else if (radioCategoryMask == 0) {
             emptyList()
         } else {
             fr.geotower.data.hidden.HiddenSitesStore.filterRadio(
                 context,
                 radioMarkers.filter {
-                    !it.isCluster &&
-                        MapUtils.radioMarkerColors(it.serviceMask, it.systemMask, radioCategoryMask).isNotEmpty()
+                    it.isCluster ||
+                        MapUtils.radioMarkerColors(it.serviceMask, it.systemMask, radioCategoryMask, actorLabel = it.actorLabel).isNotEmpty()
                 }
             )
         }
@@ -3650,6 +3650,8 @@ fun MapLibreMapView(
                 val actorOpKey = if (item.isCluster) "" else OperatorColors.keyFor(item.actorLabel).orEmpty()
                 val iconKey = if (!isFlat2D && !item.isCluster) {
                     "radio_3d_${radioVisualType.name}_h${radioHeightBucket}_cs${clusterStrength}_${actorOpKey}_${item.serviceMask}_${item.systemMask}_$count"
+                } else if (item.isCluster) {
+                    "radio_cluster_cs${clusterStrength}_sc${satelliteMarkerContrast}_cm${radioCategoryMask}_${item.serviceMask}_${item.systemMask}_$count"
                 } else {
                     "radio_crop_cs${clusterStrength}_${actorOpKey}_${item.serviceMask}_${item.systemMask}_$count"
                 }
@@ -3662,7 +3664,9 @@ fun MapLibreMapView(
                             systemMask = item.systemMask,
                             count = count,
                             clusterStrength = clusterStrength,
-                            actorLabel = item.actorLabel
+                            actorLabel = item.actorLabel,
+                            satelliteContrast = satelliteMarkerContrast,
+                            categoryMask = radioCategoryMask
                         ).bitmap
                         val cropped = if (item.isCluster) raw else cropToMarkerCircle(raw, clusterStrength)
                         val finalBmp = if (!isFlat2D && !item.isCluster) {

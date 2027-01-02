@@ -13,6 +13,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -71,6 +72,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -84,6 +86,8 @@ import fr.geotower.data.AnfrRepository
 import fr.geotower.data.api.ElevationProfileApi
 import fr.geotower.data.config.RemoteFeatureFlags
 import fr.geotower.ui.components.SecureScreenEffect
+import fr.geotower.data.models.AntenneDbEntity
+import fr.geotower.data.models.FhLinkItem
 import fr.geotower.data.models.LocalisationEntity
 import fr.geotower.data.models.PhysiqueEntity
 import fr.geotower.data.models.TechniqueEntity
@@ -109,9 +113,11 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -154,6 +160,11 @@ fun ElevationProfileScreen(
     var site by remember { mutableStateOf<LocalisationEntity?>(null) }
     var physique by remember { mutableStateOf<PhysiqueEntity?>(null) }
     var technique by remember { mutableStateOf<TechniqueEntity?>(null) }
+    var localAntennes by remember(antennaId) { mutableStateOf<List<AntenneDbEntity>>(emptyList()) }
+    var fhLinks by remember(antennaId) { mutableStateOf<List<FhLinkItem>>(emptyList()) }
+    var selectedFhLinkIndex by remember(antennaId) { mutableStateOf(0) }
+    var peerPhysique by remember { mutableStateOf<PhysiqueEntity?>(null) }
+    var peerAntennes by remember { mutableStateOf<List<AntenneDbEntity>>(emptyList()) }
     var isSiteLoading by remember { mutableStateOf(true) }
     var userLocation by remember { mutableStateOf<Location?>(null) }
     var profile by remember { mutableStateOf<ElevationProfileResult?>(null) }
@@ -195,10 +206,82 @@ fun ElevationProfileScreen(
         val loaded = withContext(Dispatchers.IO) {
             loadProfileSite(context, repository, antennaId)
         }
+        val loadedFhLinks = if (isFhPeerMode) {
+            withContext(Dispatchers.IO) {
+                repository.getFhLinksForStation(antennaId)
+            }
+        } else {
+            emptyList()
+        }
+        val loadedLocalAntennes = if (isFhPeerMode) {
+            withContext(Dispatchers.IO) {
+                repository.getAntennesForCoverage(antennaId)
+            }
+        } else {
+            emptyList()
+        }
         site = loaded.site
         physique = loaded.physique
         technique = loaded.technique
+        localAntennes = loadedLocalAntennes
+        fhLinks = loadedFhLinks
+        if (loadedFhLinks.isNotEmpty()) {
+            val matchedIndex = loadedFhLinks.indexOfFirst { link ->
+                val target = resolveFhPeer(link, antennaId)
+                when {
+                    !peerId.isNullOrBlank() -> target.idAnfr.equals(peerId, ignoreCase = true)
+                    peerLat != null && peerLon != null ->
+                        abs(target.latitude - peerLat) < 0.0001 && abs(target.longitude - peerLon) < 0.0001
+                    else -> false
+                }
+            }
+            selectedFhLinkIndex = if (matchedIndex >= 0) matchedIndex else 0
+        }
         isSiteLoading = false
+    }
+
+    val fhPeerTargets = remember(fhLinks, antennaId, isFhPeerMode, peerId, peerLat, peerLon) {
+        if (!isFhPeerMode) {
+            emptyList()
+        } else if (fhLinks.isNotEmpty()) {
+            fhLinks.map { link -> resolveFhPeer(link, antennaId) }
+        } else {
+            listOf(
+                FhPeerTarget(
+                    idAnfr = peerId.orEmpty(),
+                    latitude = peerLat!!,
+                    longitude = peerLon!!,
+                    azimuthDeg = null,
+                    distanceMeters = null,
+                    operatorLabel = null
+                )
+            )
+        }
+    }
+    val activeFhPeer = remember(fhPeerTargets, selectedFhLinkIndex) {
+        fhPeerTargets.getOrNull(selectedFhLinkIndex) ?: fhPeerTargets.firstOrNull()
+    }
+    val savedProfileStorageKey = remember(antennaId, isFhPeerMode, activeFhPeer) {
+        if (isFhPeerMode && !activeFhPeer?.idAnfr.isNullOrBlank()) {
+            "${antennaId}_fh_${activeFhPeer!!.idAnfr}"
+        } else {
+            antennaId
+        }
+    }
+
+    LaunchedEffect(isFhPeerMode, activeFhPeer?.idAnfr) {
+        val targetPeerId = activeFhPeer?.idAnfr?.takeIf { it.isNotBlank() }
+        if (!isFhPeerMode || targetPeerId == null) {
+            peerPhysique = null
+            peerAntennes = emptyList()
+            return@LaunchedEffect
+        }
+        val (loadedPeerPhysique, loadedPeerAntennes) = withContext(Dispatchers.IO) {
+            repository.getPhysiqueByAnfr(targetPeerId).firstOrNull() to
+                repository.getAntennesForCoverage(targetPeerId)
+        }
+        peerPhysique = loadedPeerPhysique
+        peerAntennes = loadedPeerAntennes
     }
 
     val rawProfileFrequencies = remember(site, technique) {
@@ -230,7 +313,7 @@ fun ElevationProfileScreen(
             override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) {}
         }
 
-        if (hasLocationPermission) {
+        if (!isFhPeerMode && hasLocationPermission) {
             userLocation = getElevationLastKnownLocation(context)
             try {
                 locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, ELEVATION_PROFILE_RECALC_INTERVAL_MS, 2f, locationListener)
@@ -241,11 +324,13 @@ fun ElevationProfileScreen(
         }
 
         onDispose {
-            locationManager.removeUpdates(locationListener)
+            if (!isFhPeerMode) {
+                locationManager.removeUpdates(locationListener)
+            }
         }
     }
 
-    LaunchedEffect(site, userLocation, isOnline, includeObstacles) {
+    LaunchedEffect(site, userLocation, isOnline, includeObstacles, activeFhPeer) {
         val currentSite = site ?: return@LaunchedEffect
 
         if (!isOnline) {
@@ -255,7 +340,7 @@ fun ElevationProfileScreen(
                 return@LaunchedEffect
             }
 
-            val savedProfile = loadSavedElevationProfile(context, antennaId)
+            val savedProfile = loadSavedElevationProfile(context, savedProfileStorageKey)
             if (savedProfile != null && !hasAnsweredSavedProfilePrompt && savedProfilePrompt == null) {
                 profile = null
                 profileCalculationInfo = null
@@ -274,9 +359,9 @@ fun ElevationProfileScreen(
         savedProfilePrompt = null
         isUsingSavedProfile = false
 
-        val pendingPoint = pendingProfilePoint?.takeIf { it.antennaId == antennaId }
-        val fromLatitude = if (isFhPeerMode) peerLat!! else (pendingPoint?.fromLatitude ?: userLocation?.latitude ?: return@LaunchedEffect)
-        val fromLongitude = if (isFhPeerMode) peerLon!! else (pendingPoint?.fromLongitude ?: userLocation?.longitude ?: return@LaunchedEffect)
+        val pendingPoint = if (isFhPeerMode) null else pendingProfilePoint?.takeIf { it.antennaId == antennaId }
+        val fromLatitude = if (isFhPeerMode) (activeFhPeer?.latitude ?: return@LaunchedEffect) else (pendingPoint?.fromLatitude ?: userLocation?.latitude ?: return@LaunchedEffect)
+        val fromLongitude = if (isFhPeerMode) (activeFhPeer?.longitude ?: return@LaunchedEffect) else (pendingPoint?.fromLongitude ?: userLocation?.longitude ?: return@LaunchedEffect)
         val toLatitude = pendingPoint?.toLatitude ?: currentSite.latitude
         val toLongitude = pendingPoint?.toLongitude ?: currentSite.longitude
 
@@ -284,6 +369,7 @@ fun ElevationProfileScreen(
         if (loadedProfileKey == key) return@LaunchedEffect
         val now = System.currentTimeMillis()
         if (
+            !isFhPeerMode &&
             pendingPoint == null &&
             lastProfileRecalculationAtMillis > 0L &&
             now - lastProfileRecalculationAtMillis < ELEVATION_PROFILE_RECALC_INTERVAL_MS
@@ -318,7 +404,7 @@ fun ElevationProfileScreen(
                 fromLongitude = fromLongitude
             )
             profileCalculationInfo = calculationInfo
-            saveElevationProfile(context, antennaId, it, calculationInfo)
+            saveElevationProfile(context, savedProfileStorageKey, it, calculationInfo)
             if (pendingPoint != null) {
                 clearPendingElevationProfilePoint(context, antennaId)
                 pendingProfilePoint = null
@@ -411,7 +497,11 @@ fun ElevationProfileScreen(
             isSiteLoading || isProfileLoading -> {
                 ProfileLoadingCard(
                     message = stringResource(R.string.appstrings_elevation_profile_loading),
-                    detail = stringResource(R.string.appstrings_elevation_profile_calculation_in_progress),
+                    detail = if (isFhPeerMode) {
+                        stringResource(R.string.appstrings_elevation_profile_fh_calculation_in_progress)
+                    } else {
+                        stringResource(R.string.appstrings_elevation_profile_calculation_in_progress)
+                    },
                     bgColor = cardBgColor,
                     shape = blockShape,
                     modifier = contentModifier
@@ -485,13 +575,35 @@ fun ElevationProfileScreen(
                     verticalArrangement = Arrangement.spacedBy(sizing.spacing(16.dp))
                 ) {
                     val frequency = selectedFrequencyMHz ?: DEFAULT_ELEVATION_PROFILE_FREQUENCY_MHZ
-                    val selectedAntennaHeight = antennaHeightsByFrequency[frequency]
-                    val supportHeight = selectedAntennaHeight ?: physique?.hauteur ?: 0.0
-                    val obstruction = remember(profile, supportHeight) {
-                        calculateLineObstruction(profile!!, supportHeight)
+                    val selectedAntennaHeight = if (isFhPeerMode) null else antennaHeightsByFrequency[frequency]
+                    val localFhAntennaHeight = remember(isFhPeerMode, localAntennes, activeFhPeer) {
+                        if (isFhPeerMode) resolveFhAntennaHeight(localAntennes, activeFhPeer?.azimuthDeg) else null
                     }
-                    val fresnelObstruction = remember(profile, supportHeight, frequency) {
-                        calculateFresnelObstruction(profile!!, supportHeight, frequency)
+                    val remoteFhAntennaHeight = remember(isFhPeerMode, peerAntennes, activeFhPeer) {
+                        if (isFhPeerMode) {
+                            val reverseAzimuth = activeFhPeer?.azimuthDeg?.let { (it + 180.0) % 360.0 }
+                            resolveFhAntennaHeight(peerAntennes, reverseAzimuth)
+                        } else {
+                            null
+                        }
+                    }
+                    val effectiveEndHeight = if (isFhPeerMode) {
+                        localFhAntennaHeight ?: physique?.hauteur
+                    } else {
+                        selectedAntennaHeight ?: physique?.hauteur
+                    }
+                    val effectiveStartHeight = if (isFhPeerMode) {
+                        remoteFhAntennaHeight ?: peerPhysique?.hauteur
+                    } else {
+                        null
+                    }
+                    val supportHeight = effectiveEndHeight ?: 0.0
+                    val startHeightOffset = if (isFhPeerMode) (effectiveStartHeight ?: 0.0) else USER_EYE_HEIGHT_METERS
+                    val obstruction = remember(profile, supportHeight, startHeightOffset) {
+                        calculateLineObstruction(profile!!, supportHeight, startHeightOffset)
+                    }
+                    val fresnelObstruction = remember(profile, supportHeight, frequency, isFhPeerMode) {
+                        if (isFhPeerMode) 0.0 else calculateFresnelObstruction(profile!!, supportHeight, frequency)
                     }
                     site?.let { currentSite ->
                         ElevationProfileOperatorBanner(
@@ -517,11 +629,25 @@ fun ElevationProfileScreen(
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                             }
-                            FrequencySelector(
-                                frequencies = availableFrequencies,
-                                selectedFrequencyMHz = frequency,
-                                onFrequencySelected = { selectedFrequencyMHz = it }
-                            )
+                            if (isFhPeerMode) {
+                                FhLinkSelector(
+                                    peers = fhPeerTargets,
+                                    selectedIndex = selectedFhLinkIndex,
+                                    onPeerSelected = { newIndex ->
+                                        if (newIndex != selectedFhLinkIndex) {
+                                            selectedFhLinkIndex = newIndex
+                                            loadedProfileKey = null
+                                            lastProfileRecalculationAtMillis = 0L
+                                        }
+                                    }
+                                )
+                            } else {
+                                FrequencySelector(
+                                    frequencies = availableFrequencies,
+                                    selectedFrequencyMHz = frequency,
+                                    onFrequencySelected = { selectedFrequencyMHz = it }
+                                )
+                            }
                             ObstaclesToggle(
                                 checked = includeObstacles,
                                 onCheckedChange = { newValue ->
@@ -549,6 +675,8 @@ fun ElevationProfileScreen(
                                 profile = profile!!,
                                 supportHeightMeters = supportHeight,
                                 frequencyMHz = frequency,
+                                startHeightOffsetMeters = startHeightOffset,
+                                showFresnel = !isFhPeerMode,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(sizing.component(260.dp))
@@ -559,7 +687,12 @@ fun ElevationProfileScreen(
                     ProfileStatsCard(
                         profile = profile!!,
                         calculationInfo = profileCalculationInfo,
-                        supportHeight = selectedAntennaHeight ?: physique?.hauteur,
+                        supportHeight = effectiveEndHeight,
+                        startSupportHeight = effectiveStartHeight,
+                        endHeightIsAntenna = localFhAntennaHeight != null,
+                        startHeightIsAntenna = remoteFhAntennaHeight != null,
+                        isFhPeerMode = isFhPeerMode,
+                        fhPeer = activeFhPeer,
                         obstructionMeters = obstruction,
                         fresnelObstructionMeters = fresnelObstruction,
                         frequencyMHz = frequency,
@@ -815,6 +948,11 @@ private fun ProfileStatsCard(
     profile: ElevationProfileResult,
     calculationInfo: ProfileCalculationInfo?,
     supportHeight: Double?,
+    startSupportHeight: Double? = null,
+    endHeightIsAntenna: Boolean = false,
+    startHeightIsAntenna: Boolean = false,
+    isFhPeerMode: Boolean = false,
+    fhPeer: FhPeerTarget? = null,
     obstructionMeters: Double,
     fresnelObstructionMeters: Double,
     frequencyMHz: Int,
@@ -834,29 +972,81 @@ private fun ProfileStatsCard(
         colors = CardDefaults.cardColors(containerColor = cardBgColor)
     ) {
         Column(modifier = Modifier.padding(sizing.spacing(16.dp)), verticalArrangement = Arrangement.spacedBy(sizing.spacing(10.dp))) {
-            val startHeightMeters = profile.points.first().elevation + USER_EYE_HEIGHT_METERS
+            val startOffsetMeters = if (isFhPeerMode) (startSupportHeight ?: 0.0) else USER_EYE_HEIGHT_METERS
+            val startHeightMeters = profile.points.first().elevation + startOffsetMeters
             val arrivalHeightMeters = supportHeight?.let { profile.points.last().elevation + it }
-            ProfileInfoRow(
-                label = stringResource(R.string.appstrings_elevation_profile_support_height),
-                value = supportHeight?.let { "${it.roundToInt()} m" } ?: "--",
-                detail = stringResource(R.string.appstrings_elevation_profile_support_height_detail)
-            )
-            ProfileInfoRow(
-                label = stringResource(R.string.appstrings_elevation_profile_start_altitude),
-                value = "${startHeightMeters.roundToInt()} m",
-                detail = stringResource(R.string.appstrings_elevation_profile_start_altitude_detail)
-            )
-            ProfileInfoRow(
-                label = stringResource(R.string.appstrings_elevation_profile_site_altitude),
-                value = arrivalHeightMeters?.let { "${it.roundToInt()} m" } ?: "--",
-                detail = stringResource(R.string.appstrings_elevation_profile_site_altitude_detail)
-            )
-            ProfileInfoRow(stringResource(R.string.appstrings_elevation_profile_frequency), radioFrequencyLabel(frequencyMHz))
+            if (isFhPeerMode && fhPeer != null) {
+                if (fhPeer.idAnfr.isNotBlank()) {
+                    ProfileInfoRow(
+                        label = stringResource(R.string.appstrings_elevation_profile_fh_peer_label),
+                        value = "ANFR ${fhPeer.idAnfr}"
+                    )
+                }
+                fhPeer.azimuthDeg?.let { az ->
+                    ProfileInfoRow(
+                        label = stringResource(R.string.appstrings_elevation_profile_fh_azimuth_label),
+                        value = "${az.roundToInt()}°"
+                    )
+                }
+                ProfileInfoRow(
+                    label = stringResource(
+                        if (startHeightIsAntenna) R.string.appstrings_elevation_profile_fh_start_antenna_height
+                        else R.string.appstrings_elevation_profile_fh_start_support_height
+                    ),
+                    value = startSupportHeight?.let { "${it.roundToInt()} m" } ?: "--",
+                    detail = stringResource(
+                        if (startHeightIsAntenna) R.string.appstrings_elevation_profile_fh_start_antenna_height_detail
+                        else R.string.appstrings_elevation_profile_fh_start_support_height_detail
+                    )
+                )
+                ProfileInfoRow(
+                    label = stringResource(
+                        if (endHeightIsAntenna) R.string.appstrings_elevation_profile_fh_end_antenna_height
+                        else R.string.appstrings_elevation_profile_fh_end_support_height
+                    ),
+                    value = supportHeight?.let { "${it.roundToInt()} m" } ?: "--",
+                    detail = stringResource(
+                        if (endHeightIsAntenna) R.string.appstrings_elevation_profile_fh_end_antenna_height_detail
+                        else R.string.appstrings_elevation_profile_fh_end_support_height_detail
+                    )
+                )
+                ProfileInfoRow(
+                    label = stringResource(R.string.appstrings_elevation_profile_start_altitude),
+                    value = "${startHeightMeters.roundToInt()} m",
+                    detail = stringResource(R.string.appstrings_elevation_profile_fh_start_altitude_detail)
+                )
+                ProfileInfoRow(
+                    label = stringResource(R.string.appstrings_elevation_profile_site_altitude),
+                    value = arrivalHeightMeters?.let { "${it.roundToInt()} m" } ?: "--",
+                    detail = stringResource(R.string.appstrings_elevation_profile_fh_site_altitude_detail)
+                )
+            } else {
+                ProfileInfoRow(
+                    label = stringResource(R.string.appstrings_elevation_profile_support_height),
+                    value = supportHeight?.let { "${it.roundToInt()} m" } ?: "--",
+                    detail = stringResource(R.string.appstrings_elevation_profile_support_height_detail)
+                )
+                ProfileInfoRow(
+                    label = stringResource(R.string.appstrings_elevation_profile_start_altitude),
+                    value = "${startHeightMeters.roundToInt()} m",
+                    detail = stringResource(R.string.appstrings_elevation_profile_start_altitude_detail)
+                )
+                ProfileInfoRow(
+                    label = stringResource(R.string.appstrings_elevation_profile_site_altitude),
+                    value = arrivalHeightMeters?.let { "${it.roundToInt()} m" } ?: "--",
+                    detail = stringResource(R.string.appstrings_elevation_profile_site_altitude_detail)
+                )
+                ProfileInfoRow(stringResource(R.string.appstrings_elevation_profile_frequency), radioFrequencyLabel(frequencyMHz))
+            }
             calculationInfo?.let { info ->
                 val gpsValue = formatProfileGps(info.fromLatitude, info.fromLongitude)
                 ProfileInfoRow(stringResource(R.string.appstrings_elevation_profile_calculated_at), formatProfileCalculationTime(info.calculatedAtMillis))
                 ProfileInfoColumn(
-                    label = stringResource(R.string.appstrings_elevation_profile_used_gps),
+                    label = if (isFhPeerMode) {
+                        stringResource(R.string.appstrings_elevation_profile_fh_peer_coords)
+                    } else {
+                        stringResource(R.string.appstrings_elevation_profile_used_gps)
+                    },
                     value = gpsValue,
                     onCopy = {
                         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -875,30 +1065,38 @@ private fun ProfileStatsCard(
             }
 
             val lineStatus = if (obstructionMeters <= 0.0) {
-                stringResource(R.string.appstrings_elevation_profile_line_clear)
+                if (isFhPeerMode) {
+                    stringResource(R.string.appstrings_elevation_profile_fh_line_clear)
+                } else {
+                    stringResource(R.string.appstrings_elevation_profile_line_clear)
+                }
             } else {
                 "${stringResource(R.string.appstrings_elevation_profile_line_blocked)} (+${String.format(Locale.US, "%.1f", obstructionMeters)} m)"
             }
             ProfileInfoColumn(stringResource(R.string.appstrings_elevation_profile_direct_line_label), lineStatus)
 
-            val fresnelStatus = if (fresnelObstructionMeters <= 0.0) {
-                stringResource(R.string.appstrings_elevation_profile_fresnel_clear)
-            } else {
-                "${stringResource(R.string.appstrings_elevation_profile_fresnel_blocked)} (+${String.format(Locale.US, "%.1f", fresnelObstructionMeters)} m)"
+            if (!isFhPeerMode) {
+                val fresnelStatus = if (fresnelObstructionMeters <= 0.0) {
+                    stringResource(R.string.appstrings_elevation_profile_fresnel_clear)
+                } else {
+                    "${stringResource(R.string.appstrings_elevation_profile_fresnel_blocked)} (+${String.format(Locale.US, "%.1f", fresnelObstructionMeters)} m)"
+                }
+                ProfileInfoColumn(stringResource(R.string.appstrings_elevation_profile_fresnel_label), fresnelStatus)
             }
-            ProfileInfoColumn(stringResource(R.string.appstrings_elevation_profile_fresnel_label), fresnelStatus)
             Text(
                 text = stringResource(R.string.appstrings_elevation_profile_ign_source),
                 style = sizing.textStyle(MaterialTheme.typography.bodySmall),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = sizing.spacing(6.dp))
             )
-            Text(
-                text = stringResource(R.string.appstrings_elevation_profile_fresnel_explanation),
-                style = sizing.textStyle(MaterialTheme.typography.bodySmall),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = sizing.spacing(2.dp))
-            )
+            if (!isFhPeerMode) {
+                Text(
+                    text = stringResource(R.string.appstrings_elevation_profile_fresnel_explanation),
+                    style = sizing.textStyle(MaterialTheme.typography.bodySmall),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = sizing.spacing(2.dp))
+                )
+            }
         }
     }
 }
@@ -952,6 +1150,232 @@ private fun ProfileInfoColumn(label: String, value: String, onCopy: (() -> Unit)
             }
         }
     }
+}
+
+@Composable
+private fun FhLinkSelector(
+    peers: List<FhPeerTarget>,
+    selectedIndex: Int,
+    onPeerSelected: (Int) -> Unit
+) {
+    if (peers.isEmpty()) return
+    val sizing = LocalGeoTowerUiStyle.current.sizing
+    val hasAzimuths = remember(peers) { peers.any { it.azimuthDeg != null && it.azimuthDeg.isFinite() } }
+    Column(verticalArrangement = Arrangement.spacedBy(sizing.spacing(10.dp))) {
+        Text(
+            text = stringResource(R.string.appstrings_elevation_profile_fh_select_link),
+            style = sizing.textStyle(MaterialTheme.typography.labelLarge),
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (hasAzimuths) {
+            FhAzimuthPickerDiagram(
+                peers = peers,
+                selectedIndex = selectedIndex,
+                onPeerSelected = onPeerSelected,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(sizing.component(280.dp))
+            )
+            Text(
+                text = stringResource(R.string.appstrings_elevation_profile_fh_tap_azimuth_hint),
+                style = sizing.textStyle(MaterialTheme.typography.bodySmall),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(sizing.spacing(8.dp))
+        ) {
+            peers.forEachIndexed { index, peer ->
+                val parts = buildList {
+                    if (peer.idAnfr.isNotBlank()) add(peer.idAnfr) else add("#${index + 1}")
+                    peer.distanceMeters?.takeIf { it > 0 }?.let {
+                        add(formatElevationProfileDistance(it.toFloat()))
+                    }
+                    peer.azimuthDeg?.let { add("${it.roundToInt()}°") }
+                }
+                FilterChip(
+                    selected = index == selectedIndex,
+                    onClick = { onPeerSelected(index) },
+                    label = { Text(parts.joinToString(" · ")) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FhAzimuthPickerDiagram(
+    peers: List<FhPeerTarget>,
+    selectedIndex: Int,
+    onPeerSelected: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val onPrimaryColor = MaterialTheme.colorScheme.onPrimary
+    val unselectedColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.42f)
+    val unselectedDotColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
+    val ringColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.40f)
+    val tickColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
+    val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val selectedTextColor = MaterialTheme.colorScheme.primary
+
+    Box(
+        modifier = modifier,
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .pointerInput(peers) {
+                    detectTapGestures { tapOffset ->
+                        val center = Offset(size.width / 2f, size.height / 2f)
+                        val maxRadius = (minOf(size.width, size.height) / 2f) - 42.dp.toPx()
+                        if (maxRadius <= 0f) return@detectTapGestures
+                        val hitThreshold = 42.dp.toPx()
+
+                        var bestIndex: Int? = null
+                        var bestDistance = Float.MAX_VALUE
+
+                        peers.forEachIndexed { index, peer ->
+                            val az = peer.azimuthDeg?.takeIf { it.isFinite() } ?: return@forEachIndexed
+                            val rad = Math.toRadians(az - 90.0)
+                            val end = Offset(
+                                center.x + (cos(rad) * maxRadius).toFloat(),
+                                center.y + (sin(rad) * maxRadius).toFloat()
+                            )
+                            val distToSegment = pointToSegmentDistance(tapOffset, center, end)
+                            val distToEnd = hypot(tapOffset.x - end.x, tapOffset.y - end.y)
+                            val score = minOf(distToSegment, distToEnd)
+                            if (score < bestDistance && score <= hitThreshold) {
+                                bestDistance = score
+                                bestIndex = index
+                            }
+                        }
+
+                        bestIndex?.let { onPeerSelected(it) }
+                    }
+                }
+        ) {
+            val center = Offset(size.width / 2f, size.height / 2f)
+            val maxRadius = (minOf(size.width, size.height) / 2f) - 42.dp.toPx()
+            if (maxRadius <= 0f) return@Canvas
+
+            // Single outer circle (all FH nodes lie on this exact diameter)
+            drawCircle(color = ringColor, radius = maxRadius, center = center, style = Stroke(width = 1.4.dp.toPx()))
+
+            // Subtle crosshairs + 30° tick marks inside the ring
+            drawLine(tickColor, Offset(center.x - maxRadius, center.y), Offset(center.x + maxRadius, center.y), strokeWidth = 1.dp.toPx())
+            drawLine(tickColor, Offset(center.x, center.y - maxRadius), Offset(center.x, center.y + maxRadius), strokeWidth = 1.dp.toPx())
+            for (deg in 0 until 360 step 30) {
+                val rad = Math.toRadians(deg - 90.0)
+                val inner = maxRadius - if (deg % 90 == 0) 8.dp.toPx() else 4.dp.toPx()
+                drawLine(
+                    color = ringColor,
+                    start = Offset(center.x + (cos(rad) * inner).toFloat(), center.y + (sin(rad) * inner).toFloat()),
+                    end = Offset(center.x + (cos(rad) * maxRadius).toFloat(), center.y + (sin(rad) * maxRadius).toFloat()),
+                    strokeWidth = if (deg % 90 == 0) 1.5.dp.toPx() else 1.dp.toPx()
+                )
+            }
+
+            // Cardinal labels cleanly tucked inside the ring so they never overlap azimuth labels
+            val cardinalPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                color = labelColor.copy(alpha = 0.7f).toArgb()
+                textSize = 10.dp.toPx()
+                textAlign = android.graphics.Paint.Align.CENTER
+                isFakeBoldText = true
+            }
+            val cardinalRadius = maxRadius - 18.dp.toPx()
+            drawContext.canvas.nativeCanvas.drawText("N", center.x, center.y - cardinalRadius + 4.dp.toPx(), cardinalPaint)
+            drawContext.canvas.nativeCanvas.drawText("180°", center.x, center.y + cardinalRadius + 4.dp.toPx(), cardinalPaint)
+            drawContext.canvas.nativeCanvas.drawText("90°", center.x + cardinalRadius - 2.dp.toPx(), center.y + 4.dp.toPx(), cardinalPaint)
+            drawContext.canvas.nativeCanvas.drawText("270°", center.x - cardinalRadius + 2.dp.toPx(), center.y + 4.dp.toPx(), cardinalPaint)
+
+            // Draw unselected spokes first, then selected spoke on top
+            val orderedIndices = peers.indices.sortedBy { if (it == selectedIndex) 1 else 0 }
+            val azTextPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                textAlign = android.graphics.Paint.Align.CENTER
+            }
+            val placedLabelPositions = mutableListOf<Offset>()
+            val minLabelSpacingPx = 28.dp.toPx()
+
+            // Reserve selected label position first so it always renders clearly
+            peers.getOrNull(selectedIndex)?.azimuthDeg?.takeIf { it.isFinite() }?.let { selAz ->
+                val rad = Math.toRadians(selAz - 90.0)
+                val labelR = maxRadius + 20.dp.toPx()
+                placedLabelPositions += Offset(
+                    center.x + (cos(rad) * labelR).toFloat(),
+                    center.y + (sin(rad) * labelR).toFloat()
+                )
+            }
+
+            orderedIndices.forEach { index ->
+                val peer = peers[index]
+                val az = peer.azimuthDeg?.takeIf { it.isFinite() } ?: return@forEach
+                val isSelected = index == selectedIndex
+                val rad = Math.toRadians(az - 90.0)
+                val end = Offset(
+                    center.x + (cos(rad) * maxRadius).toFloat(),
+                    center.y + (sin(rad) * maxRadius).toFloat()
+                )
+
+                drawLine(
+                    color = if (isSelected) primaryColor else unselectedColor,
+                    start = center,
+                    end = end,
+                    strokeWidth = if (isSelected) 3.2.dp.toPx() else 1.4.dp.toPx(),
+                    cap = StrokeCap.Round
+                )
+
+                if (isSelected) {
+                    drawCircle(color = primaryColor.copy(alpha = 0.22f), radius = 13.dp.toPx(), center = end)
+                    drawCircle(color = primaryColor, radius = 7.dp.toPx(), center = end)
+                    drawCircle(color = onPrimaryColor, radius = 2.8.dp.toPx(), center = end)
+                } else {
+                    drawCircle(color = unselectedDotColor, radius = 4.5.dp.toPx(), center = end)
+                }
+
+                val labelR = maxRadius + if (isSelected) 20.dp.toPx() else 17.dp.toPx()
+                val textPos = Offset(
+                    center.x + (cos(rad) * labelR).toFloat(),
+                    center.y + (sin(rad) * labelR).toFloat()
+                )
+                val canDrawLabel = isSelected || placedLabelPositions.none { existing ->
+                    hypot(existing.x - textPos.x, existing.y - textPos.y) < minLabelSpacingPx
+                }
+                if (canDrawLabel) {
+                    if (!isSelected) {
+                        placedLabelPositions += textPos
+                    }
+                    azTextPaint.color = (if (isSelected) selectedTextColor else labelColor).toArgb()
+                    azTextPaint.textSize = if (isSelected) 12.dp.toPx() else 10.dp.toPx()
+                    azTextPaint.isFakeBoldText = isSelected
+                    drawContext.canvas.nativeCanvas.drawText("${az.roundToInt()}°", textPos.x, textPos.y + 4.dp.toPx(), azTextPaint)
+                }
+            }
+
+            // Center site dot
+            drawCircle(color = onPrimaryColor, radius = 6.5.dp.toPx(), center = center)
+            drawCircle(color = primaryColor, radius = 4.5.dp.toPx(), center = center)
+        }
+    }
+}
+
+private fun hypot(dx: Float, dy: Float): Float = sqrt(dx * dx + dy * dy)
+
+private fun pointToSegmentDistance(p: Offset, a: Offset, b: Offset): Float {
+    val dx = b.x - a.x
+    val dy = b.y - a.y
+    val lenSq = dx * dx + dy * dy
+    if (lenSq <= 0.0001f) return hypot(p.x - a.x, p.y - a.y)
+    val t = (((p.x - a.x) * dx + (p.y - a.y) * dy) / lenSq).coerceIn(0f, 1f)
+    val projX = a.x + t * dx
+    val projY = a.y + t * dy
+    return hypot(p.x - projX, p.y - projY)
 }
 
 @Composable
@@ -1010,6 +1434,8 @@ private fun ElevationProfileChart(
     profile: ElevationProfileResult,
     supportHeightMeters: Double,
     frequencyMHz: Int,
+    startHeightOffsetMeters: Double = USER_EYE_HEIGHT_METERS,
+    showFresnel: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val terrainColor = MaterialTheme.colorScheme.primary
@@ -1030,27 +1456,39 @@ private fun ElevationProfileChart(
         val chartHeight = size.height - top - bottom
         if (chartWidth <= 0f || chartHeight <= 0f) return@Canvas
 
-        val startLineHeight = profile.points.first().elevation + USER_EYE_HEIGHT_METERS
+        val startLineHeight = profile.points.first().elevation + startHeightOffsetMeters
         val endLineHeight = profile.points.last().elevation + supportHeightMeters
         val totalDistance = profile.distanceMeters.coerceAtLeast(1f)
         val terrainMin = profile.points.minOf { it.elevation }
         val terrainMax = profile.points.maxOf { it.elevation }
-        val fresnelBounds = profile.points.map { point ->
-            val lineHeight = lineHeightAt(
-                distanceMeters = point.distanceMeters.toDouble(),
-                totalDistanceMeters = totalDistance.toDouble(),
-                startHeightMeters = startLineHeight,
-                endHeightMeters = endLineHeight
-            )
-            val clearance = fresnelClearanceMeters(
-                distanceMeters = point.distanceMeters.toDouble(),
-                totalDistanceMeters = totalDistance.toDouble(),
-                frequencyMHz = frequencyMHz
-            )
-            lineHeight - clearance to lineHeight + clearance
+        val fresnelBounds = if (showFresnel) {
+            profile.points.map { point ->
+                val lineHeight = lineHeightAt(
+                    distanceMeters = point.distanceMeters.toDouble(),
+                    totalDistanceMeters = totalDistance.toDouble(),
+                    startHeightMeters = startLineHeight,
+                    endHeightMeters = endLineHeight
+                )
+                val clearance = fresnelClearanceMeters(
+                    distanceMeters = point.distanceMeters.toDouble(),
+                    totalDistanceMeters = totalDistance.toDouble(),
+                    frequencyMHz = frequencyMHz
+                )
+                lineHeight - clearance to lineHeight + clearance
+            }
+        } else {
+            emptyList()
         }
-        val rawMin = minOf(terrainMin, startLineHeight, endLineHeight, fresnelBounds.minOf { it.first })
-        val rawMax = maxOf(terrainMax, startLineHeight, endLineHeight, fresnelBounds.maxOf { it.second })
+        val rawMin = if (fresnelBounds.isNotEmpty()) {
+            minOf(terrainMin, startLineHeight, endLineHeight, fresnelBounds.minOf { it.first })
+        } else {
+            minOf(terrainMin, startLineHeight, endLineHeight)
+        }
+        val rawMax = if (fresnelBounds.isNotEmpty()) {
+            maxOf(terrainMax, startLineHeight, endLineHeight, fresnelBounds.maxOf { it.second })
+        } else {
+            maxOf(terrainMax, startLineHeight, endLineHeight)
+        }
         val rawRange = max(rawMax - rawMin, 10.0)
         val yMin = floor((rawMin - rawRange * 0.12) / 5.0) * 5.0
         val yMax = floor((rawMax + rawRange * 0.18) / 5.0 + 1.0) * 5.0
@@ -1079,40 +1517,42 @@ private fun ElevationProfileChart(
             drawLine(gridColor, Offset(gridX, top), Offset(gridX, top + chartHeight), strokeWidth = 1.dp.toPx())
         }
 
-        val fresnelPath = Path().apply {
-            profile.points.forEachIndexed { index, point ->
-                val lineHeight = lineHeightAt(
-                    distanceMeters = point.distanceMeters.toDouble(),
-                    totalDistanceMeters = totalDistance.toDouble(),
-                    startHeightMeters = startLineHeight,
-                    endHeightMeters = endLineHeight
-                )
-                val clearance = fresnelClearanceMeters(
-                    distanceMeters = point.distanceMeters.toDouble(),
-                    totalDistanceMeters = totalDistance.toDouble(),
-                    frequencyMHz = frequencyMHz
-                )
-                val px = x(point.distanceMeters)
-                val py = y(lineHeight + clearance)
-                if (index == 0) moveTo(px, py) else lineTo(px, py)
+        if (showFresnel) {
+            val fresnelPath = Path().apply {
+                profile.points.forEachIndexed { index, point ->
+                    val lineHeight = lineHeightAt(
+                        distanceMeters = point.distanceMeters.toDouble(),
+                        totalDistanceMeters = totalDistance.toDouble(),
+                        startHeightMeters = startLineHeight,
+                        endHeightMeters = endLineHeight
+                    )
+                    val clearance = fresnelClearanceMeters(
+                        distanceMeters = point.distanceMeters.toDouble(),
+                        totalDistanceMeters = totalDistance.toDouble(),
+                        frequencyMHz = frequencyMHz
+                    )
+                    val px = x(point.distanceMeters)
+                    val py = y(lineHeight + clearance)
+                    if (index == 0) moveTo(px, py) else lineTo(px, py)
+                }
+                profile.points.asReversed().forEach { point ->
+                    val lineHeight = lineHeightAt(
+                        distanceMeters = point.distanceMeters.toDouble(),
+                        totalDistanceMeters = totalDistance.toDouble(),
+                        startHeightMeters = startLineHeight,
+                        endHeightMeters = endLineHeight
+                    )
+                    val clearance = fresnelClearanceMeters(
+                        distanceMeters = point.distanceMeters.toDouble(),
+                        totalDistanceMeters = totalDistance.toDouble(),
+                        frequencyMHz = frequencyMHz
+                    )
+                    lineTo(x(point.distanceMeters), y(lineHeight - clearance))
+                }
+                close()
             }
-            profile.points.asReversed().forEach { point ->
-                val lineHeight = lineHeightAt(
-                    distanceMeters = point.distanceMeters.toDouble(),
-                    totalDistanceMeters = totalDistance.toDouble(),
-                    startHeightMeters = startLineHeight,
-                    endHeightMeters = endLineHeight
-                )
-                val clearance = fresnelClearanceMeters(
-                    distanceMeters = point.distanceMeters.toDouble(),
-                    totalDistanceMeters = totalDistance.toDouble(),
-                    frequencyMHz = frequencyMHz
-                )
-                lineTo(x(point.distanceMeters), y(lineHeight - clearance))
-            }
-            close()
+            drawPath(fresnelPath, color = fresnelFill)
         }
-        drawPath(fresnelPath, color = fresnelFill)
 
         val fillPath = Path().apply {
             moveTo(x(0f), y(yMin))
@@ -1206,9 +1646,13 @@ private fun fetchIgnElevationProfile(
     )
 }
 
-private fun calculateLineObstruction(profile: ElevationProfileResult, supportHeightMeters: Double): Double {
+private fun calculateLineObstruction(
+    profile: ElevationProfileResult,
+    supportHeightMeters: Double,
+    startHeightOffsetMeters: Double = USER_EYE_HEIGHT_METERS
+): Double {
     val total = profile.distanceMeters.coerceAtLeast(1f).toDouble()
-    val startHeight = profile.points.first().elevation + USER_EYE_HEIGHT_METERS
+    val startHeight = profile.points.first().elevation + startHeightOffsetMeters
     val endHeight = profile.points.last().elevation + supportHeightMeters
     return profile.points.maxOf { point ->
         val fraction = point.distanceMeters / total
@@ -1216,6 +1660,64 @@ private fun calculateLineObstruction(profile: ElevationProfileResult, supportHei
         point.elevation - lineHeight
     }
 }
+
+private fun resolveFhAntennaHeight(
+    antennes: List<AntenneDbEntity>,
+    targetAzimuthDeg: Double?
+): Double? {
+    val candidates = antennes.filter { it.isFh == 1 && (it.hauteurBas ?: 0.0) > 0.0 }
+    if (candidates.isEmpty()) return null
+    if (targetAzimuthDeg != null && targetAzimuthDeg.isFinite()) {
+        val normalizedTarget = ((targetAzimuthDeg % 360.0) + 360.0) % 360.0
+        val matched = candidates
+            .filter { it.azimut != null }
+            .minByOrNull { antenna ->
+                val az = ((antenna.azimut!!.toDouble() % 360.0) + 360.0) % 360.0
+                val diff = abs(az - normalizedTarget)
+                minOf(diff, 360.0 - diff)
+            }
+        if (matched != null) {
+            val az = ((matched.azimut!!.toDouble() % 360.0) + 360.0) % 360.0
+            val diff = minOf(abs(az - normalizedTarget), 360.0 - abs(az - normalizedTarget))
+            if (diff <= 25.0) {
+                return matched.hauteurBas
+            }
+        }
+    }
+    return null
+}
+
+private fun resolveFhPeer(link: FhLinkItem, currentIdAnfr: String): FhPeerTarget {
+    val isA = link.idAnfrA.equals(currentIdAnfr, ignoreCase = true)
+    return if (isA) {
+        FhPeerTarget(
+            idAnfr = link.idAnfrB,
+            latitude = link.latB,
+            longitude = link.lonB,
+            azimuthDeg = link.azimutAb.takeIf { it.isFinite() },
+            distanceMeters = link.distanceM.takeIf { it > 0 },
+            operatorLabel = link.operatorLabel
+        )
+    } else {
+        FhPeerTarget(
+            idAnfr = link.idAnfrA,
+            latitude = link.latA,
+            longitude = link.lonA,
+            azimuthDeg = link.azimutAb.takeIf { it.isFinite() }?.let { (it + 180.0) % 360.0 },
+            distanceMeters = link.distanceM.takeIf { it > 0 },
+            operatorLabel = link.operatorLabel
+        )
+    }
+}
+
+private data class FhPeerTarget(
+    val idAnfr: String,
+    val latitude: Double,
+    val longitude: Double,
+    val azimuthDeg: Double?,
+    val distanceMeters: Int?,
+    val operatorLabel: String?
+)
 
 private fun calculateFresnelObstruction(
     profile: ElevationProfileResult,

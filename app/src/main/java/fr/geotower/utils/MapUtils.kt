@@ -455,18 +455,20 @@ object MapUtils {
         systemMask: Int,
         count: Int,
         clusterStrength: Int = 100,
-        actorLabel: String? = null
+        actorLabel: String? = null,
+        satelliteContrast: Boolean = false,
+        categoryMask: Int = RadioMapCategoryMasks.ALL
     ): BitmapDrawable {
         val safeCount = count.coerceAtLeast(1)
         val isCluster = safeCount > 1
-        val normalizedStrength = if (isCluster) 100 else MapClusterStrengthProfile.normalize(clusterStrength)
+        val normalizedStrength = MapClusterStrengthProfile.normalize(clusterStrength)
         val actorOpKey = if (isCluster) null else OperatorColors.keyFor(actorLabel)
-        val cacheKey = "radio_v6_${serviceMask}_${systemMask}_${safeCount}_${normalizedStrength}_${actorOpKey.orEmpty()}"
+        val cacheKey = "radio_v7_${serviceMask}_${systemMask}_${safeCount}_${normalizedStrength}_${actorOpKey.orEmpty()}_${satelliteContrast}_$categoryMask"
         radioIconCache.get(cacheKey)?.let { return it }
 
         val density = context.resources.displayMetrics.density
         val size = if (isCluster) {
-            (46 * density).toInt().coerceAtLeast(24)
+            (45 * density * MapClusterStrengthProfile.iconScale(normalizedStrength)).toInt().coerceAtLeast(1)
         } else {
             (105 * density * MapClusterStrengthProfile.iconScale(normalizedStrength)).toInt().coerceAtLeast(24)
         }
@@ -475,26 +477,44 @@ object MapUtils {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
             isAntiAlias = true
             style = Paint.Style.FILL
-            color = radioMarkerColor(serviceMask, systemMask)
+            color = radioMarkerColor(serviceMask, systemMask, actorLabel = actorLabel)
         }
 
         if (isCluster) {
             val centerPoint = size / 2f
-            drawRadioClusterRing(canvas, size.toFloat(), radioMarkerColors(serviceMask, systemMask, allowFallback = true), paint)
+            val clusterColors = radioMarkerColors(
+                serviceMask = serviceMask,
+                systemMask = systemMask,
+                categoryMask = categoryMask,
+                allowFallback = true
+            )
+            if (satelliteContrast) {
+                paint.style = Paint.Style.FILL
+                paint.color = android.graphics.Color.WHITE
+                canvas.drawCircle(centerPoint, centerPoint, centerPoint, paint)
+                val innerDiameter = size * 0.90f
+                val offset = (size - innerDiameter) / 2f
+                canvas.save()
+                canvas.translate(offset, offset)
+                drawRadioClusterRing(canvas, innerDiameter, clusterColors, paint)
+                canvas.restore()
+            } else {
+                drawRadioClusterRing(canvas, size.toFloat(), clusterColors, paint)
+            }
 
             paint.style = Paint.Style.FILL
             paint.color = android.graphics.Color.WHITE
-            canvas.drawCircle(centerPoint, centerPoint, centerPoint * 0.80f, paint)
+            canvas.drawCircle(centerPoint, centerPoint, centerPoint * 0.78f, paint)
 
             paint.color = android.graphics.Color.parseColor("#37474F")
             paint.isFakeBoldText = true
             paint.textAlign = Paint.Align.CENTER
             val text = safeCount.toString()
             paint.textSize = when (text.length) {
-                1, 2 -> size * 0.36f
-                3 -> size * 0.30f
-                4 -> size * 0.24f
-                else -> size * 0.19f
+                1, 2 -> size * 0.40f
+                3 -> size * 0.32f
+                4 -> size * 0.25f
+                else -> size * 0.20f
             }
             val textOffset = (paint.descent() + paint.ascent()) / 2f
             canvas.drawText(text, centerPoint, centerPoint - textOffset, paint)
@@ -695,7 +715,19 @@ object MapUtils {
         val centerPoint = size / 2f
         // Opérateurs mobiles à l'extérieur (plein diamètre `size`), autres usages radio à l'intérieur collés (0.14R chacun)
         if (sortedOps.isEmpty() && distinctRadio.isNotEmpty()) {
-            drawRadioClusterRing(canvas, size.toFloat(), distinctRadio, paint)
+            if (satelliteContrast) {
+                paint.style = Paint.Style.FILL
+                paint.color = android.graphics.Color.WHITE
+                canvas.drawCircle(centerPoint, centerPoint, centerPoint, paint)
+                val innerDiameter = size * 0.90f
+                val offset = (size - innerDiameter) / 2f
+                canvas.save()
+                canvas.translate(offset, offset)
+                drawRadioClusterRing(canvas, innerDiameter, distinctRadio, paint)
+                canvas.restore()
+            } else {
+                drawRadioClusterRing(canvas, size.toFloat(), distinctRadio, paint)
+            }
         } else if (sortedOps.isEmpty()) {
             paint.color = android.graphics.Color.GRAY
             canvas.drawCircle(centerPoint, centerPoint, centerPoint, paint)

@@ -460,6 +460,8 @@ object PreferenceProfileManager {
         "page_site_external_links_order" to "Ordre des liens externes",
         "page_site_status_voice" to "Ligne Voix du statut",
         "page_site_status_data" to "Ligne Data du statut",
+        "page_site_elevation_profile_standard" to "Bouton Profil altimétrique (ma position → site)",
+        "page_site_elevation_profile_fh" to "Bouton Profil altimétrique FH",
         "link_cartoradio" to "Cartoradio",
         "link_cellularfr" to "CellularFR",
         "link_signalquest" to "Signal Quest",
@@ -973,6 +975,8 @@ object PreferenceProfileManager {
         AppLogoDrawingResources.PREF_KEY to "hlc",
         "page_site_status_voice" to "psv",
         "page_site_status_data" to "psd",
+        "page_site_elevation_profile_standard" to "peps",
+        "page_site_elevation_profile_fh" to "pepf",
         "link_cartoradio" to "lc",
         "link_cellularfr" to "lcf",
         "link_signalquest" to "lsq",
@@ -1706,6 +1710,8 @@ object PreferenceProfileManager {
             AppConfig.PREF_HOME_HELP_POSITION -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, AppConfig.DEFAULT_HOME_HELP_POSITION)
             "page_site_status_voice" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
             "page_site_status_data" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
+            "page_site_elevation_profile_standard" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
+            "page_site_elevation_profile_fh" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
             "link_cartoradio" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
             "link_cellularfr" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
             "link_signalquest" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
