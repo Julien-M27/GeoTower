@@ -1746,7 +1746,7 @@ object PreferenceProfileManager {
             "home_corner_secondary" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING, "speedtests")
             AppConfig.PREF_LOGO_MATERIAL_WAVES -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
             AppConfig.PREF_PHOTO_CAROUSEL_INFINITE_LOOP -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
-            "elevation_profile_include_obstacles" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, false)
+            "elevation_profile_include_obstacles" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_BOOLEAN, true)
             "map_3d_style_id" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, -1)
             "fh_map_excluded_operators" -> PreferenceProfileValue(PreferenceProfileValue.TYPE_STRING_SET, emptySet<String>())
             AppConfig.PREF_LOCAL_MODE_LEVEL -> PreferenceProfileValue(PreferenceProfileValue.TYPE_INT, AppConfig.LOCAL_MODE_SERVER)

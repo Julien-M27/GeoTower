@@ -1338,8 +1338,8 @@ fun ElevationProfileSettingsSheet(
             ScrollAidSwitchRows(PageScrollPrefs.ELEVATION_PROFILE, scrollAidPrefs, useOneUi)
             TextButton(
                 onClick = {
-                    obstacles = false
-                    saveElevationProfileIncludeObstacles(context, false)
+                    obstacles = true
+                    saveElevationProfileIncludeObstacles(context, true)
                     PageScrollPrefs.Aid.entries.forEach { aid ->
                         PageScrollPrefs.set(scrollAidPrefs, aid, PageScrollPrefs.ELEVATION_PROFILE, PageScrollPrefs.defaultEnabled(aid, PageScrollPrefs.ELEVATION_PROFILE))
                     }

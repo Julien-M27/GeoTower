@@ -1960,7 +1960,9 @@ fun EmitterCard(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                Text(text = site.description, style = sizing.textStyle(MaterialTheme.typography.bodySmall), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (site.description.isNotBlank() && !site.description.trim().equals(supportTypeLabel.trim(), ignoreCase = true)) {
+                    Text(text = site.description, style = sizing.textStyle(MaterialTheme.typography.bodySmall), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
 
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)

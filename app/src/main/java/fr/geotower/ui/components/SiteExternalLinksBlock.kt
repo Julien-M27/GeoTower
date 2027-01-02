@@ -52,6 +52,7 @@ fun SiteExternalLinksBlock(
     blockShape: Shape,
     buttonShape: Shape,
     hasEnbAnalytics: Boolean = true,
+    isNonMobileSite: Boolean = false,
     onShowCartoradio: () -> Unit,
     onShowCellularFr: () -> Unit,
     onShowSignalQuest: () -> Unit,
@@ -110,6 +111,7 @@ fun SiteExternalLinksBlock(
                         "cellularfr" -> {
                             if (
                                 !isCanadaSite &&
+                                !isNonMobileSite &&
                                 showCellularFr &&
                                 featureFlags.isSiteExternalLinkEnabled("cellularfr") &&
                                 featureFlags.isProviderEnabled(RemoteFeatureFlags.Providers.CELLULARFR) &&
@@ -122,6 +124,7 @@ fun SiteExternalLinksBlock(
                         "rncmobile" -> {
                             if (
                                 !isCanadaSite &&
+                                !isNonMobileSite &&
                                 showRncMobile &&
                                 featureFlags.isFeatureEnabled(RemoteFeatureFlags.Features.EXTERNAL_LINKS_RNC_MOBILE) &&
                                 featureFlags.isProviderEnabled(RemoteFeatureFlags.Providers.RNC_MOBILE) &&
@@ -134,6 +137,7 @@ fun SiteExternalLinksBlock(
                         "signalquest" -> {
                             val signalQuestOperator = SignalQuestOperators.operatorParamFor(info.operateur)
                             if (
+                                !isNonMobileSite &&
                                 showSignalQuest &&
                                 featureFlags.isSiteExternalLinkEnabled("signalquest") &&
                                 featureFlags.isProviderEnabled(RemoteFeatureFlags.Providers.SIGNALQUEST) &&
@@ -145,6 +149,7 @@ fun SiteExternalLinksBlock(
                         }
                         "cellmapper" -> {
                             if (
+                                !isNonMobileSite &&
                                 showCellMapper &&
                                 featureFlags.isFeatureEnabled(RemoteFeatureFlags.Features.EXTERNAL_LINKS_CELLMAPPER) &&
                                 featureFlags.isProviderEnabled(RemoteFeatureFlags.Providers.CELLMAPPER) &&

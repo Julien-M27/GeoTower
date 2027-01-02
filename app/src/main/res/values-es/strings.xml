@@ -3974,4 +3974,6 @@
     <string name="appstrings_release_v2218_minimap_and_maplibre">Minimapas y renderizado MapLibre más limpios para sitios no móviles, sin acimuts FH duplicados ni anillos del mismo color</string>
     <string name="appstrings_release_v2219_fh_elevation_profile">Perfil altimétrico dedicado para enlaces FH con selección en la rosa de acimuts, alturas de antenas local/remota y botones separados en ajustes de ficha</string>
     <string name="appstrings_release_v2219_radio_cluster_contrast">Mejor legibilidad de los grupos de radio sobre mapa satélite con borde contrastado y tamaño alineado con los grupos móviles</string>
+    <string name="appstrings_release_v2220_fh_profile_refinements">Perfil altimétrico FH más fluido con caché de metadatos remotos, vista de dos paneles en pantallas grandes y obstáculos activados por defecto</string>
+    <string name="appstrings_release_v2220_search_links_and_glass">Búsqueda por ID de soporte mejorada para sitios móviles y no móviles, enlaces externos móviles ocultos en fichas no móviles y efecto de vidrio esmerilado refinado</string>
 </resources>

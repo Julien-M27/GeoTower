@@ -295,6 +295,7 @@ fun SiteDetailScreen(
     showBreadcrumb: Boolean = true,
     onCloseSplitScreen: () -> Unit = {},
     onOpenElevationProfile: ((String) -> Unit)? = null,
+    onOpenElevationProfileFh: ((String, String, Double, Double) -> Unit)? = null,
     onOpenThroughputCalculator: ((String) -> Unit)? = null,
     onOpenTheoreticalCoverage: ((String) -> Unit)? = null,
     onOpenFrequencyReference: (() -> Unit)? = null,
@@ -450,6 +451,7 @@ fun SiteDetailScreen(
 
     fun navigateToUploadWithUris(uris: List<Uri>) {
         if (
+            isNonMobileSite ||
             AppConfig.blockCommunityAndUpdates() ||
             !RemoteFeatureFlags.isFeatureEnabled(RemoteFeatureFlags.Features.SITE_PHOTO_UPLOAD) ||
             !RemoteFeatureFlags.isFeatureEnabled(RemoteFeatureFlags.Features.SIGNALQUEST_UPLOAD) ||
@@ -579,7 +581,8 @@ fun SiteDetailScreen(
     val serverFeaturesBlocked = AppConfig.blockCommunityAndUpdates()
     val canUseSitePhotos = !serverFeaturesBlocked && featureFlags.isFeatureEnabled(RemoteFeatureFlags.Features.SITE_PHOTOS)
     val canUploadSitePhotos =
-        canUseSitePhotos &&
+        !isNonMobileSite &&
+            canUseSitePhotos &&
             featureFlags.isFeatureEnabled(RemoteFeatureFlags.Features.SITE_PHOTO_UPLOAD) &&
             featureFlags.isFeatureEnabled(RemoteFeatureFlags.Features.SIGNALQUEST_UPLOAD) &&
             featureFlags.isActionEnabled(RemoteFeatureFlags.Actions.START_SIGNALQUEST_UPLOAD) &&
@@ -701,6 +704,13 @@ fun SiteDetailScreen(
     val openElevationProfile = onOpenElevationProfile ?: { id: String ->
         if (canUseElevationProfile) {
             navController.navigate("elevation_profile/$id")
+        }
+    }
+    val openElevationProfileFh = onOpenElevationProfileFh ?: { id: String, peerId: String, peerLat: Double, peerLon: Double ->
+        if (canUseElevationProfile) {
+            navController.navigate(
+                "elevation_profile/${Uri.encode(id)}?peerId=${Uri.encode(peerId)}&peerLat=$peerLat&peerLon=$peerLon"
+            )
         }
     }
     val openThroughputCalculator = onOpenThroughputCalculator ?: { id: String ->
@@ -2125,9 +2135,7 @@ fun SiteDetailScreen(
                                         onClick = {
                                             safeClick {
                                                 if (fhPeer != null) {
-                                                    navController.navigate(
-                                                        "elevation_profile/${Uri.encode(info.idAnfr)}?peerId=${Uri.encode(fhPeer.first)}&peerLat=${fhPeer.second}&peerLon=${fhPeer.third}"
-                                                    )
+                                                    openElevationProfileFh(info.idAnfr, fhPeer.first, fhPeer.second, fhPeer.third)
                                                 } else {
                                                     openElevationProfile(info.idAnfr)
                                                 }
@@ -2143,7 +2151,14 @@ fun SiteDetailScreen(
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             Icon(Icons.Default.Terrain, contentDescription = null, modifier = Modifier.size(sizing.component(24.dp)))
                                             Spacer(modifier = Modifier.width(sizing.spacing(12.dp)))
-                                            Text(stringResource(R.string.appstrings_elevation_profile_button), fontWeight = FontWeight.Bold, fontSize = sizing.text(16.sp))
+                                            Text(
+                                                stringResource(
+                                                    if (fhPeer != null) R.string.appstrings_elevation_profile_fh_button
+                                                    else R.string.appstrings_elevation_profile_button
+                                                ),
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = sizing.text(16.sp)
+                                            )
                                         }
                                     }
                                 } else {
@@ -2172,9 +2187,9 @@ fun SiteDetailScreen(
                                                 Button(
                                                     onClick = {
                                                         safeClick {
-                                                            navController.navigate(
-                                                                "elevation_profile/${Uri.encode(info.idAnfr)}?peerId=${Uri.encode(fhPeer!!.first)}&peerLat=${fhPeer.second}&peerLon=${fhPeer.third}"
-                                                            )
+                                                            fhPeer?.let { peer ->
+                                                                openElevationProfileFh(info.idAnfr, peer.first, peer.second, peer.third)
+                                                            }
                                                         }
                                                     },
                                                     modifier = Modifier.fillMaxWidth().height(sizing.component(56.dp)),
@@ -2335,6 +2350,7 @@ fun SiteDetailScreen(
                                     blockShape = blockShape,
                                     buttonShape = buttonShape,
                                     hasEnbAnalytics = enbAnalyticsTable != null,
+                                    isNonMobileSite = isNonMobileSite,
                                     onShowCartoradio = {
                                         if (featureFlags.isFeatureEnabled(RemoteFeatureFlags.Features.EXTERNAL_LINKS_CARTORADIO)) showCartoradioSheet = true
                                     },

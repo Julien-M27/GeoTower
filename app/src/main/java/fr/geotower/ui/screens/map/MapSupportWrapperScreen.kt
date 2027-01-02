@@ -94,6 +94,9 @@ fun MapSupportWrapperScreen(
     var selectedSupportOperatorKey by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedSiteId by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedSidePane by rememberSaveable { mutableStateOf<SiteDetailSidePane?>(null) }
+    var selectedFhPeerId by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedFhPeerLat by rememberSaveable { mutableStateOf<Double?>(null) }
+    var selectedFhPeerLon by rememberSaveable { mutableStateOf<Double?>(null) }
     var showFiltersPane by rememberSaveable { mutableStateOf(false) }
     var showPageSettingsPane by rememberSaveable { mutableStateOf(false) }
     var showFiltersDefaultsInSettingsPane by rememberSaveable { mutableStateOf(false) }
@@ -286,6 +289,9 @@ fun MapSupportWrapperScreen(
                         navController = navController,
                         repository = repository,
                         antennaId = siteId,
+                        peerId = selectedFhPeerId,
+                        peerLat = selectedFhPeerLat,
+                        peerLon = selectedFhPeerLon,
                         onClose = { selectedSidePane = null }
                     )
                     siteId != null && sidePane == SiteDetailSidePane.ThroughputCalculator -> ThroughputCalculatorPane(
@@ -313,7 +319,18 @@ fun MapSupportWrapperScreen(
                             selectedSiteId = null
                             selectedSidePane = null
                         },
-                        onOpenElevation = { selectedSidePane = SiteDetailSidePane.ElevationProfile },
+                        onOpenElevation = {
+                            selectedFhPeerId = null
+                            selectedFhPeerLat = null
+                            selectedFhPeerLon = null
+                            selectedSidePane = SiteDetailSidePane.ElevationProfile
+                        },
+                        onOpenElevationFh = { _, peerId, peerLat, peerLon ->
+                            selectedFhPeerId = peerId
+                            selectedFhPeerLat = peerLat
+                            selectedFhPeerLon = peerLon
+                            selectedSidePane = SiteDetailSidePane.ElevationProfile
+                        },
                         onOpenThroughput = { selectedSidePane = SiteDetailSidePane.ThroughputCalculator },
                         onOpenCoverage = { selectedSidePane = SiteDetailSidePane.TheoreticalCoverage },
                         onOpenFrequencyReference = { selectedSidePane = SiteDetailSidePane.FrequencyReference }

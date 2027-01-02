@@ -3786,6 +3786,10 @@ fun MapScreen(
             AppLogger.w("GeoTowerMap", "Cannot open radio support detail for marker=${marker.id}")
             return
         }
+        if (isSharedPhotoSelectionMode) {
+            Toast.makeText(context, R.string.shared_photo_support_no_operator, Toast.LENGTH_SHORT).show()
+            return
+        }
         val targetPoint = GeoPoint(marker.latitude, marker.longitude)
         lastStableMapCenter = targetPoint
         val handled = handleRadioSupportNavigation(
@@ -3795,7 +3799,7 @@ fun MapScreen(
             plannedTripId = plannedTripId,
             isMapLibreShown = isMapLibreShown,
             submittedSearchQuery = submittedSearchQuery,
-            pendingSharedPhotoDraftId = pendingSharedPhotoDraftId,
+            pendingSharedPhotoDraftId = null,
             navController = navController,
             onSupportClick = onSupportClick
         )

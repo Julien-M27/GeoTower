@@ -1931,12 +1931,15 @@ interface GeoTowerDao {
         LEFT JOIN ref_operateur o ON l.operateur_id = o.id
         LEFT JOIN technique t ON l.station_id = t.station_id
         LEFT JOIN ref_statut st ON t.statut_id = st.id
-        WHERE (l.service_mask & 1) != 0 AND l.id_anfr = :query
-        OR l.id_anfr LIKE :query || '%'
-        OR UPPER(COALESCE(l.arcep_nidt, '')) LIKE UPPER(:query) || '%'
-        OR (LENGTH(:query) >= 4 AND l.id_anfr LIKE '%' || :query || '%')
-        OR (LENGTH(:query) >= 4 AND UPPER(COALESCE(l.arcep_nidt, '')) LIKE '%' || UPPER(:query) || '%')
-        OR (LENGTH(:query) >= 4 AND l.id_anfr IN (SELECT id_anfr FROM support WHERE id_support LIKE '%' || :query || '%'))
+        WHERE (l.service_mask & 1) != 0
+        AND (
+            l.id_anfr = :query
+            OR l.id_anfr LIKE :query || '%'
+            OR UPPER(COALESCE(l.arcep_nidt, '')) LIKE UPPER(:query) || '%'
+            OR (LENGTH(:query) >= 4 AND l.id_anfr LIKE '%' || :query || '%')
+            OR (LENGTH(:query) >= 4 AND UPPER(COALESCE(l.arcep_nidt, '')) LIKE '%' || UPPER(:query) || '%')
+            OR (LENGTH(:query) >= 4 AND l.station_id IN (SELECT station_id FROM support WHERE id_support LIKE '%' || :query || '%'))
+        )
         LIMIT 50
     """)
     suspend fun searchAntennasById(query: String): List<LocalisationEntity>

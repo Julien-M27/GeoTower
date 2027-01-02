@@ -3974,4 +3974,6 @@
     <string name="appstrings_release_v2218_minimap_and_maplibre">Minimappe e resa MapLibre più pulite per i siti non mobili, senza azimut FH duplicati né anelli dello stesso colore</string>
     <string name="appstrings_release_v2219_fh_elevation_profile">Profilo altimetrico dedicato per ponti radio (FH) con selezione sulla rosa degli azimut, altezze delle antenne locale/remota e pulsanti separati nelle impostazioni scheda</string>
     <string name="appstrings_release_v2219_radio_cluster_contrast">Migliore leggibilità dei cluster radio su mappa satellitare grazie al bordo ad alto contrasto e dimensioni allineate ai cluster mobili</string>
+    <string name="appstrings_release_v2220_fh_profile_refinements">Profilo altimetrico FH più fluido con cache dei siti remoti, layout a due pannelli su schermi ampi e ostacoli attivi per impostazione predefinita</string>
+    <string name="appstrings_release_v2220_search_links_and_glass">Ricerca per ID supporto migliorata per siti mobili e non mobili, link esterni mobili nascosti sulle schede non mobili ed effetto vetro satinato perfezionato</string>
 </resources>

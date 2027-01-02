@@ -3976,4 +3976,6 @@
     <string name="appstrings_release_v2218_minimap_and_maplibre">Rendu plus propre des mini-cartes et de MapLibre pour les sites non mobiles, sans doublons d\'azimuts FH ni anneaux de même couleur</string>
     <string name="appstrings_release_v2219_fh_elevation_profile">Profil altimétrique dédié aux liaisons FH avec sélection sur la rose d\'azimuts, hauteurs des paraboles locale/distante et boutons séparés dans les réglages de fiche</string>
     <string name="appstrings_release_v2219_radio_cluster_contrast">Meilleure lisibilité des clusters radio sur fond satellite grâce au contour contrasté et à une taille harmonisée avec les clusters mobiles</string>
+    <string name="appstrings_release_v2220_fh_profile_refinements">Profil altimétrique FH plus fluide avec mise en cache des sites distants, affichage en deux panneaux sur grand écran et prise en compte des obstacles activée par défaut</string>
+    <string name="appstrings_release_v2220_search_links_and_glass">Recherche par identifiant de support améliorée (mobile et non mobile), masquage des liens externes mobiles sur les fiches non mobiles et rendu verre dépoli affiné</string>
 </resources>

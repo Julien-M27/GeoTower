@@ -3974,4 +3974,6 @@
     <string name="appstrings_release_v2218_minimap_and_maplibre">Sauberere Minikarten und MapLibre-Darstellung für Nicht-Mobilfunkstandorte ohne doppelte FH-Azimute oder gleichfarbige Ringe</string>
     <string name="appstrings_release_v2219_fh_elevation_profile">Eigenes Höhenprofil für Richtfunkstrecken (FH) mit Auswahl über die Azimut-Rose, lokalen/entfernten Antennenhöhen und getrennten Schaltern in den Seiteneinstellungen</string>
     <string name="appstrings_release_v2219_radio_cluster_contrast">Bessere Lesbarkeit von Radio-Clustern auf Satellitenkarten durch kontrastreiche Außenringe und an Mobilfunk-Cluster angepasste Größen</string>
+    <string name="appstrings_release_v2220_fh_profile_refinements">Flüssigeres Richtfunk-Höhenprofil (FH) mit Zwischenspeicherung der Gegenstellen, Zweispaltendarstellung auf großen Bildschirmen und standardmäßig aktivierten Hindernissen</string>
+    <string name="appstrings_release_v2220_search_links_and_glass">Verbesserte Suche nach Träger-ID für Mobilfunk- und Nicht-Mobilfunkstandorte, ausgeblendete Mobilfunk-Links auf Nicht-Mobilfunkseiten und feinere Milchglas-Optik</string>
 </resources>

@@ -386,14 +386,30 @@ fun LiquidGlassSurface(
                 modifier = Modifier.matchParentSize()
             )
         }
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .background(outerBrush)
-                .then(if (isLiquidMode) Modifier.background(sheenBrush) else Modifier)
-                .border(BorderStroke(0.85.dp, rimBrush), shape)
-        )
-        CompositionLocalProvider(LocalContentColor provides glassContentColor) {
+        if (isFrostedMode) {
+            val frostedBgColor = fallbackColor.copy(
+                alpha = (0.35f + 0.65f * opacity).coerceIn(0f, 1f)
+            )
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(frostedBgColor)
+                    .then(
+                        if (fallbackBorder != null) Modifier.border(fallbackBorder, shape)
+                        else Modifier
+                    )
+            )
+        } else {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(outerBrush)
+                    .then(if (isLiquidMode) Modifier.background(sheenBrush) else Modifier)
+                    .border(BorderStroke(0.85.dp, rimBrush), shape)
+            )
+        }
+        val effectiveContentColor = if (isFrostedMode) fallbackContentColor else glassContentColor
+        CompositionLocalProvider(LocalContentColor provides effectiveContentColor) {
             content()
         }
     }

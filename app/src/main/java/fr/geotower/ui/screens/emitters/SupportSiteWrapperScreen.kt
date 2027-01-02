@@ -94,6 +94,9 @@ fun SupportSiteWrapperScreen(
     // l'ouverture d'une fiche et ajoutait un second écran de chargement.
     var selectedSiteId by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedSidePane by rememberSaveable { mutableStateOf<SiteDetailSidePane?>(null) }
+    var selectedFhPeerId by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedFhPeerLat by rememberSaveable { mutableStateOf<Double?>(null) }
+    var selectedFhPeerLon by rememberSaveable { mutableStateOf<Double?>(null) }
     val splitDisplay = splitDisplayEnabled()
     val adaptiveInfo = LocalGeoTowerAdaptiveInfo.current
     val preferredLeftFraction = if (adaptiveInfo.isBookPosture || adaptiveInfo.isSeparatingFold) {
@@ -114,6 +117,9 @@ fun SupportSiteWrapperScreen(
     fun closeSitePane() {
         selectedSiteId = null
         selectedSidePane = null
+        selectedFhPeerId = null
+        selectedFhPeerLat = null
+        selectedFhPeerLon = null
     }
 
     fun navigateToParent(route: String) {
@@ -183,7 +189,18 @@ fun SupportSiteWrapperScreen(
                         antennaId = selectedSiteId!!,
                         applyMapFilters = applyMapFilters,
                         onClose = { selectedSidePane = null },
-                        onOpenElevation = { selectedSidePane = SiteDetailSidePane.ElevationProfile },
+                        onOpenElevation = {
+                            selectedFhPeerId = null
+                            selectedFhPeerLat = null
+                            selectedFhPeerLon = null
+                            selectedSidePane = SiteDetailSidePane.ElevationProfile
+                        },
+                        onOpenElevationFh = { _, peerId, peerLat, peerLon ->
+                            selectedFhPeerId = peerId
+                            selectedFhPeerLat = peerLat
+                            selectedFhPeerLon = peerLon
+                            selectedSidePane = SiteDetailSidePane.ElevationProfile
+                        },
                         onOpenThroughput = { selectedSidePane = SiteDetailSidePane.ThroughputCalculator },
                         onOpenCoverage = { selectedSidePane = SiteDetailSidePane.TheoreticalCoverage },
                         onOpenFrequencyReference = { selectedSidePane = SiteDetailSidePane.FrequencyReference }
@@ -233,6 +250,9 @@ fun SupportSiteWrapperScreen(
                         navController = navController,
                         repository = repository,
                         antennaId = siteId,
+                        peerId = selectedFhPeerId,
+                        peerLat = selectedFhPeerLat,
+                        peerLon = selectedFhPeerLon,
                         onClose = { selectedSidePane = null }
                     )
                     SiteDetailSidePane.ThroughputCalculator -> ThroughputCalculatorPane(
@@ -257,7 +277,18 @@ fun SupportSiteWrapperScreen(
                         antennaId = siteId,
                         applyMapFilters = applyMapFilters,
                         onClose = { closeSitePane() },
-                        onOpenElevation = { selectedSidePane = SiteDetailSidePane.ElevationProfile },
+                        onOpenElevation = {
+                            selectedFhPeerId = null
+                            selectedFhPeerLat = null
+                            selectedFhPeerLon = null
+                            selectedSidePane = SiteDetailSidePane.ElevationProfile
+                        },
+                        onOpenElevationFh = { _, peerId, peerLat, peerLon ->
+                            selectedFhPeerId = peerId
+                            selectedFhPeerLat = peerLat
+                            selectedFhPeerLon = peerLon
+                            selectedSidePane = SiteDetailSidePane.ElevationProfile
+                        },
                         onOpenThroughput = { selectedSidePane = SiteDetailSidePane.ThroughputCalculator },
                         onOpenCoverage = { selectedSidePane = SiteDetailSidePane.TheoreticalCoverage },
                         onOpenFrequencyReference = { selectedSidePane = SiteDetailSidePane.FrequencyReference }
@@ -285,6 +316,9 @@ fun NearEmittersSupportWrapperScreen(
     var selectedSupportOperatorKey by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedSiteId by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedSidePane by rememberSaveable { mutableStateOf<SiteDetailSidePane?>(null) }
+    var selectedFhPeerId by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedFhPeerLat by rememberSaveable { mutableStateOf<Double?>(null) }
+    var selectedFhPeerLon by rememberSaveable { mutableStateOf<Double?>(null) }
     val isSplitActive = splitDisplay && selectedSupportId != null
     val leftWidthFraction by animateFloatAsState(
         targetValue = if (isSplitActive) preferredLeftFraction else 1f,
@@ -365,7 +399,18 @@ fun NearEmittersSupportWrapperScreen(
                         repository = repository,
                         antennaId = selectedSiteId!!,
                         onClose = { selectedSidePane = null },
-                        onOpenElevation = { selectedSidePane = SiteDetailSidePane.ElevationProfile },
+                        onOpenElevation = {
+                            selectedFhPeerId = null
+                            selectedFhPeerLat = null
+                            selectedFhPeerLon = null
+                            selectedSidePane = SiteDetailSidePane.ElevationProfile
+                        },
+                        onOpenElevationFh = { _, peerId, peerLat, peerLon ->
+                            selectedFhPeerId = peerId
+                            selectedFhPeerLat = peerLat
+                            selectedFhPeerLon = peerLon
+                            selectedSidePane = SiteDetailSidePane.ElevationProfile
+                        },
                         onOpenThroughput = { selectedSidePane = SiteDetailSidePane.ThroughputCalculator },
                         onOpenCoverage = { selectedSidePane = SiteDetailSidePane.TheoreticalCoverage },
                         onOpenFrequencyReference = { selectedSidePane = SiteDetailSidePane.FrequencyReference }
@@ -460,7 +505,18 @@ fun NearEmittersSupportWrapperScreen(
                             selectedSiteId = null
                             selectedSidePane = null
                         },
-                        onOpenElevation = { selectedSidePane = SiteDetailSidePane.ElevationProfile },
+                        onOpenElevation = {
+                            selectedFhPeerId = null
+                            selectedFhPeerLat = null
+                            selectedFhPeerLon = null
+                            selectedSidePane = SiteDetailSidePane.ElevationProfile
+                        },
+                        onOpenElevationFh = { _, peerId, peerLat, peerLon ->
+                            selectedFhPeerId = peerId
+                            selectedFhPeerLat = peerLat
+                            selectedFhPeerLon = peerLon
+                            selectedSidePane = SiteDetailSidePane.ElevationProfile
+                        },
                         onOpenThroughput = { selectedSidePane = SiteDetailSidePane.ThroughputCalculator },
                         onOpenCoverage = { selectedSidePane = SiteDetailSidePane.TheoreticalCoverage },
                         onOpenFrequencyReference = { selectedSidePane = SiteDetailSidePane.FrequencyReference }
@@ -486,6 +542,9 @@ fun SiteDetailToolWrapperScreen(
         0.5f
     }
     var selectedSidePane by rememberSaveable(antennaId) { mutableStateOf<SiteDetailSidePane?>(null) }
+    var selectedFhPeerId by rememberSaveable(antennaId) { mutableStateOf<String?>(null) }
+    var selectedFhPeerLat by rememberSaveable(antennaId) { mutableStateOf<Double?>(null) }
+    var selectedFhPeerLon by rememberSaveable(antennaId) { mutableStateOf<Double?>(null) }
     val isSplitActive = splitDisplay && selectedSidePane != null
     val siteWidthFraction by animateFloatAsState(
         targetValue = if (isSplitActive) preferredLeftFraction else 1f,
@@ -550,8 +609,24 @@ fun SiteDetailToolWrapperScreen(
                     showBreadcrumb = !isSplitActive,
                     onCloseSplitScreen = { selectedSidePane = null },
                     onOpenElevationProfile = {
-                        if (splitDisplay) selectedSidePane = SiteDetailSidePane.ElevationProfile
-                        else navController.navigate("elevation_profile/$it")
+                        if (splitDisplay) {
+                            selectedFhPeerId = null
+                            selectedFhPeerLat = null
+                            selectedFhPeerLon = null
+                            selectedSidePane = SiteDetailSidePane.ElevationProfile
+                        } else navController.navigate("elevation_profile/$it")
+                    },
+                    onOpenElevationProfileFh = { id, peerId, peerLat, peerLon ->
+                        if (splitDisplay) {
+                            selectedFhPeerId = peerId
+                            selectedFhPeerLat = peerLat
+                            selectedFhPeerLon = peerLon
+                            selectedSidePane = SiteDetailSidePane.ElevationProfile
+                        } else {
+                            navController.navigate(
+                                "elevation_profile/${Uri.encode(id)}?peerId=${Uri.encode(peerId)}&peerLat=$peerLat&peerLon=$peerLon"
+                            )
+                        }
                     },
                     onOpenThroughputCalculator = {
                         if (splitDisplay) selectedSidePane = SiteDetailSidePane.ThroughputCalculator
@@ -574,6 +649,9 @@ fun SiteDetailToolWrapperScreen(
                         navController = navController,
                         repository = repository,
                         antennaId = antennaId,
+                        peerId = selectedFhPeerId,
+                        peerLat = selectedFhPeerLat,
+                        peerLon = selectedFhPeerLon,
                         onClose = { selectedSidePane = null }
                     )
                     SiteDetailSidePane.ThroughputCalculator -> ThroughputCalculatorPane(
@@ -684,6 +762,7 @@ internal fun SiteDetailPane(
     applyMapFilters: Boolean = false,
     onClose: () -> Unit,
     onOpenElevation: (String) -> Unit,
+    onOpenElevationFh: (String, String, Double, Double) -> Unit = { _, _, _, _ -> },
     onOpenThroughput: (String) -> Unit,
     onOpenCoverage: (String) -> Unit,
     onOpenFrequencyReference: () -> Unit = {}
@@ -697,6 +776,7 @@ internal fun SiteDetailPane(
         showBreadcrumb = false,
         onCloseSplitScreen = onClose,
         onOpenElevationProfile = onOpenElevation,
+        onOpenElevationProfileFh = onOpenElevationFh,
         onOpenThroughputCalculator = onOpenThroughput,
         onOpenTheoreticalCoverage = onOpenCoverage,
         onOpenFrequencyReference = onOpenFrequencyReference
@@ -708,6 +788,9 @@ internal fun ElevationProfilePane(
     navController: NavController,
     repository: AnfrRepository,
     antennaId: String,
+    peerId: String? = null,
+    peerLat: Double? = null,
+    peerLon: Double? = null,
     onClose: () -> Unit
 ) {
     ElevationProfileScreen(
@@ -716,7 +799,10 @@ internal fun ElevationProfilePane(
         antennaId = antennaId,
         isSplitScreen = true,
         showBreadcrumb = false,
-        onCloseSplitScreen = onClose
+        onCloseSplitScreen = onClose,
+        peerLat = peerLat,
+        peerLon = peerLon,
+        peerId = peerId
     )
 }
 

@@ -28,10 +28,19 @@ object AppChangelogRepository {
     val milestones: List<ChangelogMilestone> by lazy {
         listOf(
         ChangelogMilestone(
-            versionName = "2.2.19",
+            versionName = "2.2.20",
             releaseDate = "2027-01-02",
             isCurrent = true,
             badge = MilestoneBadge.CURRENT,
+            summary = "Profil altimétrique FH plus fluide (préchargement des sites distants, affichage deux panneaux sur grand écran, obstacles activés par défaut), recherche par ID de support améliorée, liens externes adaptés aux sites non mobiles et rendu verre dépoli affiné",
+            itemResIds = listOf(
+                R.string.appstrings_release_v2220_fh_profile_refinements,
+                R.string.appstrings_release_v2220_search_links_and_glass
+            )
+        ),
+        ChangelogMilestone(
+            versionName = "2.2.19",
+            releaseDate = "2027-01-02",
             summary = "Profil altimétrique FH dédié (sélection sur rose d'azimuts, hauteurs des paraboles, dégagement de la liaison), boutons séparés standard/FH et contraste satellite amélioré pour les clusters radio",
             itemResIds = listOf(
                 R.string.appstrings_release_v2219_fh_elevation_profile,

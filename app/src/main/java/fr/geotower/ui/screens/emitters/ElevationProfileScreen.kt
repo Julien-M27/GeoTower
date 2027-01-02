@@ -13,14 +13,17 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -49,6 +52,7 @@ import androidx.compose.material.icons.filled.Settings
 import fr.geotower.data.share.ShareHistoryStore
 import fr.geotower.ui.screens.settings.ElevationProfileSettingsSheet
 import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -74,6 +78,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -91,6 +96,8 @@ import fr.geotower.data.models.FhLinkItem
 import fr.geotower.data.models.LocalisationEntity
 import fr.geotower.data.models.PhysiqueEntity
 import fr.geotower.data.models.TechniqueEntity
+import fr.geotower.ui.adaptive.LocalGeoTowerAdaptiveInfo
+import fr.geotower.ui.adaptive.adaptiveReadableWidth
 import fr.geotower.ui.components.GeoTowerBackTopBar
 import fr.geotower.ui.theme.LocalGeoTowerUiStyle
 import fr.geotower.ui.components.GeoTowerBreadcrumbItem
@@ -113,6 +120,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.max
@@ -120,6 +128,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -160,11 +169,13 @@ fun ElevationProfileScreen(
     var site by remember { mutableStateOf<LocalisationEntity?>(null) }
     var physique by remember { mutableStateOf<PhysiqueEntity?>(null) }
     var technique by remember { mutableStateOf<TechniqueEntity?>(null) }
+    var stationMasks by remember { mutableStateOf<fr.geotower.data.db.StationMasksRow?>(null) }
     var localAntennes by remember(antennaId) { mutableStateOf<List<AntenneDbEntity>>(emptyList()) }
     var fhLinks by remember(antennaId) { mutableStateOf<List<FhLinkItem>>(emptyList()) }
     var selectedFhLinkIndex by remember(antennaId) { mutableStateOf(0) }
     var peerPhysique by remember { mutableStateOf<PhysiqueEntity?>(null) }
     var peerAntennes by remember { mutableStateOf<List<AntenneDbEntity>>(emptyList()) }
+    var peerMetadataCache by remember(antennaId) { mutableStateOf<Map<String, Pair<PhysiqueEntity?, List<AntenneDbEntity>>>>(emptyMap()) }
     var isSiteLoading by remember { mutableStateOf(true) }
     var userLocation by remember { mutableStateOf<Location?>(null) }
     var profile by remember { mutableStateOf<ElevationProfileResult?>(null) }
@@ -223,6 +234,7 @@ fun ElevationProfileScreen(
         site = loaded.site
         physique = loaded.physique
         technique = loaded.technique
+        stationMasks = loaded.stationMasks
         localAntennes = loadedLocalAntennes
         fhLinks = loadedFhLinks
         if (loadedFhLinks.isNotEmpty()) {
@@ -269,11 +281,33 @@ fun ElevationProfileScreen(
         }
     }
 
-    LaunchedEffect(isFhPeerMode, activeFhPeer?.idAnfr) {
+    LaunchedEffect(isFhPeerMode, fhPeerTargets) {
+        if (!isFhPeerMode || fhPeerTargets.isEmpty()) return@LaunchedEffect
+        val missingIds = fhPeerTargets
+            .map { it.idAnfr }
+            .filter { it.isNotBlank() && it !in peerMetadataCache }
+            .distinct()
+        if (missingIds.isEmpty()) return@LaunchedEffect
+        val fetched = withContext(Dispatchers.IO) {
+            missingIds.associateWith { id ->
+                repository.getPhysiqueByAnfr(id).firstOrNull() to
+                    repository.getAntennesForCoverage(id)
+            }
+        }
+        peerMetadataCache = peerMetadataCache + fetched
+    }
+
+    LaunchedEffect(isFhPeerMode, activeFhPeer?.idAnfr, peerMetadataCache) {
         val targetPeerId = activeFhPeer?.idAnfr?.takeIf { it.isNotBlank() }
         if (!isFhPeerMode || targetPeerId == null) {
             peerPhysique = null
             peerAntennes = emptyList()
+            return@LaunchedEffect
+        }
+        val cached = peerMetadataCache[targetPeerId]
+        if (cached != null) {
+            peerPhysique = cached.first
+            peerAntennes = cached.second
             return@LaunchedEffect
         }
         val (loadedPeerPhysique, loadedPeerAntennes) = withContext(Dispatchers.IO) {
@@ -282,6 +316,7 @@ fun ElevationProfileScreen(
         }
         peerPhysique = loadedPeerPhysique
         peerAntennes = loadedPeerAntennes
+        peerMetadataCache = peerMetadataCache + (targetPeerId to (loadedPeerPhysique to loadedPeerAntennes))
     }
 
     val rawProfileFrequencies = remember(site, technique) {
@@ -381,8 +416,14 @@ fun ElevationProfileScreen(
         lastProfileRecalculationAtMillis = now
         isProfileLoading = true
         profileError = null
-        profile = null
-        profileCalculationInfo = null
+        if (!isFhPeerMode) {
+            profile = null
+            profileCalculationInfo = null
+        }
+
+        if (isFhPeerMode) {
+            delay(180L)
+        }
 
         val result = withContext(Dispatchers.IO) {
             runCatching {
@@ -494,7 +535,7 @@ fun ElevationProfileScreen(
         val canSaveProfileForLater = isOfflineProfileError && hasLocationPermission && userLocation != null && site != null
 
         when {
-            isSiteLoading || isProfileLoading -> {
+            isSiteLoading || (!isFhPeerMode && isProfileLoading) -> {
                 ProfileLoadingCard(
                     message = stringResource(R.string.appstrings_elevation_profile_loading),
                     detail = if (isFhPeerMode) {
@@ -516,7 +557,7 @@ fun ElevationProfileScreen(
                     icon = Icons.Default.Terrain
                 )
             }
-            isOfflineProfileError || isPendingProfileError -> {
+            !isFhPeerMode && (isOfflineProfileError || isPendingProfileError) -> {
                 ProfileMessageCard(
                     message = if (isPendingProfileError) stringResource(R.string.appstrings_elevation_profile_pending_saved_title) else stringResource(R.string.appstrings_elevation_profile_offline_title),
                     bgColor = cardBgColor,
@@ -555,7 +596,7 @@ fun ElevationProfileScreen(
                     icon = Icons.Default.Terrain
                 )
             }
-            profileError != null -> {
+            !isFhPeerMode && profileError != null -> {
                 ProfileMessageCard(
                     message = stringResource(R.string.appstrings_elevation_profile_error),
                     bgColor = cardBgColor,
@@ -564,16 +605,15 @@ fun ElevationProfileScreen(
                     icon = Icons.Default.Terrain
                 )
             }
-            profile != null -> {
-                Box(modifier = contentModifier) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .geoTowerFadingEdge(scrollState)
-                        .pageScrollbar(PageScrollPrefs.ELEVATION_PROFILE, scrollState)
-                        .verticalScroll(scrollState),
-                    verticalArrangement = Arrangement.spacedBy(sizing.spacing(16.dp))
-                ) {
+            isFhPeerMode || profile != null -> {
+                val adaptiveInfo = LocalGeoTowerAdaptiveInfo.current
+                val density = LocalDensity.current
+                BoxWithConstraints(modifier = contentModifier) {
+                    val useTwoPane = isFhPeerMode && (
+                        maxWidth >= 600.dp ||
+                            ((adaptiveInfo.isBookPosture || adaptiveInfo.isSeparatingFold) && maxWidth >= 520.dp)
+                        )
+                    val currentProfile = profile
                     val frequency = selectedFrequencyMHz ?: DEFAULT_ELEVATION_PROFILE_FREQUENCY_MHZ
                     val selectedAntennaHeight = if (isFhPeerMode) null else antennaHeightsByFrequency[frequency]
                     val localFhAntennaHeight = remember(isFhPeerMode, localAntennes, activeFhPeer) {
@@ -599,111 +639,285 @@ fun ElevationProfileScreen(
                     }
                     val supportHeight = effectiveEndHeight ?: 0.0
                     val startHeightOffset = if (isFhPeerMode) (effectiveStartHeight ?: 0.0) else USER_EYE_HEIGHT_METERS
-                    val obstruction = remember(profile, supportHeight, startHeightOffset) {
-                        calculateLineObstruction(profile!!, supportHeight, startHeightOffset)
+                    val obstruction = remember(currentProfile, supportHeight, startHeightOffset) {
+                        currentProfile?.let { calculateLineObstruction(it, supportHeight, startHeightOffset) } ?: 0.0
                     }
-                    val fresnelObstruction = remember(profile, supportHeight, frequency, isFhPeerMode) {
-                        if (isFhPeerMode) 0.0 else calculateFresnelObstruction(profile!!, supportHeight, frequency)
+                    val fresnelObstruction = remember(currentProfile, supportHeight, frequency, isFhPeerMode) {
+                        if (isFhPeerMode || currentProfile == null) 0.0 else calculateFresnelObstruction(currentProfile, supportHeight, frequency)
                     }
-                    site?.let { currentSite ->
-                        ElevationProfileOperatorBanner(
-                            site = currentSite,
-                            technique = technique,
-                            bgColor = cardBgColor,
-                            shape = blockShape
-                        )
+                    val headerDistanceMeters = if (isFhPeerMode) {
+                        activeFhPeer?.distanceMeters?.takeIf { it > 0 }?.toFloat() ?: currentProfile?.distanceMeters
+                    } else {
+                        currentProfile?.distanceMeters
                     }
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = blockShape,
-                        colors = CardDefaults.cardColors(containerColor = cardBgColor)
-                    ) {
-                        Column(modifier = Modifier.padding(sizing.spacing(16.dp)), verticalArrangement = Arrangement.spacedBy(sizing.spacing(16.dp))) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.Terrain, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                                Spacer(Modifier.width(sizing.spacing(12.dp)))
-                                Text(
-                                    text = "${stringResource(R.string.appstrings_elevation_profile_distance)} ${formatElevationProfileDistance(profile!!.distanceMeters)}",
-                                    style = sizing.textStyle(MaterialTheme.typography.titleMedium),
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
+
+                    @Composable
+                    fun ChartContent() {
+                        if (isProfileLoading) {
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        }
+                        when {
+                            isOfflineProfileError || isPendingProfileError -> {
+                                ProfileMessageCard(
+                                    message = if (isPendingProfileError) stringResource(R.string.appstrings_elevation_profile_pending_saved_title) else stringResource(R.string.appstrings_elevation_profile_offline_title),
+                                    bgColor = cardBgColor,
+                                    shape = blockShape,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    detail = stringResource(R.string.appstrings_elevation_profile_offline_detail),
+                                    icon = Icons.Default.CloudOff
                                 )
                             }
-                            if (isFhPeerMode) {
-                                FhLinkSelector(
-                                    peers = fhPeerTargets,
-                                    selectedIndex = selectedFhLinkIndex,
-                                    onPeerSelected = { newIndex ->
-                                        if (newIndex != selectedFhLinkIndex) {
-                                            selectedFhLinkIndex = newIndex
-                                            loadedProfileKey = null
-                                            lastProfileRecalculationAtMillis = 0L
-                                        }
-                                    }
-                                )
-                            } else {
-                                FrequencySelector(
-                                    frequencies = availableFrequencies,
-                                    selectedFrequencyMHz = frequency,
-                                    onFrequencySelected = { selectedFrequencyMHz = it }
+                            profileError != null -> {
+                                ProfileMessageCard(
+                                    message = stringResource(R.string.appstrings_elevation_profile_error),
+                                    bgColor = cardBgColor,
+                                    shape = blockShape,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    icon = Icons.Default.Terrain
                                 )
                             }
-                            ObstaclesToggle(
-                                checked = includeObstacles,
-                                onCheckedChange = { newValue ->
-                                    includeObstacles = newValue
-                                    saveElevationProfileIncludeObstacles(context, newValue)
-                                    // Force un recalcul immédiat malgré l'anti-rebond GPS.
-                                    loadedProfileKey = null
-                                    lastProfileRecalculationAtMillis = 0L
+                            currentProfile != null -> {
+                                if (includeObstacles && !currentProfile.obstaclesIncluded) {
+                                    Text(
+                                        text = stringResource(R.string.appstrings_elevation_profile_obstacles_unavailable),
+                                        style = sizing.textStyle(MaterialTheme.typography.bodySmall),
+                                        color = MaterialTheme.colorScheme.error
+                                    )
+                                } else if (currentProfile.obstaclesIncluded) {
+                                    Text(
+                                        text = stringResource(R.string.appstrings_elevation_profile_obstacles_active),
+                                        style = sizing.textStyle(MaterialTheme.typography.bodySmall),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                 }
-                            )
-                            if (includeObstacles && !profile!!.obstaclesIncluded) {
-                                Text(
-                                    text = stringResource(R.string.appstrings_elevation_profile_obstacles_unavailable),
-                                    style = sizing.textStyle(MaterialTheme.typography.bodySmall),
-                                    color = MaterialTheme.colorScheme.error
-                                )
-                            } else if (profile!!.obstaclesIncluded) {
-                                Text(
-                                    text = stringResource(R.string.appstrings_elevation_profile_obstacles_active),
-                                    style = sizing.textStyle(MaterialTheme.typography.bodySmall),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                ElevationProfileChart(
+                                    profile = currentProfile,
+                                    supportHeightMeters = supportHeight,
+                                    frequencyMHz = frequency,
+                                    startHeightOffsetMeters = startHeightOffset,
+                                    showFresnel = !isFhPeerMode,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(sizing.component(260.dp))
                                 )
                             }
-                            ElevationProfileChart(
-                                profile = profile!!,
-                                supportHeightMeters = supportHeight,
+                            else -> {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(sizing.component(260.dp)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.appstrings_elevation_profile_loading),
+                                        style = sizing.textStyle(MaterialTheme.typography.bodyMedium),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    @Composable
+                    fun StatsContent() {
+                        if (isFhPeerMode || (currentProfile != null && !isOfflineProfileError && !isPendingProfileError && profileError == null)) {
+                            val readyProfile = if (!isOfflineProfileError && !isPendingProfileError && profileError == null) currentProfile else null
+                            ProfileStatsCard(
+                                profile = readyProfile,
+                                calculationInfo = if (readyProfile != null) profileCalculationInfo else null,
+                                supportHeight = effectiveEndHeight,
+                                startSupportHeight = effectiveStartHeight,
+                                endHeightIsAntenna = localFhAntennaHeight != null,
+                                startHeightIsAntenna = remoteFhAntennaHeight != null,
+                                isFhPeerMode = isFhPeerMode,
+                                fhPeer = activeFhPeer,
+                                obstructionMeters = if (readyProfile != null) obstruction else null,
+                                fresnelObstructionMeters = fresnelObstruction,
                                 frequencyMHz = frequency,
-                                startHeightOffsetMeters = startHeightOffset,
-                                showFresnel = !isFhPeerMode,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(sizing.component(260.dp))
+                                cardBgColor = cardBgColor,
+                                blockShape = blockShape,
+                                stationId = antennaId
                             )
                         }
                     }
 
-                    ProfileStatsCard(
-                        profile = profile!!,
-                        calculationInfo = profileCalculationInfo,
-                        supportHeight = effectiveEndHeight,
-                        startSupportHeight = effectiveStartHeight,
-                        endHeightIsAntenna = localFhAntennaHeight != null,
-                        startHeightIsAntenna = remoteFhAntennaHeight != null,
-                        isFhPeerMode = isFhPeerMode,
-                        fhPeer = activeFhPeer,
-                        obstructionMeters = obstruction,
-                        fresnelObstructionMeters = fresnelObstruction,
-                        frequencyMHz = frequency,
-                        cardBgColor = cardBgColor,
-                        blockShape = blockShape,
-                        stationId = antennaId
-                    )
+                    if (useTwoPane) {
+                        val leftFraction = if (adaptiveInfo.isBookPosture || adaptiveInfo.isSeparatingFold) {
+                            adaptiveInfo.preferredLeftPaneFraction(0.46f)
+                        } else {
+                            0.46f
+                        }
+                        val rightFraction = (1f - leftFraction).coerceAtLeast(0.3f)
+                        val hingeSpacer = with(density) { adaptiveInfo.hingeThicknessPx.coerceAtLeast(0).toDp() }
+                        val leftScrollState = rememberScrollState()
 
-                    fr.geotower.ui.components.PageCustomizationFooter(onClick = { showElevationSettings = true })
-                }
-                PageScrollEdgeButtons(PageScrollPrefs.ELEVATION_PROFILE, scrollState)
+                        Row(modifier = Modifier.fillMaxSize()) {
+                            Column(
+                                modifier = Modifier
+                                    .weight(leftFraction)
+                                    .fillMaxHeight()
+                                    .verticalScroll(leftScrollState),
+                                verticalArrangement = Arrangement.spacedBy(sizing.spacing(16.dp))
+                            ) {
+                                site?.let { currentSite ->
+                                    ElevationProfileOperatorBanner(
+                                        site = currentSite,
+                                        technique = technique,
+                                        stationMasks = stationMasks,
+                                        bgColor = cardBgColor,
+                                        shape = blockShape
+                                    )
+                                }
+                                Card(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = blockShape,
+                                    colors = CardDefaults.cardColors(containerColor = cardBgColor)
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(sizing.spacing(16.dp)),
+                                        verticalArrangement = Arrangement.spacedBy(sizing.spacing(16.dp))
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(Icons.Default.Terrain, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                            Spacer(Modifier.width(sizing.spacing(12.dp)))
+                                            Text(
+                                                text = "${stringResource(R.string.appstrings_elevation_profile_distance)} ${headerDistanceMeters?.let { formatElevationProfileDistance(it) } ?: "--"}",
+                                                style = sizing.textStyle(MaterialTheme.typography.titleMedium),
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                        }
+                                        FhLinkSelector(
+                                            peers = fhPeerTargets,
+                                            selectedIndex = selectedFhLinkIndex,
+                                            onPeerSelected = { newIndex ->
+                                                if (newIndex != selectedFhLinkIndex) {
+                                                    selectedFhLinkIndex = newIndex
+                                                    loadedProfileKey = null
+                                                    lastProfileRecalculationAtMillis = 0L
+                                                }
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.width(maxOf(hingeSpacer, sizing.spacing(16.dp))))
+
+                            Box(
+                                modifier = Modifier
+                                    .weight(rightFraction)
+                                    .fillMaxHeight()
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .geoTowerFadingEdge(scrollState)
+                                        .pageScrollbar(PageScrollPrefs.ELEVATION_PROFILE, scrollState)
+                                        .verticalScroll(scrollState),
+                                    verticalArrangement = Arrangement.spacedBy(sizing.spacing(16.dp))
+                                ) {
+                                    Card(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = blockShape,
+                                        colors = CardDefaults.cardColors(containerColor = cardBgColor)
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(sizing.spacing(16.dp)),
+                                            verticalArrangement = Arrangement.spacedBy(sizing.spacing(16.dp))
+                                        ) {
+                                            ObstaclesToggle(
+                                                checked = includeObstacles,
+                                                onCheckedChange = { newValue ->
+                                                    includeObstacles = newValue
+                                                    saveElevationProfileIncludeObstacles(context, newValue)
+                                                    loadedProfileKey = null
+                                                    lastProfileRecalculationAtMillis = 0L
+                                                }
+                                            )
+                                            ChartContent()
+                                        }
+                                    }
+                                    StatsContent()
+                                    fr.geotower.ui.components.PageCustomizationFooter(onClick = { showElevationSettings = true })
+                                }
+                                PageScrollEdgeButtons(PageScrollPrefs.ELEVATION_PROFILE, scrollState)
+                            }
+                        }
+                    } else {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .adaptiveReadableWidth()
+                                    .geoTowerFadingEdge(scrollState)
+                                    .pageScrollbar(PageScrollPrefs.ELEVATION_PROFILE, scrollState)
+                                    .verticalScroll(scrollState),
+                                verticalArrangement = Arrangement.spacedBy(sizing.spacing(16.dp))
+                            ) {
+                                site?.let { currentSite ->
+                                    ElevationProfileOperatorBanner(
+                                        site = currentSite,
+                                        technique = technique,
+                                        stationMasks = stationMasks,
+                                        bgColor = cardBgColor,
+                                        shape = blockShape
+                                    )
+                                }
+                                Card(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = blockShape,
+                                    colors = CardDefaults.cardColors(containerColor = cardBgColor)
+                                ) {
+                                    Column(modifier = Modifier.padding(sizing.spacing(16.dp)), verticalArrangement = Arrangement.spacedBy(sizing.spacing(16.dp))) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(Icons.Default.Terrain, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                            Spacer(Modifier.width(sizing.spacing(12.dp)))
+                                            Text(
+                                                text = "${stringResource(R.string.appstrings_elevation_profile_distance)} ${headerDistanceMeters?.let { formatElevationProfileDistance(it) } ?: "--"}",
+                                                style = sizing.textStyle(MaterialTheme.typography.titleMedium),
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                        }
+                                        if (isFhPeerMode) {
+                                            FhLinkSelector(
+                                                peers = fhPeerTargets,
+                                                selectedIndex = selectedFhLinkIndex,
+                                                onPeerSelected = { newIndex ->
+                                                    if (newIndex != selectedFhLinkIndex) {
+                                                        selectedFhLinkIndex = newIndex
+                                                        loadedProfileKey = null
+                                                        lastProfileRecalculationAtMillis = 0L
+                                                    }
+                                                }
+                                            )
+                                        } else {
+                                            FrequencySelector(
+                                                frequencies = availableFrequencies,
+                                                selectedFrequencyMHz = frequency,
+                                                onFrequencySelected = { selectedFrequencyMHz = it }
+                                            )
+                                        }
+                                        ObstaclesToggle(
+                                            checked = includeObstacles,
+                                            onCheckedChange = { newValue ->
+                                                includeObstacles = newValue
+                                                saveElevationProfileIncludeObstacles(context, newValue)
+                                                // Force un recalcul immédiat malgré l'anti-rebond GPS.
+                                                loadedProfileKey = null
+                                                lastProfileRecalculationAtMillis = 0L
+                                            }
+                                        )
+                                        ChartContent()
+                                    }
+                                }
+                                StatsContent()
+                                fr.geotower.ui.components.PageCustomizationFooter(onClick = { showElevationSettings = true })
+                            }
+                            PageScrollEdgeButtons(PageScrollPrefs.ELEVATION_PROFILE, scrollState)
+                        }
+                    }
                 }
             }
             else -> {
@@ -765,6 +979,7 @@ fun ElevationProfileScreen(
 private fun ElevationProfileOperatorBanner(
     site: LocalisationEntity,
     technique: TechniqueEntity?,
+    stationMasks: fr.geotower.data.db.StationMasksRow? = null,
     bgColor: Color,
     shape: RoundedCornerShape
 ) {
@@ -775,6 +990,8 @@ private fun ElevationProfileOperatorBanner(
         ?.let { Color(OperatorColors.colorArgbForKey(it)) }
         ?: MaterialTheme.colorScheme.primary
     val logoRes = OperatorLogos.drawableRes(operatorName)
+    val isNonMobileSite = stationMasks?.let { (it.serviceMask and 1) == 0 && (it.serviceMask and 1.inv()) != 0 } == true
+    val nonMobileServiceMask = if (isNonMobileSite) ((stationMasks?.serviceMask ?: 0) ushr 1) else 0
     val technologies = formatTechnologies(
         technique?.technologies?.takeIf { it.isNotBlank() } ?: site.frequences,
         unknown
@@ -799,6 +1016,20 @@ private fun ElevationProfileOperatorBanner(
                         .size(sizing.component(72.dp))
                         .clip(RoundedCornerShape(8.dp))
                 )
+            } else if (isNonMobileSite) {
+                Box(
+                    modifier = Modifier
+                        .size(sizing.component(72.dp))
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.62f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    fr.geotower.ui.components.RadioUsageIcon(
+                        serviceMask = nonMobileServiceMask,
+                        systemMask = stationMasks?.systemMask ?: 0,
+                        size = 44.dp
+                    )
+                }
             } else {
                 Box(
                     modifier = Modifier
@@ -945,7 +1176,7 @@ private fun ProfileMessageCard(
 
 @Composable
 private fun ProfileStatsCard(
-    profile: ElevationProfileResult,
+    profile: ElevationProfileResult?,
     calculationInfo: ProfileCalculationInfo?,
     supportHeight: Double?,
     startSupportHeight: Double? = null,
@@ -953,7 +1184,7 @@ private fun ProfileStatsCard(
     startHeightIsAntenna: Boolean = false,
     isFhPeerMode: Boolean = false,
     fhPeer: FhPeerTarget? = null,
-    obstructionMeters: Double,
+    obstructionMeters: Double?,
     fresnelObstructionMeters: Double,
     frequencyMHz: Int,
     cardBgColor: Color,
@@ -973,8 +1204,8 @@ private fun ProfileStatsCard(
     ) {
         Column(modifier = Modifier.padding(sizing.spacing(16.dp)), verticalArrangement = Arrangement.spacedBy(sizing.spacing(10.dp))) {
             val startOffsetMeters = if (isFhPeerMode) (startSupportHeight ?: 0.0) else USER_EYE_HEIGHT_METERS
-            val startHeightMeters = profile.points.first().elevation + startOffsetMeters
-            val arrivalHeightMeters = supportHeight?.let { profile.points.last().elevation + it }
+            val startHeightMeters = profile?.points?.firstOrNull()?.let { it.elevation + startOffsetMeters }
+            val arrivalHeightMeters = supportHeight?.let { h -> profile?.points?.lastOrNull()?.let { it.elevation + h } }
             if (isFhPeerMode && fhPeer != null) {
                 if (fhPeer.idAnfr.isNotBlank()) {
                     ProfileInfoRow(
@@ -1012,7 +1243,7 @@ private fun ProfileStatsCard(
                 )
                 ProfileInfoRow(
                     label = stringResource(R.string.appstrings_elevation_profile_start_altitude),
-                    value = "${startHeightMeters.roundToInt()} m",
+                    value = startHeightMeters?.let { "${it.roundToInt()} m" } ?: "--",
                     detail = stringResource(R.string.appstrings_elevation_profile_fh_start_altitude_detail)
                 )
                 ProfileInfoRow(
@@ -1028,7 +1259,7 @@ private fun ProfileStatsCard(
                 )
                 ProfileInfoRow(
                     label = stringResource(R.string.appstrings_elevation_profile_start_altitude),
-                    value = "${startHeightMeters.roundToInt()} m",
+                    value = startHeightMeters?.let { "${it.roundToInt()} m" } ?: "--",
                     detail = stringResource(R.string.appstrings_elevation_profile_start_altitude_detail)
                 )
                 ProfileInfoRow(
@@ -1064,16 +1295,18 @@ private fun ProfileStatsCard(
                 )
             }
 
-            val lineStatus = if (obstructionMeters <= 0.0) {
-                if (isFhPeerMode) {
-                    stringResource(R.string.appstrings_elevation_profile_fh_line_clear)
+            if (obstructionMeters != null) {
+                val lineStatus = if (obstructionMeters <= 0.0) {
+                    if (isFhPeerMode) {
+                        stringResource(R.string.appstrings_elevation_profile_fh_line_clear)
+                    } else {
+                        stringResource(R.string.appstrings_elevation_profile_line_clear)
+                    }
                 } else {
-                    stringResource(R.string.appstrings_elevation_profile_line_clear)
+                    "${stringResource(R.string.appstrings_elevation_profile_line_blocked)} (+${String.format(Locale.US, "%.1f", obstructionMeters)} m)"
                 }
-            } else {
-                "${stringResource(R.string.appstrings_elevation_profile_line_blocked)} (+${String.format(Locale.US, "%.1f", obstructionMeters)} m)"
+                ProfileInfoColumn(stringResource(R.string.appstrings_elevation_profile_direct_line_label), lineStatus)
             }
-            ProfileInfoColumn(stringResource(R.string.appstrings_elevation_profile_direct_line_label), lineStatus)
 
             if (!isFhPeerMode) {
                 val fresnelStatus = if (fresnelObstructionMeters <= 0.0) {
@@ -1260,6 +1493,19 @@ private fun FhAzimuthPickerDiagram(
                         bestIndex?.let { onPeerSelected(it) }
                     }
                 }
+                .pointerInput(peers) {
+                    detectDragGestures(
+                        onDragStart = { startOffset ->
+                            val center = Offset(size.width / 2f, size.height / 2f)
+                            findNearestPeerByAngle(startOffset, center, peers)?.let(onPeerSelected)
+                        },
+                        onDrag = { change, _ ->
+                            change.consume()
+                            val center = Offset(size.width / 2f, size.height / 2f)
+                            findNearestPeerByAngle(change.position, center, peers)?.let(onPeerSelected)
+                        }
+                    )
+                }
         ) {
             val center = Offset(size.width / 2f, size.height / 2f)
             val maxRadius = (minOf(size.width, size.height) / 2f) - 42.dp.toPx()
@@ -1363,6 +1609,33 @@ private fun FhAzimuthPickerDiagram(
             drawCircle(color = primaryColor, radius = 4.5.dp.toPx(), center = center)
         }
     }
+}
+
+private fun findNearestPeerByAngle(
+    pointer: Offset,
+    center: Offset,
+    peers: List<FhPeerTarget>
+): Int? {
+    val dx = pointer.x - center.x
+    val dy = pointer.y - center.y
+    // Ignore tiny jitters right at the center dot
+    if (hypot(dx, dy) < 12f) return null
+    val rawDeg = Math.toDegrees(atan2(dy.toDouble(), dx.toDouble())) + 90.0
+    val pointerAz = ((rawDeg % 360.0) + 360.0) % 360.0
+
+    var bestIndex: Int? = null
+    var bestDiff = Double.MAX_VALUE
+    peers.forEachIndexed { index, peer ->
+        val az = peer.azimuthDeg?.takeIf { it.isFinite() } ?: return@forEachIndexed
+        val normalizedAz = ((az % 360.0) + 360.0) % 360.0
+        val diff = abs(normalizedAz - pointerAz)
+        val circularDiff = minOf(diff, 360.0 - diff)
+        if (circularDiff < bestDiff) {
+            bestDiff = circularDiff
+            bestIndex = index
+        }
+    }
+    return bestIndex
 }
 
 private fun hypot(dx: Float, dy: Float): Float = sqrt(dx * dx + dy * dy)
@@ -1615,7 +1888,8 @@ private suspend fun loadProfileSite(
     }
     val physique = selected?.let { repository.getPhysiqueByAnfr(it.idAnfr).firstOrNull() }
     val technique = selected?.let { repository.getTechniqueByAnfr(it.idAnfr).firstOrNull() }
-    return ProfileSiteData(site = selected, physique = physique, technique = technique)
+    val stationMasks = selected?.let { repository.getStationMasks(it.idAnfr) }
+    return ProfileSiteData(site = selected, physique = physique, technique = technique, stationMasks = stationMasks)
 }
 
 private fun fetchIgnElevationProfile(
@@ -1944,7 +2218,8 @@ private data class ElevationProfileResult(
 private data class ProfileSiteData(
     val site: LocalisationEntity?,
     val physique: PhysiqueEntity?,
-    val technique: TechniqueEntity?
+    val technique: TechniqueEntity?,
+    val stationMasks: fr.geotower.data.db.StationMasksRow? = null
 )
 
 private data class PendingElevationProfilePoint(

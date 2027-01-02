@@ -1078,14 +1078,26 @@ class RadioRepository(private val context: Context) {
             val ph = candidates.joinToString(",") { "?" }
             parts += "l.id_anfr IN ($ph)"
             args.addAll(candidates)
+            parts += "EXISTS (SELECT 1 FROM support s WHERE s.station_id = l.station_id AND s.id_support IN ($ph))"
+            args.addAll(candidates)
         }
         parts += "l.id_anfr LIKE ?"
         args.add(likeArg)
-        parts += "COALESCE(a.libelle, o.libelle, '') LIKE ?"
+        parts += "EXISTS (SELECT 1 FROM support s WHERE s.station_id = l.station_id AND s.id_support LIKE ?)"
         args.add(likeArg)
         if (!exactId) {
+            parts += "COALESCE(a.libelle, o.libelle, '') LIKE ?"
+            args.add(likeArg)
             parts += "COALESCE(t.adresse, '') LIKE ?"
             args.add(likeArg)
+        }
+        val orderBy = if (exactId && candidates.isNotEmpty()) {
+            val ph = candidates.joinToString(",") { "?" }
+            args.addAll(candidates)
+            args.addAll(candidates)
+            "(l.id_anfr IN ($ph) OR EXISTS (SELECT 1 FROM support s WHERE s.station_id = l.station_id AND s.id_support IN ($ph))) DESC, ant_cnt DESC, l.id_anfr"
+        } else {
+            "ant_cnt DESC, l.id_anfr"
         }
         args.add(limit.coerceAtLeast(1).toString())
         val sql = """
@@ -1108,7 +1120,7 @@ class RadioRepository(private val context: Context) {
             WHERE (l.service_mask & 1) = 0
               AND (l.service_mask & ~1) != 0
               AND (${parts.joinToString(" OR ")})
-            ORDER BY ant_cnt DESC, l.id_anfr
+            ORDER BY $orderBy
             LIMIT ?
         """.trimIndent()
         return db.rawQuery(sql, args.toTypedArray()).use { it.toUnifiedRadioMarkers() }

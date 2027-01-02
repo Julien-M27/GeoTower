@@ -651,8 +651,19 @@ fun SupportDetailScreen(
     val priorityOperatorKey = effectiveHighlightedOperatorKey ?: (if (applyMapFilters) activeOperatorKeys?.singleOrNull() else null)
     val navigationTarget = antennas.firstOrNull()?.let { it.latitude to it.longitude }
         ?: radioSupportMarkers.firstOrNull { !it.isCluster }?.let { it.latitude to it.longitude }
-    val sharedPhotoUploadOperators = remember(antennas, featureFlags) {
-        supportSharedPhotoUploadOperators(antennas, prefs)
+    val nonMobileStationIds = remember(radioSupportMarkers) {
+        radioSupportMarkers
+            .mapNotNull { it.stationId.takeIf(String::isNotBlank) }
+            .toSet()
+    }
+    val mobileOnlyAntennas = remember(antennas, nonMobileStationIds) {
+        antennas.filter {
+            OperatorColors.keysFor(it.operateur).isNotEmpty() &&
+                it.idAnfr !in nonMobileStationIds
+        }
+    }
+    val sharedPhotoUploadOperators = remember(mobileOnlyAntennas, featureFlags) {
+        supportSharedPhotoUploadOperators(mobileOnlyAntennas, prefs)
     }
     var selectedSharedPhotoOperatorKeys by remember(pendingPhotoDraftId, siteId) {
         mutableStateOf<Set<String>>(emptySet())
@@ -1257,9 +1268,7 @@ fun SupportDetailScreen(
                                     onRadioClick = { marker ->
                                         safeClick {
                                             if (marker.stationId.isNotBlank()) {
-                                                navController.navigate(
-                                                    "site_detail/${Uri.encode(marker.stationId)}"
-                                                )
+                                                onAntennaClick(marker.stationId)
                                             }
                                         }
                                     }
@@ -1305,7 +1314,7 @@ fun SupportDetailScreen(
                         Spacer(modifier = Modifier.height(sizing.spacing(16.dp)))
                     }
 
-                    if (pendingPhotoDraftId != null && pendingSharedPhotoUris.isNotEmpty() && canUseSharedPhotoUpload) {
+                    if (pendingPhotoDraftId != null && pendingSharedPhotoUris.isNotEmpty() && canUploadSupportPhotos) {
                         SupportSharedPhotoUploadCard(
                             title = if (localPhotoDraftId != null) {
                                 stringResource(R.string.support_photo_upload_title)
@@ -1389,7 +1398,7 @@ fun SupportDetailScreen(
                             }
                             "photos" -> {
                                 // 🚨 CORRECTION : On retire "&& communityPhotos.isNotEmpty()"
-                                if (showPhotos && canUseSupportPhotos) {
+                                if (showPhotos && canUseSupportPhotos && mobileOnlyAntennas.isNotEmpty()) {
                                     Box(modifier = Modifier.padding(horizontal = sizing.spacing(16.dp))) {
                                         val sqSupportSiteId = if (isCanadaSupport) {
                                             caRecordIdsByAnfr.values.firstOrNull()
@@ -1488,13 +1497,6 @@ fun SupportDetailScreen(
                                     // Uniquement les opérateurs mobiles publics dans la section du haut ;
                                     // les stations non mobiles (TDF, TOWERCAST, réseaux privés, FH fixe
                                     // d'opérateurs…) vivent toutes dans la section « Réseaux non mobiles » ci-dessous.
-                                    val nonMobileStationIds = radioSupportMarkers
-                                        .mapNotNull { it.stationId.takeIf(String::isNotBlank) }
-                                        .toSet()
-                                    val mobileOnlyAntennas = antennas.filter {
-                                        OperatorColors.keysFor(it.operateur).isNotEmpty() &&
-                                            it.idAnfr !in nonMobileStationIds
-                                    }
                                     val expandOperators = AppConfig.simpleModeActive()
                                     if (mobileOnlyAntennas.isNotEmpty()) {
                                         fr.geotower.ui.components.OperatorsListSection(
@@ -1576,9 +1578,7 @@ fun SupportDetailScreen(
                                     onRadioClick = { marker ->
                                         safeClick {
                                             if (marker.stationId.isNotBlank()) {
-                                                navController.navigate(
-                                                    "site_detail/${Uri.encode(marker.stationId)}"
-                                                )
+                                                onAntennaClick(marker.stationId)
                                             }
                                         }
                                     }
