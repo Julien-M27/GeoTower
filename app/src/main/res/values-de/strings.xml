@@ -3948,4 +3948,6 @@
     <string name="appstrings_release_v2216_detail_and_multicountry_sync">Standortdetailkarten laden jetzt ohne Flackern in einem Schritt, und die Datenbankeinstellungen verfolgen gleichzeitige Downloads mehrerer Länder präzise</string>
     <string name="appstrings_release_v2217_customization_non_mobile">Unabhängige Anordnung und Sichtbarkeit für Nicht-Mobilfunk-Standortseiten sowie getrennte Schalter für Mobilfunk- und Nicht-Mobilfunkbetreiber auf Trägerseiten</string>
     <string name="appstrings_release_v2217_eco_gps_garmin_and_map">Adaptives GPS-Intervall in Energiesparprofilen, zuverlässiges Neuladen des Garmin-Dienstes nach Wiederherstellung sowie Verbesserungen an MapLibre, Minikarte und Android Auto</string>
+    <string name="appstrings_release_v2218_fh_filters_and_perf">Richtfunk-Filter (FH) über den Hauptschalter vereinheitlicht, Radiofilter-Ansicht vereinfacht und Radio-Abfrage beschleunigt</string>
+    <string name="appstrings_release_v2218_minimap_and_maplibre">Sauberere Minikarten und MapLibre-Darstellung für Nicht-Mobilfunkstandorte ohne doppelte FH-Azimute oder gleichfarbige Ringe</string>
 </resources>

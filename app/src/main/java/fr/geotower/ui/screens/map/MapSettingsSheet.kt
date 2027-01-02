@@ -772,28 +772,16 @@ fun MapFiltersControls(
                             saveRadioCategory(AppConfig.PREF_SHOW_RADIO_PRIVATE_MOBILE, it)
                         }
                         SelectableButton(
-                            label = stringResource(R.string.appstrings_radio_category_fh),
-                            isSelected = showRadioFh,
+                            label = stringResource(R.string.appstrings_radio_category_other),
+                            isSelected = showRadioOther,
                             modifier = Modifier.weight(1f),
-                            selectedColor = Color(0xFF0D47A1),
+                            selectedColor = Color.Black,
                             minHeight = 68.dp,
                             maxLines = 3
                         ) {
-                            showRadioFh = it
-                            saveRadioCategory(AppConfig.PREF_SHOW_RADIO_FH, it)
+                            showRadioOther = it
+                            saveRadioCategory(AppConfig.PREF_SHOW_RADIO_OTHER, it)
                         }
-                    }
-
-                    Spacer(modifier = Modifier.height(sizing.spacing(12.dp)))
-
-                    SelectableButton(
-                        label = stringResource(R.string.appstrings_radio_category_other),
-                        isSelected = showRadioOther,
-                        modifier = Modifier.fillMaxWidth(),
-                        selectedColor = Color.Black
-                    ) {
-                        showRadioOther = it
-                        saveRadioCategory(AppConfig.PREF_SHOW_RADIO_OTHER, it)
                     }
                 }
 

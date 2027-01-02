@@ -304,6 +304,7 @@ fun SharedMiniMapCard(
                 minMapZoom = fr.geotower.utils.MapEngineConfig.osmZoomToMapLibre(minAllowedOsmZoom, context),
                 inactiveOperatorKeys = mapLibreInactiveOperatorKeys,
                 focusOperatorKey = focusOperatorKey,
+                focusRadioStationId = focusRadioStationId,
                 userToAntennaTarget = if (showUserToAntenna) centerLat to centerLon else null,
                 onMapClick = { lat, lon -> currentOnMapTap?.invoke(lat, lon) },
                 onCameraChange = { _, _, _, _ -> },
@@ -1443,6 +1444,7 @@ class MiniMapAntennaMarker(
             }
         }
 
+        val mobileStationIds = siteAntennas.mapTo(HashSet(siteAntennas.size)) { it.idAnfr }
         radioMarkers
             .asSequence()
             .filterNot { it.isCluster }
@@ -1453,7 +1455,10 @@ class MiniMapAntennaMarker(
                     val azimuth = if (rawAzimuth == 360f) 0f else rawAzimuth
                     angleToRadioKinds.getOrPut(azimuth) { mutableSetOf() }.addAll(radioKinds)
                 }
-                if (AppConfig.showTechnoFH.value && radioMarker.fhAzimuths.isNotEmpty()) {
+                if (AppConfig.showTechnoFH.value &&
+                    radioMarker.fhAzimuths.isNotEmpty() &&
+                    radioMarker.stationId !in mobileStationIds
+                ) {
                     radioMarker.fhAzimuths.forEach { rawAzimuth ->
                         val az = if (rawAzimuth == 360f) 0f else rawAzimuth
                         val rad = Math.toRadians(az - 90.0)
@@ -1727,7 +1732,7 @@ class MiniMapAntennaMarker(
         val showLines = showAzimuthLines
         val showCones = showAzimuthCones
 
-        if (zoom >= 13.0 && (showLines || showCones)) {
+        if (showLines || showCones) {
             projection.toPixels(mPosition, ptCenter)
 
             val scale = ((zoom - 11.0) / 6.5).coerceIn(0.5, 1.0).toFloat()
@@ -1880,7 +1885,7 @@ class MiniMapAntennaMarker(
         // exactement à l'anneau interne sans laisser de vide gris entre les deux.
         if (radioMarkers.isNotEmpty() && siteAntennas.any { OperatorColors.keysFor(it.operateur).isNotEmpty() }) {
             val zoom = mapView.zoomLevelDouble
-            if (showAzimuthLines && zoom >= 11.0 && (precalculatedRadioAzimuths.isNotEmpty() || (AppConfig.showTechnoFH.value && precalculatedFhAzimuths.isNotEmpty()))) {
+            if (showAzimuthLines && (precalculatedRadioAzimuths.isNotEmpty() || (AppConfig.showTechnoFH.value && precalculatedFhAzimuths.isNotEmpty()))) {
                 projection.toPixels(mPosition, ptCenter)
                 val markerScale = ((zoom - 11.0) / 6.5).coerceIn(0.5, 1.0).toFloat()
                 val thicknessScale = miniMapAzimuthThicknessScale(zoom)

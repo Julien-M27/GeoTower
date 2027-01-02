@@ -1558,7 +1558,7 @@ object AppConfig {
         if (showRadioTv.value) mask = mask or RadioMapCategoryMasks.TV
         if (showRadioBroadcast.value) mask = mask or RadioMapCategoryMasks.RADIO
         if (showRadioPrivateMobile.value) mask = mask or RadioMapCategoryMasks.PRIVATE_MOBILE
-        if (showRadioFh.value) mask = mask or RadioMapCategoryMasks.FH
+        if (showTechnoFH.value) mask = mask or RadioMapCategoryMasks.FH
         if (showRadioOther.value) mask = mask or RadioMapCategoryMasks.OTHER
         return mask
     }

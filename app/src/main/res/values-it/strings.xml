@@ -3948,4 +3948,6 @@
     <string name="appstrings_release_v2216_detail_and_multicountry_sync">Le schede sito ora si caricano in modo atomico senza sfarfallii e le impostazioni dei database monitorano in parallelo i download multi-paese</string>
     <string name="appstrings_release_v2217_customization_non_mobile">Personalizzazione indipendente di ordine e blocchi per le schede dei siti non mobili, e opzioni separate per operatori mobili e non mobili sui supporti</string>
     <string name="appstrings_release_v2217_eco_gps_garmin_and_map">Intervallo GPS adattivo nei profili di risparmio energetico, ricaricamento affidabile del servizio Garmin dopo ripristino e miglioramenti a MapLibre, minimappa e Android Auto</string>
+    <string name="appstrings_release_v2218_fh_filters_and_perf">Filtro dei ponti radio (FH) unificato sotto l\'opzione FH principale, pannello filtri radio semplificato e query radio più veloce</string>
+    <string name="appstrings_release_v2218_minimap_and_maplibre">Minimappe e resa MapLibre più pulite per i siti non mobili, senza azimut FH duplicati né anelli dello stesso colore</string>
 </resources>

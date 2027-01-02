@@ -216,7 +216,22 @@ object MapUtils {
             .coerceAtLeast(1)
         val coreRadiusUnits = MapClusterStrengthProfile.antennaCoreRadiusUnits(normalizedStrength)
         val coreRadiusSignature = java.lang.Float.floatToIntBits(coreRadiusUnits)
-        val distinctRadioColors = radioRingColors.distinct()
+        val colorMap = OperatorColors.androidColorMap()
+        fun colorForOperator(op: String): Int {
+            return if (op in inactiveOperatorKeys) {
+                INACTIVE_OPERATOR_COLOR
+            } else {
+                colorMap[op] ?: android.graphics.Color.GRAY
+            }
+        }
+        val distinctRadioColors = radioRingColors.distinct().let { colors ->
+            if (operatorsOnSite.size == 1) {
+                val singleOpColor = colorForOperator(operatorsOnSite.first())
+                colors.filter { it != singleOpColor }
+            } else {
+                colors
+            }
+        }
         val radioSig = if (distinctRadioColors.isEmpty()) "" else "|r=${distinctRadioColors.joinToString("-")}"
         val cacheKey =
             "m6|$drawIconAzimuths|$drawTowerPictogram|$targetSize|$coreRadiusSignature|$def|${operatorsOnSite.joinToString(",")}|$inactiveSignature|$azimuthSignature|$satelliteContrast$radioSig"
@@ -240,15 +255,6 @@ object MapUtils {
 
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
             isAntiAlias = true
-        }
-
-        val colorMap = OperatorColors.androidColorMap()
-        fun colorForOperator(op: String): Int {
-            return if (op in inactiveOperatorKeys) {
-                INACTIVE_OPERATOR_COLOR
-            } else {
-                colorMap[op] ?: android.graphics.Color.GRAY
-            }
         }
 
         if (!drawTowerPictogram) {

@@ -3950,4 +3950,6 @@
     <string name="appstrings_release_v2216_detail_and_multicountry_sync">Chargement atomique des fiches sites sans scintillement et suivi simultané plus fiable des téléchargements multi-pays dans les paramètres</string>
     <string name="appstrings_release_v2217_customization_non_mobile">Personnalisation indépendante de l\'ordre et des blocs pour les fiches sites non mobiles, et options séparées pour les opérateurs mobiles et non mobiles sur les supports</string>
     <string name="appstrings_release_v2217_eco_gps_garmin_and_map">Cadence GPS adaptée aux profils d\'économie d\'énergie, rechargement fiable du service Garmin après restauration et améliorations MapLibre, mini-carte et Android Auto</string>
+    <string name="appstrings_release_v2218_fh_filters_and_perf">Filtre des faisceaux hertziens (FH) unifié sur l\'option FH principale, panneau de filtres radio simplifié et requête radio plus rapide</string>
+    <string name="appstrings_release_v2218_minimap_and_maplibre">Rendu plus propre des mini-cartes et de MapLibre pour les sites non mobiles, sans doublons d\'azimuts FH ni anneaux de même couleur</string>
 </resources>

@@ -1149,7 +1149,7 @@ fun SupportDetailScreen(
                                         modifier = Modifier.fillMaxWidth().padding(horizontal = sizing.spacing(16.dp)),
                                         centerLat = mainRadio.latitude,
                                         centerLon = mainRadio.longitude,
-                                        mappedAntennas = listOf(radioMiniMapAntenna),
+                                        mappedAntennas = emptyList(),
                                         radioMarkers = radioSupportMarkers,
                                         sitesHs = emptyList(),
                                         blockShape = blockShape,
@@ -1351,11 +1351,15 @@ fun SupportDetailScreen(
                         when (block) {
                             "map" -> {
                                 if (showMap) {
+                                    val nonMobileIdsForMiniMap = radioSupportMarkers
+                                        .mapNotNull { it.stationId.takeIf(String::isNotBlank) }
+                                        .toSet()
+                                    val mobileAntennasForMiniMap = antennas.filter { it.idAnfr !in nonMobileIdsForMiniMap }
                                     fr.geotower.ui.components.SharedMiniMapCard(
                                         modifier = Modifier.fillMaxWidth().padding(horizontal = sizing.spacing(16.dp)),
                                         centerLat = mainInfo.latitude,
                                         centerLon = mainInfo.longitude,
-                                        mappedAntennas = antennas,
+                                        mappedAntennas = mobileAntennasForMiniMap,
                                         radioMarkers = radioSupportMarkers,
                                         sitesHs = hsDataMap.values.toList(),
                                         blockShape = blockShape,

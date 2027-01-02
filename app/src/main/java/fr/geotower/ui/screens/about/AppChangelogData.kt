@@ -28,10 +28,19 @@ object AppChangelogRepository {
     val milestones: List<ChangelogMilestone> by lazy {
         listOf(
         ChangelogMilestone(
-            versionName = "2.2.17",
+            versionName = "2.2.18",
             releaseDate = "2027-01-02",
             isCurrent = true,
             badge = MilestoneBadge.CURRENT,
+            summary = "Filtre FH unifié, requête radio allégée, rendu mini-carte/MapLibre plus propre sans doublons d'azimuts FH ni superposition des marqueurs non mobiles",
+            itemResIds = listOf(
+                R.string.appstrings_release_v2218_fh_filters_and_perf,
+                R.string.appstrings_release_v2218_minimap_and_maplibre
+            )
+        ),
+        ChangelogMilestone(
+            versionName = "2.2.17",
+            releaseDate = "2027-01-02",
             summary = "Personnalisation indépendante des fiches sites non mobiles et opérateurs sur les supports, GPS adaptatif en mode éco, rechargement Garmin et améliorations carte/Android Auto",
             itemResIds = listOf(
                 R.string.appstrings_release_v2217_customization_non_mobile,

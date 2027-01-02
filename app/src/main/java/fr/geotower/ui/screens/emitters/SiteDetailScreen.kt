@@ -1990,11 +1990,15 @@ fun SiteDetailScreen(
                         }
                         "map" -> {
                             if (showMap) {
+                                val nonMobileIdsForMiniMap = supportRadioMarkers
+                                    .mapNotNull { it.stationId.takeIf(String::isNotBlank) }
+                                    .toSet()
+                                val mobileAntennasForMiniMap = allSupportAntennas.filter { it.idAnfr !in nonMobileIdsForMiniMap }
                                 fr.geotower.ui.components.SharedMiniMapCard(
                                     modifier = Modifier.fillMaxWidth(),
                                     centerLat = info.latitude,
                                     centerLon = info.longitude,
-                                    mappedAntennas = allSupportAntennas,
+                                    mappedAntennas = mobileAntennasForMiniMap,
                                     radioMarkers = supportRadioMarkers,
                                     sitesHs = fullSupportHsData.values.toList().ifEmpty { hsDataMap.values.toList() },
                                     blockShape = blockShape,

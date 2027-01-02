@@ -969,7 +969,7 @@ class RadioRepository(private val context: Context) {
                 l.system_mask AS sys,
                 COALESCE(a.libelle, o.libelle) AS actor,
                 t.adresse,
-                (SELECT COUNT(*) FROM antenne an WHERE an.station_id = l.station_id) AS ant_cnt,
+                1 AS ant_cnt,
                 l.azimuts,
                 l.azimuts_fh
             FROM localisation l
@@ -981,7 +981,6 @@ class RadioRepository(private val context: Context) {
               AND (l.service_mask & ?) != 0
               AND (l.service_mask & 1) = 0
               AND (l.service_mask & ~1) != 0
-            ORDER BY ant_cnt DESC, l.id_anfr
             LIMIT ?
         """.trimIndent()
         return db.rawQuery(

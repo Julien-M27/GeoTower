@@ -11,13 +11,13 @@ import org.junit.Test
 class AppChangelogRepositoryTest {
 
     @Test
-    fun `milestones should contain extensive version history from 1_0_0 to 2_2_17`() {
+    fun `milestones should contain extensive version history from 1_0_0 to 2_2_18`() {
         val milestones = AppChangelogRepository.milestones
         assertTrue("Changelog repository should have rich history", milestones.size >= 90)
 
         // Latest version check
         val latest = milestones.first()
-        assertEquals("2.2.17", latest.versionName)
+        assertEquals("2.2.18", latest.versionName)
         assertTrue(latest.isCurrent)
         assertEquals(MilestoneBadge.CURRENT, latest.badge)
         assertFalse(latest.summary.isBlank())

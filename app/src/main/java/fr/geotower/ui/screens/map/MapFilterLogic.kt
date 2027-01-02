@@ -331,7 +331,6 @@ internal fun buildActiveMapFilterSummary(
         radioTvLabel.takeIf { showRadioTv },
         radioBroadcastLabel.takeIf { showRadioBroadcast },
         radioPrivateMobileLabel.takeIf { showRadioPrivateMobile },
-        radioFhLabel.takeIf { showRadioFh },
         radioOtherLabel.takeIf { showRadioOther }
     )
     val radioDiffersFromDefault = showRadioTv != reference.showRadioTv ||
