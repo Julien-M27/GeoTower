@@ -170,19 +170,24 @@ class CarAntennaMapScreen(
         val intervalMs = refreshSec * 1_000L
         startPeriodicRefresh(intervalMs)
         if (!hasCarLocationPermission(carContext)) return
-        runCatching {
+        val startGpsFallback = {
+            runCatching {
+                val lm = carContext.getSystemService(android.content.Context.LOCATION_SERVICE) as? LocationManager
+                if (lm?.isProviderEnabled(LocationManager.GPS_PROVIDER) == true) {
+                    lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1_000L, 0f, gpsLocationListener, Looper.getMainLooper())
+                }
+            }
+        }
+        val fusedStarted = runCatching {
             val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 1_000L)
-                .setMinUpdateIntervalMillis(500L)
+                .setMinUpdateIntervalMillis(1_000L)
                 .setMinUpdateDistanceMeters(0f)
                 .build()
             fusedLocationClient.requestLocationUpdates(request, locationCallback, Looper.getMainLooper())
-        }
-        runCatching {
-            val lm = carContext.getSystemService(android.content.Context.LOCATION_SERVICE) as? LocationManager
-            if (lm?.isProviderEnabled(LocationManager.GPS_PROVIDER) == true) {
-                lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1_000L, 0f, gpsLocationListener, Looper.getMainLooper())
-            }
-        }
+                .addOnFailureListener { startGpsFallback() }
+            true
+        }.getOrDefault(false)
+        if (!fusedStarted) startGpsFallback()
     }
 
     private fun startPeriodicRefresh(intervalMs: Long) {

@@ -94,7 +94,9 @@ object AppBackupManager {
             BackupSectionSize(BackupSection.COUNTERS, prefs.getInt(KEY_LIFETIME_UPLOADS, 0)),
             BackupSectionSize(
                 BackupSection.SETTINGS_PROFILES,
-                PreferenceProfileManager.profiles(context).count { !it.isDefault }
+                PreferenceProfileManager.profiles(context).count { !it.isDefault }.let { customCount ->
+                    if (customCount > 0) customCount else countNonDefaultExtraPreferences(exportExtraPreferences(context))
+                }
             ),
             BackupSectionSize(BackupSection.HIDDEN_SITES, HiddenSitesStore.records(context).size),
             BackupSectionSize(
@@ -551,17 +553,19 @@ object AppBackupManager {
     }
 
     private fun importReports(context: Context, entries: List<JSONObject>): Int {
+        val knownPhotoIds = PhotoReportHistoryStore.read(context).mapTo(HashSet()) { it.photoId }
         val parsed = mutableListOf<PhotoReportHistoryEntry>()
         entries.forEach { json ->
             val entry = AppBackupCodec.reportEntryFromJson(json) ?: return@forEach
             parsed += entry
+            val isNew = knownPhotoIds.add(entry.photoId)
             val thumbKey = PhotoThumbnailStore.reportKey(entry.id)
             val hasLocalThumb = PhotoThumbnailStore.existingThumbnailFile(
                 context,
                 PhotoThumbnailStore.CATEGORY_REPORTS,
                 thumbKey
             ) != null
-            if (!hasLocalThumb) {
+            if (isNew && !hasLocalThumb) {
                 saveBase64Thumbnail(
                     context = context,
                     category = PhotoThumbnailStore.CATEGORY_REPORTS,
@@ -610,32 +614,46 @@ object AppBackupManager {
     ): BackupSectionOutcome {
         val parsed = runCatching {
             PreferenceProfileManager.parseImport(context, json.toString())
-        }.getOrNull() ?: return BackupSectionOutcome(BackupSection.SETTINGS_PROFILES, 0)
-        val filteredPreview = parsed.copy(
-            profiles = parsed.profiles.filterNot { it.isDefault },
-            conflicts = parsed.conflicts.filterNot { it.importedProfile.isDefault }
-        )
+        }.getOrNull()
 
-        val result = PreferenceProfileManager.importProfiles(
-            context = context,
-            preview = filteredPreview,
-            resolution = PreferenceProfileImportResolution.SkipExisting
-        )
+        var added = 0
+        if (parsed != null) {
+            val filteredPreview = parsed.copy(
+                profiles = parsed.profiles.filterNot { it.isDefault },
+                conflicts = parsed.conflicts.filterNot { it.importedProfile.isDefault }
+            )
 
-        var added = result.addedCount
-        if (autoApplyActiveProfile) {
-            val activeName = json.optString("activeProfileName").takeIf { it.isNotBlank() && it != "null" }
-            if (activeName != null && PreferenceProfileManager.activeProfileId(context) == PreferenceProfileManager.DEFAULT_PROFILE_ID) {
-                val targetProfile = PreferenceProfileManager.profiles(context)
-                    .firstOrNull { !it.isDefault && it.name.equals(activeName, ignoreCase = true) }
-                if (targetProfile != null) {
-                    PreferenceProfileManager.applyProfile(context, targetProfile.id)
+            val result = PreferenceProfileManager.importProfiles(
+                context = context,
+                preview = filteredPreview,
+                resolution = PreferenceProfileImportResolution.SkipExisting
+            )
+
+            added = result.addedCount
+            if (autoApplyActiveProfile) {
+                val activeName = json.optString("activeProfileName").takeIf { it.isNotBlank() && it != "null" }
+                if (activeName != null && PreferenceProfileManager.activeProfileId(context) == PreferenceProfileManager.DEFAULT_PROFILE_ID) {
+                    val targetProfile = PreferenceProfileManager.profiles(context)
+                        .firstOrNull { !it.isDefault && it.name.equals(activeName, ignoreCase = true) }
+                    if (targetProfile != null) {
+                        PreferenceProfileManager.applyProfile(context, targetProfile.id)
+                    }
                 }
             }
         }
 
-        added += importExtraPreferences(context, json.optJSONObject("extraPreferences"))
+        PreferenceProfileManager.runWithoutProfileSync {
+            added += importExtraPreferences(context, json.optJSONObject("extraPreferences"))
+        }
         return BackupSectionOutcome(BackupSection.SETTINGS_PROFILES, added)
+    }
+
+    private fun countNonDefaultExtraPreferences(extra: JSONObject): Int {
+        var count = 0
+        extra.keys().forEach { sectionKey ->
+            count += extra.optJSONObject(sectionKey)?.length() ?: 0
+        }
+        return count
     }
 
     private fun exportExtraPreferences(context: Context): JSONObject {

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.CellTower
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.PictureAsPdf
@@ -71,6 +72,7 @@ fun OperatorsListSection(
     // Lance l'export PDF multi-opérateurs de la fiche support (une page par station). Nul quand le
     // bloc « Partager » du support est masqué : sans lui, l'export n'existe pas.
     onShareAllOperators: (() -> Unit)? = null,
+    onCustomizeBlock: ((String) -> Unit)? = null,
     onAntennaClick: (String) -> Unit
 ) {
     val sizing = LocalGeoTowerUiStyle.current.sizing
@@ -154,47 +156,72 @@ fun OperatorsListSection(
     val listItemPadding = if (useOneUi) 0.dp else sizing.spacing(8.dp)
 
     Column(verticalArrangement = Arrangement.spacedBy(cardSpacing)) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .customizableBlock("operators", onCustomizeBlock)
                 .padding(horizontal = sizing.spacing(16.dp))
-                .padding(vertical = listItemPadding),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(vertical = listItemPadding)
         ) {
-            Text(
-                text = stringResource(R.string.operator_count, filteredAntennas.size), // ✅ Utilise la taille filtrée
-                color = MaterialTheme.colorScheme.primary,
-                fontSize = sizing.text(13.sp),
-                modifier = Modifier.weight(1f)
-            )
-            // Bascule « tout ouvrir / tout fermer » : sur un pylône mutualisé, déplier les quatre
-            // opérateurs un par un est fastidieux. Inutile s'il n'y en a qu'un.
-            if (expandable && sortedAntennas.size > 1) {
-                TextButton(
-                    onClick = {
-                        expandedAntennaIds = if (allExpanded) {
-                            emptyList()
-                        } else {
-                            sortedAntennas.map { it.idAnfr }
-                        }
-                    },
-                    contentPadding = PaddingValues(horizontal = sizing.spacing(8.dp))
-                ) {
-                    Icon(
-                        imageVector = if (allExpanded) Icons.Default.UnfoldLess else Icons.Default.UnfoldMore,
-                        contentDescription = null,
-                        modifier = Modifier.size(sizing.component(18.dp))
-                    )
-                    Spacer(modifier = Modifier.width(sizing.spacing(6.dp)))
-                    Text(
-                        text = if (allExpanded) {
-                            stringResource(R.string.operators_collapse_all)
-                        } else {
-                            stringResource(R.string.operators_expand_all)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(horizontal = sizing.spacing(4.dp))
+            ) {
+                Icon(
+                    imageVector = Icons.Default.CellTower,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(sizing.component(20.dp))
+                )
+                Spacer(modifier = Modifier.width(sizing.spacing(8.dp)))
+                Text(
+                    text = stringResource(R.string.appstrings_mobile_networks),
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontSize = sizing.text(15.sp),
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Spacer(modifier = Modifier.height(sizing.spacing(4.dp)))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.operator_count, filteredAntennas.size), // ✅ Utilise la taille filtrée
+                    color = MaterialTheme.colorScheme.primary,
+                    fontSize = sizing.text(13.sp),
+                    modifier = Modifier.weight(1f)
+                )
+                // Bascule « tout ouvrir / tout fermer » : sur un pylône mutualisé, déplier les quatre
+                // opérateurs un par un est fastidieux. Inutile s'il n'y en a qu'un.
+                if (expandable && sortedAntennas.size > 1) {
+                    TextButton(
+                        onClick = {
+                            expandedAntennaIds = if (allExpanded) {
+                                emptyList()
+                            } else {
+                                sortedAntennas.map { it.idAnfr }
+                            }
                         },
-                        fontSize = sizing.text(13.sp),
-                        fontWeight = FontWeight.SemiBold
-                    )
+                        contentPadding = PaddingValues(horizontal = sizing.spacing(8.dp))
+                    ) {
+                        Icon(
+                            imageVector = if (allExpanded) Icons.Default.UnfoldLess else Icons.Default.UnfoldMore,
+                            contentDescription = null,
+                            modifier = Modifier.size(sizing.component(18.dp))
+                        )
+                        Spacer(modifier = Modifier.width(sizing.spacing(6.dp)))
+                        Text(
+                            text = if (allExpanded) {
+                                stringResource(R.string.operators_collapse_all)
+                            } else {
+                                stringResource(R.string.operators_expand_all)
+                            },
+                            fontSize = sizing.text(13.sp),
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                 }
             }
         }
@@ -235,31 +262,33 @@ fun OperatorsListSection(
             val isExpanded = expandable && antenna.idAnfr in expandedAntennaIds
             val isTimeMuted = timeSliderActive && timeSliderThreshold != null &&
                 (parseServiceDateInt(antenna.dateService) == null || parseServiceDateInt(antenna.dateService)!! > timeSliderThreshold)
-            OperatorDetailItem(
-                antenna = antenna,
-                technique = techniques[antenna.idAnfr],
-                hsEntity = hsDataMap[antenna.idAnfr], // 🚨 Changé ici
-                cardBgColor = cardBgColor,
-                blockShape = blockShape,
-                useOneUi = useOneUi,
-                isMuted = isTimeMuted ||
-                    (activeKeys != null && operatorKeys.none { it in activeKeys }) ||
-                    (activeKeys == null && hasPriorityMatch && priorityOperatorKey !in operatorKeys),
-                expandable = expandable,
-                isExpanded = isExpanded,
-                onClick = {
-                    if (expandable) {
-                        // Refermer libère le contenu de cet opérateur ; les autres ne bougent pas.
-                        expandedAntennaIds = if (isExpanded) {
-                            expandedAntennaIds - antenna.idAnfr
+            Box(modifier = Modifier.customizableBlock("operators", onCustomizeBlock)) {
+                OperatorDetailItem(
+                    antenna = antenna,
+                    technique = techniques[antenna.idAnfr],
+                    hsEntity = hsDataMap[antenna.idAnfr], // 🚨 Changé ici
+                    cardBgColor = cardBgColor,
+                    blockShape = blockShape,
+                    useOneUi = useOneUi,
+                    isMuted = isTimeMuted ||
+                        (activeKeys != null && operatorKeys.none { it in activeKeys }) ||
+                        (activeKeys == null && hasPriorityMatch && priorityOperatorKey !in operatorKeys),
+                    expandable = expandable,
+                    isExpanded = isExpanded,
+                    onClick = {
+                        if (expandable) {
+                            // Refermer libère le contenu de cet opérateur ; les autres ne bougent pas.
+                            expandedAntennaIds = if (isExpanded) {
+                                expandedAntennaIds - antenna.idAnfr
+                            } else {
+                                expandedAntennaIds + antenna.idAnfr
+                            }
                         } else {
-                            expandedAntennaIds + antenna.idAnfr
+                            onAntennaClick(antenna.idAnfr)
                         }
-                    } else {
-                        onAntennaClick(antenna.idAnfr)
                     }
-                }
-            )
+                )
+            }
             // Pas d'AnimatedVisibility ici : l'animation de hauteur remesure tout le sous-arbre à
             // chaque image, et le sous-arbre est une fiche complète — c'est ce qui saccadait.
             if (expandable && isExpanded && deferredContentReady) {

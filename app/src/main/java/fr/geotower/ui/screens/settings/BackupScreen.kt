@@ -339,7 +339,11 @@ fun BackupScreen(
                 val selected = importSections
                 importPreview = null
                 coroutineScope.launch {
-                    importResult = AppBackupManager.importBackup(context, preview, selected)
+                    val result = AppBackupManager.importBackup(context, preview, selected)
+                    if (BackupSection.SETTINGS_PROFILES in selected && result.changedAnything) {
+                        fr.geotower.utils.PreferenceProfileManager.refreshRuntimePreferences(context)
+                    }
+                    importResult = result
                     reloadTick++
                 }
             }

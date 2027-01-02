@@ -443,14 +443,27 @@ object MapUtils {
         return if (angle == 360) 0 else angle
     }
 
-    fun createRadioMarkerIcon(context: Context, serviceMask: Int, systemMask: Int, count: Int): BitmapDrawable {
+    fun createRadioMarkerIcon(
+        context: Context,
+        serviceMask: Int,
+        systemMask: Int,
+        count: Int,
+        clusterStrength: Int = 100,
+        actorLabel: String? = null
+    ): BitmapDrawable {
         val safeCount = count.coerceAtLeast(1)
-        val cacheKey = "radio_v4_${serviceMask}_${systemMask}_$safeCount"
+        val isCluster = safeCount > 1
+        val normalizedStrength = if (isCluster) 100 else MapClusterStrengthProfile.normalize(clusterStrength)
+        val actorOpKey = if (isCluster) null else OperatorColors.keyFor(actorLabel)
+        val cacheKey = "radio_v6_${serviceMask}_${systemMask}_${safeCount}_${normalizedStrength}_${actorOpKey.orEmpty()}"
         radioIconCache.get(cacheKey)?.let { return it }
 
         val density = context.resources.displayMetrics.density
-        val isCluster = safeCount > 1
-        val size = ((if (isCluster) 46 else 105) * density).toInt().coerceAtLeast(24)
+        val size = if (isCluster) {
+            (46 * density).toInt().coerceAtLeast(24)
+        } else {
+            (105 * density * MapClusterStrengthProfile.iconScale(normalizedStrength)).toInt().coerceAtLeast(24)
+        }
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
@@ -484,74 +497,78 @@ object MapUtils {
             canvas.scale(scale, scale)
 
             val center = 115f
-            val pieRadius = 45f
-            val radioColors = radioMarkerColors(serviceMask, systemMask, allowFallback = true)
+            val pieRadius = MapClusterStrengthProfile.antennaCoreRadiusUnits(normalizedStrength)
+            val artworkScale = pieRadius / 45f
+            val drawTowerPictogram = MapClusterStrengthProfile.showTowerPictogram(normalizedStrength)
+            val radioColors = radioMarkerColors(serviceMask, systemMask, allowFallback = true, actorLabel = actorLabel)
             val rect = android.graphics.RectF(center - pieRadius, center - pieRadius, center + pieRadius, center + pieRadius)
             if (radioColors.size <= 1) {
-                paint.color = radioColors.firstOrNull() ?: radioMarkerColor(serviceMask, systemMask)
+                paint.color = radioColors.firstOrNull() ?: radioMarkerColor(serviceMask, systemMask, actorLabel = actorLabel)
                 canvas.drawCircle(center, center, pieRadius, paint)
             } else {
                 drawRadioMarkerSlices(canvas, rect, radioColors, paint)
             }
 
-            paint.style = Paint.Style.FILL
-            paint.color = android.graphics.Color.WHITE
-            canvas.drawCircle(center, center, pieRadius * 0.40f, paint)
+            if (drawTowerPictogram) {
+                paint.style = Paint.Style.FILL
+                paint.color = android.graphics.Color.WHITE
+                canvas.drawCircle(center, center, pieRadius * 0.40f, paint)
 
-            paint.color = android.graphics.Color.parseColor("#EBEBEB")
-            canvas.drawCircle(center, center, pieRadius * 0.80f, paint)
+                paint.color = android.graphics.Color.parseColor("#EBEBEB")
+                canvas.drawCircle(center, center, pieRadius * 0.80f, paint)
 
-            val iconScale = 100f
-            val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-                isAntiAlias = true
-                style = Paint.Style.STROKE
-                strokeWidth = iconScale * 0.035f
-                strokeCap = Paint.Cap.ROUND
-                strokeJoin = Paint.Join.ROUND
-                color = android.graphics.Color.parseColor("#34404A")
-            }
+                val iconScale = 100f * artworkScale
+                val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+                    isAntiAlias = true
+                    style = Paint.Style.STROKE
+                    strokeWidth = iconScale * 0.035f
+                    strokeCap = Paint.Cap.ROUND
+                    strokeJoin = Paint.Join.ROUND
+                    color = android.graphics.Color.parseColor("#34404A")
+                }
 
-            val cx = center
-            val cy = center + (iconScale * 0.04f)
-            val u = iconScale / 200f
+                val cx = center
+                val cy = center + (iconScale * 0.04f)
+                val u = iconScale / 200f
 
-            val tower = android.graphics.Path()
-            tower.moveTo(cx - 20f * u, cy + 45f * u); tower.lineTo(cx - 6f * u, cy - 5f * u)
-            tower.moveTo(cx + 20f * u, cy + 45f * u); tower.lineTo(cx + 6f * u, cy - 5f * u)
-            tower.moveTo(cx - 6f * u, cy - 5f * u); tower.lineTo(cx + 6f * u, cy - 5f * u)
-            val hY = cy + 20f * u; val hX = 13f * u
-            tower.moveTo(cx - hX, hY); tower.lineTo(cx + hX, hY)
-            tower.moveTo(cx - 20f * u, cy + 45f * u); tower.lineTo(cx + hX, hY)
-            tower.moveTo(cx + 20f * u, cy + 45f * u); tower.lineTo(cx - hX, hY)
-            canvas.drawPath(tower, iconPaint)
+                val tower = android.graphics.Path()
+                tower.moveTo(cx - 20f * u, cy + 45f * u); tower.lineTo(cx - 6f * u, cy - 5f * u)
+                tower.moveTo(cx + 20f * u, cy + 45f * u); tower.lineTo(cx + 6f * u, cy - 5f * u)
+                tower.moveTo(cx - 6f * u, cy - 5f * u); tower.lineTo(cx + 6f * u, cy - 5f * u)
+                val hY = cy + 20f * u; val hX = 13f * u
+                tower.moveTo(cx - hX, hY); tower.lineTo(cx + hX, hY)
+                tower.moveTo(cx - 20f * u, cy + 45f * u); tower.lineTo(cx + hX, hY)
+                tower.moveTo(cx + 20f * u, cy + 45f * u); tower.lineTo(cx - hX, hY)
+                canvas.drawPath(tower, iconPaint)
 
-            val dy = cy - 22f * u; val dr = 6.5f * u
-            val diamond = android.graphics.Path()
-            diamond.moveTo(cx, dy - dr); diamond.lineTo(cx + dr, dy); diamond.lineTo(cx, dy + dr); diamond.lineTo(cx - dr, dy); diamond.close()
-            canvas.drawPath(diamond, iconPaint)
+                val dy = cy - 22f * u; val dr = 6.5f * u
+                val diamond = android.graphics.Path()
+                diamond.moveTo(cx, dy - dr); diamond.lineTo(cx + dr, dy); diamond.lineTo(cx, dy + dr); diamond.lineTo(cx - dr, dy); diamond.close()
+                canvas.drawPath(diamond, iconPaint)
 
-            val dotPaint = Paint(iconPaint).apply { style = Paint.Style.FILL }
-            canvas.drawCircle(cx, dy, 2.5f * u, dotPaint)
+                val dotPaint = Paint(iconPaint).apply { style = Paint.Style.FILL }
+                canvas.drawCircle(cx, dy, 2.5f * u, dotPaint)
 
-            val waveInner = 17f * u
-            val waveOuter = 29f * u
-            val rectInner = android.graphics.RectF(cx - waveInner, dy - waveInner, cx + waveInner, dy + waveInner)
-            val rectOuter = android.graphics.RectF(cx - waveOuter, dy - waveOuter, cx + waveOuter, dy + waveOuter)
-            listOf(0f, 180f).forEach { start ->
-                canvas.drawArc(
-                    rectInner,
-                    start - 55f,
-                    110f,
-                    false,
-                    iconPaint
-                )
-                canvas.drawArc(
-                    rectOuter,
-                    start - 55f,
-                    110f,
-                    false,
-                    iconPaint
-                )
+                val waveInner = 17f * u
+                val waveOuter = 29f * u
+                val rectInner = android.graphics.RectF(cx - waveInner, dy - waveInner, cx + waveInner, dy + waveInner)
+                val rectOuter = android.graphics.RectF(cx - waveOuter, dy - waveOuter, cx + waveOuter, dy + waveOuter)
+                listOf(0f, 180f).forEach { start ->
+                    canvas.drawArc(
+                        rectInner,
+                        start - 55f,
+                        110f,
+                        false,
+                        iconPaint
+                    )
+                    canvas.drawArc(
+                        rectOuter,
+                        start - 55f,
+                        110f,
+                        false,
+                        iconPaint
+                    )
+                }
             }
         }
 
@@ -565,9 +582,18 @@ object MapUtils {
         return BitmapDrawable(context.resources, bitmap)
     }
 
-    fun radioMarkerColor(serviceMask: Int, systemMask: Int): Int {
+    /** Couleur d'un faisceau hertzien (FH) : couleur de l'opérateur si connu, sinon bleu FH par défaut. */
+    fun radioFhColorForActor(actorLabel: String?): Int {
+        val opKey = OperatorColors.keyFor(actorLabel)
+        if (opKey != null) {
+            OperatorColors.androidColorMap()[opKey]?.let { return it }
+        }
+        return android.graphics.Color.parseColor("#0D47A1")
+    }
+
+    fun radioMarkerColor(serviceMask: Int, systemMask: Int, actorLabel: String? = null): Int {
         return when {
-            (serviceMask and RadioServiceMasks.FH) != 0 -> android.graphics.Color.parseColor("#0D47A1")
+            (serviceMask and RadioServiceMasks.FH) != 0 -> radioFhColorForActor(actorLabel)
             (systemMask and RadioSystemMasks.TV) != 0 -> android.graphics.Color.parseColor("#8BC34A")
             (systemMask and RadioSystemMasks.RADIO) != 0 -> android.graphics.Color.parseColor("#FDD835")
             (serviceMask and (RadioServiceMasks.PRIVATE or RadioServiceMasks.RAIL or RadioServiceMasks.TRANSPORT)) != 0 ->
@@ -580,7 +606,8 @@ object MapUtils {
         serviceMask: Int,
         systemMask: Int,
         categoryMask: Int = RadioMapCategoryMasks.ALL,
-        allowFallback: Boolean = false
+        allowFallback: Boolean = false,
+        actorLabel: String? = null
     ): List<Int> {
         val colors = mutableListOf<Int>()
         if ((categoryMask and RadioMapCategoryMasks.TV) != 0 &&
@@ -601,7 +628,7 @@ object MapUtils {
         if ((categoryMask and RadioMapCategoryMasks.FH) != 0 &&
             (serviceMask and RadioServiceMasks.FH) != 0
         ) {
-            colors += android.graphics.Color.parseColor("#0D47A1")
+            colors += radioFhColorForActor(actorLabel)
         }
         if ((categoryMask and RadioMapCategoryMasks.OTHER) != 0 &&
             (serviceMask and (RadioServiceMasks.SATELLITE or RadioServiceMasks.RADAR or RadioServiceMasks.OTHER)) != 0

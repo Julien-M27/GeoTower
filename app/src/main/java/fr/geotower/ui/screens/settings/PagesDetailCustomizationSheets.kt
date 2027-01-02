@@ -814,6 +814,7 @@ fun SupportSettingsSheet(
     showOperators: Boolean, onOperatorsChange: (Boolean) -> Unit,
     onOpenMiniMapSettings: () -> Unit,
     onOpenPhotosSettings: () -> Unit,
+    onOpenOperatorsSettings: () -> Unit,
     onDismiss: () -> Unit, onBack: () -> Unit,
     sheetState: SheetState, useOneUi: Boolean, bubbleColor: Color,
     highlightBlockId: String? = null
@@ -831,7 +832,10 @@ fun SupportSettingsSheet(
             ConfigurableBlock("open_map", { stringResource(R.string.appstrings_support_open_map_option) }, showOpenMap, onOpenMapChange),
             ConfigurableBlock("nav", { stringResource(R.string.appstrings_support_nav_option) }, showNav, onNavChange),
             ConfigurableBlock("share", { stringResource(R.string.appstrings_support_share_option) }, showShare, onShareChange),
-            ConfigurableBlock("operators", { stringResource(R.string.appstrings_support_operators_option) }, showOperators, onOperatorsChange)
+            ConfigurableBlock("operators", { stringResource(R.string.appstrings_support_operators_option) }, showOperators, onOperatorsChange, onSettingsClick = {
+                onDismiss()
+                onOpenOperatorsSettings()
+            })
         ),
         onOrderChange = onOrderChange,
         onReset = {
@@ -901,7 +905,8 @@ fun SiteSettingsSheet(
     // Les sections opérateur du mode simplifié réutilisent cette feuille avec leur propre titre :
     // ce sont les mêmes blocs, mais réglés séparément (cf. EmbeddedSiteBlocksSettingsSheet).
     title: String? = null,
-    isCanadaSite: Boolean = fr.geotower.data.db.DatabaseCountryStore.activeCountryState.value == fr.geotower.data.db.DatabaseCountry.CA
+    isCanadaSite: Boolean = fr.geotower.data.db.DatabaseCountryStore.activeCountryState.value == fr.geotower.data.db.DatabaseCountry.CA,
+    isNonMobileSite: Boolean = false
 ) {
     ReorderableBlockSettingsSheet(
         title = title ?: stringResource(R.string.appstrings_page_site_settings),
@@ -912,37 +917,47 @@ fun SiteSettingsSheet(
             ConfigurableBlock("height", { stringResource(R.string.appstrings_site_height_option) }, showHeight, onHeightChange),
             ConfigurableBlock("map", { stringResource(R.string.appstrings_site_map_option) }, showMap, onMapChange, onSettingsClick = onOpenMiniMapSettings),
             ConfigurableBlock("support_details", { stringResource(R.string.appstrings_site_support_details_option) }, showSupportDetails, onSupportDetailsChange),
-            ConfigurableBlock("photos", { stringResource(R.string.appstrings_site_photos_and_schemes_option) }, showPhotos, onPhotosChange, onSettingsClick = {
+            ConfigurableBlock("photos", { stringResource(R.string.appstrings_site_photos_and_schemes_option) }, showPhotos, onPhotosChange, isAvailable = !isNonMobileSite, onSettingsClick = {
                 onDismiss()
                 onOpenPhotosSettings()
             }),
             ConfigurableBlock("ids", { stringResource(R.string.appstrings_site_ids_option) }, showIds, onIdsChange),
-            ConfigurableBlock("network_ids", { stringResource(R.string.appstrings_site_network_ids_option) }, showNetworkIds, onNetworkIdsChange, isAvailable = !isCanadaSite),
+            ConfigurableBlock("network_ids", { stringResource(R.string.appstrings_site_network_ids_option) }, showNetworkIds, onNetworkIdsChange, isAvailable = !isCanadaSite && !isNonMobileSite),
             ConfigurableBlock("open_map", { stringResource(R.string.appstrings_site_open_map_option) }, showOpenMap, onOpenMapChange),
             ConfigurableBlock("elevation_profile", { stringResource(R.string.appstrings_site_elevation_profile_option) }, showElevationProfile, onElevationProfileChange, isAvailable = !isCanadaSite),
-            ConfigurableBlock("throughput_calculator", { stringResource(R.string.appstrings_site_throughput_calculator_option) }, showThroughputCalculator, onThroughputCalculatorChange),
-            ConfigurableBlock("theoretical_coverage", { stringResource(R.string.appstrings_coverage_button) }, showTheoreticalCoverage, onTheoreticalCoverageChange, isAvailable = !isCanadaSite),
+            ConfigurableBlock("throughput_calculator", { stringResource(R.string.appstrings_site_throughput_calculator_option) }, showThroughputCalculator, onThroughputCalculatorChange, isAvailable = !isNonMobileSite),
+            ConfigurableBlock("theoretical_coverage", { stringResource(R.string.appstrings_coverage_button) }, showTheoreticalCoverage, onTheoreticalCoverageChange, isAvailable = !isCanadaSite && !isNonMobileSite),
             ConfigurableBlock("nav", { stringResource(R.string.appstrings_site_nav_option) }, showNav, onNavChange),
             ConfigurableBlock("share", { stringResource(R.string.appstrings_site_share_option) }, showShare, onShareChange),
             ConfigurableBlock("dates", { stringResource(R.string.appstrings_site_dates_option) }, showDates, onDatesChange),
             ConfigurableBlock("address", { stringResource(R.string.appstrings_site_address_option) }, showAddress, onAddressChange),
-            ConfigurableBlock("status", { stringResource(R.string.appstrings_show_status_option) }, showStatus, onStatusChange, isAvailable = !isCanadaSite, onSettingsClick = {
+            ConfigurableBlock("status", { stringResource(R.string.appstrings_show_status_option) }, showStatus, onStatusChange, isAvailable = !isCanadaSite && !isNonMobileSite, onSettingsClick = {
                 onDismiss()
                 onOpenStatusSettings()
             }),
-            ConfigurableBlock("speedtest", { stringResource(R.string.appstrings_show_speedtest_label) }, showSpeedtest, onSpeedtestChange, isAvailable = !isCanadaSite, onSettingsClick = {
+            ConfigurableBlock("speedtest", { stringResource(R.string.appstrings_show_speedtest_label) }, showSpeedtest, onSpeedtestChange, isAvailable = !isCanadaSite && !isNonMobileSite, onSettingsClick = {
                 onDismiss()
                 onOpenSpeedtestSettings()
             }),
-            ConfigurableBlock("freqs", { stringResource(R.string.appstrings_site_freqs_option) }, showFreqs, onFreqsChange, onSettingsClick = {
-                onDismiss()
-                onOpenFrequencies()
-            }),
+            ConfigurableBlock(
+                "freqs",
+                { stringResource(R.string.appstrings_site_freqs_option) },
+                showFreqs,
+                onFreqsChange,
+                onSettingsClick = if (isNonMobileSite) {
+                    null
+                } else {
+                    {
+                        onDismiss()
+                        onOpenFrequencies()
+                    }
+                }
+            ),
             ConfigurableBlock("links", { stringResource(R.string.appstrings_site_links_option) }, showLinks, onLinksChange, isAvailable = !isCanadaSite)
         ),
         onOrderChange = onOrderChange,
         onReset = {
-            onOrderChange(SitePagePrefs.defaultOrder)
+            onOrderChange(if (isNonMobileSite) SitePagePrefs.nonMobileDefaultOrder else SitePagePrefs.defaultOrder)
             onOperatorChange(true)
             onBearingChange(true)
             onHeightChange(true)
@@ -2575,6 +2590,126 @@ fun SiteFreqFiltersSheet(
 
         if (showTechOrderSheet) {
             TechOrderSettingsSheet(onDismiss = { showTechOrderSheet = false })
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SupportOperatorsSettingsSheet(
+    showOperators: Boolean,
+    onOperatorsChange: (Boolean) -> Unit,
+    showMobileOperators: Boolean,
+    onMobileOperatorsChange: (Boolean) -> Unit,
+    showNonMobileOperators: Boolean,
+    onNonMobileOperatorsChange: (Boolean) -> Unit,
+    onDismiss: () -> Unit,
+    onBack: () -> Unit,
+    sheetState: SheetState,
+    useOneUi: Boolean,
+    bubbleColor: Color
+) {
+    val themeMode by AppConfig.themeMode
+    val isDark = (themeMode == 2) || (themeMode == 0 && isSystemInDarkTheme())
+    val sheetBgColor = if (isDark) Color.Black else MaterialTheme.colorScheme.surfaceContainerLow
+    val switchColor = MaterialTheme.colorScheme.primary
+    val sizing = LocalGeoTowerUiStyle.current.sizing
+    val cardColor = if (useOneUi) bubbleColor else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+
+    SettingsDragLockSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = sheetBgColor,
+        dragHandle = { SettingsSheetDragHandle() }
+    ) {
+        BackHandler(onBack = onBack)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(bottom = sizing.spacing(32.dp), start = sizing.spacing(24.dp), end = sizing.spacing(24.dp))
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(bottom = sizing.spacing(16.dp), top = sizing.spacing(8.dp)),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+                }
+                Text(
+                    text = stringResource(R.string.appstrings_support_operators_settings_title),
+                    style = sizing.textStyle(MaterialTheme.typography.titleLarge),
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.width(sizing.spacing(48.dp)))
+            }
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = cardColor)
+            ) {
+                Column(modifier = Modifier.padding(sizing.spacing(16.dp))) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = stringResource(R.string.appstrings_support_operators_option),
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f),
+                            fontSize = sizing.text(16.sp)
+                        )
+                        fr.geotower.ui.components.GeoTowerSwitch(
+                            checked = showOperators,
+                            onCheckedChange = onOperatorsChange,
+                            useOneUi = useOneUi,
+                            checkedColor = switchColor
+                        )
+                    }
+
+                    androidx.compose.animation.AnimatedVisibility(visible = showOperators) {
+                        Column {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(vertical = sizing.spacing(12.dp)),
+                                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = sizing.spacing(4.dp)),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.appstrings_support_operators_mobile_option),
+                                    modifier = Modifier.weight(1f),
+                                    style = sizing.textStyle(MaterialTheme.typography.bodyMedium)
+                                )
+                                fr.geotower.ui.components.GeoTowerSwitch(
+                                    checked = showMobileOperators,
+                                    onCheckedChange = onMobileOperatorsChange,
+                                    modifier = Modifier.scale(if (useOneUi) 0.85f else 0.8f),
+                                    useOneUi = useOneUi,
+                                    checkedColor = switchColor
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = sizing.spacing(4.dp)),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.appstrings_support_operators_non_mobile_option),
+                                    modifier = Modifier.weight(1f),
+                                    style = sizing.textStyle(MaterialTheme.typography.bodyMedium)
+                                )
+                                fr.geotower.ui.components.GeoTowerSwitch(
+                                    checked = showNonMobileOperators,
+                                    onCheckedChange = onNonMobileOperatorsChange,
+                                    modifier = Modifier.scale(if (useOneUi) 0.85f else 0.8f),
+                                    useOneUi = useOneUi,
+                                    checkedColor = switchColor
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

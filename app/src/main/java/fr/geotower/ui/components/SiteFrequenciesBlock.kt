@@ -67,7 +67,8 @@ fun SiteFrequenciesBlock(
     applyMapFilters: Boolean = false,
     forceGridDisplay: Boolean = false,
     showAntennaTypeTable: Boolean = false,
-    onOpenFrequencyReference: (() -> Unit)? = null
+    onOpenFrequencyReference: (() -> Unit)? = null,
+    isNonMobileSite: Boolean = false
 ) {
     val sizing = LocalGeoTowerUiSizing.current
     val context = LocalContext.current
@@ -110,6 +111,7 @@ fun SiteFrequenciesBlock(
         AppConfig.siteShowTechno4G.value, AppConfig.siteF4G_700.value, AppConfig.siteF4G_800.value, AppConfig.siteF4G_900.value, AppConfig.siteF4G_1800.value, AppConfig.siteF4G_2100.value, AppConfig.siteF4G_2600.value,
         AppConfig.siteShowTechno5G.value, AppConfig.siteF5G_700.value, AppConfig.siteF5G_1400.value, AppConfig.siteF5G_2100.value, AppConfig.siteF5G_3500.value, AppConfig.siteF5G_4200.value, AppConfig.siteF5G_26000.value,
         AppConfig.siteShowTechnoFH.value,
+        isNonMobileSite,
         detailOrder
     ) {
         addMicrowaveFallbackBands(
@@ -124,12 +126,13 @@ fun SiteFrequenciesBlock(
             txtUnknown = txtUnknown,
             order = detailOrder
         ).filter { band ->
-            shouldDisplayFrequencyBand(band)
+            if (isNonMobileSite) true else shouldDisplayFrequencyBand(band)
         }
     }
 
     val mobileBands = remember(parsedBands) { parsedBands.filter { it.gen in 2..5 } }
-    val fhBands = remember(parsedBands) { parsedBands.filter { it.gen !in 2..5 } }
+    val otherNonMobileBands = remember(parsedBands) { parsedBands.filter { it.gen !in 2..5 && !isMicrowaveBandName(it.rawFreq) } }
+    val fhBands = remember(parsedBands) { parsedBands.filter { it.gen !in 2..5 && isMicrowaveBandName(it.rawFreq) } }
 
     Card(
         shape = blockShape,
@@ -199,10 +202,11 @@ fun SiteFrequenciesBlock(
                     )
                 } else {
                     // 👇 TON CODE ACTUEL COMMENCE ICI 👇
-                    val sectionedBands = mobileBands + fhBands
+                    val nonFhBands = mobileBands + otherNonMobileBands
+                    val sectionedBands = nonFhBands + fhBands
                     sectionedBands.forEachIndexed { index, band ->
-                        if (index == mobileBands.size && fhBands.isNotEmpty()) {
-                            if (mobileBands.isNotEmpty()) {
+                        if (index == nonFhBands.size && fhBands.isNotEmpty()) {
+                            if (nonFhBands.isNotEmpty()) {
                                 Spacer(modifier = Modifier.height(sizing.spacing(4.dp)))
                             }
                             Text(
@@ -544,8 +548,15 @@ private fun shouldDisplayFrequencyBand(band: FreqBand): Boolean {
             1800, 1900 -> AppConfig.siteF2G_1800.value
             else -> true
         }
-        else -> AppConfig.siteShowTechnoFH.value
+        else -> if (isMicrowaveBandName(band.rawFreq)) AppConfig.siteShowTechnoFH.value else true
     }
+}
+
+private fun isMicrowaveBandName(rawFreq: String): Boolean {
+    val systemName = rawFreq.substringBefore(":").trim()
+    return systemName.contains("FH", ignoreCase = true) ||
+        systemName.contains("FAISCEAU", ignoreCase = true) ||
+        systemName.contains("HERTZIEN", ignoreCase = true)
 }
 
 private fun displayFrequencyBandLabel(band: FreqBand): String {

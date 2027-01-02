@@ -124,6 +124,7 @@ object MapDisplayPrefs {
 
 object SitePagePrefs {
     const val ORDER = "page_site_order"
+    const val NON_MOBILE_ORDER = "page_site_non_mobile_order"
     const val MINI_MAP_MODE = "page_site_mini_map_mode"
 
     /**
@@ -133,6 +134,14 @@ object SitePagePrefs {
      * elles n'affichent pas les mêmes blocs, et régler l'une ne doit pas dérégler l'autre.
      */
     const val EMBEDDED_SUFFIX = "_simple"
+
+    /**
+     * Suffixe des clés de visibilité propres aux sites non mobiles (TV, radio FM/DAB+, PMR, FH…).
+     *
+     * Leur fiche réutilise `SiteDetailScreen`, mais avec son propre ordre et ses propres réglages
+     * de visibilité (indépendants des sites mobiles).
+     */
+    const val NON_MOBILE_SUFFIX = "_non_mobile"
 
     /**
      * Blocs masqués **par défaut** dans une section opérateur du mode simplifié (l'utilisateur peut
@@ -154,11 +163,14 @@ object SitePagePrefs {
     )
     const val DEFAULT_ORDER =
         "operator,bearing,height,map,support_details,elevation_profile,theoretical_coverage,throughput_calculator,open_map,photos,speedtest,nav,share,panel_heights,ids,network_ids,dates,address,status,freqs,links"
+    const val DEFAULT_NON_MOBILE_ORDER =
+        "operator,bearing,height,map,support_details,elevation_profile,open_map,nav,share,panel_heights,ids,dates,address,freqs,links"
 
     /** Bloc « Cap et hauteur » d'avant la scission : ne sert plus qu'à reprendre l'ancien réglage. */
     const val LEGACY_BEARING_HEIGHT = "bearing_height"
 
     val defaultOrder = DEFAULT_ORDER.split(",")
+    val nonMobileDefaultOrder = DEFAULT_NON_MOBILE_ORDER.split(",")
     val operator = BooleanPreference("page_site_operator", true)
     // Le cap et la hauteur se réglaient d'un seul interrupteur : deux blocs distincts désormais,
     // pour pouvoir garder la hauteur sans le cap (ou l'inverse) et les placer séparément.
@@ -225,6 +237,31 @@ object SitePagePrefs {
         val legacyKey = legacyPrefKeys[prefKey]
         val fallback = if (legacyKey != null) prefs.getBoolean(embeddedKey(legacyKey), default) else default
         return prefs.getBoolean(embeddedKey(prefKey), fallback)
+    }
+
+    /** Clé de visibilité d'un bloc sur un site non mobile. */
+    fun nonMobileKey(prefKey: String): String = prefKey + NON_MOBILE_SUFFIX
+
+    /** Visibilité d'un bloc sur un site non mobile (repli sur [defaultValue] si jamais modifiée). */
+    fun readNonMobile(
+        prefs: SharedPreferences,
+        nonMobilePrefKey: String,
+        defaultValue: Boolean
+    ): Boolean = prefs.getBoolean(nonMobilePrefKey, defaultValue)
+
+    fun nonMobileOrder(prefs: SharedPreferences): List<String> {
+        return normalizeNonMobileOrder(
+            (prefs.getString(NON_MOBILE_ORDER, DEFAULT_NON_MOBILE_ORDER) ?: DEFAULT_NON_MOBILE_ORDER).split(",")
+        )
+    }
+
+    fun normalizeNonMobileOrder(order: List<String>): List<String> {
+        val allowed = nonMobileDefaultOrder.toSet()
+        val result = order.filter { it in allowed }.distinct().toMutableList()
+        nonMobileDefaultOrder.forEach { blockId ->
+            if (blockId !in result) result.add(blockId)
+        }
+        return result
     }
 
     fun order(prefs: SharedPreferences): List<String> {
@@ -324,6 +361,8 @@ object SupportPagePrefs {
     val nav = BooleanPreference("page_support_nav", true)
     val share = BooleanPreference("page_support_share", true)
     val operators = BooleanPreference("page_support_operators", true)
+    val operatorsMobile = BooleanPreference("page_support_operators_mobile", true)
+    val operatorsNonMobile = BooleanPreference("page_support_operators_non_mobile", true)
 
     fun order(prefs: SharedPreferences): List<String> {
         return normalizeOrder((prefs.getString(ORDER, DEFAULT_ORDER) ?: DEFAULT_ORDER).split(","))

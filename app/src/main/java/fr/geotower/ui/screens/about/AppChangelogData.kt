@@ -28,10 +28,19 @@ object AppChangelogRepository {
     val milestones: List<ChangelogMilestone> by lazy {
         listOf(
         ChangelogMilestone(
-            versionName = "2.2.16",
+            versionName = "2.2.17",
             releaseDate = "2027-01-02",
             isCurrent = true,
             badge = MilestoneBadge.CURRENT,
+            summary = "Personnalisation indépendante des fiches sites non mobiles et opérateurs sur les supports, GPS adaptatif en mode éco, rechargement Garmin et améliorations carte/Android Auto",
+            itemResIds = listOf(
+                R.string.appstrings_release_v2217_customization_non_mobile,
+                R.string.appstrings_release_v2217_eco_gps_garmin_and_map
+            )
+        ),
+        ChangelogMilestone(
+            versionName = "2.2.16",
+            releaseDate = "2027-01-02",
             summary = "Rendu 3D des supports radio et faisceaux hertziens (FH) améliorés dans MapLibre, chargement atomique des fiches sites sans flash et suivi simultané des téléchargements multi-pays",
             itemResIds = listOf(
                 R.string.appstrings_release_v2216_maplibre_3d_radio_and_fh,

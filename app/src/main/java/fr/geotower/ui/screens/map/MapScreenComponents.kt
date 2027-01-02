@@ -1965,7 +1965,7 @@ internal fun radioRingColorsForSite(
                         kotlin.math.abs(rm.longitude - ant.longitude) <= 0.00022
                     ) {
                         colors.addAll(
-                            MapUtils.radioMarkerColors(rm.serviceMask, rm.systemMask, categoryMask)
+                            MapUtils.radioMarkerColors(rm.serviceMask, rm.systemMask, categoryMask, actorLabel = rm.actorLabel)
                         )
                     }
                 }

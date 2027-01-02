@@ -1290,6 +1290,9 @@
     <string name="appstrings_support_nav_option">Bouton Naviguer</string>
     <string name="appstrings_support_open_map_option">Bouton Ouvrir la carte</string>
     <string name="appstrings_support_operators_option">Liste des opérateurs</string>
+    <string name="appstrings_support_operators_settings_title">Paramètres des opérateurs</string>
+    <string name="appstrings_support_operators_mobile_option">Opérateurs mobiles</string>
+    <string name="appstrings_support_operators_non_mobile_option">Opérateurs non mobiles</string>
     <string name="appstrings_support_photos_option">Photos communautaires</string>
     <string name="appstrings_support_picker_title">%1$d supports disponibles</string>
     <string name="appstrings_support_picker_message">Ces supports partagent les mêmes coordonnées. Lequel voulez-vous ouvrir ?</string>
@@ -2268,6 +2271,7 @@
     <string name="appstrings_radio_antennas_count">%1$d antennes</string>
     <string name="appstrings_radio_cluster_sites">%1$d sites %2$s</string>
     <string name="appstrings_radio_data_title">Autres données radio de l\'ANFR en ligne</string>
+    <string name="appstrings_mobile_networks">Réseaux mobiles</string>
     <string name="appstrings_radio_other_usages">Réseaux non mobiles</string>
     <string name="appstrings_position">Position</string>
     <string name="appstrings_operator_unknown">Opérateur inconnu</string>
@@ -3944,4 +3948,6 @@
     <string name="photo_share_client_uploaded_summary">• %1$s : %2$d OK</string>
     <string name="appstrings_release_v2216_maplibre_3d_radio_and_fh">Meilleur rendu MapLibre avec supports radio 3D adaptés à la hauteur et au type, et traits pointillés des faisceaux hertziens (FH) plus lisibles</string>
     <string name="appstrings_release_v2216_detail_and_multicountry_sync">Chargement atomique des fiches sites sans scintillement et suivi simultané plus fiable des téléchargements multi-pays dans les paramètres</string>
+    <string name="appstrings_release_v2217_customization_non_mobile">Personnalisation indépendante de l\'ordre et des blocs pour les fiches sites non mobiles, et options séparées pour les opérateurs mobiles et non mobiles sur les supports</string>
+    <string name="appstrings_release_v2217_eco_gps_garmin_and_map">Cadence GPS adaptée aux profils d\'économie d\'énergie, rechargement fiable du service Garmin après restauration et améliorations MapLibre, mini-carte et Android Auto</string>
 </resources>

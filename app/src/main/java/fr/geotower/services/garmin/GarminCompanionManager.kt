@@ -155,6 +155,47 @@ object GarminCompanionManager {
             ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
     }
 
+    fun reloadPreferences(context: Context) {
+        val appCtx = context.applicationContext
+        val prefs = appCtx.getSharedPreferences("geotower_prefs", Context.MODE_PRIVATE)
+        val savedPreferredId = if (prefs.contains(PREF_GARMIN_PREFERRED_WATCH_ID)) {
+            val pid = prefs.getLong(PREF_GARMIN_PREFERRED_WATCH_ID, -1L)
+            if (pid != -1L) pid else null
+        } else null
+        _preferredWatchId.value = savedPreferredId
+
+        val bgEnabled = prefs.getBoolean(PREF_GARMIN_BACKGROUND_SERVICE, false)
+        val durationMs = prefs.getLong(PREF_GARMIN_BACKGROUND_DURATION, 0L)
+        var startTime = prefs.getLong(PREF_GARMIN_SERVICE_START_TIME, 0L)
+        if (bgEnabled && startTime <= 0L) {
+            startTime = System.currentTimeMillis()
+            prefs.edit().putLong(PREF_GARMIN_SERVICE_START_TIME, startTime).apply()
+        }
+        _backgroundDurationMs.value = durationMs
+        _serviceStartTimeMs.value = startTime
+
+        val permissionOk = hasNearbyDevicesPermission(appCtx)
+        val expired = bgEnabled && durationMs > 0L && startTime > 0L && (System.currentTimeMillis() - startTime) >= durationMs
+        val effectiveEnabled = bgEnabled && permissionOk && !expired
+        val wasEnabled = _isBackgroundServiceEnabled.value
+        _isBackgroundServiceEnabled.value = effectiveEnabled
+
+        if (!effectiveEnabled) {
+            if (bgEnabled) {
+                _serviceStartTimeMs.value = 0L
+                prefs.edit()
+                    .putBoolean(PREF_GARMIN_BACKGROUND_SERVICE, false)
+                    .putLong(PREF_GARMIN_SERVICE_START_TIME, 0L)
+                    .apply()
+            }
+            if (wasEnabled) {
+                GarminCompanionService.stop(appCtx)
+            }
+        } else if (!wasEnabled || connectIQ != null) {
+            GarminCompanionService.start(appCtx)
+        }
+    }
+
     fun setBackgroundServiceEnabled(context: Context, enabled: Boolean) {
         val appCtx = context.applicationContext
         val effectiveEnabled = enabled && hasNearbyDevicesPermission(appCtx)

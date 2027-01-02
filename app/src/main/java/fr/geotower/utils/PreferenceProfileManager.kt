@@ -162,6 +162,20 @@ object PreferenceProfileManager {
     private var listener: SharedPreferences.OnSharedPreferenceChangeListener? = null
     private val externalListeners = mutableListOf<Pair<SharedPreferences, SharedPreferences.OnSharedPreferenceChangeListener>>()
     private var suppressProfileSync = false
+
+    /**
+     * Exécute [block] sans déclencher la synchronisation automatique des modifications de
+     * préférences vers le profil actif (utile lors d'un import de sauvegarde).
+     */
+    internal fun runWithoutProfileSync(block: () -> Unit) {
+        val previous = suppressProfileSync
+        suppressProfileSync = true
+        try {
+            block()
+        } finally {
+            suppressProfileSync = previous
+        }
+    }
     private val compactPersonalizedNameRegex = Regex("^Personnalisé(\\d+)$")
     val personalizedNameRegex = Regex("^Personnalisé(\\s*\\d+)?$", RegexOption.IGNORE_CASE)
 
@@ -1459,6 +1473,7 @@ object PreferenceProfileManager {
             .getSharedPreferences(PreferenceStores.ANFR_SETTINGS, Context.MODE_PRIVATE)
             .edit()
             .putString(AppConfig.PREF_OUTAGE_SOURCE_MODE, AppConfig.outageSourceMode.value.key)
+            .putString(OutageLocalConfig.KEY_SOURCE_MODE, AppConfig.outageSourceMode.value.key)
             .apply()
         // Un profil écrase toutes les clés : les états miroités en mémoire doivent être relus.
         // (l'ordre de l'accueil et ses réglages repassent par loadSavedFilters, juste au-dessus)
@@ -1476,6 +1491,7 @@ object PreferenceProfileManager {
 
         UpdateCheckScheduler.onNotificationsPreferenceChanged(context, AppConfig.enableUpdateNotifications.value)
         OutageBackgroundScheduler.reconcile(context)
+        GarminCompanionManager.reloadPreferences(context)
         if (AppConfig.enableLiveTracking.value) {
             LiveTrackingController.startIfEligible(context)
         } else {

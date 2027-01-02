@@ -136,6 +136,7 @@ import fr.geotower.ui.screens.settings.CommunityDataSettingsSheet
 import fr.geotower.ui.screens.settings.EmbeddedSiteBlocksSettingsSheet
 import fr.geotower.ui.screens.settings.MiniMapSettingsSheet
 import fr.geotower.ui.screens.settings.SitePhotosSettingsSheet
+import fr.geotower.ui.screens.settings.SupportOperatorsSettingsSheet
 import fr.geotower.ui.screens.settings.SupportSettingsSheet
 import fr.geotower.ui.theme.LocalGeoTowerUiStyle
 import fr.geotower.utils.AppConfig
@@ -255,6 +256,7 @@ fun SupportDetailScreen(
         blockId == "operators" && AppConfig.simpleModeActive()
     var showSupportMiniMapSettingsSheet by remember { mutableStateOf(false) }
     var showSupportPhotosSettingsSheet by remember { mutableStateOf(false) }
+    var showSupportOperatorsSettingsSheet by remember { mutableStateOf(false) }
     var showCommunityDataSettingsSheet by remember { mutableStateOf(false) }
     // Mode simplifié : la page porte deux mises en page, celle du pylône et celle des sections
     // opérateur dépliées. Un seul bouton ne peut pas désigner les deux — il ouvre donc un choix.
@@ -482,8 +484,10 @@ fun SupportDetailScreen(
         if (ActivityCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
             userLocation = getLocalLastKnownLocation(context)
             try {
-                locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 1f, locationListener)
-                locationManager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 1000L, 1f, locationListener)
+                if (!fr.geotower.utils.PowerProfile.gpsBalanced) {
+                    locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 5000L, 5f, locationListener)
+                }
+                locationManager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 5000L, 10f, locationListener)
             } catch (e: Exception) {
                 AppLogger.w(TAG_SUPPORT_DETAIL, "Location updates could not start", e)
             }
@@ -618,6 +622,8 @@ fun SupportDetailScreen(
     // ne mène nulle part — d'où la garde côté liste des opérateurs.
     var supportPdfExportRequest by remember { mutableIntStateOf(0) }
     var showOperators by remember { mutableStateOf(SupportPagePrefs.operators.read(prefs)) }
+    var showMobileOperators by remember { mutableStateOf(SupportPagePrefs.operatorsMobile.read(prefs)) }
+    var showNonMobileOperators by remember { mutableStateOf(SupportPagePrefs.operatorsNonMobile.read(prefs)) }
     val activeOperatorKeys = remember(
         antennas,
         hsDataMap,
@@ -1240,22 +1246,25 @@ fun SupportDetailScreen(
                             modifier = Modifier.padding(horizontal = sizing.spacing(16.dp))
                         )
 
-                        Box(modifier = Modifier.padding(horizontal = sizing.spacing(16.dp))) {
-                            fr.geotower.ui.components.SupportRadioPresenceCard(
-                                radioMarkers = radioSupportMarkers,
-                                cardBgColor = cardBgColor,
-                                blockShape = blockShape,
-                                isNonMobileOnly = true,
-                                onRadioClick = { marker ->
-                                    safeClick {
-                                        if (marker.stationId.isNotBlank()) {
-                                            navController.navigate(
-                                                "site_detail/${Uri.encode(marker.stationId)}"
-                                            )
+                        if (showOperators && showNonMobileOperators) {
+                            Box(modifier = Modifier.padding(horizontal = sizing.spacing(16.dp))) {
+                                fr.geotower.ui.components.SupportRadioPresenceCard(
+                                    radioMarkers = radioSupportMarkers,
+                                    cardBgColor = cardBgColor,
+                                    blockShape = blockShape,
+                                    isNonMobileOnly = true,
+                                    onCustomizeBlock = onCustomizeBlock,
+                                    onRadioClick = { marker ->
+                                        safeClick {
+                                            if (marker.stationId.isNotBlank()) {
+                                                navController.navigate(
+                                                    "site_detail/${Uri.encode(marker.stationId)}"
+                                                )
+                                            }
                                         }
                                     }
-                                }
-                            )
+                                )
+                            }
                         }
                     }
                 }
@@ -1471,11 +1480,17 @@ fun SupportDetailScreen(
                                 }
                             }
                             "operators" -> {
-                                if (showOperators) {
+                                if (showOperators && showMobileOperators) {
                                     // Uniquement les opérateurs mobiles publics dans la section du haut ;
-                                    // les stations non mobiles (TDF, TOWERCAST, réseaux privés…) vivent
-                                    // toutes dans la section « Réseaux non mobiles » ci-dessous.
-                                    val mobileOnlyAntennas = antennas.filter { OperatorColors.keysFor(it.operateur).isNotEmpty() }
+                                    // les stations non mobiles (TDF, TOWERCAST, réseaux privés, FH fixe
+                                    // d'opérateurs…) vivent toutes dans la section « Réseaux non mobiles » ci-dessous.
+                                    val nonMobileStationIds = radioSupportMarkers
+                                        .mapNotNull { it.stationId.takeIf(String::isNotBlank) }
+                                        .toSet()
+                                    val mobileOnlyAntennas = antennas.filter {
+                                        OperatorColors.keysFor(it.operateur).isNotEmpty() &&
+                                            it.idAnfr !in nonMobileStationIds
+                                    }
                                     val expandOperators = AppConfig.simpleModeActive()
                                     if (mobileOnlyAntennas.isNotEmpty()) {
                                         fr.geotower.ui.components.OperatorsListSection(
@@ -1496,6 +1511,7 @@ fun SupportDetailScreen(
                                             } else {
                                                 null
                                             },
+                                            onCustomizeBlock = if (expandOperators) onCustomizeBlock else null,
                                             expandedContent = { antenna ->
                                                 SiteDetailScreen(
                                                     navController = navController,
@@ -1530,7 +1546,7 @@ fun SupportDetailScreen(
                             modifier = Modifier.padding(horizontal = sizing.spacing(16.dp))
                         )
 
-                        if (radioSupportMarkers.isNotEmpty()) {
+                        if (showOperators && showNonMobileOperators && radioSupportMarkers.isNotEmpty()) {
                             Box(modifier = Modifier.padding(horizontal = sizing.spacing(16.dp))) {
                                 // Mode simplifié : les stations non mobiles du pylône (TV, radio FM,
                                 // faisceaux, réseaux privés) se déplient ici comme les opérateurs.
@@ -1541,6 +1557,7 @@ fun SupportDetailScreen(
                                     cardBgColor = cardBgColor,
                                     blockShape = blockShape,
                                     expandable = expandRadioStations,
+                                    onCustomizeBlock = onCustomizeBlock,
                                     expandedContent = { marker ->
                                         if (marker.stationId.isNotBlank()) {
                                             SiteDetailScreen(
@@ -1630,12 +1647,44 @@ fun SupportDetailScreen(
                     showSupportSettingsSheet = false
                     showSupportPhotosSettingsSheet = true
                 },
+                onOpenOperatorsSettings = {
+                    showSupportSettingsSheet = false
+                    showSupportOperatorsSettingsSheet = true
+                },
                 onDismiss = { showSupportSettingsSheet = false; settingsHighlightBlock = null },
                 onBack = { showSupportSettingsSheet = false; settingsHighlightBlock = null },
                 sheetState = pageSettingsSheetState,
                 useOneUi = uiStyle.useOneUi,
                 bubbleColor = uiStyle.bubbleColor,
                 highlightBlockId = settingsHighlightBlock
+            )
+        }
+
+        if (showSupportOperatorsSettingsSheet) {
+            SupportOperatorsSettingsSheet(
+                showOperators = showOperators,
+                onOperatorsChange = {
+                    showOperators = it
+                    prefs.edit().putBoolean(SupportPagePrefs.operators.key, it).apply()
+                },
+                showMobileOperators = showMobileOperators,
+                onMobileOperatorsChange = {
+                    showMobileOperators = it
+                    prefs.edit().putBoolean(SupportPagePrefs.operatorsMobile.key, it).apply()
+                },
+                showNonMobileOperators = showNonMobileOperators,
+                onNonMobileOperatorsChange = {
+                    showNonMobileOperators = it
+                    prefs.edit().putBoolean(SupportPagePrefs.operatorsNonMobile.key, it).apply()
+                },
+                onDismiss = { showSupportOperatorsSettingsSheet = false },
+                onBack = {
+                    showSupportOperatorsSettingsSheet = false
+                    showSupportSettingsSheet = true
+                },
+                sheetState = pageSettingsSheetState,
+                useOneUi = uiStyle.useOneUi,
+                bubbleColor = uiStyle.bubbleColor
             )
         }
 

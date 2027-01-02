@@ -15,9 +15,9 @@ import java.util.concurrent.ConcurrentHashMap
  * marqueur de localisation, qui n'y figurent jamais, sont volontairement exclus).
  *
  * Les valeurs sont persistées sous des clés préfixées [PREFIX] dans le même store que
- * les filtres courants ([PreferenceStores.APP]). Ces clés ne sont PAS reprises par le
- * système de profils de préférences (préfixe non « visible ») : le défaut de filtres
- * est une préférence locale à l'appareil.
+ * les filtres courants ([PreferenceStores.APP]). Elles sont également suivies par
+ * [PreferenceProfileManager] (préfixe visible) afin que chaque profil et chaque sauvegarde
+ * conserve son propre jeu de filtres par défaut.
  */
 object MapFilterDefaults {
 
@@ -242,17 +242,27 @@ object MapFilterDefaults {
             f2G900 = true,
             f2G1800 = true,
             f3G900 = true,
+            f3G1900 = true,
             f3G2100 = true,
+            f4G600 = true,
             f4G700 = true,
             f4G800 = true,
             f4G900 = true,
             f4G1800 = true,
             f4G2100 = true,
+            f4G2300 = true,
             f4G2600 = true,
+            f4G3500 = true,
+            f5G600 = true,
             f5G700 = true,
+            f5G850 = true,
             f5G1400 = true,
+            f5G1900 = true,
+            f5G2000 = true,
             f5G2100 = true,
+            f5G2600 = true,
             f5G3500 = true,
+            f5G3800 = true,
             f5G4200 = true,
             f5G26000 = true,
             mobileTechnologyOnly = MobileTechnologyOnly.NONE

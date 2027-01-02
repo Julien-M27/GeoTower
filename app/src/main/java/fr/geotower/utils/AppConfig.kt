@@ -830,6 +830,7 @@ object AppConfig {
             .getSharedPreferences(PreferenceStores.ANFR_SETTINGS, Context.MODE_PRIVATE)
             .edit()
             .putString(PREF_OUTAGE_SOURCE_MODE, mode.key)
+            .putString(fr.geotower.data.outages.OutageLocalConfig.KEY_SOURCE_MODE, mode.key)
             .apply()
     }
 
@@ -1476,11 +1477,11 @@ object AppConfig {
 
         val f3gDefaultOrder = TechFrequencyOrderHelper.frequenciesOrder3G(resolvedDetailOrder)
         val f3gOrder = prefs.getString("site_freq_3g_order", f3gDefaultOrder.joinToString(","))
-        siteFreqOrder3G.value = f3gOrder?.split(",") ?: f3gDefaultOrder
+        siteFreqOrder3G.value = normalizeSavedOrder(f3gOrder?.split(",") ?: f3gDefaultOrder, f3gDefaultOrder)
 
         val f2gDefaultOrder = TechFrequencyOrderHelper.frequenciesOrder2G(resolvedDetailOrder)
         val f2gOrder = prefs.getString("site_freq_2g_order", f2gDefaultOrder.joinToString(","))
-        siteFreqOrder2G.value = f2gOrder?.split(",") ?: f2gDefaultOrder
+        siteFreqOrder2G.value = normalizeSavedOrder(f2gOrder?.split(",") ?: f2gDefaultOrder, f2gDefaultOrder)
 
         // --- CHARGEMENT PARTAGE DE LA CARTE ---
         shareMapAzimuths.value = prefs.getBoolean("share_map_azimuths", true)

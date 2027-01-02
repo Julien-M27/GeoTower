@@ -2165,7 +2165,7 @@ fun MapScreen(
                             kotlin.math.abs(it.latitude - m.position.latitude) < 0.03 &&
                                 kotlin.math.abs(it.longitude - m.position.longitude) < 0.04
                         }
-                        .flatMap { MapUtils.radioMarkerColors(it.serviceMask, it.systemMask, osmCatMask).asSequence() }
+                        .flatMap { MapUtils.radioMarkerColors(it.serviceMask, it.systemMask, osmCatMask, actorLabel = it.actorLabel).asSequence() }
                         .distinct()
                         .toList()
                 } else {
@@ -3114,10 +3114,12 @@ fun MapScreen(
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_RESUME -> {
-                    mapViewRef?.onResume()
+                    if (!latestIsMapLibreShown) {
+                        mapViewRef?.onResume()
+                    }
                     locationOverlayRef?.enableMyLocation()
                     if (rotationSensor != null) {
-                        sensorManager?.registerListener(sensorEventListener, rotationSensor, SensorManager.SENSOR_DELAY_UI)
+                        sensorManager?.registerListener(sensorEventListener, rotationSensor, PowerProfile.compassSensorDelay)
                     }
                 }
                 Lifecycle.Event.ON_PAUSE -> {
@@ -3186,7 +3188,7 @@ fun MapScreen(
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_RESUME ->
-                    sensorManager.registerListener(stepListener, accelerometer, SensorManager.SENSOR_DELAY_GAME)
+                    sensorManager.registerListener(stepListener, accelerometer, SensorManager.SENSOR_DELAY_UI)
                 Lifecycle.Event.ON_PAUSE -> {
                     sensorManager.unregisterListener(stepListener)
                     smoothDeadReckoning.reset()
@@ -4092,7 +4094,7 @@ fun MapScreen(
                                     kotlin.math.abs(it.latitude - fakeAntenna.latitude) < 0.15 &&
                                         kotlin.math.abs(it.longitude - fakeAntenna.longitude) < 0.2
                                 }
-                                .flatMap { MapUtils.radioMarkerColors(it.serviceMask, it.systemMask, macroCatMask).asSequence() }
+                                .flatMap { MapUtils.radioMarkerColors(it.serviceMask, it.systemMask, macroCatMask, actorLabel = it.actorLabel).asSequence() }
                                 .distinct()
                                 .toList()
                         } else {
@@ -9034,7 +9036,13 @@ private fun updateRadioMarkersOverlay(
         ).apply {
             position = GeoPoint(item.latitude, item.longitude)
             setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
-            icon = MapUtils.createRadioMarkerIcon(context, item.serviceMask, item.systemMask, item.clusterCount)
+            icon = MapUtils.createRadioMarkerIcon(
+                context = context,
+                serviceMask = item.serviceMask,
+                systemMask = item.systemMask,
+                count = item.clusterCount,
+                actorLabel = item.actorLabel
+            )
             title = item.title(context)
             snippet = item.subtitle(context)
             setOnMarkerClickListener { _, mapView ->

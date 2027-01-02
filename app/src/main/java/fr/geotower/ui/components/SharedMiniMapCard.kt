@@ -601,7 +601,8 @@ fun SharedMiniMapCard(
                                 context = context,
                                 serviceMask = radioServiceMask,
                                 systemMask = radioSystemMask,
-                                count = 1
+                                count = 1,
+                                actorLabel = radioMarkers.firstOrNull { !it.isCluster }?.actorLabel
                             )
                         } else {
                             // Sur une mini-carte dédiée à un site/support, on affiche toujours les usages réellement présents
@@ -616,7 +617,8 @@ fun SharedMiniMapCard(
                                     MapUtils.radioMarkerColors(
                                         it.serviceMask,
                                         it.systemMask,
-                                        fr.geotower.data.models.RadioMapCategoryMasks.ALL
+                                        fr.geotower.data.models.RadioMapCategoryMasks.ALL,
+                                        actorLabel = it.actorLabel
                                     ).asSequence()
                                 }
                                 .distinct()
@@ -1441,11 +1443,11 @@ class MiniMapAntennaMarker(
             }
         }
 
-        val radioFhColorInt = android.graphics.Color.parseColor("#0D47A1")
         radioMarkers
             .asSequence()
             .filterNot { it.isCluster }
             .forEach { radioMarker ->
+                val radioFhColorInt = MapUtils.radioFhColorForActor(radioMarker.actorLabel)
                 val radioKinds = radioUsageKindsFor(radioMarker.serviceMask, radioMarker.systemMask)
                 radioMarker.azimuths.forEach { rawAzimuth ->
                     val azimuth = if (rawAzimuth == 360f) 0f else rawAzimuth

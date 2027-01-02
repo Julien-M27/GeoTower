@@ -244,8 +244,10 @@ fun RadioSiteDetailScreen(
         if (ActivityCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
             userLocation = getLocalLastKnownLocation(context)
             try {
-                locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 1f, locationListener)
-                locationManager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 1000L, 1f, locationListener)
+                if (!fr.geotower.utils.PowerProfile.gpsBalanced) {
+                    locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 5000L, 5f, locationListener)
+                }
+                locationManager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 5000L, 10f, locationListener)
             } catch (e: Exception) {
                 AppLogger.w(TAG_SITE_DETAIL, "Radio detail location updates could not start", e)
             }

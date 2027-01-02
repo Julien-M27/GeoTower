@@ -13,6 +13,7 @@ import com.google.android.gms.location.LocationResult
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import fr.geotower.utils.AppLogger
+import fr.geotower.utils.PowerProfile
 import org.osmdroid.views.overlay.mylocation.GpsMyLocationProvider
 import org.osmdroid.views.overlay.mylocation.IMyLocationConsumer
 import org.osmdroid.views.overlay.mylocation.IMyLocationProvider
@@ -59,8 +60,18 @@ class FusedMyLocationProvider(
         // propre plutôt que d'en empiler plusieurs.
         stopUpdates()
 
-        val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, intervalMs)
-            .setMinUpdateIntervalMillis(intervalMs / 2)
+        val effectiveIntervalMs = when {
+            PowerProfile.isEcoPlus -> maxOf(intervalMs, ECO_PLUS_INTERVAL_MS)
+            PowerProfile.isEco -> maxOf(intervalMs, ECO_INTERVAL_MS)
+            else -> intervalMs
+        }
+        val effectivePriority = if (PowerProfile.gpsBalanced) {
+            Priority.PRIORITY_BALANCED_POWER_ACCURACY
+        } else {
+            Priority.PRIORITY_HIGH_ACCURACY
+        }
+        val request = LocationRequest.Builder(effectivePriority, effectiveIntervalMs)
+            .setMinUpdateIntervalMillis(effectiveIntervalMs)
             .setWaitForAccurateLocation(false)
             .build()
 
@@ -129,5 +140,7 @@ class FusedMyLocationProvider(
 
         /** Cadence historique de la carte : un point par seconde, comme le GPS brut d'osmdroid. */
         const val DEFAULT_INTERVAL_MS = 1000L
+        private const val ECO_INTERVAL_MS = 3000L
+        private const val ECO_PLUS_INTERVAL_MS = 6000L
     }
 }

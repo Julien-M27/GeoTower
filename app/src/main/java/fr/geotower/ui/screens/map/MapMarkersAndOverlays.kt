@@ -965,8 +965,8 @@ class RadioMarker(
 
     private val density = mapView.context.resources.displayMetrics.density
     private val ptCenter = android.graphics.Point()
-    private val color = MapUtils.radioMarkerColor(radioMarker.serviceMask, radioMarker.systemMask)
-    private val fhColor = android.graphics.Color.parseColor("#0D47A1")
+    private val color = MapUtils.radioMarkerColor(radioMarker.serviceMask, radioMarker.systemMask, radioMarker.actorLabel)
+    private val fhColor = MapUtils.radioFhColorForActor(radioMarker.actorLabel)
     private val azimuthLines = radioMarker.azimuths.map { azimuth ->
         val rad = Math.toRadians(azimuth - 90.0)
         RadioAzimuthLine(

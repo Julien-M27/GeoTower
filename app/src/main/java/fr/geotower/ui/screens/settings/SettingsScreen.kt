@@ -817,6 +817,7 @@ fun SettingsScreen(
     var showSiteSettingsSheet by remember { mutableStateOf(false) }
     var showFrequencyReferenceSettingsSheet by remember { mutableStateOf(false) }
     var showSupportMiniMapSettingsSheet by remember { mutableStateOf(false) }
+    var showSupportOperatorsSettingsSheet by remember { mutableStateOf(false) }
     var showSiteMiniMapSettingsSheet by remember { mutableStateOf(false) }
     var showSiteStatusSettingsSheet by remember { mutableStateOf(false) }
     var showPhotosSettingsSheet by remember { mutableStateOf(false) }
@@ -829,6 +830,8 @@ fun SettingsScreen(
     var pageSupportNav by remember { mutableStateOf(SupportPagePrefs.nav.read(prefs)) }
     var pageSupportShare by remember { mutableStateOf(SupportPagePrefs.share.read(prefs)) }
     var pageSupportOperators by remember { mutableStateOf(SupportPagePrefs.operators.read(prefs)) }
+    var pageSupportOperatorsMobile by remember { mutableStateOf(SupportPagePrefs.operatorsMobile.read(prefs)) }
+    var pageSupportOperatorsNonMobile by remember { mutableStateOf(SupportPagePrefs.operatorsNonMobile.read(prefs)) }
     var pageSupportMiniMapMode by remember { mutableStateOf(MiniMapViewMode.fromStorageKey(prefs.getString(SupportPagePrefs.MINI_MAP_MODE, null))) }
 
     // --- Variables d'état pour l'Antenne (Site) ---
@@ -2751,6 +2754,10 @@ fun SettingsScreen(
                     showSupportSettingsSheet = false
                     showPhotosSettingsSheet = true
                 },
+                onOpenOperatorsSettings = {
+                    showSupportSettingsSheet = false
+                    showSupportOperatorsSettingsSheet = true
+                },
                 onDismiss = { showSupportSettingsSheet = false },
                 onBack = { safeClick { showSupportSettingsSheet = false } },
                 sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -2940,6 +2947,37 @@ fun SettingsScreen(
                 bubbleColor = bubbleBaseColor
             )
         }
+        // --- SOUS-MENU OPÉRATEURS (SUPPORT) ---
+        if (showSupportOperatorsSettingsSheet) {
+            SupportOperatorsSettingsSheet(
+                showOperators = pageSupportOperators,
+                onOperatorsChange = {
+                    pageSupportOperators = it
+                    prefs.edit().putBoolean(SupportPagePrefs.operators.key, it).apply()
+                },
+                showMobileOperators = pageSupportOperatorsMobile,
+                onMobileOperatorsChange = {
+                    pageSupportOperatorsMobile = it
+                    prefs.edit().putBoolean(SupportPagePrefs.operatorsMobile.key, it).apply()
+                },
+                showNonMobileOperators = pageSupportOperatorsNonMobile,
+                onNonMobileOperatorsChange = {
+                    pageSupportOperatorsNonMobile = it
+                    prefs.edit().putBoolean(SupportPagePrefs.operatorsNonMobile.key, it).apply()
+                },
+                onDismiss = { showSupportOperatorsSettingsSheet = false },
+                onBack = {
+                    safeClick {
+                        showSupportOperatorsSettingsSheet = false
+                        showSupportSettingsSheet = true
+                    }
+                },
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                useOneUi = useOneUi,
+                bubbleColor = bubbleBaseColor
+            )
+        }
+
         // --- SOUS-MENU MINI-CARTE ---
         if (showSupportMiniMapSettingsSheet) {
             MiniMapSettingsSheet(

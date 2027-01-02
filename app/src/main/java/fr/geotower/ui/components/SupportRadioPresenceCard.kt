@@ -61,6 +61,7 @@ fun SupportRadioPresenceCard(
     // d'ouvrir un écran. Tout est replié à l'arrivée.
     expandable: Boolean = false,
     isNonMobileOnly: Boolean = false,
+    onCustomizeBlock: ((String) -> Unit)? = null,
     expandedContent: @Composable (RadioMapMarker) -> Unit = {},
     onRadioClick: (RadioMapMarker) -> Unit = {}
 ) {
@@ -80,7 +81,10 @@ fun SupportRadioPresenceCard(
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = sizing.spacing(4.dp))
+            modifier = Modifier
+                .fillMaxWidth()
+                .customizableBlock("operators", onCustomizeBlock)
+                .padding(horizontal = sizing.spacing(4.dp))
         ) {
             Icon(
                 imageVector = Icons.Default.WifiTethering,
@@ -110,6 +114,7 @@ fun SupportRadioPresenceCard(
                 shape = blockShape,
                 modifier = Modifier
                     .fillMaxWidth()
+                    .customizableBlock("operators", onCustomizeBlock)
                     .clip(blockShape)
             ) {
                 SupportRadioItem(

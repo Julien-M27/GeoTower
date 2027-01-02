@@ -750,44 +750,52 @@ fun SiteDetailScreen(
     // « _simple ». Cette section est un résumé, plusieurs blocs y sont masqués par défaut, et la
     // régler ne doit pas dérégler la fiche site autonome. Défaut d'une clé encore absente :
     // « masqué » pour les blocs de détail, sinon la valeur déjà choisie sur la fiche autonome.
-    fun blockVisibilityKey(prefKey: String): String =
-        if (embedded) SitePagePrefs.embeddedKey(prefKey) else prefKey
+    fun blockVisibilityKey(prefKey: String): String {
+        val base = if (embedded) SitePagePrefs.embeddedKey(prefKey) else prefKey
+        return if (isNonMobileSite) SitePagePrefs.nonMobileKey(base) else base
+    }
 
     fun readBlockVisibility(blockId: String, prefKey: String, standaloneValue: Boolean): Boolean {
-        if (!embedded) return standaloneValue
-        return SitePagePrefs.readEmbedded(prefs, blockId, prefKey, standaloneValue)
+        val baseValue = if (embedded) SitePagePrefs.readEmbedded(prefs, blockId, prefKey, standaloneValue) else standaloneValue
+        return if (isNonMobileSite) {
+            SitePagePrefs.readNonMobile(prefs, blockVisibilityKey(prefKey), baseValue)
+        } else {
+            baseValue
+        }
     }
 
     fun writeBlockVisibility(prefKey: String, value: Boolean) {
         prefs.edit().putBoolean(blockVisibilityKey(prefKey), value).apply()
         // Les sections opérateur frères lisent les mêmes clés : sans ce signal, seule celle d'où
         // vient le réglage bougerait.
-        if (embedded) EmbeddedSiteBlocks.bumpRevision()
+        if (embedded || isNonMobileSite) EmbeddedSiteBlocks.bumpRevision()
     }
 
     // 🚨 MODIFICATION : L'ordre par défaut (photos, speedtest, nav, share...)
-    // L'ORDRE reste commun aux deux modes : seule la visibilité diffère.
-    var pageSiteOrder by remember(blocksRevision) {
-        mutableStateOf(SitePagePrefs.order(prefs))
+    // Les sites non mobiles disposent de leur propre ordre et visibilité de blocs.
+    var pageSiteOrder by remember(blocksRevision, isNonMobileSite) {
+        mutableStateOf(
+            if (isNonMobileSite) SitePagePrefs.nonMobileOrder(prefs) else SitePagePrefs.order(prefs)
+        )
     }
-    var showOperator by remember(blocksRevision) { mutableStateOf(readBlockVisibility("operator", SitePagePrefs.operator.key, SitePagePrefs.operator.read(prefs))) }
-    var showBearing by remember(blocksRevision) { mutableStateOf(readBlockVisibility("bearing", SitePagePrefs.bearing.key, SitePagePrefs.read(prefs, SitePagePrefs.bearing))) }
-    var showHeight by remember(blocksRevision) { mutableStateOf(readBlockVisibility("height", SitePagePrefs.height.key, SitePagePrefs.read(prefs, SitePagePrefs.height))) }
-    var showMap by remember(blocksRevision) { mutableStateOf(readBlockVisibility("map", SitePagePrefs.map.key, SitePagePrefs.map.read(prefs))) }
-    var showSupportDetails by remember(blocksRevision) { mutableStateOf(readBlockVisibility("support_details", SitePagePrefs.supportDetails.key, SitePagePrefs.supportDetails.read(prefs))) }
-    var showPanelHeights by remember(blocksRevision) { mutableStateOf(readBlockVisibility("panel_heights", SitePagePrefs.panelHeights.key, SitePagePrefs.panelHeights.read(prefs))) }
-    var showIds by remember(blocksRevision) { mutableStateOf(readBlockVisibility("ids", SitePagePrefs.ids.key, SitePagePrefs.ids.read(prefs))) }
-    var showNetworkIds by remember(blocksRevision) { mutableStateOf(readBlockVisibility("network_ids", SitePagePrefs.networkIds.key, SitePagePrefs.networkIds.read(prefs))) }
-    var showOpenMap by remember(blocksRevision) { mutableStateOf(readBlockVisibility("open_map", SitePagePrefs.openMap.key, SitePagePrefs.openMap.read(prefs))) }
-    var showElevationProfile by remember(blocksRevision) { mutableStateOf(readBlockVisibility("elevation_profile", SitePagePrefs.elevationProfile.key, SitePagePrefs.elevationProfile.read(prefs))) }
-    var showTheoreticalCoverage by remember(blocksRevision) { mutableStateOf(readBlockVisibility("theoretical_coverage", SitePagePrefs.theoreticalCoverage.key, SitePagePrefs.theoreticalCoverage.read(prefs))) }
-    var showThroughputCalculator by remember(blocksRevision) { mutableStateOf(readBlockVisibility("throughput_calculator", SitePagePrefs.throughputCalculator.key, SitePagePrefs.throughputCalculator.read(prefs))) }
-    var showNav by remember(blocksRevision) { mutableStateOf(readBlockVisibility("nav", SitePagePrefs.nav.key, SitePagePrefs.nav.read(prefs))) }
-    var showShare by remember(blocksRevision) { mutableStateOf(readBlockVisibility("share", SitePagePrefs.share.key, SitePagePrefs.share.read(prefs))) }
-    var showDates by remember(blocksRevision) { mutableStateOf(readBlockVisibility("dates", SitePagePrefs.dates.key, SitePagePrefs.dates.read(prefs))) }
-    var showAddress by remember(blocksRevision) { mutableStateOf(readBlockVisibility("address", SitePagePrefs.address.key, SitePagePrefs.address.read(prefs))) }
-    var showFreqs by remember(blocksRevision) { mutableStateOf(readBlockVisibility("freqs", SitePagePrefs.freqs.key, SitePagePrefs.freqs.read(prefs))) }
-    var showLinks by remember(blocksRevision) { mutableStateOf(readBlockVisibility("links", SitePagePrefs.links.key, SitePagePrefs.links.read(prefs))) }
+    var showOperator by remember(blocksRevision, isNonMobileSite) { mutableStateOf(readBlockVisibility("operator", SitePagePrefs.operator.key, SitePagePrefs.operator.read(prefs))) }
+    var showBearing by remember(blocksRevision, isNonMobileSite) { mutableStateOf(readBlockVisibility("bearing", SitePagePrefs.bearing.key, SitePagePrefs.read(prefs, SitePagePrefs.bearing))) }
+    var showHeight by remember(blocksRevision, isNonMobileSite) { mutableStateOf(readBlockVisibility("height", SitePagePrefs.height.key, SitePagePrefs.read(prefs, SitePagePrefs.height))) }
+    var showMap by remember(blocksRevision, isNonMobileSite) { mutableStateOf(readBlockVisibility("map", SitePagePrefs.map.key, SitePagePrefs.map.read(prefs))) }
+    var showSupportDetails by remember(blocksRevision, isNonMobileSite) { mutableStateOf(readBlockVisibility("support_details", SitePagePrefs.supportDetails.key, SitePagePrefs.supportDetails.read(prefs))) }
+    var showPanelHeights by remember(blocksRevision, isNonMobileSite) { mutableStateOf(readBlockVisibility("panel_heights", SitePagePrefs.panelHeights.key, SitePagePrefs.panelHeights.read(prefs))) }
+    var showIds by remember(blocksRevision, isNonMobileSite) { mutableStateOf(readBlockVisibility("ids", SitePagePrefs.ids.key, SitePagePrefs.ids.read(prefs))) }
+    var showNetworkIds by remember(blocksRevision, isNonMobileSite) { mutableStateOf(readBlockVisibility("network_ids", SitePagePrefs.networkIds.key, SitePagePrefs.networkIds.read(prefs))) }
+    var showOpenMap by remember(blocksRevision, isNonMobileSite) { mutableStateOf(readBlockVisibility("open_map", SitePagePrefs.openMap.key, SitePagePrefs.openMap.read(prefs))) }
+    var showElevationProfile by remember(blocksRevision, isNonMobileSite) { mutableStateOf(readBlockVisibility("elevation_profile", SitePagePrefs.elevationProfile.key, SitePagePrefs.elevationProfile.read(prefs))) }
+    var showTheoreticalCoverage by remember(blocksRevision, isNonMobileSite) { mutableStateOf(readBlockVisibility("theoretical_coverage", SitePagePrefs.theoreticalCoverage.key, SitePagePrefs.theoreticalCoverage.read(prefs))) }
+    var showThroughputCalculator by remember(blocksRevision, isNonMobileSite) { mutableStateOf(readBlockVisibility("throughput_calculator", SitePagePrefs.throughputCalculator.key, SitePagePrefs.throughputCalculator.read(prefs))) }
+    var showNav by remember(blocksRevision, isNonMobileSite) { mutableStateOf(readBlockVisibility("nav", SitePagePrefs.nav.key, SitePagePrefs.nav.read(prefs))) }
+    var showShare by remember(blocksRevision, isNonMobileSite) { mutableStateOf(readBlockVisibility("share", SitePagePrefs.share.key, SitePagePrefs.share.read(prefs))) }
+    var showDates by remember(blocksRevision, isNonMobileSite) { mutableStateOf(readBlockVisibility("dates", SitePagePrefs.dates.key, SitePagePrefs.dates.read(prefs))) }
+    var showAddress by remember(blocksRevision, isNonMobileSite) { mutableStateOf(readBlockVisibility("address", SitePagePrefs.address.key, SitePagePrefs.address.read(prefs))) }
+    var showFreqs by remember(blocksRevision, isNonMobileSite) { mutableStateOf(readBlockVisibility("freqs", SitePagePrefs.freqs.key, SitePagePrefs.freqs.read(prefs))) }
+    var showLinks by remember(blocksRevision, isNonMobileSite) { mutableStateOf(readBlockVisibility("links", SitePagePrefs.links.key, SitePagePrefs.links.read(prefs))) }
 
     // Photos, statut et speedtest sont portés par des états globaux d'AppConfig (partagés avec le
     // partage et le rapport PDF) : en mode inséré on leur superpose un état local, pour ne pas
@@ -1102,8 +1110,10 @@ fun SiteDetailScreen(
         if (ActivityCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
             userLocation = getLocalLastKnownLocation(context)
             try {
-                locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 1f, locationListener)
-                locationManager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 1000L, 1f, locationListener)
+                if (!fr.geotower.utils.PowerProfile.gpsBalanced) {
+                    locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 5000L, 5f, locationListener)
+                }
+                locationManager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 5000L, 10f, locationListener)
             } catch (e: Exception) { AppLogger.w(TAG_SITE_DETAIL, "Location updates could not start", e) }
         }
         onDispose { locationManager.removeUpdates(locationListener) }
@@ -1161,8 +1171,8 @@ fun SiteDetailScreen(
         }
     }
 
-    LaunchedEffect(antenna?.idAnfr, physique?.idSupport, antenna?.operateur, antenna?.latitude, antenna?.longitude, showNetworkIds) {
-        networkIds = if (showNetworkIds) {
+    LaunchedEffect(antenna?.idAnfr, physique?.idSupport, antenna?.operateur, antenna?.latitude, antenna?.longitude, showNetworkIds, isNonMobileSite) {
+        networkIds = if (showNetworkIds && !isNonMobileSite) {
             val localIds = fr.geotower.data.EnbRepository(context).getIdentifiersForSupport(
                 idSupport = physique?.idSupport,
                 operator = antenna?.operateur,
@@ -1380,7 +1390,7 @@ fun SiteDetailScreen(
             // eNB-Analytics : table = code PLMN (MCC 208 + MNC) de l'opérateur métropolitain.
             // Orange 208-01, SFR 208-10, Free 208-15, Bouygues 208-20. null = opérateur non couvert.
             val isCaraibeOperator = info.operateur?.contains("CARAIBE", true) == true
-            val enbAnalyticsTable: Int? = when {
+            val enbAnalyticsTable: Int? = if (isNonMobileSite) null else when {
                 info.operateur?.contains("ORANGE", true) == true && !isCaraibeOperator -> 20801
                 info.operateur?.contains("FREE", true) == true && !isCaraibeOperator -> 20815
                 info.operateur?.contains("BOUYGUES", true) == true -> 20820
@@ -1869,12 +1879,19 @@ fun SiteDetailScreen(
                                             val siteDetailOrder = AppConfig.resolveOrderForScreen(fr.geotower.utils.ScreenPageTarget.SITE_DETAIL)
                                             val unknownLabel = stringResource(R.string.appstrings_unknown)
                                             val realTechs = formatTechnologies(rawTechs, unknownLabel, siteDetailOrder)
+                                            var shownBannerLabels = emptySet<String>()
                                             if (isNonMobileSite && nonMobileServiceMask != 0) {
                                                 val systemLabels = fr.geotower.ui.components.radioUsageBadgeLabels(
                                                     context,
                                                     nonMobileServiceMask,
                                                     stationMasks?.systemMask ?: 0
-                                                )
+                                                ).distinctBy { it.trim().lowercase() }
+                                                val categoryLabel = fr.geotower.data.models.RadioServiceMasks.labelFor(context, nonMobileServiceMask)
+                                                val showCategory = categoryLabel.isNotBlank() &&
+                                                    systemLabels.none { it.equals(categoryLabel, ignoreCase = true) }
+                                                shownBannerLabels = (
+                                                    systemLabels + listOfNotNull(categoryLabel.takeIf { it.isNotBlank() })
+                                                ).map { it.trim().lowercase() }.toSet()
                                                 if (systemLabels.isNotEmpty()) {
                                                     Text(
                                                         text = systemLabels.joinToString(" / "),
@@ -1884,16 +1901,21 @@ fun SiteDetailScreen(
                                                     )
                                                     Spacer(modifier = Modifier.height(sizing.spacing(2.dp)))
                                                 }
-                                                val categoryLabel = fr.geotower.data.models.RadioServiceMasks.labelFor(context, nonMobileServiceMask)
-                                                Text(
-                                                    text = categoryLabel,
-                                                    style = sizing.textStyle(MaterialTheme.typography.labelLarge),
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    color = MaterialTheme.colorScheme.primary
-                                                )
-                                                Spacer(modifier = Modifier.height(sizing.spacing(2.dp)))
+                                                if (showCategory) {
+                                                    Text(
+                                                        text = categoryLabel,
+                                                        style = sizing.textStyle(MaterialTheme.typography.labelLarge),
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        color = MaterialTheme.colorScheme.primary
+                                                    )
+                                                    Spacer(modifier = Modifier.height(sizing.spacing(2.dp)))
+                                                }
                                             }
-                                            if (!rawTechs.isNullOrBlank() && !realTechs.equals(unknownLabel, ignoreCase = true)) {
+                                            val normalizedRealTechs = realTechs.trim().lowercase()
+                                            if (!rawTechs.isNullOrBlank() &&
+                                                !realTechs.equals(unknownLabel, ignoreCase = true) &&
+                                                normalizedRealTechs !in shownBannerLabels
+                                            ) {
                                                 Text(text = realTechs, style = sizing.textStyle(MaterialTheme.typography.bodyLarge), color = MaterialTheme.colorScheme.onSurfaceVariant)
                                             }
                                         }
@@ -2057,7 +2079,7 @@ fun SiteDetailScreen(
                             }
                         }
                         "network_ids" -> {
-                            if (showNetworkIds) {
+                            if (!isNonMobileSite && showNetworkIds) {
                                 fr.geotower.ui.components.SiteNetworkIdsBlock(
                                     identifiers = networkIds,
                                     cardBgColor = cardBgColor,
@@ -2234,7 +2256,8 @@ fun SiteDetailScreen(
                                     blockShape = blockShape,
                                     applyMapFilters = applyMapFilters,
                                     showAntennaTypeTable = true,
-                                    onOpenFrequencyReference = { openFrequencyReference() }
+                                    onOpenFrequencyReference = if (isNonMobileSite) null else { { openFrequencyReference() } },
+                                    isNonMobileSite = isNonMobileSite
                                 )
                             }
                             caIsedDetails?.let { caDetails ->
@@ -2312,10 +2335,17 @@ fun SiteDetailScreen(
                 SiteSettingsSheet(
                     siteOrder = pageSiteOrder,
                     onOrderChange = {
-                        pageSiteOrder = SitePagePrefs.normalizeOrder(it)
-                        prefs.edit().putString(SitePagePrefs.ORDER, pageSiteOrder.joinToString(",")).apply()
-                        if (embedded) EmbeddedSiteBlocks.bumpRevision()
+                        if (isNonMobileSite) {
+                            pageSiteOrder = SitePagePrefs.normalizeNonMobileOrder(it)
+                            prefs.edit().putString(SitePagePrefs.NON_MOBILE_ORDER, pageSiteOrder.joinToString(",")).apply()
+                            EmbeddedSiteBlocks.bumpRevision()
+                        } else {
+                            pageSiteOrder = SitePagePrefs.normalizeOrder(it)
+                            prefs.edit().putString(SitePagePrefs.ORDER, pageSiteOrder.joinToString(",")).apply()
+                            if (embedded) EmbeddedSiteBlocks.bumpRevision()
+                        }
                     },
+                    isNonMobileSite = isNonMobileSite,
                     // Chaque interrupteur écrit sur la clé du mode courant (cf. blockVisibilityKey) :
                     // régler une section opérateur ne touche pas la fiche site autonome.
                     showOperator = showOperator,
@@ -2474,7 +2504,11 @@ fun SiteDetailScreen(
                     isCanadaSite = isCanadaSite,
                     // Inséré, le panneau ne règle que cette section-là : le dire dans le titre, sinon
                     // il se confond avec celui de la fiche site autonome.
-                    title = if (embedded) stringResource(R.string.appstrings_page_site_embedded_settings) else null
+                    title = when {
+                        isNonMobileSite -> stringResource(R.string.appstrings_radio_other_usages)
+                        embedded -> stringResource(R.string.appstrings_page_site_embedded_settings)
+                        else -> null
+                    }
                 )
             }
 

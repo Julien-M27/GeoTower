@@ -22,7 +22,10 @@ class OutageLocalConfig(private val prefs: SharedPreferences) {
             prefs.getString(fr.geotower.utils.AppConfig.PREF_OUTAGE_SOURCE_MODE, null)
                 ?: prefs.getString(KEY_SOURCE_MODE, OutageSourceMode.OPERATORS.key)
         )
-        set(value) = prefs.edit().putString(KEY_SOURCE_MODE, value.key).apply()
+        set(value) = prefs.edit()
+            .putString(KEY_SOURCE_MODE, value.key)
+            .putString(fr.geotower.utils.AppConfig.PREF_OUTAGE_SOURCE_MODE, value.key)
+            .apply()
 
     /** Mode de source utilisé lors de la dernière génération réussie. */
     var lastSourceMode: OutageSourceMode

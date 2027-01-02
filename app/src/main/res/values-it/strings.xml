@@ -1256,6 +1256,9 @@
     <string name="appstrings_support_nav_option">Pulsante Naviga</string>
     <string name="appstrings_support_open_map_option">Pulsante Apri mappa</string>
     <string name="appstrings_support_operators_option">Elenco operatori</string>
+    <string name="appstrings_support_operators_settings_title">Impostazioni operatori</string>
+    <string name="appstrings_support_operators_mobile_option">Operatori mobili</string>
+    <string name="appstrings_support_operators_non_mobile_option">Operatori non mobili</string>
     <string name="appstrings_support_photos_option">Foto della community</string>
     <string name="appstrings_support_picker_title">%1$d supporti disponibili</string>
     <string name="appstrings_support_picker_message">Questi supporti hanno le stesse coordinate. Quale vuoi aprire?</string>
@@ -2232,6 +2235,7 @@
     <string name="appstrings_radio_antennas_count">%1$d antenne</string>
     <string name="appstrings_radio_cluster_sites">%1$d siti %2$s</string>
     <string name="appstrings_radio_data_title">Altri dati radio ANFR online</string>
+    <string name="appstrings_mobile_networks">Reti mobili</string>
     <string name="appstrings_radio_other_usages">Reti non mobili</string>
     <string name="appstrings_position">Posizione</string>
     <string name="appstrings_operator_unknown">Operatore sconosciuto</string>
@@ -3942,4 +3946,6 @@
     <string name="photo_share_client_uploaded_summary">• %1$s: %2$d OK</string>
     <string name="appstrings_release_v2216_maplibre_3d_radio_and_fh">Migliore resa MapLibre con supporti radio 3D basati su altezza e tipo, e linee tratteggiate più leggibili per i ponti radio (FH)</string>
     <string name="appstrings_release_v2216_detail_and_multicountry_sync">Le schede sito ora si caricano in modo atomico senza sfarfallii e le impostazioni dei database monitorano in parallelo i download multi-paese</string>
+    <string name="appstrings_release_v2217_customization_non_mobile">Personalizzazione indipendente di ordine e blocchi per le schede dei siti non mobili, e opzioni separate per operatori mobili e non mobili sui supporti</string>
+    <string name="appstrings_release_v2217_eco_gps_garmin_and_map">Intervallo GPS adattivo nei profili di risparmio energetico, ricaricamento affidabile del servizio Garmin dopo ripristino e miglioramenti a MapLibre, minimappa e Android Auto</string>
 </resources>
